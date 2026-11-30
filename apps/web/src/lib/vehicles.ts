@@ -17,6 +17,7 @@ export type Vehicle = {
 
 export type VehicleOdometerReading = {
 	id: number;
+	source?: 'odometer' | 'fuel' | 'maintenance';
 	reading_date: string;
 	value: string;
 	unit: string;

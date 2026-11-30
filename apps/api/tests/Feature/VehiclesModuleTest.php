@@ -95,6 +95,12 @@ class VehiclesModuleTest extends TestCase
 
         $this->actingAs($admin, 'web')->getJson("/api/vehicles/{$vehicleId}")->assertOk()
             ->assertJsonPath('latest_odometer.value', '1300.000')->assertJsonPath('latest_odometer.source', 'maintenance');
+
+        $history = $this->actingAs($admin, 'web')->getJson("/api/vehicles/{$vehicleId}")->assertOk()->assertJsonCount(3, 'odometer_readings');
+        $this->assertSame(['odometer', 'fuel', 'maintenance'], array_column($history->json('odometer_readings'), 'source'));
+        $this->assertFalse($history->json('odometer_readings.1.can_edit'));
+        $this->assertSame('200.000', $history->json('odometer_readings.1.distance_since_previous'));
+        $this->assertSame('100.000', $history->json('odometer_readings.2.distance_since_previous'));
     }
 
     public function test_odometer_history_is_paginated_newest_first_and_returns_older_pages(): void
