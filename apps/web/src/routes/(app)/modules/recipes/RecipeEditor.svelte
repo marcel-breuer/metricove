@@ -5,6 +5,7 @@
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import MarkdownEditor from '#lib/ui/MarkdownEditor.svelte';
+	import IngredientCombobox from '#lib/ui/IngredientCombobox.svelte';
 	import { control, field, fieldLabel, iconButton } from '#lib/ui/styles';
 	import { untrack } from 'svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -111,6 +112,7 @@
 		body.set('instructions', form.instructions);
 		body.set('ingredients', JSON.stringify(form.ingredients.map((item) => ({
 			name: item.name,
+			ingredient_id: item.ingredientId,
 			quantity: item.quantity.trim() ? canonicalizeDecimalInput(item.quantity, $numberLocale) : null,
 			unit: item.unit.trim() || null,
 			note: item.note
@@ -239,7 +241,7 @@
 						</div>
 						<Label variant="field" class="text-xs text-ink-muted">
 							<span class={index > 0 ? 'sm:sr-only' : ''}>{$t('Ingredient')}</span>
-							<Input variant="glass" bind:value={ingredient.name} required maxlength={120} placeholder={$t('Pasta')} />
+							<IngredientCombobox bind:value={ingredient.name} bind:ingredientId={ingredient.ingredientId} label={$t('Ingredient')} required maxlength={120} placeholder={$t('Pasta')} />
 						</Label>
 						<div class="order-3 grid grid-cols-2 gap-2 sm:contents">
 							<Label variant="field" class="text-xs text-ink-muted">

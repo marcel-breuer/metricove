@@ -16,6 +16,7 @@ export type ShoppingList = {
 
 export type ShoppingItem = {
 	id: number;
+	ingredient_id?: number | null;
 	name: string;
 	quantity: string | null;
 	unit: string | null;

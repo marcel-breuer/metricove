@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import RowActions from '#lib/ui/RowActions.svelte';
+	import IngredientCombobox from '#lib/ui/IngredientCombobox.svelte';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
@@ -49,6 +50,7 @@
 	let editorOpen = $state(false);
 	let editingItem = $state<PantryItem | null>(null);
 	let name = $state('');
+	let ingredientId = $state<number | null>(null);
 	let quantity = $state('');
 	let unit = $state('piece');
 	let location = $state('');
@@ -116,6 +118,7 @@
 	function openNewItem(): void {
 		editingItem = null;
 		name = '';
+		ingredientId = null;
 		quantity = '';
 		unit = 'piece';
 		location = '';
@@ -129,6 +132,7 @@
 	function openEdit(item: PantryItem): void {
 		editingItem = item;
 		name = item.name;
+		ingredientId = item.ingredient_id ?? null;
 		location = item.location ?? '';
 		bestBefore = item.best_before_on ?? '';
 		error = '';
@@ -149,11 +153,13 @@
 			? {
 				expected_version: editingItem.version,
 				name,
+				ingredient_id: ingredientId,
 				location: location || null,
 				best_before_on: bestBefore || null
 			}
 			: {
 				name,
+				ingredient_id: ingredientId,
 				quantity: canonicalizeDecimalInput(quantity, $numberLocale),
 				unit,
 				location: location || null,
@@ -323,7 +329,7 @@
 			<form id="pantry-item-form" onsubmit={saveItem} class="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
 				<label class="{field} sm:col-span-2">
 					<span class="{fieldLabel}">{$t("Food or item name")}</span>
-					<Input variant="glass" bind:value={name} required maxlength={180} class={control} placeholder={$t("Oat milk")} />
+					<IngredientCombobox bind:value={name} bind:ingredientId label={$t('Food or item name')} required maxlength={180} placeholder={$t('Oat milk')} />
 				</label>
 				{#if !editingItem}
 					<label class="{field}">

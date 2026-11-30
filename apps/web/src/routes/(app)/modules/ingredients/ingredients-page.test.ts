@@ -1,0 +1,28 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'bun:test';
+import { compile } from 'svelte/compiler';
+
+const source = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
+
+describe('ingredient catalog page', () => {
+	it('uses food module visibility and capability-aware catalog actions', () => {
+		expect(source).toContain("['recipes', 'shopping', 'pantry']");
+		expect(source).toContain('module.capabilities.view');
+		expect(source).toContain('module.capabilities.edit || module.capabilities.manage');
+		expect(source).toContain('module.capabilities.manage');
+	});
+
+	it('covers rename, merge confirmation and reference-safe deletion endpoints', () => {
+		expect(source).toContain("'PATCH', {");
+		expect(source).toContain('/merge');
+		expect(source).toContain('target_id: mergeTargetId');
+		expect(source).toContain("'DELETE'");
+		expect(source).toContain('disabled={total !== 0}');
+		expect(source).toContain('confirmMergeOpen');
+	});
+
+	it('compiles without Svelte diagnostics', () => {
+		const result = compile(source, { filename: 'modules/ingredients/+page.svelte', generate: 'client' });
+		expect(result.warnings.map((warning) => warning.code)).toEqual([]);
+	});
+});
