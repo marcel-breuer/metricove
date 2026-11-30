@@ -97,6 +97,7 @@ class VehicleService
             'vehicle' => $this->presentVehicle($vehicle),
             'distance_trend' => $this->monthlyDistanceTrend($actor, $vehicle),
             ...$odometerHistory,
+            'latest_odometer' => $this->latestOdometer($actor, $vehicle),
             'active_insurance_count' => $this->visibleResources(
                 $actor,
                 VehicleInsurancePolicy::class,
@@ -110,6 +111,37 @@ class VehicleService
             ...$this->recordHistoryPage($actor, $vehicle, 'insurance'),
             ...$this->recordHistoryPage($actor, $vehicle, 'costs'),
         ];
+    }
+
+    /**
+     * Newest mileage the actor may see across odometer readings, service records and fuel costs.
+     *
+     * @return array{value: string, date: string, source: string}|null
+     */
+    private function latestOdometer(User $actor, Vehicle $vehicle): ?array
+    {
+        $sources = [
+            'odometer' => [VehicleOdometerReading::class, 'vehicle_odometer_readings', 'reading_date', 'value', $vehicle->odometerReadings()->getQuery()],
+            'maintenance' => [VehicleMaintenanceRecord::class, 'vehicle_maintenance_records', 'occurred_on', 'odometer_value', $vehicle->maintenanceRecords()->getQuery()->whereNotNull('odometer_value')],
+            'fuel' => [VehicleCost::class, 'vehicle_costs', 'period_start', 'fuel_odometer_value', $vehicle->costs()->getQuery()->whereNotNull('fuel_odometer_value')],
+        ];
+        $latest = null;
+
+        foreach ($sources as $source => [$model, $table, $dateColumn, $valueColumn, $query]) {
+            $row = $this->visibleResources($actor, $model, $table, ModuleCapability::View, $query)
+                ->orderByDesc($dateColumn)->orderByDesc($valueColumn)->first([$dateColumn, $valueColumn]);
+            if ($row === null) {
+                continue;
+            }
+
+            $date = CarbonImmutable::parse($row->{$dateColumn})->format('Y-m-d');
+            $value = (string) $row->{$valueColumn};
+            if ($latest === null || $date > $latest['date'] || ($date === $latest['date'] && VehicleDecimalValue::compareDistance($value, $latest['value']) > 0)) {
+                $latest = ['value' => $value, 'date' => $date, 'source' => $source];
+            }
+        }
+
+        return $latest;
     }
 
     /** @return array{unit: string, months: list<array{period: string, distance: string}>, average_monthly_distance: string, projection: list<array{period: string, distance: string}>, has_data: bool} */

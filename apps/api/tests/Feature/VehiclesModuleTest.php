@@ -71,6 +71,32 @@ class VehiclesModuleTest extends TestCase
             ->assertOk()->assertJsonPath('vehicle.name', 'Updated family car');
     }
 
+    public function test_vehicle_detail_latest_odometer_includes_fuel_and_service_mileage(): void
+    {
+        $admin = $this->admin();
+        app(ModuleManagementService::class)->setEnabled($admin, 'vehicles', true);
+        $this->grant($admin, ['view' => true, 'create' => true, 'manage' => true]);
+        $vehicleId = $this->createVehicle($admin, 'household');
+
+        $this->actingAs($admin, 'web')->getJson("/api/vehicles/{$vehicleId}")->assertOk()->assertJsonPath('latest_odometer', null);
+
+        $this->odometer($admin, $vehicleId, '2026-10-01', '1000');
+        $this->actingAs($admin, 'web')->postJson("/api/vehicles/{$vehicleId}/costs", [
+            'category' => 'fuel', 'amount' => '50.00', 'currency' => 'EUR',
+            'period_start' => '2026-10-05', 'period' => 'once', 'fuel_liters' => '30', 'fuel_odometer_value' => '1200',
+        ])->assertCreated();
+
+        $this->actingAs($admin, 'web')->getJson("/api/vehicles/{$vehicleId}")->assertOk()
+            ->assertJsonPath('latest_odometer', ['value' => '1200.000', 'date' => '2026-10-05', 'source' => 'fuel']);
+
+        $this->actingAs($admin, 'web')->postJson("/api/vehicles/{$vehicleId}/maintenance", [
+            'title' => 'Oil change', 'service_type' => 'service', 'occurred_on' => '2026-10-10', 'odometer_value' => '1300',
+        ])->assertCreated();
+
+        $this->actingAs($admin, 'web')->getJson("/api/vehicles/{$vehicleId}")->assertOk()
+            ->assertJsonPath('latest_odometer.value', '1300.000')->assertJsonPath('latest_odometer.source', 'maintenance');
+    }
+
     public function test_odometer_history_is_paginated_newest_first_and_returns_older_pages(): void
     {
         $admin = $this->admin();

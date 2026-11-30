@@ -113,7 +113,7 @@ import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 		const index = Math.max(0, (distanceTrend?.months.length ?? 0) - 1) + offset;
 		return `${chartX(index)},${chartY(point.distance)}`;
 	}).join(' '));
-	const latestReading = $derived(odometerReadings.at(-1) ?? null);
+	let latestOdometer = $state<VehicleResponse['latest_odometer']>(null);
 	let activeInsuranceCount = $state(0);
 
 	$effect(() => {
@@ -145,6 +145,7 @@ import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 			if (!response.ok || !result.vehicle) throw new Error(result.message ?? 'This vehicle is unavailable or you do not have access.');
 			vehicle = result.vehicle;
 			distanceTrend = result.distance_trend ?? null;
+			latestOdometer = result.latest_odometer ?? null;
 			activeInsuranceCount = result.active_insurance_count ?? 0;
 			odometerReadings = result.odometer_readings ?? [];
 			hasMoreOdometerReadings = result.has_more_odometer_readings ?? false;
@@ -478,7 +479,7 @@ import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 			<div><p class="text-xs font-semibold text-accent-ink">{vehicle.make} {vehicle.model}{vehicle.model_year ? ` · ${vehicle.model_year}` : ''} · {$t(visibilityLabel(vehicle.visibility))}</p><h1 class="page-title break-words">{vehicle.name}</h1><Markdown class="mt-2 max-w-2xl text-sm leading-6 text-ink-muted" value={vehicle.description ?? `${$t(fuelLabel(vehicle.fuel_type))} · ${$t("Odometer in {unit}", { unit: vehicle.odometer_unit })}`} /></div>
 			{#snippet actions()}
 				{#if vehicle}
-				<div class="grid min-w-0 grid-cols-2 gap-3 text-right"><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Latest odometer")}</span><span class="mt-1 block text-lg font-semibold text-ink">{formatMeasurement(latestReading?.value, vehicle.odometer_unit)} <span class="text-sm font-medium text-ink-muted">{vehicle.odometer_unit}</span></span></Card><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Active cover")}</span><span class="mt-1 block text-lg font-semibold text-ink">{activeInsuranceCount}</span></Card></div>
+				<div class="grid min-w-0 grid-cols-2 gap-3 text-right"><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Latest odometer")}</span><span class="mt-1 block text-lg font-semibold text-ink">{formatMeasurement(latestOdometer?.value, vehicle.odometer_unit)} <span class="text-sm font-medium text-ink-muted">{vehicle.odometer_unit}</span></span></Card><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Active cover")}</span><span class="mt-1 block text-lg font-semibold text-ink">{activeInsuranceCount}</span></Card></div>
 				{/if}
 			{/snippet}
 		</PageHeader>
