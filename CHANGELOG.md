@@ -8,6 +8,26 @@ Metricove follows Semantic Versioning. Before 1.0.0, releases use `0.MINOR.PATCH
 
 * **import:** remove the Notion food import (the Notion section on `/modules/import`, `POST /api/import/notion/food/preview`, `POST /api/import/notion/food/import`, the `preview_import_notion_recipes` MCP tool and the `import:create` MCP token scope). Recipes and meal plans that were already imported from Notion are kept unchanged, including their `source_system`/`source_id` references and review flags, and stay editable in Recipes and Meal Planning. CSV, CAMT.053 and meter photo imports are unaffected.
 
+## [0.31.0](https://github.com/marcel-breuer/metricove/compare/metricove-v0.30.0...metricove-v0.31.0) (2026-11-30)
+
+
+### Features
+
+* **food:** add central ingredient catalog API ([#343](https://github.com/marcel-breuer/metricove/issues/343)) ([b572a15](https://github.com/marcel-breuer/metricove/commit/b572a150597d2753ef2ada2da899ae5888700b81))
+* **food:** add ingredient catalog UI ([#345](https://github.com/marcel-breuer/metricove/issues/345)) ([9d1eb4b](https://github.com/marcel-breuer/metricove/commit/9d1eb4b2a47c742caeb7a9bff1a6c82bdcf49c8d))
+* **food:** standardize units and quantities ([#341](https://github.com/marcel-breuer/metricove/issues/341)) ([60013ad](https://github.com/marcel-breuer/metricove/commit/60013adb7eae64d775f1d92e5bd66978441941ba))
+* **frontend:** standardize profile page layout ([#335](https://github.com/marcel-breuer/metricove/issues/335)) ([c03a89a](https://github.com/marcel-breuer/metricove/commit/c03a89a2e8368065b366ea15b1b83b025a814264))
+* **shopping:** improve list overview and translation coverage ([#342](https://github.com/marcel-breuer/metricove/issues/342)) ([2e13302](https://github.com/marcel-breuer/metricove/commit/2e13302010f4ebc5b1b5d5db672a7e1e58e209c3))
+* **vehicles:** standardize vehicle entry modals ([#338](https://github.com/marcel-breuer/metricove/issues/338)) ([d1d96f3](https://github.com/marcel-breuer/metricove/commit/d1d96f3e5691bc94d5e40bd3ae8287e0878835d2))
+
+
+### Bug Fixes
+
+* **ci:** stop release PR merge from waiting for a compose-build run that never exists ([#344](https://github.com/marcel-breuer/metricove/issues/344)) ([d8b6f0b](https://github.com/marcel-breuer/metricove/commit/d8b6f0b9d621ea21ddca254b91a5e2cfa1bdecf4))
+* **meal-planning:** keep slot actions reachable ([#340](https://github.com/marcel-breuer/metricove/issues/340)) ([038a7a1](https://github.com/marcel-breuer/metricove/commit/038a7a1b49a14c490f746f2c07e3a5eb64336184))
+* **vehicles:** neutralize quick action buttons ([#334](https://github.com/marcel-breuer/metricove/issues/334)) ([8b65cb6](https://github.com/marcel-breuer/metricove/commit/8b65cb616327c3d5fbd57eef467e56dc5657a47d))
+* **web:** standardize action labels and styles ([#337](https://github.com/marcel-breuer/metricove/issues/337)) ([0d82ddd](https://github.com/marcel-breuer/metricove/commit/0d82ddd3ece11603cc0342da06ad5f45b1ce1938))
+
 ## [0.30.0](https://github.com/marcel-breuer/metricove/compare/metricove-v0.29.0...metricove-v0.30.0) (2026-11-27)
 
 
