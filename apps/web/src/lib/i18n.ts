@@ -10,6 +10,7 @@ const german: Record<string, string> = {
 	'Recipe units': 'Rezepteinheiten', 'Choose the units available in your recipe ingredient dropdowns. These settings belong to your account.': 'Wähle die Einheiten für die Zutatenauswahl deiner Rezepte. Diese Einstellung gilt für dein Konto.',
 	'Remove recipe unit {unit}': 'Rezepteinheit {unit} entfernen', 'Add a custom recipe unit': 'Eigene Rezepteinheit hinzufügen', 'For example, clove': 'Zum Beispiel: Zehe', 'Add unit': 'Einheit hinzufügen',
 	'People': 'Personen', '{count} person': '{count} Person', '{count} people': '{count} Personen', 'People count missing': 'Personenzahl fehlt',
+	'HTTP API reference': 'HTTP-API-Referenz',
 	'Data table': 'Datentabelle', 'Measure column': 'Messwertspalte', 'Group column': 'Gruppierungsspalte', 'Change between readings': 'Differenz zwischen Messwerten', 'Recorded value': 'Erfasster Messwert', 'Record name': 'Datensatzname',
 	'Utility meter readings': 'Zählerstände', 'Vehicle odometer readings': 'Kilometerstände', 'meter': 'Zähler', 'vehicle': 'Fahrzeug', 'value': 'Messwert', 'change': 'Differenz', 'Date column': 'Datumsspalte', 'Only rows visible to your account are included.': 'Es werden nur Datensätze berücksichtigt, die für dein Konto sichtbar sind.',
 	'Choose an available data table, its date, measure and grouping columns, and the chart type. Only records you can view are included.': 'Wähle eine verfügbare Datentabelle, ihre Datums-, Messwert- und Gruppierungsspalten sowie den Diagrammtyp. Es werden nur für dich sichtbare Datensätze verwendet.',
@@ -297,6 +298,10 @@ const german: Record<string, string> = {
 	'The list everyone can trust': 'Eine Liste, auf die sich alle verlassen können',
 	'Your lists stay private to the right members.': 'Deine Listen bleiben für die richtigen Mitglieder sichtbar.',
 	'Your lists': 'Deine Listen', 'Create a list': 'Liste erstellen', 'Start with one thing.': 'Fang mit einer Sache an.',
+	'No items yet': 'Noch keine Artikel', '{open} open of {total} items': '{open} offen von {total} Artikeln',
+	'{count} of 100': '{count} von 100', 'Shopping list {name}: {summary}': 'Einkaufsliste {name}: {summary}',
+	'Select a list to view its items.': 'Wähle eine Liste aus, um ihre Artikel anzusehen.', 'pcs': 'Stk.',
+	'Updating modules…': 'Module werden aktualisiert …', 'Disable all modules': 'Alle Module deaktivieren', 'Enable all modules': 'Alle Module aktivieren',
 	'What do you need?': 'Was brauchst du?', 'Suggestions from meal plans': 'Vorschläge aus Essensplänen',
 	'Make your own measures.': 'Erstelle eigene Messgrößen.', 'Your trackers': 'Deine Tracker', 'No trackers yet.': 'Noch keine Tracker.',
 	'Start with a tracker.': 'Lege einen Tracker an.', 'Every mile, in one place.': 'Jeder Kilometer an einem Ort.',
@@ -314,6 +319,29 @@ const german: Record<string, string> = {
 	'Create your account': 'Konto erstellen', 'Reset your password': 'Setze dein Passwort zurück.',
 	'Choose a new password': 'Wähle ein neues Passwort', 'Set up your household': 'Richte deinen Haushalt ein',
 	'Create your administrator account': 'Erstelle dein Administratorkonto', 'Welcome,': 'Willkommen,',
+	'One-time household setup': 'Einmalige Haushaltseinrichtung', 'Set up your household.': 'Richte deinen Haushalt ein.',
+	'Create the first administrator account for this installation. Setup closes after the first account is created.': 'Erstelle das erste Administratorkonto für diese Installation. Die Einrichtung wird nach Erstellung des ersten Kontos geschlossen.',
+	'This reset link is invalid or has expired. Request a new one.': 'Dieser Link zum Zurücksetzen ist ungültig oder abgelaufen. Fordere einen neuen an.',
+	'Too many requests. Wait a minute and try again.': 'Zu viele Anfragen. Warte eine Minute und versuche es erneut.',
+	'This reset link is invalid or has expired.': 'Dieser Link zum Zurücksetzen ist ungültig oder abgelaufen.',
+	'Password reset is unavailable. Try again later.': 'Das Zurücksetzen des Passworts ist nicht verfügbar. Versuche es später erneut.',
+	'Your password has been reset.': 'Dein Passwort wurde zurückgesetzt.',
+	'Password reset is unavailable. Check your connection and try again.': 'Das Zurücksetzen des Passworts ist nicht verfügbar. Prüfe deine Verbindung und versuche es erneut.',
+	'Enter a valid email address.': 'Gib eine gültige E-Mail-Adresse ein.',
+	'If an account exists for that address, instructions have been sent.': 'Falls ein Konto mit dieser Adresse besteht, wurden Anweisungen gesendet.',
+	'This invitation link is invalid or expired. Ask your household administrator for a new one.': 'Dieser Einladungslink ist ungültig oder abgelaufen. Bitte die Haushaltsadministration um einen neuen Link.',
+	'Too many attempts. Wait a minute and try again.': 'Zu viele Versuche. Warte eine Minute und versuche es erneut.',
+	'This invitation could not be claimed.': 'Diese Einladung konnte nicht angenommen werden.',
+	'Your account is ready. You are signed in.': 'Dein Konto ist eingerichtet. Du bist angemeldet.',
+	'The invitation could not be claimed. Check your connection and try again.': 'Die Einladung konnte nicht angenommen werden. Prüfe deine Verbindung und versuche es erneut.',
+	'The vehicle record could not be deleted.': 'Der Fahrzeugeintrag konnte nicht gelöscht werden.',
+	'The file could not be analyzed.': 'Die Datei konnte nicht ausgewertet werden.',
+	'Module rights are unavailable. Check your connection and try again.': 'Modulrechte sind nicht verfügbar. Prüfe deine Verbindung und versuche es erneut.',
+	'Module rights could not be updated.': 'Die Modulrechte konnten nicht aktualisiert werden.',
+	'Module rights updated.': 'Modulrechte aktualisiert.',
+	'Module rights could not be updated. Check your connection and try again.': 'Die Modulrechte konnten nicht aktualisiert werden. Prüfe deine Verbindung und versuche es erneut.',
+	'Setup could not be completed.': 'Die Einrichtung konnte nicht abgeschlossen werden.',
+	'The server could not complete setup. Check your connection and try again.': 'Der Server konnte die Einrichtung nicht abschließen. Prüfe deine Verbindung und versuche es erneut.',
 	'This household is already set up.': 'Dieser Haushalt ist bereits eingerichtet.',
 	'Reorder ingredients': 'Zutaten neu anordnen',
 	'Drag ingredient {number} to reorder': 'Zutat {number} zum Neuordnen ziehen',
@@ -1260,6 +1288,10 @@ export const t = derived(uiLanguage, (language) => (message: string, values?: Re
 		? translated.replace(/\{([^}]+)\}/g, (placeholder, key: string) => String(values[key] ?? placeholder))
 		: translated;
 });
+
+export function hasGermanTranslation(message: string): boolean {
+	return Object.hasOwn(german, message) || Object.hasOwn(routeGerman, message);
+}
 
 export function setUserPreferences(user: {
 	language?: UiLanguage;

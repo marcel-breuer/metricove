@@ -18,7 +18,7 @@
 	import Modal from '#lib/ui/Modal.svelte';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import { canonicalizeDecimalInput, formatMeasurement } from '#lib/number-format';
-	import { MEASUREMENT_UNITS, measurementUnitOptions } from '#lib/measurement-units';
+	import { MEASUREMENT_UNITS, isStandardMeasurementUnit, measurementUnitOptions } from '#lib/measurement-units';
 	import type { PantryExpiryStatus, PantryItem, PantryMovement, PantryResponse } from '#lib/pantry';
 
 	type ExpiryFilter = 'all' | 'expired' | 'soon' | 'none';
@@ -30,6 +30,9 @@
 	const canManageShared = $derived(shell.currentUser?.is_admin === true && (access?.capabilities.manage ?? false));
 	const canAdd = $derived(canCreate || canManageShared);
 	const unitOptions = $derived(shell.currentUser?.recipe_units ?? MEASUREMENT_UNITS);
+	function displayUnit(unit: string): string {
+		return isStandardMeasurementUnit(unit) || unit === 'pcs' ? $t(unit) : unit;
+	}
 	const expiryFilters: { key: ExpiryFilter; label: string }[] = [
 		{ key: 'all', label: 'All stock' },
 		{ key: 'soon', label: 'Expiring soon' },
@@ -334,7 +337,7 @@
 						</NativeSelect.Root>
 					</label>
 				{:else}
-					<p class="self-end pb-3 text-sm text-ink-muted sm:col-span-2">{$t("Quantity and unit:")} <span class="ml-1 text-ink">{formatMeasurement(editingItem.quantity, editingItem.unit)} {editingItem.unit}</span></p>
+					<p class="self-end pb-3 text-sm text-ink-muted sm:col-span-2">{$t("Quantity and unit:")} <span class="ml-1 text-ink">{formatMeasurement(editingItem.quantity, editingItem.unit)} {displayUnit(editingItem.unit)}</span></p>
 				{/if}
 				<label class="{field} sm:col-span-2">
 					<span class="{fieldLabel}">{$t("Storage location")} <span class="font-normal text-ink-muted">{$t("(optional)")}</span></span>
@@ -393,7 +396,7 @@
 											<h3 class="truncate text-lg font-semibold text-ink">{item.name}</h3>
 											<Badge class="px-2.5 py-1 text-[11px] font-medium {item.visibility === 'household' ? 'border-accent-ink/20 bg-accent/10 text-accent-ink' : 'border-line bg-surface/[0.04] text-ink-muted'} leading-[1.5] whitespace-normal">{$t(item.visibility === 'household' ? 'Household' : 'Private')}</Badge>
 										</div>
-										<p class="mt-2 text-2xl font-semibold tracking-tight text-positive">{formatMeasurement(item.quantity, item.unit)} <span class="text-base font-medium text-positive/70">{item.unit}</span></p>
+										<p class="mt-2 text-2xl font-semibold tracking-tight text-positive">{formatMeasurement(item.quantity, item.unit)} <span class="text-base font-medium text-positive/70">{displayUnit(item.unit)}</span></p>
 										<div class="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-ink-muted">
 											{#if item.location}<span>{$t("Stored in")} {item.location}</span>{/if}
 											<Badge class="px-2 py-1 {expiryTone(item.expiry_status)} font-normal leading-4 whitespace-normal">{expiryLabel(item.expiry_status, item.best_before_on)}</Badge>
@@ -427,7 +430,7 @@
 											<ol class="mt-3 space-y-3">
 												{#each history as movement (movement.id)}
 													<li class="flex items-start justify-between gap-4 text-xs">
-														<div><p class="font-medium text-ink-secondary">{$t(movement.type === 'initial' ? 'Initial stock' : 'Manual adjustment')} · {formatMeasurement(movement.quantity_delta, movement.unit)} {movement.unit}</p>{#if movement.note}<p class="mt-1 text-ink-subtle">{movement.note}</p>{/if}<p class="mt-1 text-ink-subtle">{formatMeasurement(movement.quantity_before, movement.unit)} → {formatMeasurement(movement.quantity_after, movement.unit)} {movement.unit}</p></div>
+										<div><p class="font-medium text-ink-secondary">{$t(movement.type === 'initial' ? 'Initial stock' : 'Manual adjustment')} · {formatMeasurement(movement.quantity_delta, movement.unit)} {displayUnit(movement.unit)}</p>{#if movement.note}<p class="mt-1 text-ink-subtle">{movement.note}</p>{/if}<p class="mt-1 text-ink-subtle">{formatMeasurement(movement.quantity_before, movement.unit)} → {formatMeasurement(movement.quantity_after, movement.unit)} {displayUnit(movement.unit)}</p></div>
 														<time class="shrink-0 text-right text-ink-subtle">{formatTimestamp(movement.created_at)}</time>
 													</li>
 												{/each}
