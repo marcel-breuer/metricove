@@ -4,14 +4,19 @@
 	import { t } from '#lib/i18n';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import Bold from '@lucide/svelte/icons/bold';
+	import Heading from '@lucide/svelte/icons/heading';
+	import Italic from '@lucide/svelte/icons/italic';
+	import Link from '@lucide/svelte/icons/link';
+	import List from '@lucide/svelte/icons/list';
 	let { value = $bindable(''), class: className = '', oninput, ...attrs }: Omit<HTMLTextareaAttributes, 'value'> & { value?: string } = $props();
 	let textarea = $state<HTMLTextAreaElement | null>(null);
 	const tools = [
-		{ label: 'Bold', text: 'B', before: '**', after: '**' },
-		{ label: 'Italic', text: 'I', before: '*', after: '*' },
-		{ label: 'Heading', text: 'H', before: '## ', after: '', line: true },
-		{ label: 'Bulleted list', text: '•', before: '- ', after: '', line: true },
-		{ label: 'Link', text: '↗', before: '[', after: '](https://)' }
+		{ label: 'Bold', icon: Bold, before: '**', after: '**' },
+		{ label: 'Italic', icon: Italic, before: '*', after: '*' },
+		{ label: 'Heading', icon: Heading, before: '## ', after: '', line: true },
+		{ label: 'Bulleted list', icon: List, before: '- ', after: '', line: true },
+		{ label: 'Link', icon: Link, before: '[', after: '](https://)' }
 	];
 	async function format(before: string, after: string, line = false) {
 		if (!textarea || textarea.disabled || textarea.readOnly) return;
@@ -29,7 +34,7 @@
 	}
 </script>
 <div class="min-w-0">
-	<div role="group" aria-label={$t('Markdown formatting')} class="flex flex-wrap gap-1 pt-2">
+	<div role="group" aria-label={$t('Markdown formatting')} class="flex w-fit flex-nowrap gap-1 pt-2">
 		{#each tools as tool (tool.label)}
 			<Button
 				type="button"
@@ -39,7 +44,7 @@
 				title={$t(tool.label)}
 				disabled={attrs.disabled || attrs.readonly}
 				onclick={() => format(tool.before, tool.after, tool.line)}
-			>{tool.text}</Button>
+			><tool.icon class="size-4" aria-hidden="true" /></Button>
 		{/each}
 	</div>
 	<Textarea {...attrs} variant="glass" bind:ref={textarea} bind:value {oninput} class={className} />

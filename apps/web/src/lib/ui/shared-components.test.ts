@@ -11,6 +11,8 @@ const { default: Disclosure } = await import('./Disclosure.svelte');
 const { default: PageHeader } = await import('./PageHeader.svelte');
 const { default: PageHeading } = await import('./PageHeading.svelte');
 const { default: MarkdownEditor } = await import('./MarkdownEditor.svelte');
+const { default: VehicleFormField } = await import('./VehicleFormField.svelte');
+const { default: VehicleFormGrid } = await import('./VehicleFormGrid.svelte');
 const { default: RowActions } = await import('./RowActions.svelte');
 
 const text = (value: string) => createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
@@ -23,9 +25,22 @@ describe('shared UI components', () => {
 		const { body } = render(MarkdownEditor, { props: { id: 'details', value: 'Text', maxlength: 500, required: true, disabled: true } });
 		expect(body).toContain('aria-label="Markdown-Formatierung"');
 		expect(body).toContain('aria-label="Fett"');
+		expect(body).toContain('title="Aufzählung"');
+		expect((body.match(/<svg/g) ?? []).length).toBeGreaterThanOrEqual(5);
 		expect(body).toContain('id="details"');
 		expect(body).toContain('maxlength="500"');
 		expect(body).toContain('disabled');
+	});
+
+	it('shares a responsive vehicle form grid and localized required field marker', () => {
+		setUserPreferences({ language: 'de' });
+		const grid = render(VehicleFormGrid, { props: { children: text('Field') } }).body;
+		const field = render(VehicleFormField, { props: { label: 'Reading date', for: 'reading-date', required: true, children: text('<input id="reading-date">') } }).body;
+		expect(grid).toContain('grid-cols-1');
+		expect(grid).toContain('sm:grid-cols-2');
+		expect(field).toContain('for="reading-date"');
+		expect(field).toContain('Erforderlich');
+		expect(field).toContain('aria-hidden="true">*</span>');
 	});
 
 	it('renders navigation buttons as links with the shared button styling', () => {

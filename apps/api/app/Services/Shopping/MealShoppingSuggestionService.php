@@ -7,6 +7,7 @@ use App\Exceptions\ModuleDisabled;
 use App\Exceptions\ModuleNotFound;
 use App\Models\Recipe;
 use App\Models\User;
+use App\Services\Ingredients\IngredientCatalogService;
 use App\Services\MealPlanning\MealPlanningService;
 use App\Services\Modules\ModuleAccessService;
 use App\Services\Recipes\RecipeService;
@@ -94,6 +95,7 @@ class MealShoppingSuggestionService
             $preview['list_version'],
             array_map(fn (array $item): array => [
                 'name' => $item['name'],
+                'ingredient_id' => $item['ingredient_id'] ?? null,
                 'quantity' => $item['quantity'],
                 'unit' => $item['unit'],
             ], $selected),
@@ -145,7 +147,7 @@ class MealShoppingSuggestionService
             }
 
             try {
-                $recipe = $this->recipes->findForMealPlan($actor, $recipeId)->load('ingredients');
+                $recipe = $this->recipes->findForMealPlan($actor, $recipeId)->load('ingredients.ingredient');
             } catch (AuthorizationException|ModelNotFoundException|ModuleDisabled|ModuleNotFound) {
                 $skipped['unavailable_recipes']++;
 
@@ -169,9 +171,10 @@ class MealShoppingSuggestionService
                     continue;
                 }
 
-                $name = trim((string) $ingredient->name);
+                $ingredientId = $ingredient->ingredient_id === null ? null : (int) $ingredient->ingredient_id;
+                $name = trim((string) ($ingredient->ingredient?->name ?? $ingredient->name));
                 $unit = trim((string) $ingredient->unit);
-                $nameKey = $this->normalize($name);
+                $nameKey = $ingredientId === null ? IngredientCatalogService::normalize($name) : 'ingredient:'.$ingredientId;
                 $unitKey = $this->normalize($unit);
                 $key = hash('sha256', json_encode([$nameKey, $unitKey], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
 
@@ -179,6 +182,7 @@ class MealShoppingSuggestionService
                     $groups[$key] = [
                         'id' => $key,
                         'name' => $name,
+                        'ingredient_id' => $ingredientId,
                         'unit' => $unit,
                         'name_key' => $nameKey,
                         'unit_key' => $unitKey,
@@ -208,6 +212,7 @@ class MealShoppingSuggestionService
             $suggestions[] = [
                 'id' => $group['id'],
                 'name' => $group['name'],
+                'ingredient_id' => $group['ingredient_id'],
                 'quantity' => $normalized['quantity'],
                 'unit' => $normalized['unit'],
                 'source_count' => $group['source_count'],

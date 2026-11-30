@@ -5,6 +5,7 @@
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import MarkdownEditor from '#lib/ui/MarkdownEditor.svelte';
+	import IngredientCombobox from '#lib/ui/IngredientCombobox.svelte';
 	import { control, field, fieldLabel, iconButton } from '#lib/ui/styles';
 	import { untrack } from 'svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -12,6 +13,7 @@
 	import Notice from '#lib/ui/Notice.svelte';
 	import { numberLocale, t } from '#lib/i18n';
 	import { canonicalizeDecimalInput } from '#lib/number-format';
+	import { MEASUREMENT_UNITS, measurementUnitOptions } from '#lib/measurement-units';
 	import { emptyRecipeDraft, emptyRecipeIngredient, moveRecipeIngredient, recipeDraftFrom, type Recipe, type RecipeDraft, type RecipeResponse, type RecipeVisibility } from '#lib/recipes';
 	import { recipeRequest } from '#lib/api-client';
 
@@ -21,7 +23,7 @@
 		draft = null,
 		notices = [],
 		visibilityOptions,
-		unitOptions = ['piece', 'g', 'kg', 'ml', 'l', 'bunch', 'tsp', 'tbsp'],
+		unitOptions = [...MEASUREMENT_UNITS],
 		visibilityHint = '',
 		onSaved
 	}: {
@@ -110,6 +112,7 @@
 		body.set('instructions', form.instructions);
 		body.set('ingredients', JSON.stringify(form.ingredients.map((item) => ({
 			name: item.name,
+			ingredient_id: item.ingredientId,
 			quantity: item.quantity.trim() ? canonicalizeDecimalInput(item.quantity, $numberLocale) : null,
 			unit: item.unit.trim() || null,
 			note: item.note
@@ -238,7 +241,7 @@
 						</div>
 						<Label variant="field" class="text-xs text-ink-muted">
 							<span class={index > 0 ? 'sm:sr-only' : ''}>{$t('Ingredient')}</span>
-							<Input variant="glass" bind:value={ingredient.name} required maxlength={120} placeholder={$t('Pasta')} />
+							<IngredientCombobox bind:value={ingredient.name} bind:ingredientId={ingredient.ingredientId} label={$t('Ingredient')} required maxlength={120} placeholder={$t('Pasta')} />
 						</Label>
 						<div class="order-3 grid grid-cols-2 gap-2 sm:contents">
 							<Label variant="field" class="text-xs text-ink-muted">
@@ -249,7 +252,7 @@
 								<Label variant="field" for="{formId}-ingredient-unit-{index}" class={index > 0 ? 'sm:sr-only' : ''}>{$t('Unit')}</Label>
 								<NativeSelect.Root variant="glass" id="{formId}-ingredient-unit-{index}" bind:value={ingredient.unit}>
 									<NativeSelect.Option value="">{$t('Optional')}</NativeSelect.Option>
-									{#each [...new Set([...unitOptions, ...(ingredient.unit && !unitOptions.includes(ingredient.unit) ? [ingredient.unit] : [])])] as unit (unit)}<NativeSelect.Option value={unit}>{$t(unit)}</NativeSelect.Option>{/each}
+									{#each measurementUnitOptions(ingredient.unit, unitOptions) as unit (unit)}<NativeSelect.Option value={unit}>{$t(unit)}</NativeSelect.Option>{/each}
 								</NativeSelect.Root>
 							</div>
 						</div>

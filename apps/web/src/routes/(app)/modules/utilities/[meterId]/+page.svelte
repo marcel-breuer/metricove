@@ -278,7 +278,7 @@
 							{#if reading.photo_url}<a href={reading.photo_url} target="_blank" rel="noreferrer" class="mt-3 inline-flex rounded-lg border border-line-strong p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink"><img src={reading.photo_url} alt={$t('Meter photo for {date}', { date: formatDate(reading.reading_date) })} loading="lazy" class="max-h-36 max-w-48 rounded-md object-cover" /></a>{/if}
 							<div class="mt-4 flex flex-wrap gap-3 border-t border-line pt-3">
 								{#if canEdit}<Button size="small" variant="secondary" type="button" onclick={() => beginCorrection(reading)}>{$t(ACTION_LABELS.edit)}</Button>{/if}
-								{#if reading.revision_count > 0}<Button variant="ghost" type="button" onclick={() => void loadRevisions(reading.id)} class="rounded-lg px-2 py-1 text-sm font-medium text-ink-secondary hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">{revisionsByReading[reading.id] ? (revisionsByReading[reading.id].length ? 'Hide correction history' : 'Correction history') : 'Correction history'}</Button>{/if}
+								{#if reading.revision_count > 0}<Button variant="ghost" type="button" onclick={() => void loadRevisions(reading.id)} class="rounded-lg px-2 py-1 text-sm font-medium text-ink-secondary hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">{$t(revisionsByReading[reading.id] ? (revisionsByReading[reading.id].length ? 'Hide correction history' : 'Correction history') : 'Correction history')}</Button>{/if}
 							</div>
 							{#if editingReadingId === reading.id}
 								<Modal bind:open={correctionModalOpen} title={$t('Edit meter reading')}>

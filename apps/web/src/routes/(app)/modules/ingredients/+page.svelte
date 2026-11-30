@@ -1,0 +1,296 @@
+<script lang="ts">
+	import { onDestroy, getContext } from 'svelte';
+	import { ACTION_LABELS } from '#lib/action-labels';
+	import { apiRequest } from '#lib/api-client';
+	import type { AppShellContext } from '#lib/app-shell';
+	import { APP_SHELL_CONTEXT } from '#lib/app-shell';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
+	import Button from '#lib/ui/Button.svelte';
+	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
+	import Modal from '#lib/ui/Modal.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
+	import PageHeading from '#lib/ui/PageHeading.svelte';
+	import { t } from '#lib/i18n';
+	import type { CatalogIngredient } from '#lib/ingredients';
+
+	type IngredientResponse = { ingredients?: CatalogIngredient[]; ingredient?: CatalogIngredient; message?: string };
+	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
+	const foodModules = $derived(shell.modules.filter((module) => ['recipes', 'shopping', 'pantry'].includes(module.key)));
+	const canView = $derived(foodModules.some((module) => module.capabilities.view));
+	const canEdit = $derived(foodModules.some((module) => module.capabilities.edit || module.capabilities.manage));
+	const canManage = $derived(foodModules.some((module) => module.capabilities.manage));
+
+	let ingredients = $state<CatalogIngredient[]>([]);
+	let search = $state('');
+	let loading = $state(true);
+	let saving = $state(false);
+	let error = $state('');
+	let message = $state('');
+	let searchTimer: ReturnType<typeof setTimeout> | undefined;
+	let requestVersion = 0;
+	let editing = $state<CatalogIngredient | null>(null);
+	let editOpen = $state(false);
+	let editName = $state('');
+	let editCategory = $state('');
+	let collisionTarget = $state<CatalogIngredient | null>(null);
+	let mergeSource = $state<CatalogIngredient | null>(null);
+	let mergeCandidates = $state<CatalogIngredient[]>([]);
+	let mergeSearch = $state('');
+	let mergeSearchTimer: ReturnType<typeof setTimeout> | undefined;
+	let mergeTargetId = $state<number | null>(null);
+	let mergeOpen = $state(false);
+	let confirmMergeOpen = $state(false);
+	let deleting = $state<CatalogIngredient | null>(null);
+	let confirmDeleteOpen = $state(false);
+
+	$effect(() => {
+		if (!shell.loading && canView) void loadIngredients();
+		else if (!shell.loading) loading = false;
+	});
+
+	onDestroy(() => {
+		if (searchTimer) clearTimeout(searchTimer);
+		if (mergeSearchTimer) clearTimeout(mergeSearchTimer);
+	});
+
+	function searchChanged(): void {
+		if (searchTimer) clearTimeout(searchTimer);
+		searchTimer = setTimeout(() => void loadIngredients(search.trim()), 250);
+	}
+
+	async function loadIngredients(query = search.trim()): Promise<CatalogIngredient[]> {
+		const version = ++requestVersion;
+		loading = true;
+		error = '';
+		try {
+			const params = new URLSearchParams({ limit: '100' });
+			if (query) params.set('q', query);
+			const result = await apiRequest<IngredientResponse>(`/api/ingredients?${params}`);
+			if (version !== requestVersion) return [];
+			ingredients = result.ingredients ?? [];
+			return ingredients;
+		} catch (cause) {
+			if (version === requestVersion) error = cause instanceof Error ? cause.message : $t('The ingredient catalog could not be loaded.');
+			return [];
+		} finally {
+			if (version === requestVersion) loading = false;
+		}
+	}
+
+	function openEdit(ingredient: CatalogIngredient): void {
+		editing = ingredient;
+		editName = ingredient.name;
+		editCategory = ingredient.category ?? '';
+		collisionTarget = null;
+		error = '';
+		editOpen = true;
+	}
+
+	async function saveEdit(event: SubmitEvent): Promise<void> {
+		event.preventDefault();
+		if (!editing) return;
+		error = '';
+		message = '';
+		collisionTarget = null;
+		saving = true;
+		try {
+			await apiRequest<IngredientResponse>(`/api/ingredients/${editing.id}`, 'PATCH', {
+				name: editName,
+				category: editCategory.trim() || null
+			});
+			editOpen = false;
+			message = 'Ingredient updated.';
+			await loadIngredients();
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : 'The ingredient could not be updated.';
+			const collisionId = error.match(/ID (\d+)/u)?.[1];
+			if (collisionId) {
+				const candidates = await apiRequest<IngredientResponse>(`/api/ingredients?q=${encodeURIComponent(editName)}&limit=100`).catch(() => ({ ingredients: [] }));
+				collisionTarget = candidates.ingredients?.find((ingredient) => ingredient.id === Number(collisionId)) ?? null;
+			}
+		} finally {
+			saving = false;
+		}
+	}
+
+	async function openMerge(source: CatalogIngredient, target: CatalogIngredient | null = null): Promise<void> {
+		error = '';
+		mergeSource = source;
+		mergeSearch = '';
+		mergeCandidates = ingredients;
+		mergeTargetId = target?.id ?? ingredients.find((ingredient) => ingredient.id !== source.id)?.id ?? null;
+		mergeOpen = true;
+		confirmMergeOpen = false;
+		try {
+			const result = await apiRequest<IngredientResponse>('/api/ingredients?limit=100');
+			mergeCandidates = result.ingredients ?? [];
+			if (target && !mergeCandidates.some((ingredient) => ingredient.id === target.id)) mergeCandidates = [...mergeCandidates, target];
+			if (mergeTargetId === null || !mergeCandidates.some((ingredient) => ingredient.id === mergeTargetId)) {
+				mergeTargetId = mergeCandidates.find((ingredient) => ingredient.id !== source.id)?.id ?? null;
+			}
+		} catch {
+			// The current search results still provide a usable target list if the refresh fails.
+		}
+	}
+
+	function searchMergeTargets(): void {
+		if (mergeSearchTimer) clearTimeout(mergeSearchTimer);
+		mergeSearchTimer = setTimeout(async () => {
+			try {
+				const query = mergeSearch.trim();
+				const result = await apiRequest<IngredientResponse>(`/api/ingredients?${new URLSearchParams({ q: query, limit: '100' })}`);
+				mergeCandidates = result.ingredients ?? [];
+				if (mergeTargetId === null || !mergeCandidates.some((ingredient) => ingredient.id === mergeTargetId)) {
+					mergeTargetId = mergeCandidates.find((ingredient) => ingredient.id !== mergeSource?.id)?.id ?? null;
+				}
+			} catch {
+				error = $t('Ingredient search is unavailable. Try again.');
+			}
+		}, 250);
+	}
+
+	async function mergeIngredients(): Promise<void> {
+		if (!mergeSource || mergeTargetId === null) return;
+		saving = true;
+		error = '';
+		message = '';
+		try {
+			await apiRequest<IngredientResponse>(`/api/ingredients/${mergeSource.id}/merge`, 'POST', { target_id: mergeTargetId });
+			message = 'Ingredients merged.';
+			confirmMergeOpen = false;
+			mergeOpen = false;
+			editOpen = false;
+			await loadIngredients();
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : 'The ingredients could not be merged.';
+		} finally {
+			saving = false;
+		}
+	}
+
+	async function deleteIngredient(): Promise<void> {
+		if (!deleting) return;
+		saving = true;
+		error = '';
+		message = '';
+		try {
+			await apiRequest<IngredientResponse>(`/api/ingredients/${deleting.id}`, 'DELETE');
+			message = 'Ingredient deleted.';
+			confirmDeleteOpen = false;
+			deleting = null;
+			await loadIngredients();
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : 'The ingredient could not be deleted.';
+			confirmDeleteOpen = false;
+		} finally {
+			saving = false;
+		}
+	}
+
+	function usageTotal(ingredient: CatalogIngredient): number | null {
+		if (!ingredient.usage_counts) return null;
+		const counts = Object.values(ingredient.usage_counts ?? {});
+		if (counts.some((count) => count === null || count === undefined)) return null;
+		return counts.reduce<number>((total, count) => total + (count ?? 0), 0);
+	}
+
+	function usageText(ingredient: CatalogIngredient): string {
+		const parts = [
+			['Recipes', ingredient.usage_counts?.recipes],
+			['Shopping', ingredient.usage_counts?.shopping],
+			['Pantry', ingredient.usage_counts?.pantry]
+		] as const;
+		return parts.filter(([, count]) => count !== null && count !== undefined).map(([label, count]) => `${$t(label)}: ${count}`).join(' · ');
+	}
+</script>
+
+<svelte:head>
+	<title>{$t('Ingredient catalog')} {$t('· Metricove')}</title>
+	<meta name="description" content={$t('Manage shared ingredient names used by recipes, shopping and pantry.')} />
+</svelte:head>
+
+<div class="mx-auto max-w-5xl space-y-6">
+	<PageHeading eyebrow="Food · Catalog" title="Ingredient catalog" description="Manage shared ingredient names used by recipes, shopping and pantry." />
+	{#if message}<Notice tone="success" message={message} />{/if}
+	{#if error}<Notice tone="error" message={error} />{/if}
+	{#if !shell.loading && !canView}
+		<Card variant="glass" class="p-6 text-sm text-ink-secondary">{$t('Ingredient catalog access is not enabled for your account.')}</Card>
+	{:else}
+		<label class="grid gap-2 text-sm font-medium text-ink-secondary" for="ingredient-catalog-search">
+			{$t('Search ingredients')}
+			<Input id="ingredient-catalog-search" variant="glass" bind:value={search} oninput={searchChanged} maxlength={180} placeholder={$t('Search ingredients')} />
+		</label>
+		<Card variant="glass" class="overflow-hidden">
+			{#if loading}
+				<p role="status" class="p-6 text-sm text-ink-muted">{$t('Loading ingredients…')}</p>
+			{:else if ingredients.length === 0}
+				<p class="p-6 text-sm text-ink-muted">{$t('No ingredients found.')}</p>
+			{:else}
+				<ul class="divide-y divide-line" aria-label={$t('Ingredient catalog')}>
+					{#each ingredients as ingredient (ingredient.id)}
+						{@const total = usageTotal(ingredient)}
+						<li class="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,1.3fr)_auto] sm:items-center sm:px-5">
+							<div class="min-w-0">
+								<p class="break-words text-sm font-semibold text-ink">{ingredient.name}</p>
+								{#if ingredient.category}<p class="mt-1 text-xs text-ink-muted">{ingredient.category}</p>{/if}
+							</div>
+							<div class="text-xs text-ink-subtle">
+								{#if usageText(ingredient)}{usageText(ingredient)}{:else}{$t('No visible references')}{/if}
+							</div>
+							<div class="flex flex-wrap items-center gap-2 sm:justify-end">
+								{#if canEdit}<Button size="small" variant="secondary" type="button" onclick={() => openEdit(ingredient)}>{$t(ACTION_LABELS.edit)}</Button>{/if}
+								{#if canManage}<Button size="small" variant="ghost" type="button" onclick={() => void openMerge(ingredient)}>{$t(ACTION_LABELS.merge)}</Button>{/if}
+								{#if canEdit}<Button size="small" variant="danger" type="button" disabled={total !== 0} title={$t(total === null ? 'Usage counts must be visible before deletion.' : total > 0 ? 'Ingredients with references cannot be deleted.' : 'Delete ingredient')} onclick={() => { deleting = ingredient; confirmDeleteOpen = true; }}>{$t(ACTION_LABELS.delete)}</Button>{/if}
+							</div>
+							{#if canEdit && total !== 0}<p class="text-xs text-ink-subtle sm:col-start-2">{$t(total === null ? 'Usage counts must be visible before deletion.' : 'Ingredients with references cannot be deleted.')}</p>{/if}
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</Card>
+	{/if}
+</div>
+
+{#if editing}
+	<Modal bind:open={editOpen} title={$t('Rename ingredient')} description={editing.name}>
+		<form id="ingredient-rename-form" onsubmit={saveEdit} class="grid gap-4 sm:grid-cols-2">
+			<label class="grid gap-2 text-sm font-medium text-ink-secondary" for="ingredient-name">{$t('Ingredient name')}<Input id="ingredient-name" variant="glass" bind:value={editName} required maxlength={180} /></label>
+			<label class="grid gap-2 text-sm font-medium text-ink-secondary" for="ingredient-category">{$t('Category')} <span class="font-normal text-ink-muted">{$t('optional')}</span><Input id="ingredient-category" variant="glass" bind:value={editCategory} maxlength={80} /></label>
+		</form>
+		{#if collisionTarget}
+			<Notice tone="warning" message={$t('This name matches an existing ingredient: {name}.', { name: collisionTarget.name })} class="mt-4" />
+			<Button size="small" variant="secondary" type="button" onclick={() => void openMerge(editing!, collisionTarget)} class="mt-3">{$t(ACTION_LABELS.merge)}</Button>
+		{/if}
+		{#if error}<Notice tone="error" message={error} class="mt-4" />{/if}
+		{#snippet footer()}
+			<Button variant="ghost" type="button" disabled={saving} onclick={() => (editOpen = false)}>{$t(ACTION_LABELS.cancel)}</Button>
+			<Button variant="primary" type="submit" form="ingredient-rename-form" disabled={saving}>{$t(saving ? 'Saving…' : ACTION_LABELS.save)}</Button>
+		{/snippet}
+	</Modal>
+{/if}
+
+{#if mergeSource}
+	<Modal bind:open={mergeOpen} title={$t('Merge ingredients')} description={$t('Move all references from {source} into the selected ingredient.', { source: mergeSource.name })}>
+		{#if error}<Notice tone="error" message={error} class="mb-4" />{/if}
+		<label class="mb-4 grid gap-2 text-sm font-medium text-ink-secondary" for="ingredient-merge-search">
+			{$t('Find target ingredient')}
+			<Input id="ingredient-merge-search" variant="glass" bind:value={mergeSearch} oninput={searchMergeTargets} maxlength={180} placeholder={$t('Search ingredients')} />
+		</label>
+		<label class="grid gap-2 text-sm font-medium text-ink-secondary" for="ingredient-merge-target">
+			{$t('Merge into')}
+			<select id="ingredient-merge-target" class="min-h-11 rounded-[10px] border border-control-line bg-control px-3 py-2 text-base text-ink focus:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink" bind:value={mergeTargetId}>
+				{#each mergeCandidates.filter((item) => item.id !== mergeSource?.id) as ingredient (ingredient.id)}<option value={ingredient.id}>{ingredient.name}</option>{/each}
+			</select>
+		</label>
+		{#snippet footer()}
+			<Button variant="ghost" type="button" disabled={saving} onclick={() => (mergeOpen = false)}>{$t(ACTION_LABELS.cancel)}</Button>
+			<Button variant="danger" type="button" disabled={saving || mergeTargetId === null} onclick={() => (confirmMergeOpen = true)}>{$t('Review merge')}</Button>
+		{/snippet}
+	</Modal>
+	<ConfirmModal bind:open={confirmMergeOpen} title={$t('Merge ingredients?')} message={$t('All recipe, shopping and pantry references will use the selected ingredient name. This cannot be undone.')} confirmLabel={ACTION_LABELS.merge} busy={saving} onConfirm={mergeIngredients} />
+{/if}
+
+{#if deleting}
+	<ConfirmModal bind:open={confirmDeleteOpen} title={$t('Delete ingredient?')} message={$t('Delete {name} from the catalog?', { name: deleting.name })} confirmLabel={ACTION_LABELS.delete} busy={saving} onConfirm={deleteIngredient} />
+{/if}

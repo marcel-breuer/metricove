@@ -4,6 +4,7 @@ export const ACTION_LABELS = {
 	edit: 'Edit',
 	delete: 'Delete',
 	remove: 'Remove',
+	merge: 'Merge',
 	save: 'Save',
 	cancel: 'Cancel'
 } as const;

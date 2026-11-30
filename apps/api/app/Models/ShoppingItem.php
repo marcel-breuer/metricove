@@ -5,10 +5,11 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/** @property int|null $ingredient_id */
 class ShoppingItem extends Model
 {
     protected $fillable = [
-        'shopping_list_id', 'created_by_user_id', 'checked_by_user_id', 'name',
+        'shopping_list_id', 'created_by_user_id', 'checked_by_user_id', 'ingredient_id', 'name',
         'quantity', 'unit', 'sort_order', 'is_checked', 'checked_at', 'pantry_received_at', 'version',
     ];
 
@@ -27,6 +28,12 @@ class ShoppingItem extends Model
     public function shoppingList(): BelongsTo
     {
         return $this->belongsTo(ShoppingList::class);
+    }
+
+    /** @return BelongsTo<Ingredient, $this> */
+    public function ingredient(): BelongsTo
+    {
+        return $this->belongsTo(Ingredient::class);
     }
 
     public function createdBy(): BelongsTo

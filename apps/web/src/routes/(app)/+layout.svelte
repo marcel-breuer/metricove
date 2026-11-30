@@ -61,7 +61,12 @@
 	];
 
 	const pathname = $derived(page.url.pathname);
-	const moduleLinks = $derived<NavLink[]>(modules.map((module) => ({ href: `/modules/${module.key}`, label: module.label, icon: module.key })));
+	const moduleLinks = $derived<NavLink[]>([
+		...modules.map((module) => ({ href: `/modules/${module.key}`, label: module.label, icon: module.key })),
+		...(modules.some((module) => ['recipes', 'shopping', 'pantry'].includes(module.key) && module.capabilities.view)
+			? [{ href: '/modules/ingredients', label: 'Ingredient catalog', icon: 'ingredients' }]
+			: [])
+	]);
 	const pageTitle = $derived($t(titleForPath(pathname)));
 	const trackingModule = $derived(modules.find((module) => module.key === 'tracking'));
 	const canCreateTracker = $derived(
@@ -93,6 +98,7 @@
 		if (path === '/admin/invitations') return 'Invitations';
 		if (path === '/assistant') return 'Assistant';
 		if (path === '/mcp-docs') return 'MCP documentation';
+		if (path === '/modules/ingredients') return 'Ingredient catalog';
 		if (path === '/modules/tracking') return 'Tracking';
 		if (path.startsWith('/modules/tracking/')) return 'Tracker history';
 		if (path.startsWith('/modules/')) {

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import RowActions from '#lib/ui/RowActions.svelte';
+	import IngredientCombobox from '#lib/ui/IngredientCombobox.svelte';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
@@ -10,15 +11,15 @@
 	import Notice from '#lib/ui/Notice.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
-	import { t } from '#lib/i18n';
-	import { formatDate as formatLocaleDate, formatDateTime } from '#lib/i18n';
+	import { numberLocale, t, formatDate as formatLocaleDate, formatDateTime } from '#lib/i18n';
 	import { goto } from '$app/navigation';
 	import { getContext } from 'svelte';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import Modal from '#lib/ui/Modal.svelte';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
-	import { formatMeasurement } from '#lib/number-format';
+	import { canonicalizeDecimalInput, formatMeasurement } from '#lib/number-format';
+	import { MEASUREMENT_UNITS, isStandardMeasurementUnit, measurementUnitOptions } from '#lib/measurement-units';
 	import type { PantryExpiryStatus, PantryItem, PantryMovement, PantryResponse } from '#lib/pantry';
 
 	type ExpiryFilter = 'all' | 'expired' | 'soon' | 'none';
@@ -29,6 +30,10 @@
 	const canCreate = $derived(access?.capabilities.create ?? false);
 	const canManageShared = $derived(shell.currentUser?.is_admin === true && (access?.capabilities.manage ?? false));
 	const canAdd = $derived(canCreate || canManageShared);
+	const unitOptions = $derived(shell.currentUser?.recipe_units ?? MEASUREMENT_UNITS);
+	function displayUnit(unit: string): string {
+		return isStandardMeasurementUnit(unit) || unit === 'pcs' ? $t(unit) : unit;
+	}
 	const expiryFilters: { key: ExpiryFilter; label: string }[] = [
 		{ key: 'all', label: 'All stock' },
 		{ key: 'soon', label: 'Expiring soon' },
@@ -45,8 +50,9 @@
 	let editorOpen = $state(false);
 	let editingItem = $state<PantryItem | null>(null);
 	let name = $state('');
+	let ingredientId = $state<number | null>(null);
 	let quantity = $state('');
-	let unit = $state('pcs');
+	let unit = $state('piece');
 	let location = $state('');
 	let bestBefore = $state('');
 	let visibility = $state<'private' | 'household'>('private');
@@ -112,8 +118,9 @@
 	function openNewItem(): void {
 		editingItem = null;
 		name = '';
+		ingredientId = null;
 		quantity = '';
-		unit = 'pcs';
+		unit = 'piece';
 		location = '';
 		bestBefore = '';
 		visibility = canCreate ? 'private' : 'household';
@@ -125,6 +132,7 @@
 	function openEdit(item: PantryItem): void {
 		editingItem = item;
 		name = item.name;
+		ingredientId = item.ingredient_id ?? null;
 		location = item.location ?? '';
 		bestBefore = item.best_before_on ?? '';
 		error = '';
@@ -145,12 +153,14 @@
 			? {
 				expected_version: editingItem.version,
 				name,
+				ingredient_id: ingredientId,
 				location: location || null,
 				best_before_on: bestBefore || null
 			}
 			: {
 				name,
-				quantity,
+				ingredient_id: ingredientId,
+				quantity: canonicalizeDecimalInput(quantity, $numberLocale),
 				unit,
 				location: location || null,
 				best_before_on: bestBefore || null,
@@ -188,7 +198,7 @@
 		try {
 			await api(`/api/pantry/${adjustmentItem.id}/adjustments`, 'POST', {
 				expected_version: adjustmentItem.version,
-				quantity_delta: adjustment,
+				quantity_delta: canonicalizeDecimalInput(adjustment, $numberLocale),
 				note: adjustmentNote || null
 			});
 			message = 'Stock adjustment recorded.';
@@ -319,19 +329,21 @@
 			<form id="pantry-item-form" onsubmit={saveItem} class="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
 				<label class="{field} sm:col-span-2">
 					<span class="{fieldLabel}">{$t("Food or item name")}</span>
-					<Input variant="glass" bind:value={name} required maxlength={180} class={control} placeholder={$t("Oat milk")} />
+					<IngredientCombobox bind:value={name} bind:ingredientId label={$t('Food or item name')} required maxlength={180} placeholder={$t('Oat milk')} />
 				</label>
 				{#if !editingItem}
 					<label class="{field}">
 						<span class="{fieldLabel}">{$t("Starting quantity")}</span>
-						<Input variant="glass" bind:value={quantity} required inputmode="decimal" class={control} placeholder="1.000" />
+						<Input variant="glass" bind:value={quantity} type="text" inputmode="decimal" required class={control} placeholder={$t('e.g. 1')} />
 					</label>
 					<label class="{field}">
 						<span class="{fieldLabel}">{$t("Unit")}</span>
-						<Input variant="glass" bind:value={unit} required maxlength={32} class={control} placeholder={$t("pcs, g, ml")} />
+						<NativeSelect.Root variant="glass" bind:value={unit} required>
+							{#each measurementUnitOptions(unit, unitOptions) as option (option)}<NativeSelect.Option value={option}>{$t(option)}</NativeSelect.Option>{/each}
+						</NativeSelect.Root>
 					</label>
 				{:else}
-					<p class="self-end pb-3 text-sm text-ink-muted sm:col-span-2">{$t("Quantity and unit:")} <span class="ml-1 text-ink">{formatMeasurement(editingItem.quantity, editingItem.unit)} {editingItem.unit}</span></p>
+					<p class="self-end pb-3 text-sm text-ink-muted sm:col-span-2">{$t("Quantity and unit:")} <span class="ml-1 text-ink">{formatMeasurement(editingItem.quantity, editingItem.unit)} {displayUnit(editingItem.unit)}</span></p>
 				{/if}
 				<label class="{field} sm:col-span-2">
 					<span class="{fieldLabel}">{$t("Storage location")} <span class="font-normal text-ink-muted">{$t("(optional)")}</span></span>
@@ -390,7 +402,7 @@
 											<h3 class="truncate text-lg font-semibold text-ink">{item.name}</h3>
 											<Badge class="px-2.5 py-1 text-[11px] font-medium {item.visibility === 'household' ? 'border-accent-ink/20 bg-accent/10 text-accent-ink' : 'border-line bg-surface/[0.04] text-ink-muted'} leading-[1.5] whitespace-normal">{$t(item.visibility === 'household' ? 'Household' : 'Private')}</Badge>
 										</div>
-										<p class="mt-2 text-2xl font-semibold tracking-tight text-positive">{formatMeasurement(item.quantity, item.unit)} <span class="text-base font-medium text-positive/70">{item.unit}</span></p>
+										<p class="mt-2 text-2xl font-semibold tracking-tight text-positive">{formatMeasurement(item.quantity, item.unit)} <span class="text-base font-medium text-positive/70">{displayUnit(item.unit)}</span></p>
 										<div class="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-ink-muted">
 											{#if item.location}<span>{$t("Stored in")} {item.location}</span>{/if}
 											<Badge class="px-2 py-1 {expiryTone(item.expiry_status)} font-normal leading-4 whitespace-normal">{expiryLabel(item.expiry_status, item.best_before_on)}</Badge>
@@ -407,7 +419,7 @@
 				{#if adjustmentItem?.id === item.id}
 					<Modal bind:open={adjustmentOpen} title={$t('Adjust stock')} description={item.name}>
 									<Card as="form" variant="inset" onsubmit={saveAdjustment} class="mt-5 grid gap-3 rounded-xl border-positive/15 bg-positive/[0.04] p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-										<label class="space-y-2 text-xs text-ink-secondary"><span>{$t("Change in")} {item.unit} <span class="text-ink-subtle">{$t("(use minus to remove)")}</span></span><Input variant="glass" bind:value={adjustment} required inputmode="decimal" class="w-full rounded-[10px] border border-line bg-page px-3 py-2.5 text-sm text-ink outline-none focus:border-positive/50 max-sm:text-base" placeholder={$t("0.500 or -1")} /></label>
+						<label class="space-y-2 text-xs text-ink-secondary"><span>{$t("Change in")} {item.unit} <span class="text-ink-subtle">{$t("(use minus to remove)")}</span></span><Input variant="glass" bind:value={adjustment} type="text" inputmode="decimal" required class="w-full rounded-[10px] border border-line bg-page px-3 py-2.5 text-sm text-ink outline-none focus:border-positive/50 max-sm:text-base" placeholder={$t("e.g. 0.5 or -1")} /></label>
 										<label class="space-y-2 text-xs text-ink-secondary"><span>{$t("Note")} <span class="text-ink-subtle">{$t("(optional)")}</span></span><Input variant="glass" bind:value={adjustmentNote} maxlength={500} class="w-full rounded-[10px] border border-line bg-page px-3 py-2.5 text-sm text-ink outline-none focus:border-positive/50 max-sm:text-base" placeholder={$t("Used for dinner")} /></label>
 						<div class="flex gap-2"><Button size="medium" variant="primary" disabled={saving} class="disabled:opacity-50">{$t(ACTION_LABELS.save)}</Button><Button size="medium" variant="ghost" type="button" onclick={() => { adjustmentItem = null; adjustmentOpen = false; }}>{$t(ACTION_LABELS.cancel)}</Button></div>
 					</Card>
@@ -424,7 +436,7 @@
 											<ol class="mt-3 space-y-3">
 												{#each history as movement (movement.id)}
 													<li class="flex items-start justify-between gap-4 text-xs">
-														<div><p class="font-medium text-ink-secondary">{$t(movement.type === 'initial' ? 'Initial stock' : 'Manual adjustment')} · {formatMeasurement(movement.quantity_delta, movement.unit)} {movement.unit}</p>{#if movement.note}<p class="mt-1 text-ink-subtle">{movement.note}</p>{/if}<p class="mt-1 text-ink-subtle">{formatMeasurement(movement.quantity_before, movement.unit)} → {formatMeasurement(movement.quantity_after, movement.unit)} {movement.unit}</p></div>
+										<div><p class="font-medium text-ink-secondary">{$t(movement.type === 'initial' ? 'Initial stock' : 'Manual adjustment')} · {formatMeasurement(movement.quantity_delta, movement.unit)} {displayUnit(movement.unit)}</p>{#if movement.note}<p class="mt-1 text-ink-subtle">{movement.note}</p>{/if}<p class="mt-1 text-ink-subtle">{formatMeasurement(movement.quantity_before, movement.unit)} → {formatMeasurement(movement.quantity_after, movement.unit)} {displayUnit(movement.unit)}</p></div>
 														<time class="shrink-0 text-right text-ink-subtle">{formatTimestamp(movement.created_at)}</time>
 													</li>
 												{/each}
