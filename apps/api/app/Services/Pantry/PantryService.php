@@ -11,6 +11,7 @@ use App\Models\PantryStockMovement;
 use App\Models\ResourceUserPermission;
 use App\Models\ShoppingItem;
 use App\Models\User;
+use App\Services\Ingredients\IngredientCatalogService;
 use App\Services\Modules\ModuleAccessService;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -24,7 +25,10 @@ class PantryService
 {
     private const MODULE = 'pantry';
 
-    public function __construct(private readonly ModuleAccessService $access) {}
+    public function __construct(
+        private readonly ModuleAccessService $access,
+        private readonly IngredientCatalogService $ingredients,
+    ) {}
 
     /** @return list<array<string, mixed>> */
     public function index(User $actor, ?string $expiry = null): array
@@ -66,11 +70,13 @@ class PantryService
                 $this->authorizeSharedManagement($actor);
             }
 
+            $ingredient = $this->ingredients->findOrCreate($actor, $data['name'], isset($data['ingredient_id']) ? (int) $data['ingredient_id'] : null);
             $item = PantryItem::query()->create([
                 'owner_user_id' => $private ? $actor->id : null,
                 'created_by_user_id' => $actor->id,
                 'is_private' => $private,
-                'name' => trim($data['name']),
+                'ingredient_id' => $ingredient->id,
+                'name' => $ingredient->name,
                 'quantity' => $quantity,
                 'unit' => trim($data['unit']),
                 'location' => $this->nullableTrim($data['location'] ?? null),
@@ -105,7 +111,8 @@ class PantryService
             'owner_user_id' => $actor->id,
             'created_by_user_id' => $actor->id,
             'is_private' => true,
-            'name' => trim($shoppingItem->name),
+            'ingredient_id' => $shoppingItem->ingredient_id,
+            'name' => $shoppingItem->ingredient?->name ?? trim($shoppingItem->name),
             'quantity' => $quantity,
             'unit' => $unit,
             'location' => null,
@@ -128,9 +135,14 @@ class PantryService
             $this->authorizeMutation($actor, $item);
             $this->assertVersion($item, (int) $data['expected_version']);
 
-            foreach (['name', 'location', 'best_before_on'] as $field) {
+            if (array_key_exists('name', $data) || array_key_exists('ingredient_id', $data)) {
+                $ingredient = $this->ingredients->findOrCreate($actor, $data['name'] ?? $item->name, isset($data['ingredient_id']) ? (int) $data['ingredient_id'] : null);
+                $item->ingredient_id = $ingredient->id;
+                $item->name = $ingredient->name;
+            }
+            foreach (['location', 'best_before_on'] as $field) {
                 if (array_key_exists($field, $data)) {
-                    $item->{$field} = $field === 'name' ? trim($data[$field]) : $data[$field];
+                    $item->{$field} = $data[$field];
                 }
             }
 
@@ -317,6 +329,7 @@ class PantryService
 
         return [
             'id' => $item->id,
+            'ingredient_id' => $item->ingredient_id === null ? null : (int) $item->ingredient_id,
             'name' => $item->name,
             'quantity' => (string) $item->quantity,
             'unit' => $item->unit,

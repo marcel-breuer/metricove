@@ -10,6 +10,7 @@ use App\Models\ShoppingItem;
 use App\Models\ShoppingList;
 use App\Models\ShoppingListEvent;
 use App\Models\User;
+use App\Services\Ingredients\IngredientCatalogService;
 use App\Services\Modules\ModuleAccessService;
 use App\Services\Pantry\PantryService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -26,6 +27,7 @@ class ShoppingService
     public function __construct(
         private readonly ModuleAccessService $access,
         private readonly PantryService $pantry,
+        private readonly IngredientCatalogService $ingredients,
     ) {}
 
     /** @return list<array<string, mixed>> */
@@ -65,7 +67,7 @@ class ShoppingService
         return (int) $list->version;
     }
 
-    /** @param list<array{name: string, quantity: string, unit: string}> $suggestions
+    /** @param list<array{name: string, quantity: string, unit: string, ingredient_id?: int|null}> $suggestions
      * @return list<array<string, mixed>>
      */
     public function addSuggestedItems(User $actor, int $listId, int $expectedVersion, array $suggestions): array
@@ -79,7 +81,7 @@ class ShoppingService
             }
 
             $quantity = ShoppingQuantity::normalize($suggestion['quantity'] ?? null, $suggestion['unit'] ?? null);
-            $normalized[] = ['name' => $name, ...$quantity];
+            $normalized[] = ['name' => $name, 'ingredient_id' => isset($suggestion['ingredient_id']) ? (int) $suggestion['ingredient_id'] : null, ...$quantity];
         }
 
         [$items, $canEdit] = DB::transaction(function () use ($actor, $listId, $expectedVersion, $normalized): array {
@@ -91,9 +93,11 @@ class ShoppingService
             $sortOrder = ((int) $list->items()->max('sort_order')) + 100;
             $created = [];
             foreach ($normalized as $suggestion) {
+                $ingredient = $this->ingredients->findOrCreate($actor, $suggestion['name'], $suggestion['ingredient_id']);
                 $item = $list->items()->create([
                     'created_by_user_id' => $actor->id,
-                    'name' => $suggestion['name'],
+                    'ingredient_id' => $ingredient->id,
+                    'name' => $ingredient->name,
                     'quantity' => $suggestion['quantity'],
                     'unit' => $suggestion['unit'],
                     'sort_order' => $sortOrder,
@@ -171,9 +175,11 @@ class ShoppingService
         [$item, $canEdit] = DB::transaction(function () use ($actor, $listId, $data, $quantity): array {
             $list = $this->findListForMutation($actor, $listId, [ModuleCapability::Create, ModuleCapability::Manage]);
             $this->authorizeListCapability($actor, $list, ModuleCapability::Create);
+            $ingredient = $this->ingredients->findOrCreate($actor, $data['name'], isset($data['ingredient_id']) ? (int) $data['ingredient_id'] : null);
             $item = $list->items()->create([
                 'created_by_user_id' => $actor->id,
-                'name' => trim($data['name']),
+                'ingredient_id' => $ingredient->id,
+                'name' => $ingredient->name,
                 'quantity' => $quantity['quantity'],
                 'unit' => $quantity['unit'],
                 'sort_order' => ((int) $list->items()->max('sort_order')) + 100,
@@ -201,9 +207,13 @@ class ShoppingService
             $before = $this->itemSnapshot($item);
             $changed = false;
 
-            if (array_key_exists('name', $data) && trim($data['name']) !== $item->name) {
-                $item->name = trim($data['name']);
-                $changed = true;
+            if (array_key_exists('name', $data) || array_key_exists('ingredient_id', $data)) {
+                $ingredient = $this->ingredients->findOrCreate($actor, $data['name'] ?? $item->name, isset($data['ingredient_id']) ? (int) $data['ingredient_id'] : null);
+                if ($ingredient->id !== $item->ingredient_id || $ingredient->name !== $item->name) {
+                    $item->ingredient_id = $ingredient->id;
+                    $item->name = $ingredient->name;
+                    $changed = true;
+                }
             }
             if (array_key_exists('quantity', $data) || array_key_exists('unit', $data)) {
                 $quantity = ShoppingQuantity::normalize(
@@ -467,6 +477,7 @@ class ShoppingService
     {
         return [
             'id' => $item->id,
+            'ingredient_id' => $item->ingredient_id === null ? null : (int) $item->ingredient_id,
             'name' => $item->name,
             'quantity' => $item->quantity === null ? null : (string) $item->quantity,
             'unit' => $item->unit,
