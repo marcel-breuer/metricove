@@ -348,41 +348,42 @@
 
 <section class="mx-auto w-full max-w-screen-xl">
 	<div class="mx-auto max-w-5xl">
-		<section class="grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-start lg:gap-16">
-			<div class="max-w-xl">
-				<PageHeading eyebrow="Account settings" title="Your Metricove profile" description="Update the name and email address used for this household account." />
-				{#if user?.is_admin}
-					<p class="mt-5"><Badge tone="accent">{$t('Household administrator')}</Badge></p>
-				{/if}
-				<ThemePicker class="mt-8 max-w-xs" />
-			</div>
+		<PageHeading eyebrow="Account settings" title="Your Metricove profile" description="Update the name and email address used for this household account.">
+			{#snippet actions()}{#if user?.is_admin}<Badge tone="accent">{$t('Household administrator')}</Badge>{/if}{/snippet}
+		</PageHeading>
 
-			<Panel padding="large" class="sm:p-8">
-				{#if loading}
-					<Alert variant="plain" role="status" class="text-sm text-ink-secondary">{$t('Loading your profile…')}</Alert>
-				{:else if user}
-					<h2 class="text-xl font-semibold">{$t('Profile details')}</h2>
-					<form class="mt-6 space-y-5" onsubmit={saveProfile}>
+		<Panel padding="large" class="mt-8 sm:p-8">
+			{#if loading}
+				<Alert variant="plain" role="status" class="text-sm text-ink-secondary">{$t('Loading your profile…')}</Alert>
+			{:else if user}
+				<h2 class="text-xl font-semibold">{$t('Profile details')}</h2>
+				<form class="mt-6 space-y-5" onsubmit={saveProfile}>
+					<div class="grid gap-5 sm:grid-cols-2">
 						<TextField id="name" name="name" label={$t('Your name')} autocomplete="name" bind:value={name} required maxlength={255} />
 						<TextField id="email" name="email" label={$t('Email address')} type="email" autocomplete="email" bind:value={email} required maxlength={255} />
-						<div class="grid gap-4 sm:grid-cols-2">
 						<IconChoiceGroup id="language" label="Language" value={$uiLanguage} options={languageOptions} onchange={(value) => changeLanguage(value as 'en' | 'de')} />
-							<Label variant="field" class="block text-sm font-medium text-ink-secondary" for="number-locale">{$t('Number and date format')}
-								<NativeSelect.Root variant="glass" id="number-locale" class="mt-2 w-full rounded-[10px] border-line-strong bg-page px-3 py-3 text-ink" bind:value={$numberLocale}>
-									<NativeSelect.Option value="de-DE">{$t('German (Germany)')} · 1.234,56</NativeSelect.Option><NativeSelect.Option value="en-US">{$t('English (United States)')} · 1,234.56</NativeSelect.Option><NativeSelect.Option value="en-GB">{$t('English (United Kingdom)')} · 1,234.56</NativeSelect.Option>
-								</NativeSelect.Root>
-							</Label>
-							<Label variant="field" class="block text-sm font-medium text-ink-secondary" for="default-currency">{$t('Currency')}
-								<NativeSelect.Root variant="glass" id="default-currency" class="mt-2 w-full rounded-[10px] border-line-strong bg-page px-3 py-3 text-ink" bind:value={$defaultCurrency}>
-									<NativeSelect.Option value="EUR">{$t("EUR")}</NativeSelect.Option><NativeSelect.Option value="USD">{$t("USD")}</NativeSelect.Option><NativeSelect.Option value="GBP">{$t("GBP")}</NativeSelect.Option><NativeSelect.Option value="CHF">{$t("CHF")}</NativeSelect.Option>
-								</NativeSelect.Root>
-							</Label>
-							<Label variant="field" class="block text-sm font-medium text-ink-secondary" for="currency-display">{$t('Currency display')}
-								<NativeSelect.Root variant="glass" id="currency-display" class="mt-2 w-full rounded-[10px] border-line-strong bg-page px-3 py-3 text-ink" bind:value={$currencyDisplay}>
-									<NativeSelect.Option value="code">{$t('Currency code (EUR)')}</NativeSelect.Option><NativeSelect.Option value="symbol">{$t('Currency symbol (€)')}</NativeSelect.Option>
-								</NativeSelect.Root>
-							</Label>
-						</div>
+						<ThemePicker />
+					</div>
+					<div class="grid gap-5 sm:grid-cols-3">
+					<div class="grid gap-2">
+						<label class="text-sm font-[550] text-ink-secondary" for="number-locale">{$t('Number and date format')}</label>
+						<NativeSelect.Root variant="glass" id="number-locale" class="w-full" bind:value={$numberLocale}>
+							<NativeSelect.Option value="de-DE">{$t('German (Germany)')} · 1.234,56</NativeSelect.Option><NativeSelect.Option value="en-US">{$t('English (United States)')} · 1,234.56</NativeSelect.Option><NativeSelect.Option value="en-GB">{$t('English (United Kingdom)')} · 1,234.56</NativeSelect.Option>
+						</NativeSelect.Root>
+					</div>
+					<div class="grid gap-2">
+						<label class="text-sm font-[550] text-ink-secondary" for="default-currency">{$t('Currency')}</label>
+						<NativeSelect.Root variant="glass" id="default-currency" class="w-full" bind:value={$defaultCurrency}>
+							<NativeSelect.Option value="EUR">{$t("EUR")}</NativeSelect.Option><NativeSelect.Option value="USD">{$t("USD")}</NativeSelect.Option><NativeSelect.Option value="GBP">{$t("GBP")}</NativeSelect.Option><NativeSelect.Option value="CHF">{$t("CHF")}</NativeSelect.Option>
+						</NativeSelect.Root>
+					</div>
+					<div class="grid gap-2">
+						<label class="text-sm font-[550] text-ink-secondary" for="currency-display">{$t('Currency display')}</label>
+						<NativeSelect.Root variant="glass" id="currency-display" class="w-full" bind:value={$currencyDisplay}>
+							<NativeSelect.Option value="code">{$t('Currency code (EUR)')}</NativeSelect.Option><NativeSelect.Option value="symbol">{$t('Currency symbol (€)')}</NativeSelect.Option>
+						</NativeSelect.Root>
+					</div>
+					</div>
 						<Card as="section" variant="inset" class="space-y-3 p-4" aria-labelledby="recipe-units-heading">
 							<div>
 								<h3 id="recipe-units-heading" class="text-sm font-semibold text-ink">{$t('Recipe units')}</h3>
@@ -409,16 +410,14 @@
 						<Button size="medium" variant="primary" type="submit" fullWidth disabled={busy}>
 							{busy ? $t('Saving…') : $t(ACTION_LABELS.save)}
 						</Button>
-					</form>
-				{:else}
-					<Alert variant="plain" role="alert" class="text-sm text-danger">{$t(error || 'Profile is unavailable.')}</Alert>
-					<a href="/login" class="mt-5 inline-flex text-sm font-semibold text-accent-ink">{$t('Sign in')}</a>
-				{/if}
-			</Panel>
-		</section>
+				</form>
+			{:else}
+				<Alert variant="plain" role="alert" class="text-sm text-danger">{$t(error || 'Profile is unavailable.')}</Alert>
+				<a href="/login" class="mt-5 inline-flex text-sm font-semibold text-accent-ink">{$t('Sign in')}</a>
+			{/if}
+		</Panel>
 
-		<section class="mb-12 max-w-2xl">
-			<Panel padding="large" class="sm:p-8">
+		<Panel padding="large" class="mt-8 sm:p-8">
 				<h2 class="text-xl font-semibold">{$t('Change password')}</h2>
 				<p class="mt-2 text-sm leading-6 text-ink-muted">{$t('Confirm your current password and choose a new password with at least 12 characters.')}</p>
 				{#if passwordMessage}<Notice class="mt-5" tone="success" message={passwordMessage} />{/if}
@@ -439,9 +438,8 @@
 					<Button type="submit" disabled={passwordBusy}>{passwordBusy ? $t('Changing…') : $t('Change password')}</Button>
 				</form>
 			</Panel>
-		</section>
 
-		<section class="mb-12 grid gap-8 lg:grid-cols-2">
+		<section class="mt-8 mb-12 grid gap-8 lg:grid-cols-2">
 			<Card variant="glass" class="p-6 sm:p-8">
 				<p class="text-sm font-medium text-ink-muted">{$t('External access')}</p>
 				<h2 class="mt-2 text-2xl font-semibold">{$t('MCP access tokens')}</h2>
