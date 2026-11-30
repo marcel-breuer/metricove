@@ -130,6 +130,7 @@ export type VehicleResponse = {
 	message?: string;
 	vehicle?: Vehicle;
 	distance_trend?: VehicleDistanceTrend;
+	latest_odometer?: { value: string; date: string; source: 'odometer' | 'maintenance' | 'fuel' } | null;
 	active_insurance_count?: number;
 	vehicles?: Vehicle[];
 	reading?: VehicleOdometerReading;
