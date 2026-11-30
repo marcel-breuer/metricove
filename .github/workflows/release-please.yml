@@ -144,7 +144,8 @@ jobs:
             });
             const expectedSha = pullRequest.head.sha;
 
-            const workflows = ["quality-gates.yml", "compose-build.yml"];
+            // compose-build.yml only runs on push to main, so no pull_request run exists to wait for.
+            const workflows = ["quality-gates.yml"];
             const deadline = Date.now() + 55 * 60 * 1000;
 
             while (true) {
