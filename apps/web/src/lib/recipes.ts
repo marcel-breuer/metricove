@@ -3,6 +3,7 @@ export type RecipeVisibility = 'private' | 'household';
 export type RecipeIngredient = {
 	id: number;
 	position: number;
+	ingredient_id?: number | null;
 	name: string;
 	quantity: string | null;
 	unit: string | null;
@@ -29,6 +30,7 @@ export type Recipe = {
 
 export type RecipeIngredientInput = {
 	name: string;
+	ingredientId: number | null;
 	quantity: string;
 	unit: string;
 	note: string;
@@ -37,6 +39,7 @@ export type RecipeIngredientInput = {
 export function editableRecipeIngredients(ingredients: RecipeIngredient[]): RecipeIngredientInput[] {
 	return ingredients.map((ingredient) => ({
 		name: ingredient.name,
+		ingredientId: ingredient.ingredient_id ?? null,
 		quantity: ingredient.quantity?.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '') ?? '',
 		unit: ingredient.unit ?? '',
 		note: ingredient.note ?? ''
@@ -80,7 +83,7 @@ export type RecipeDraft = {
 };
 
 export function emptyRecipeIngredient(): RecipeIngredientInput {
-	return { name: '', quantity: '', unit: '', note: '' };
+	return { name: '', ingredientId: null, quantity: '', unit: '', note: '' };
 }
 
 export function emptyRecipeDraft(visibility: RecipeVisibility): RecipeDraft {
@@ -103,7 +106,7 @@ export function recipeDraftFrom(recipe: Recipe): RecipeDraft {
 export function parseImportedIngredient(raw: string): RecipeIngredientInput {
 	const fractionValues: Record<string, string> = { '¼': '0.25', '½': '0.5', '¾': '0.75', '⅓': '0.3333', '⅔': '0.6667' };
 	const match = raw.trim().match(/^(?:(\d+\s+)?(\d+\s*\/\s*\d+|\d+(?:[.,]\d+)?|[¼½¾⅓⅔]))\s*(.*)$/u);
-	if (!match) return { name: raw.trim(), quantity: '', unit: '', note: '' };
+	if (!match) return { name: raw.trim(), ingredientId: null, quantity: '', unit: '', note: '' };
 	let quantity = match[2].replace(/\s/g, '');
 	if (fractionValues[quantity]) quantity = fractionValues[quantity];
 	else if (quantity.includes('/')) {
@@ -113,5 +116,5 @@ export function parseImportedIngredient(raw: string): RecipeIngredientInput {
 	if (match[1]) quantity = String(Number(match[1]) + Number(quantity));
 	const tail = match[3].trim();
 	const unitMatch = tail.match(/^(tsp|teaspoons?|tbsp|tablespoons?|cups?|ml|l|liters?|litres?|g|grams?|kg|kilograms?|oz|ounces?|lb|pounds?|pinches?|cloves?)\b\s*(.*)$/i);
-	return { name: unitMatch?.[2]?.trim() || tail, quantity, unit: unitMatch?.[1] ?? '', note: '' };
+	return { name: unitMatch?.[2]?.trim() || tail, ingredientId: null, quantity, unit: unitMatch?.[1] ?? '', note: '' };
 }

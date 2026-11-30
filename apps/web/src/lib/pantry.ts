@@ -3,6 +3,7 @@ export type PantryExpiryStatus = 'expired' | 'today' | 'soon' | 'later' | 'none'
 
 export type PantryItem = {
 	id: number;
+	ingredient_id?: number | null;
 	name: string;
 	quantity: string;
 	unit: string;

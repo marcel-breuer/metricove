@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import RowActions from '#lib/ui/RowActions.svelte';
+	import IngredientCombobox from '#lib/ui/IngredientCombobox.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
@@ -53,6 +54,7 @@
 	let listName = $state('');
 	let visibility = $state<'private' | 'household'>('private');
 	let quickName = $state('');
+	let quickIngredientId = $state<number | null>(null);
 	let quickQuantity = $state('');
 	let quickUnit = $state('');
 	let quickNameInput = $state<HTMLInputElement | null>(null);
@@ -69,6 +71,7 @@
 	let renameModalOpen = $state(false);
 	let editItemModalOpen = $state(false);
 	let editName = $state('');
+	let editIngredientId = $state<number | null>(null);
 	let editQuantity = $state('');
 	let editUnit = $state('');
 	let editPairSubmitted = $state(false);
@@ -206,10 +209,12 @@
 		try {
 			await api<ShoppingListsResponse>('/api/shopping/lists/' + activeListId + '/items', 'POST', {
 				name: quickName,
+				ingredient_id: quickIngredientId,
 				quantity: quickQuantity.trim() ? canonicalizeDecimalInput(quickQuantity, $numberLocale) : null,
 				unit: quickUnit.trim() || null
 			});
 			quickName = '';
+			quickIngredientId = null;
 			quickQuantity = '';
 			quickUnit = '';
 			quickPairSubmitted = false;
@@ -316,6 +321,7 @@
 		editItemModalOpen = true;
 		editingItemId = item.id;
 		editName = item.name;
+		editIngredientId = item.ingredient_id ?? null;
 		editQuantity = formatQuantityInput(item.quantity, $numberLocale);
 		editUnit = item.unit ?? '';
 		editPairSubmitted = false;
@@ -333,6 +339,7 @@
 			await api<ShoppingListsResponse>('/api/shopping/items/' + item.id, 'PATCH', {
 				expected_version: item.version,
 				name: editName,
+				ingredient_id: editIngredientId,
 				quantity: editQuantity.trim() ? canonicalizeDecimalInput(editQuantity, $numberLocale) : null,
 				unit: editUnit.trim() || null
 			});
@@ -422,6 +429,7 @@
 
 	function openAddItem(): void {
 		quickName = '';
+		quickIngredientId = null;
 		quickQuantity = '';
 		quickUnit = '';
 		quickPairSubmitted = false;
@@ -572,7 +580,7 @@
 						<Modal bind:open={addItemModalOpen} title={$t('Add item · {list}', { list: activeList.name })}>
 						<form onsubmit={addItem} class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_5rem_7.5rem_auto] sm:items-end">
 							<label class="min-w-0 text-xs font-medium text-ink-muted">{$t("Item")}
-								<Input bind:ref={quickNameInput} variant="glass" bind:value={quickName} maxlength={180} required placeholder={$t("Apples, olive oil…")} class="mt-1.5 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink placeholder:text-ink-subtle focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
+								<IngredientCombobox bind:inputRef={quickNameInput} bind:value={quickName} bind:ingredientId={quickIngredientId} label={$t('Item')} maxlength={180} required placeholder={$t("Apples, olive oil…")} class="mt-1.5" />
 							</label>
 							<label class="text-xs font-medium text-ink-muted">{$t("Quantity")}
 								<Input variant="glass" bind:value={quickQuantity} type="text" inputmode="decimal" maxlength={15} placeholder={$t('e.g. 2')} aria-invalid={quickPairError === 'quantity'} aria-describedby={quickPairError === 'quantity' ? 'shopping-quick-quantity-error' : undefined} class="mt-1.5 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink placeholder:text-ink-subtle focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
@@ -696,7 +704,7 @@
 											<Modal bind:open={editItemModalOpen} title={$t('Edit shopping item')} description={item.name}>
 											<form onsubmit={(event) => saveItem(event, item)} class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem_8rem_auto_auto]">
 												<label class="text-xs font-medium text-ink-muted">{$t("Item name")}
-													<Input variant="glass" bind:value={editName} maxlength={180} required class="mt-1 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink max-sm:text-base" />
+								<IngredientCombobox bind:value={editName} bind:ingredientId={editIngredientId} label={$t('Item name')} maxlength={180} required class="mt-1" />
 												</label>
 												<label class="text-xs font-medium text-ink-muted">{$t("Quantity")}
 													<Input variant="glass" bind:value={editQuantity} type="text" inputmode="decimal" maxlength={15} aria-invalid={editPairError === 'quantity'} aria-describedby={editPairError === 'quantity' ? 'shopping-edit-quantity-error' : undefined} class="mt-1 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink max-sm:text-base" />

@@ -17,6 +17,8 @@
 		<path d="M8 3v4m8-4v4M4 10h16m-11 4h2m3 0h2m-7 3h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
 	{:else if name === 'shopping'}
 		<path d="M5 8h14l-1 12H6L5 8Zm4 0a3 3 0 0 1 6 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+	{:else if name === 'ingredients'}
+		<path d="M12 20V9m0 5c-4.5 0-7-2.2-7-6.5C9.5 7.5 12 9.7 12 14Zm0-3c0-4.2 2.5-6.5 7-6.5 0 4.3-2.5 6.5-7 6.5Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
 	{:else if name === 'tasks'}
 		<path d="m5 7 1.5 1.5L9 6m3 1h7M5 14l1.5 1.5L9 13m3 1h7M5 20l1.5 1.5L9 19m3 1h7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
 	{:else if name === 'notes'}
