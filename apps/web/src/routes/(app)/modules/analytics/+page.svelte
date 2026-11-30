@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import Button from '#lib/ui/Button.svelte';
@@ -202,7 +203,7 @@
 	{#if message}<Notice tone="success" message={message} class="mt-5" />{/if}
 
 	{#if canCreate}
-		<div class="mt-6 flex justify-end"><Button variant="primary" type="button" onclick={() => (createOpen = true)} class="min-h-11 rounded-xl bg-accent px-5 text-sm font-semibold text-on-accent">{$t('Add a chart')}</Button></div>
+		<div class="mt-6 flex justify-end"><Button size="small" variant="secondary" type="button" onclick={() => (createOpen = true)}>{$t(ACTION_LABELS.add)}</Button></div>
 		<Modal bind:open={createOpen} title={$t('Add a chart')} description={$t('Available charts follow your current module access.')}>
 		<Card as="section" variant="glass" class="p-4 sm:p-6" aria-labelledby="add-widget-heading">
 			<div class="flex flex-wrap items-start justify-between gap-3">
@@ -242,7 +243,7 @@
 							<NativeSelect.Option value="line">{$t("Line")}</NativeSelect.Option><NativeSelect.Option value="bar">{$t("Bars")}</NativeSelect.Option>
 						</NativeSelect.Root>
 					</label>
-					<Button variant="primary" disabled={saving || widgets.length >= 12} class="min-h-11 self-end rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent transition hover:bg-accent/90 disabled:cursor-not-allowed disabled:opacity-50">{$t(saving ? 'Saving…' : 'Add widget')}</Button>
+					<Button size="medium" variant="primary" disabled={saving || widgets.length >= 12} class="self-end disabled:cursor-not-allowed disabled:opacity-50">{$t(saving ? 'Saving…' : ACTION_LABELS.add)}</Button>
 				</form>
 			{/if}
 		</Card>
@@ -317,7 +318,7 @@
 							<label class="block text-xs font-medium text-ink-secondary">{$t("Chart type")}<NativeSelect.Root variant="glass" bind:value={editChart} class="mt-1.5 w-full"><NativeSelect.Option value="line">{$t("Line")}</NativeSelect.Option><NativeSelect.Option value="bar">{$t("Bars")}</NativeSelect.Option></NativeSelect.Root></label>
 			<label class="block text-xs font-medium text-ink-secondary">{$t('Measure column')}<NativeSelect.Root variant="glass" bind:value={editMeasure} class="mt-1.5 w-full"><NativeSelect.Option value="change">{$t('Change between readings')}</NativeSelect.Option><NativeSelect.Option value="value">{$t('Recorded value')}</NativeSelect.Option></NativeSelect.Root></label>
 			<label class="block text-xs font-medium text-ink-secondary">{$t('Group column')}<NativeSelect.Root variant="glass" bind:value={editGroup} class="mt-1.5 w-full"><NativeSelect.Option value="unit">{$t('Unit')}</NativeSelect.Option><NativeSelect.Option value="record">{$t('Record name')}</NativeSelect.Option></NativeSelect.Root></label>
-							<div class="flex items-end gap-2"><Button variant="primary" disabled={saving} class="min-h-10 rounded-lg bg-accent px-3 text-xs font-semibold text-on-accent disabled:opacity-50">{$t("Save")}</Button><Button variant="secondary" type="button" onclick={() => { editingId = null; editOpen = false; }} class="min-h-10 rounded-lg border border-line-strong px-3 text-xs font-semibold text-ink-secondary">{$t("Cancel")}</Button><Button variant="danger" type="button" disabled={saving} onclick={() => { widgetToRemove = widget; removeOpen = true; }} class="ml-auto min-h-10 rounded-lg border border-danger/30 px-3 text-xs font-semibold text-danger hover:bg-danger/10 disabled:opacity-50">{$t("Remove")}</Button></div>
+							<div class="flex items-end gap-2"><Button size="medium" variant="primary" disabled={saving} class="disabled:opacity-50">{$t(ACTION_LABELS.save)}</Button><Button size="medium" variant="ghost" type="button" onclick={() => { editingId = null; editOpen = false; }}>{$t(ACTION_LABELS.cancel)}</Button><Button size="small" variant="ghost" type="button" disabled={saving} onclick={() => { widgetToRemove = widget; removeOpen = true; }} class="ml-auto disabled:opacity-50 text-ink-muted hover:text-destructive">{$t(ACTION_LABELS.remove)}</Button></div>
 										</Card>
 						</Modal>
 					{/if}
@@ -325,5 +326,5 @@
 			{/each}
 		</div>
 	{/if}
-	{#if widgetToRemove}<ConfirmModal bind:open={removeOpen} title={$t('Remove widget?')} message={$t('Remove this chart from your dashboard?')} onConfirm={() => void removeWidget(widgetToRemove!)} />{/if}
+	{#if widgetToRemove}<ConfirmModal bind:open={removeOpen} title={$t('Remove widget?')} message={$t('Remove this chart from your dashboard?')} confirmLabel={$t(ACTION_LABELS.remove)} onConfirm={() => void removeWidget(widgetToRemove!)} />{/if}
 </section>

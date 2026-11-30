@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
+	import RowActions from '#lib/ui/RowActions.svelte';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Alert } from '#lib/components/ui/alert/index.js';
@@ -394,8 +396,8 @@
 			{/if}
 		</form>
 		{#snippet footer()}
-			<Button variant="secondary" type="button" disabled={saving} onclick={closeEditor}>{$t("Cancel")}</Button>
-			<Button type="submit" form="meal-slot-form" disabled={saving}>{$t(saving ? 'Saving…' : editingSlotId === null ? 'Add meal' : 'Save changes')}</Button>
+			<Button size="medium" variant="ghost" type="button" disabled={saving} onclick={closeEditor}>{$t(ACTION_LABELS.cancel)}</Button>
+			<Button size="medium" variant="primary" type="submit" form="meal-slot-form" disabled={saving}>{$t(saving ? 'Saving…' : editingSlotId === null ? ACTION_LABELS.add : ACTION_LABELS.save)}</Button>
 		{/snippet}
 	</Modal>
 
@@ -444,8 +446,7 @@
 											>
 												{$t('Move')}
 											</Button>
-											<Button variant="ghost" type="button" onclick={() => openEdit(slot)} class="min-h-9 rounded-lg border border-line-strong px-2.5 text-xs text-ink-secondary hover:border-accent-ink/60">{$t("Edit")}</Button>
-											<Button variant="ghost" type="button" onclick={() => { slotToRemove = slot; removeOpen = true; }} class="min-h-9 rounded-lg border border-line-strong px-2.5 text-xs text-ink-muted hover:border-danger/60 hover:text-danger">{$t("Remove")}</Button>
+											<RowActions onEdit={() => openEdit(slot)} onRemove={() => { slotToRemove = slot; removeOpen = true; }} />
 										</div>
 									{/if}
 								{:else if canAdd}
@@ -464,6 +465,6 @@
 	<Card as="footer" variant="glass" class="px-5 py-4 text-xs leading-5 text-ink-subtle">
 		{$t("Meal plans do not change shopping lists. Recipe links appear only when you can view both Meal Planning and that recipe.")}
 	</Card>
-	{#if slotToRemove}<ConfirmModal bind:open={removeOpen} title={$t('Remove planned meal?')} message={$t('Remove this meal from the plan?')} onConfirm={() => void removeSlot(slotToRemove!)} />{/if}
+	{#if slotToRemove}<ConfirmModal bind:open={removeOpen} title={$t('Remove planned meal?')} message={$t('Remove this meal from the plan?')} confirmLabel={$t(ACTION_LABELS.remove)} onConfirm={() => void removeSlot(slotToRemove!)} />{/if}
 	{#if copyPreviousWeekOpen}<ConfirmModal bind:open={copyPreviousWeekOpen} title={$t('Copy previous week?')} message={$t('Copy visible meals from last week into empty slots this week? Existing meals will stay unchanged. Copied meals will be saved to your private plan.')} confirmLabel={$t('Copy previous week')} busy={copyingWeek} onConfirm={() => void copyPreviousWeek()} />{/if}
 </div>

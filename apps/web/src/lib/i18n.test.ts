@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { get } from 'svelte/store';
+import { ACTION_LABELS } from './action-labels';
 import { defaultCurrency, formatDate, numberLocale, setUserPreferences, t, uiLanguage, visibilityLabel } from './i18n';
 
 afterEach(() => setUserPreferences({ language: 'en', number_locale: 'en-US', default_currency: 'EUR', currency_display: 'code' }));
@@ -8,6 +9,16 @@ describe('interface translations', () => {
 	it('translates headings used across account, admin and module routes', () => {
 		setUserPreferences({ language: 'de', number_locale: 'de-DE', default_currency: 'CHF', currency_display: 'symbol' });
 		const translate = get(t);
+		expect(translate(ACTION_LABELS.create)).toBe('Erstellen');
+		expect(translate(ACTION_LABELS.add)).toBe('Hinzufügen');
+		expect(translate(ACTION_LABELS.edit)).toBe('Bearbeiten');
+		expect(translate(ACTION_LABELS.delete)).toBe('Löschen');
+		expect(translate(ACTION_LABELS.remove)).toBe('Entfernen');
+		expect(translate(ACTION_LABELS.save)).toBe('Speichern');
+		expect(translate(ACTION_LABELS.cancel)).toBe('Abbrechen');
+		expect(translate('Active')).toBe('Aktiv');
+		expect(translate('Create note')).toBe('Notiz erstellen');
+		expect(translate('Edit meter reading')).toBe('Zählerstand bearbeiten');
 
 		expect(get(uiLanguage)).toBe('de');
 		expect(get(numberLocale)).toBe('de-DE');

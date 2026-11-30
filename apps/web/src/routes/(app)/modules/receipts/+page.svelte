@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import Badge from '#lib/ui/Badge.svelte';
@@ -639,7 +640,7 @@
 						<p class="text-sm font-medium text-ink-secondary">{$t('Scan pages')} ({photoPages.length}/{receiptPageLimit})</p>
 						<ol class="mt-2 space-y-2">
 							{#each photoPages as photo, index (photo.name + index)}
-								<li class="flex items-center justify-between gap-3 text-sm text-ink-secondary"><span class="truncate">{index + 1}. {photo.name}</span><Button type="button" onclick={() => void removePhotoPage(index)} variant="secondary" size="small" class="rounded-lg border-line-strong bg-transparent text-xs shadow-none" aria-label={$t('Remove page')}>{$t('Remove')}</Button></li>
+								<li class="flex items-center justify-between gap-3 text-sm text-ink-secondary"><span class="truncate">{index + 1}. {photo.name}</span><Button type="button" onclick={() => void removePhotoPage(index)} variant="ghost" size="small" aria-label={$t('Remove page')}>{$t(ACTION_LABELS.remove)}</Button></li>
 							{/each}
 						</ol>
 						{#if preparingScan}<Alert variant="plain" role="status" class="mt-2 text-xs text-accent-ink">{$t('Preparing scan locally…')}</Alert>{/if}
@@ -769,7 +770,7 @@
 					</div>
 					{#snippet footer()}
 						<p class="mr-auto hidden text-xs leading-5 text-ink-subtle md:block">{$t('OCR runs locally. Nothing is sent to an external provider.')}</p>
-						<Button variant="secondary" type="button" onclick={() => (reviewOpen = false)}>{$t('Cancel')}</Button>
+						<Button size="medium" variant="ghost" type="button" onclick={() => (reviewOpen = false)}>{$t(ACTION_LABELS.cancel)}</Button>
 						<Button type="submit" form="receipt-review-form" disabled={!canConfirm}>{$t(confirming ? 'Saving receipt…' : targetType === 'archive' ? 'Confirm and save receipt' : 'Confirm and create entry')}</Button>
 					{/snippet}
 				</Modal>
@@ -862,14 +863,14 @@
 									<Button type="button" variant="secondary" onclick={() => updateReceiptSharing(receipt)} disabled={sharingId === receipt.id} class="min-h-10 rounded-lg border-positive/30 bg-transparent px-3 py-0 text-positive hover:not-disabled:bg-positive/10">{$t(sharingId === receipt.id ? 'Updating sharing…' : receipt.shared_with_household ? 'Stop sharing' : 'Share with household')}</Button>
 								{/if}
 								{#if canEdit && receipt.is_owner}
-									<Button type="button" variant="secondary" onclick={() => deleteReceipt(receipt)} disabled={deletingId === receipt.id} class="min-h-10 rounded-lg border-danger/30 bg-transparent px-3 py-0 text-danger hover:not-disabled:bg-danger/10">{$t(deletingId === receipt.id ? 'Deleting…' : 'Delete receipt')}</Button>
+									<Button size="small" type="button" variant="ghost" onclick={() => deleteReceipt(receipt)} disabled={deletingId === receipt.id} class="text-destructive">{$t(deletingId === receipt.id ? 'Deleting…' : ACTION_LABELS.delete)}</Button>
 								{/if}
 							</div>
 						</div>
 						{#if canEdit && receipt.is_owner && !receipt.target_linked}
 							<div class="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
 								{#if options.vehicles_available}<Button type="button" onclick={() => void openTargetAction(receipt, 'link', 'vehicle')} variant="ghost" size="small" class="rounded-lg border-accent-ink/30 text-xs font-medium text-accent-ink hover:not-disabled:bg-accent/10 hover:not-disabled:text-accent-ink">{$t('Link to existing entry')}</Button>
-								<Button type="button" onclick={() => void openTargetAction(receipt, 'create', 'vehicle')} variant="secondary" size="small" class="rounded-lg border-line-strong bg-transparent text-xs shadow-none">{$t('Create linked entry')}</Button>{/if}
+								<Button type="button" onclick={() => void openTargetAction(receipt, 'create', 'vehicle')} variant="secondary" size="small">{$t(ACTION_LABELS.create)}</Button>{/if}
 							</div>
 						{/if}
 						{#if targetLinkReceiptId === receipt.id}
@@ -900,8 +901,8 @@
 									</div>
 								{/if}
 								<div class="flex flex-wrap gap-2">
-									<Button type="submit" disabled={targetActionBusy || targetOptionsLoading || (targetActionMode === 'link' ? !targetRecordId : !targetVehicleId)} size="small" class="min-h-10 rounded-lg px-4 text-sm">{$t(targetActionBusy ? 'Saving…' : targetActionMode === 'link' ? 'Link receipt' : 'Create and link')}</Button>
-									<Button type="button" onclick={() => { targetLinkReceiptId = null; targetActionMode = null; }} variant="secondary" size="small" class="min-h-10 rounded-lg border-line-strong bg-transparent px-4 text-sm shadow-none">{$t('Cancel')}</Button>
+									<Button variant="primary" type="submit" disabled={targetActionBusy || targetOptionsLoading || (targetActionMode === 'link' ? !targetRecordId : !targetVehicleId)} size="medium">{$t(targetActionBusy ? 'Saving…' : targetActionMode === 'link' ? ACTION_LABELS.add : ACTION_LABELS.create)}</Button>
+									<Button type="button" onclick={() => { targetLinkReceiptId = null; targetActionMode = null; }} variant="ghost" size="medium">{$t(ACTION_LABELS.cancel)}</Button>
 								</div>
 							</Card>
 						{/if}

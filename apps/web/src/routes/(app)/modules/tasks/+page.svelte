@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
+	import RowActions from '#lib/ui/RowActions.svelte';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import Badge from '#lib/ui/Badge.svelte';
@@ -373,8 +375,8 @@
 		</Panel>
 	{:else}
 		{#if canCreate || canCreateShared || editing}
-			<div class="flex justify-end"><Button onclick={() => { resetForm(); formOpen = true; }}>{$t('Add task')}</Button></div>
-			<Modal bind:open={formOpen} size="wide" title={$t(editing ? 'Edit task' : 'New task')} description={$t(editing ? 'Keep the next step clear.' : 'A task everyone can understand.')}>
+			<div class="flex justify-end"><Button size="medium" variant="primary" onclick={() => { resetForm(); formOpen = true; }}>{$t(ACTION_LABELS.create)}</Button></div>
+			<Modal bind:open={formOpen} size="wide" title={$t(editing ? 'Edit task' : 'Create task')} description={$t(editing ? 'Keep the next step clear.' : 'A task everyone can understand.')}>
 				{#if error}<Notice tone="error" message={error} class="mb-5" />{/if}
 				<form id="task-form" class="grid gap-x-6 gap-y-5 md:grid-cols-2 lg:grid-cols-4" onsubmit={saveTask}>
 				<Label variant="field" class="block gap-0 md:col-span-2 lg:col-span-4">
@@ -421,8 +423,8 @@
 				</form>
 				{#if !editing}<p class="mt-6 text-xs leading-5 text-ink-muted">{$t('Tasks are private by default. Household tasks are visible to members with access.')}</p>{/if}
 				{#snippet footer()}
-					<Button variant="secondary" type="button" disabled={saving} onclick={resetForm}>{$t('Cancel')}</Button>
-					<Button type="submit" form="task-form" disabled={saving || (!editing && !canCreate && !canCreateShared)}>{saving ? $t('Saving…') : $t(editing ? 'Save task' : 'Add task')}</Button>
+					<Button size="medium" variant="ghost" type="button" disabled={saving} onclick={resetForm}>{$t(ACTION_LABELS.cancel)}</Button>
+					<Button size="medium" variant="primary" type="submit" form="task-form" disabled={saving || (!editing && !canCreate && !canCreateShared)}>{saving ? $t('Saving…') : $t(editing ? ACTION_LABELS.save : ACTION_LABELS.create)}</Button>
 				{/snippet}
 			</Modal>
 		{/if}
@@ -461,7 +463,7 @@
 								</div>
 								<div class="flex shrink-0 flex-wrap gap-2">
 									{#if task.can_complete}<Button size="small" onclick={() => void completeTask(task)}>{$t(task.recurrence_frequency ? 'Complete occurrence' : 'Complete')}</Button>{/if}
-									{#if task.can_edit}<Button variant="secondary" size="small" onclick={() => editTask(task)}>{$t('Edit')}</Button><Button variant="danger" size="small" onclick={() => { deleteTarget = task; deleteOpen = true; }}>{$t('Delete')}</Button>{/if}
+									{#if task.can_edit}<RowActions onEdit={() => editTask(task)} onDelete={() => { deleteTarget = task; deleteOpen = true; }} />{/if}
 									<Button variant="ghost" size="small" onclick={() => void toggleHistory(task)}>{$t(historyOpen === task.id ? 'Hide history' : 'History')}</Button>
 								</div>
 							</div>
@@ -480,7 +482,7 @@
 										<Label variant="field" class="gap-0 sm:col-span-2"><span class="mb-1 block text-xs text-ink-muted">{$t('Checklist item')}</span><Input variant="glass" required maxlength={180} bind:value={checklistEditTitle} /></Label>
 										<Label variant="field" class="gap-0"><span class="mb-1 block text-xs text-ink-muted">{$t('Due date')}</span><Input variant="glass" type="datetime-local" bind:value={checklistEditDueInput} /></Label>
 										<Label variant="field" class="gap-0"><span class="mb-1 block text-xs text-ink-muted">{$t('Remind before due')}</span><NativeSelect.Root variant="glass" bind:value={checklistEditLead} disabled={!checklistEditDueInput}><option value="0">{$t('At due time')}</option><option value="15">15 {$t('minutes')}</option><option value="60">1 {$t('hour')}</option><option value="1440">1 {$t('day')}</option><option value="10080">1 {$t('week')}</option></NativeSelect.Root></Label>
-														<div class="flex gap-2 sm:col-span-2"><Button type="submit" size="small">{$t('Save item')}</Button><Button type="button" variant="ghost" size="small" onclick={() => (editingChecklistItemId = null)}>{$t('Cancel')}</Button></div>
+														<div class="flex gap-2 sm:col-span-2"><Button variant="primary" type="submit" size="medium">{$t(ACTION_LABELS.save)}</Button><Button type="button" variant="ghost" size="medium" onclick={() => (editingChecklistItemId = null)}>{$t(ACTION_LABELS.cancel)}</Button></div>
 													</form>
 												{:else}
 													<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -488,7 +490,7 @@
 											<Checkbox checked={item.is_completed} disabled={!task.can_complete || task.is_completed} onCheckedChange={(checked) => void setChecklistItemCompleted(task, item, checked === true)} class="mt-0.5 border-line-strong bg-page text-accent-ink data-checked:border-accent data-checked:bg-accent data-checked:text-on-accent focus:ring-accent-ink" />
 															<span class={item.is_completed ? 'text-ink-subtle line-through' : ''}>{item.title}<span class="mt-1 block text-xs text-ink-subtle">{#if item.due_at}{$t('Due')} {formatDateTime(item.due_at)}{#if item.reminder_lead_minutes > 0} · {$t('Reminder set')}{/if}{:else}{$t('No due date')}{/if}{#if item.completed_by} · {$t('Completed by')} {item.completed_by}{/if}</span></span>
 										</Label>
-														{#if task.can_edit_checklist && !task.is_completed}<div class="flex flex-wrap gap-1"><Button variant="ghost" size="small" aria-label={$t('Move up')} disabled={index === 0} onclick={() => void moveChecklistItem(task, item, -1)}>↑</Button><Button variant="ghost" size="small" aria-label={$t('Move down')} disabled={index === task.checklist_items.length - 1} onclick={() => void moveChecklistItem(task, item, 1)}>↓</Button><Button variant="ghost" size="small" onclick={() => editChecklistItem(item)}>{$t('Edit')}</Button><Button variant="danger" size="small" onclick={() => { checklistDeleteTarget = { task, item }; checklistDeleteOpen = true; }}>{$t('Delete')}</Button></div>{/if}
+										{#if task.can_edit_checklist && !task.is_completed}<div class="flex flex-wrap items-center gap-3"><div class="flex gap-1"><Button variant="ghost" size="small" aria-label={$t('Move up')} disabled={index === 0} onclick={() => void moveChecklistItem(task, item, -1)}>↑</Button><Button variant="ghost" size="small" aria-label={$t('Move down')} disabled={index === task.checklist_items.length - 1} onclick={() => void moveChecklistItem(task, item, 1)}>↓</Button></div><RowActions onEdit={() => editChecklistItem(item)} onDelete={() => { checklistDeleteTarget = { task, item }; checklistDeleteOpen = true; }} /></div>{/if}
 													</div>
 												{/if}
 											</Card>
@@ -499,7 +501,7 @@
 											<Label variant="field" class="gap-0 sm:col-span-2"><span class="mb-1 block text-xs text-ink-muted">{$t('New checklist item')}</span><Input variant="glass" required maxlength={180} bind:value={checklistTitle} placeholder={$t('e.g. Take a photo of the meter')} /></Label>
 											<Label variant="field" class="gap-0"><span class="mb-1 block text-xs text-ink-muted">{$t('Due date')}</span><Input variant="glass" type="datetime-local" bind:value={checklistDueInput} /></Label>
 											<Label variant="field" class="gap-0"><span class="mb-1 block text-xs text-ink-muted">{$t('Remind before due')}</span><NativeSelect.Root variant="glass" bind:value={checklistLead} disabled={!checklistDueInput}><option value="0">{$t('At due time')}</option><option value="15">15 {$t('minutes')}</option><option value="60">1 {$t('hour')}</option><option value="1440">1 {$t('day')}</option><option value="10080">1 {$t('week')}</option></NativeSelect.Root></Label>
-											<div class="sm:col-span-2"><Button type="submit">{$t('Add checklist item')}</Button></div>
+											<div class="sm:col-span-2"><Button size="medium" variant="primary" type="submit">{$t(ACTION_LABELS.add)}</Button></div>
 										</form>
 									{/if}
 								{/if}

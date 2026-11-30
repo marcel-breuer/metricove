@@ -11,6 +11,7 @@ const { default: Disclosure } = await import('./Disclosure.svelte');
 const { default: PageHeader } = await import('./PageHeader.svelte');
 const { default: PageHeading } = await import('./PageHeading.svelte');
 const { default: MarkdownEditor } = await import('./MarkdownEditor.svelte');
+const { default: RowActions } = await import('./RowActions.svelte');
 
 const text = (value: string) => createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
 
@@ -39,6 +40,13 @@ describe('shared UI components', () => {
 		const { body } = render(Button, { props: { type: 'submit', children: text('Save') } });
 		expect(body).toContain('<button');
 		expect(body).toContain('type="submit"');
+	});
+
+	it('renders standard row actions in edit-then-delete order with destructive styling', () => {
+		setUserPreferences({ language: 'de' });
+		const { body } = render(RowActions, { props: { onEdit: () => {}, onDelete: () => {} } });
+		expect(body.indexOf('Bearbeiten')).toBeLessThan(body.indexOf('Löschen'));
+		expect(body).toContain('text-destructive');
 	});
 
 	it('translates empty state and disclosure copy', () => {

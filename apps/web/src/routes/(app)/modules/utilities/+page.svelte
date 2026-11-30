@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Alert } from '#lib/components/ui/alert/index.js';
@@ -129,7 +130,7 @@
 	{/if}
 
 	{#if canCreatePrivate || canCreateShared}
-		<div class="mt-8 flex justify-end"><Button variant="primary" type="button" onclick={() => (createOpen = true)} class="min-h-11 rounded-xl bg-accent px-5 text-sm font-semibold text-on-accent hover:bg-accent/90">{$t('Create meter')}</Button></div>
+		<div class="mt-8 flex justify-end"><Button size="medium" variant="primary" type="button" onclick={() => (createOpen = true)}>{$t(ACTION_LABELS.create)}</Button></div>
 		<Modal bind:open={createOpen} size="wide" title={$t('Add a meter.')} description={$t('Register a meter and its units for future readings.')}>{#if error}<Notice tone="error" message={error} class="mb-5" />{/if}
 		<div>
 			<p class="mb-6 max-w-2xl text-sm leading-6 text-ink-muted">{$t("Register units are fixed by type to prevent accidental conversions: electricity uses kWh; gas and water use m³. Enter cumulative readings from the meter display.")}</p>
@@ -143,8 +144,8 @@
 			</form>
 		</div>
 			{#snippet footer()}
-				<Button variant="secondary" type="button" onclick={() => (createOpen = false)}>{$t('Cancel')}</Button>
-				<Button variant="primary" type="submit" form="meter-create-form" disabled={saving}>{$t(saving ? 'Creating…' : 'Create meter')}</Button>
+				<Button size="medium" variant="ghost" type="button" onclick={() => (createOpen = false)}>{$t(ACTION_LABELS.cancel)}</Button>
+				<Button size="medium" variant="primary" type="submit" form="meter-create-form" disabled={saving}>{$t(saving ? 'Creating…' : ACTION_LABELS.create)}</Button>
 			{/snippet}
 		</Modal>
 	{:else}

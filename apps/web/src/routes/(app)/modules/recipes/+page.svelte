@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Button as PrimitiveButton } from '#lib/components/ui/button/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
@@ -165,7 +166,7 @@
 	<PageHeading eyebrow="Food · Recipes" title="Recipes worth keeping" description="A private collection for your household: clear quantities, useful notes and the way you like to make it.">
 		{#snippet actions()}
 			<Badge>{recipes.length} {$t(recipes.length === 1 ? 'recipe' : 'recipes')}</Badge>
-			{#if canAddRecipe}<Button variant="secondary" onclick={openImport}>{$t("Import recipe")}</Button><Button onclick={createRecipe}>{$t("Add a recipe")}</Button>{/if}
+			{#if canAddRecipe}<Button variant="secondary" onclick={openImport}>{$t("Import recipe")}</Button><Button size="medium" variant="primary" onclick={createRecipe}>{$t(ACTION_LABELS.create)}</Button>{/if}
 		{/snippet}
 	</PageHeading>
 
@@ -199,7 +200,7 @@
 				description={recipes.length === 0 ? 'Start with a dish you make often. Recipes stay independent from meal planning and shopping.' : 'Clear the search or favorite filter to see the rest of your collection.'}
 			>
 				{#snippet actions()}
-					{#if recipes.length === 0 && canAddRecipe}<Button onclick={createRecipe}>{$t("Create the first recipe")}</Button>{/if}
+					{#if recipes.length === 0 && canAddRecipe}<Button size="medium" variant="secondary" onclick={createRecipe}>{$t(ACTION_LABELS.create)}</Button>{/if}
 				{/snippet}
 			</EmptyState>
 		{:else}

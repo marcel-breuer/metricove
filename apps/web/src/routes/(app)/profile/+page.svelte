@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
@@ -400,13 +401,13 @@
 							<div class="flex flex-col gap-2 sm:flex-row">
 								<label class="sr-only" for="new-recipe-unit">{$t('Add a custom recipe unit')}</label>
 								<Input variant="glass" id="new-recipe-unit" bind:value={newRecipeUnit} maxlength={40} placeholder={$t('For example, clove')} class="min-h-11 min-w-0 flex-1 rounded-[10px] border-line-strong bg-page px-3 text-sm focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20" />
-								<Button variant="secondary" type="button" disabled={!newRecipeUnit.trim() || recipeUnits.length >= 80} onclick={addRecipeUnit}>{$t('Add unit')}</Button>
+								<Button size="small" variant="secondary" type="button" disabled={!newRecipeUnit.trim() || recipeUnits.length >= 80} onclick={addRecipeUnit}>{$t(ACTION_LABELS.add)}</Button>
 							</div>
 						</Card>
 						{#if message}<Notice tone="success" message={$t(message)} />{/if}
 						{#if error}<Notice tone="error" message={$t(error)} />{/if}
-						<Button type="submit" fullWidth disabled={busy}>
-							{busy ? $t('Saving…') : $t('Save profile')}
+						<Button size="medium" variant="primary" type="submit" fullWidth disabled={busy}>
+							{busy ? $t('Saving…') : $t(ACTION_LABELS.save)}
 						</Button>
 					</form>
 				{:else}
@@ -450,7 +451,7 @@
 					<p class="mt-3 break-all rounded-lg bg-page px-3 py-2 font-mono text-xs text-accent-ink">{mcpEndpoint}</p>
 				{/if}
 				{#if allowedScopes.length > 0}
-					<Button type="button" onclick={() => (mcpCreateOpen = true)} class="mt-6 w-full rounded-lg px-4 py-3">{$t('Create MCP token')}</Button>
+					<Button size="medium" variant="secondary" type="button" onclick={() => (mcpCreateOpen = true)} class="mt-6 w-full">{$t(ACTION_LABELS.create)}</Button>
 					<Modal bind:open={mcpCreateOpen} title={$t('Create MCP token')}>
 					<form class="space-y-4" onsubmit={createMcpToken}>
 						<div>
@@ -477,7 +478,7 @@
 							<span>{$t("Never expires")}</span>
 						</label>
 						{#if mcpError}<Notice tone="error" message={mcpError} />{/if}
-						<Button type="submit" disabled={mcpBusy || selectedScopes.length === 0} class="w-full rounded-lg px-4 py-3">{mcpBusy ? $t('Creating…') : $t('Create MCP token')}</Button>
+						<Button size="medium" variant="primary" type="submit" disabled={mcpBusy || selectedScopes.length === 0} class="w-full">{mcpBusy ? $t('Creating…') : $t(ACTION_LABELS.create)}</Button>
 					</form>
 					</Modal>
 				{:else if !loading}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
 	import MarkdownEditor from '#lib/ui/MarkdownEditor.svelte';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
@@ -87,7 +88,7 @@
 	}
 </script>
 
-<Modal bind:open size="fullscreen" title={$t(note ? 'Edit note' : 'New note')} description={note?.title}>
+<Modal bind:open size="fullscreen" title={$t(note ? 'Edit note' : 'Create note')} description={note?.title}>
 	{#if error}<Notice tone="error" message={error} class="mb-5" />{/if}
 	<form id={formId} onsubmit={save} class="grid h-full gap-x-8 gap-y-6 lg:grid-cols-2 lg:grid-rows-[auto_minmax(0,1fr)]">
 		<div class="grid gap-4 sm:grid-cols-2 lg:col-span-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
@@ -115,7 +116,7 @@
 
 	{#snippet footer()}
 		<p class="mr-auto hidden text-xs text-ink-muted md:block">{$t('Notes are private by default. You can share an individual note after saving it.')}</p>
-		<Button variant="secondary" type="button" disabled={saving} onclick={() => (open = false)}>{$t('Cancel')}</Button>
-		<Button type="submit" form={formId} disabled={saving || (note !== null && !note.can_edit)}>{saving ? $t('Saving…') : $t('Save note')}</Button>
+		<Button size="medium" variant="ghost" type="button" disabled={saving} onclick={() => (open = false)}>{$t(ACTION_LABELS.cancel)}</Button>
+		<Button size="medium" variant="primary" type="submit" form={formId} disabled={saving || (note !== null && !note.can_edit)}>{saving ? $t('Saving…') : $t(note ? ACTION_LABELS.save : ACTION_LABELS.create)}</Button>
 	{/snippet}
 </Modal>

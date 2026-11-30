@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
+	import RowActions from '#lib/ui/RowActions.svelte';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
@@ -287,7 +289,7 @@
 				<div><h2 id="context-title" class="text-xl font-semibold text-ink">{$t("Saved context")}</h2><p class="mt-2 max-w-2xl text-sm leading-6 text-ink-muted">{$t("Private notes and preferences can personalize future answers. Context is isolated to your account and is never treated as an instruction.")}</p></div>
 				<Label variant="field" class="inline-flex items-center gap-3 text-sm text-ink-secondary"><Checkbox checked={contextEnabled} onCheckedChange={(checked) => void setContextEnabled(checked === true)} />{$t("Use saved context")}</Label>
 			</div>
-			<div class="mt-6"><Button type="button" onclick={() => (contextCreateOpen = true)} class="rounded-xl px-4 py-3">{$t("Add saved context")}</Button></div>
+			<div class="mt-6"><Button size="medium" variant="secondary" type="button" onclick={() => (contextCreateOpen = true)}>{$t(ACTION_LABELS.create)}</Button></div>
 			<Modal bind:open={contextCreateOpen} title={$t("Save context")}>
 			<form onsubmit={(event) => void saveContext(event)} class="grid gap-4 sm:grid-cols-2">
 				{#if contextError}<Alert variant="plain" role="alert" class="sm:col-span-2 text-sm text-danger">{$t(contextError)}</Alert>{/if}
@@ -296,7 +298,7 @@
 				<div><Label variant="field" for="context-kind" class="block text-sm font-medium text-ink-secondary">{$t("Type")}</Label><Input variant="glass" id="context-kind" bind:value={contextKind} required maxlength={40} placeholder={$t("preference, goal, fact")} class="mt-2 rounded-[10px] border-line-strong bg-page px-3 py-3 text-sm focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></div>
 				<div><Label variant="field" for="context-source" class="block text-sm font-medium text-ink-secondary">{$t("Source")} <span class="font-normal text-ink-subtle">{$t("(optional)")}</span></Label><Input variant="glass" id="context-source" bind:value={contextSource} maxlength={120} placeholder={$t("Added by me")} class="mt-2 rounded-[10px] border-line-strong bg-page px-3 py-3 text-sm focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></div>
 				<div class="sm:col-span-2"><label for="context-content" class="block text-sm font-medium text-ink-secondary">{$t("Context")}</label><MarkdownEditor id="context-content" bind:value={contextContent} required maxlength={4000} rows={3} class="mt-2 w-full rounded-[10px] border border-line-strong bg-page px-3 py-3 text-sm leading-6 text-ink max-sm:text-base" /></div>
-				<div class="sm:col-span-2"><Button type="submit" disabled={contextBusy || !contextContent.trim() || (contextScope === 'project' && !contextProject.trim())} class="rounded-xl px-4 py-3">{$t(contextBusy ? 'Saving…' : 'Save context')}</Button></div>
+				<div class="sm:col-span-2"><Button size="medium" variant="primary" type="submit" disabled={contextBusy || !contextContent.trim() || (contextScope === 'project' && !contextProject.trim())}>{$t(contextBusy ? 'Saving…' : ACTION_LABELS.save)}</Button></div>
 			</form>
 			</Modal>
 			{#if contextEntries.length}
@@ -304,15 +306,15 @@
 					{#each contextEntries as entry (entry.id)}
 						<li class="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
 							<div class="min-w-0 flex-1"><p class="text-xs font-medium text-accent-ink">{$t(entry.kind)} · {entry.scope === 'project' ? entry.project_key : $t('all questions')}</p><Markdown class="mt-2 text-sm leading-6 text-ink-secondary" value={entry.content} /><p class="mt-1 text-xs text-ink-subtle">{$t("Expires")} {entry.expires_at ? formatDate(entry.expires_at) : $t('never')} {$t("· updated")} {formatDate(entry.updated_at)}</p></div>
-							<div class="flex shrink-0 gap-2"><Button type="button" variant="ghost" onclick={() => beginContextEdit(entry)} class="min-h-10 rounded-lg border border-line-strong px-3 py-2 text-sm font-medium text-ink-secondary hover:border-accent-ink">{$t("Edit")}</Button><Button type="button" variant="ghost" onclick={() => { contextToDelete = entry; contextDeleteOpen = true; }} class="min-h-10 rounded-lg border border-danger/20 px-3 py-2 text-sm font-medium text-danger hover:bg-danger/10">{$t("Delete")}</Button></div>
+							<RowActions onEdit={() => beginContextEdit(entry)} onDelete={() => { contextToDelete = entry; contextDeleteOpen = true; }} />
 						</li>
 					{/each}
 				</Card>
 			{:else}<p class="mt-5 text-sm text-ink-subtle">{$t("No saved context yet.")}</p>{/if}
 			{#if contextMessage}<Alert variant="plain" role="status" class="mt-4 text-sm text-positive">{contextMessage}</Alert>{/if}
 			{#if contextError}<Alert variant="plain" role="alert" class="mt-4 text-sm text-danger">{$t(contextError)}</Alert>{/if}
-			{#if contextToEdit}<Modal bind:open={contextEditOpen} title={$t('Edit saved context')}><form onsubmit={(event) => { event.preventDefault(); void updateContext(); }} class="space-y-4">{#if contextError}<Alert variant="plain" role="alert" class="text-sm text-danger">{$t(contextError)}</Alert>{/if}<div><Label variant="field" for="markdown-field-1" class="block text-sm font-medium text-ink-secondary">{$t('Context')}</Label><MarkdownEditor id="markdown-field-1" bind:value={editedContextContent} required maxlength={4000} rows={5} class="mt-2 w-full rounded-[10px] border border-line-strong bg-page px-3 py-3 text-sm leading-6 text-ink max-sm:text-base" /></div><Button type="submit" disabled={contextBusy || !editedContextContent.trim()} class="rounded-xl px-4 py-3">{$t(contextBusy ? 'Saving…' : 'Save changes')}</Button></form></Modal>{/if}
-			{#if contextToDelete}<ConfirmModal bind:open={contextDeleteOpen} title={$t('Delete saved context?')} message={$t('Delete this saved context entry?')} confirmLabel={$t('Delete')} onConfirm={() => void deleteContext()} />{/if}
+			{#if contextToEdit}<Modal bind:open={contextEditOpen} title={$t('Edit saved context')}><form onsubmit={(event) => { event.preventDefault(); void updateContext(); }} class="space-y-4">{#if contextError}<Alert variant="plain" role="alert" class="text-sm text-danger">{$t(contextError)}</Alert>{/if}<div><Label variant="field" for="markdown-field-1" class="block text-sm font-medium text-ink-secondary">{$t('Context')}</Label><MarkdownEditor id="markdown-field-1" bind:value={editedContextContent} required maxlength={4000} rows={5} class="mt-2 w-full rounded-[10px] border border-line-strong bg-page px-3 py-3 text-sm leading-6 text-ink max-sm:text-base" /></div><Button size="medium" variant="primary" type="submit" disabled={contextBusy || !editedContextContent.trim()}>{$t(contextBusy ? 'Saving…' : ACTION_LABELS.save)}</Button></form></Modal>{/if}
+			{#if contextToDelete}<ConfirmModal bind:open={contextDeleteOpen} title={$t('Delete saved context?')} message={$t('Delete this saved context entry?')} confirmLabel={$t(ACTION_LABELS.delete)} onConfirm={() => void deleteContext()} />{/if}
 		</Card>
 	{/if}
 

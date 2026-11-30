@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
+	import RowActions from '#lib/ui/RowActions.svelte';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
@@ -283,7 +285,7 @@
 <div class="mx-auto max-w-6xl space-y-8">
 	<PageHeading eyebrow="Food · Stock" title="Pantry" description="Keep quantities and best-before dates together. Each stock change is recorded with its own unit and history.">
 		{#snippet actions()}
-			{#if canAdd}<Button onclick={openNewItem}>{$t("Add pantry item")}</Button>{/if}
+			{#if canAdd}<Button size="medium" variant="primary" onclick={openNewItem}>{$t(ACTION_LABELS.create)}</Button>{/if}
 		{/snippet}
 	</PageHeading>
 
@@ -351,8 +353,8 @@
 			</form>
 			<p class="mt-6 text-xs leading-5 text-ink-muted">{$t("Units stay explicit and are never converted automatically.")}</p>
 			{#snippet footer()}
-				<Button variant="secondary" type="button" disabled={saving} onclick={closeEditor}>{$t('Cancel')}</Button>
-				<Button type="submit" form="pantry-item-form" disabled={saving}>{$t(saving ? 'Saving…' : editingItem ? 'Save details' : 'Add item')}</Button>
+				<Button size="medium" variant="ghost" type="button" disabled={saving} onclick={closeEditor}>{$t(ACTION_LABELS.cancel)}</Button>
+				<Button size="medium" variant="primary" type="submit" form="pantry-item-form" disabled={saving}>{$t(saving ? 'Saving…' : editingItem ? ACTION_LABELS.save : ACTION_LABELS.add)}</Button>
 			{/snippet}
 		</Modal>
 
@@ -375,7 +377,7 @@
 				<Card variant="glass" class="border-dashed px-6 py-12 text-center">
 					<p class="text-base font-medium text-ink">{$t(filter === 'all' ? 'Nothing in the pantry yet' : 'No items match this date filter')}</p>
 					<p class="mt-2 text-sm text-ink-muted">{$t(filter === 'all' ? 'Add a food item to keep its quantity, location and best-before date in one place.' : 'Try another best-before filter to see more of your stock.')}</p>
-					{#if filter === 'all' && canAdd}<Button variant="ghost" type="button" onclick={openNewItem} class="mt-5 rounded-xl border border-positive/25 px-4 py-2.5 text-sm font-medium text-positive hover:bg-positive/10">{$t("Add first item")}</Button>{/if}
+					{#if filter === 'all' && canAdd}<Button size="medium" variant="secondary" type="button" onclick={openNewItem} class="mt-5">{$t(ACTION_LABELS.create)}</Button>{/if}
 				</Card>
 			{:else}
 				<div class="grid gap-3 lg:grid-cols-2">
@@ -397,8 +399,7 @@
 									<div class="flex flex-wrap gap-2 sm:justify-end">
 										{#if item.can_edit}
 										<Button variant="ghost" type="button" onclick={() => openAdjustment(item)} class="rounded-lg border border-positive/20 px-3 py-2 text-xs font-semibold text-positive hover:bg-positive/10">{$t("Adjust stock")}</Button>
-										<Button variant="ghost" type="button" onclick={() => openEdit(item)} class="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink-secondary hover:bg-surface-subtle">{$t("Edit")}</Button>
-										<Button variant="ghost" type="button" disabled={saving} onclick={() => { itemToDelete = item; deleteOpen = true; }} class="rounded-lg border border-danger/20 px-3 py-2 text-xs font-semibold text-danger hover:bg-danger/10 disabled:opacity-50">{$t("Delete")}</Button>
+						<RowActions onEdit={() => openEdit(item)} onDelete={() => { itemToDelete = item; deleteOpen = true; }} />
 										{/if}
 										<Button variant="ghost" type="button" aria-expanded={historyItemId === item.id} onclick={() => void toggleHistory(item)} class="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink-secondary hover:bg-surface-subtle">{$t(historyItemId === item.id ? 'Hide history' : 'History')}</Button>
 									</div>
@@ -408,7 +409,7 @@
 									<Card as="form" variant="inset" onsubmit={saveAdjustment} class="mt-5 grid gap-3 rounded-xl border-positive/15 bg-positive/[0.04] p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
 										<label class="space-y-2 text-xs text-ink-secondary"><span>{$t("Change in")} {item.unit} <span class="text-ink-subtle">{$t("(use minus to remove)")}</span></span><Input variant="glass" bind:value={adjustment} required inputmode="decimal" class="w-full rounded-[10px] border border-line bg-page px-3 py-2.5 text-sm text-ink outline-none focus:border-positive/50 max-sm:text-base" placeholder={$t("0.500 or -1")} /></label>
 										<label class="space-y-2 text-xs text-ink-secondary"><span>{$t("Note")} <span class="text-ink-subtle">{$t("(optional)")}</span></span><Input variant="glass" bind:value={adjustmentNote} maxlength={500} class="w-full rounded-[10px] border border-line bg-page px-3 py-2.5 text-sm text-ink outline-none focus:border-positive/50 max-sm:text-base" placeholder={$t("Used for dinner")} /></label>
-						<div class="flex gap-2"><Button variant="ghost" disabled={saving} class="rounded-lg bg-positive px-3 py-2.5 text-xs font-semibold text-on-accent disabled:opacity-50">{$t("Save")}</Button><Button variant="ghost" type="button" onclick={() => { adjustmentItem = null; adjustmentOpen = false; }} class="rounded-lg border border-line px-3 py-2.5 text-xs text-ink-secondary">{$t("Cancel")}</Button></div>
+						<div class="flex gap-2"><Button size="medium" variant="primary" disabled={saving} class="disabled:opacity-50">{$t(ACTION_LABELS.save)}</Button><Button size="medium" variant="ghost" type="button" onclick={() => { adjustmentItem = null; adjustmentOpen = false; }}>{$t(ACTION_LABELS.cancel)}</Button></div>
 					</Card>
 					</Modal>
 								{/if}
@@ -439,4 +440,4 @@
 		</section>
 	{/if}
 </div>
-{#if itemToDelete}<ConfirmModal bind:open={deleteOpen} title={$t('Delete pantry item?')} message={$t('Delete this pantry item and its stock history?')} confirmLabel={$t('Delete')} busy={saving} onConfirm={() => void deleteItem(itemToDelete!)} />{/if}
+{#if itemToDelete}<ConfirmModal bind:open={deleteOpen} title={$t('Delete pantry item?')} message={$t('Delete this pantry item and its stock history?')} confirmLabel={$t(ACTION_LABELS.delete)} busy={saving} onConfirm={() => void deleteItem(itemToDelete!)} />{/if}

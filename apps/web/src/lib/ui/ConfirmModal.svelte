@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
 	import { AlertDialogCancel } from '#lib/components/ui/alert-dialog/index.js';
 	import Modal from './Modal.svelte';
 	import { t } from '#lib/i18n';
@@ -8,7 +9,7 @@
 		open = $bindable(false),
 		title,
 		message,
-		confirmLabel = 'Delete',
+		confirmLabel = ACTION_LABELS.delete,
 		busy = false,
 		onConfirm
 	}: {
@@ -23,7 +24,7 @@
 
 <Modal bind:open {title} confirmation={message}>
 	{#snippet footer()}
-		<AlertDialogCancel variant="secondary" type="button" disabled={busy}>{$t('Cancel')}</AlertDialogCancel>
-		<Button variant="danger" type="button" disabled={busy} onclick={() => void onConfirm()}>{busy ? $t('Working…') : $t(confirmLabel)}</Button>
+		<AlertDialogCancel variant="ghost" type="button" disabled={busy}>{$t(ACTION_LABELS.cancel)}</AlertDialogCancel>
+		<Button variant="danger" size="small" type="button" disabled={busy} onclick={() => void onConfirm()}>{busy ? $t('Working…') : $t(confirmLabel)}</Button>
 	{/snippet}
 </Modal>

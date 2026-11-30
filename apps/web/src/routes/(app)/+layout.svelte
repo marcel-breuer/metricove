@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
 	import { iconButton } from '#lib/ui/styles';
 	import { page } from '$app/state';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -312,9 +313,9 @@
 					</div>
 				</div>
 				{#if canCreateTracker}
-					<Button href="/modules/tracking?create=1" aria-label={$t('Create tracker')} class="shrink-0 sm:order-last">
+					<Button size="medium" variant="primary" href="/modules/tracking?create=1" aria-label={$t('Create tracker')} class="shrink-0">
 						<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
-						<span>{$t('Create tracker')}</span>
+						<span>{$t(ACTION_LABELS.create)}</span>
 					</Button>
 				{/if}
 				<form

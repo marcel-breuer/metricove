@@ -17,3 +17,7 @@ Run the frontend checks with
 bun run check
 bun run --bun build
 ```
+
+## Standard action labels
+
+Use `ACTION_LABELS` from `src/lib/action-labels.ts` for standard action buttons: Create/Erstellen for new top-level records, Add/Hinzufügen for items added to an existing collection, Edit/Bearbeiten, Delete/Löschen for permanent deletion, Remove/Entfernen for unlinking, Save/Speichern, and Cancel/Abbrechen. Use the shared `Button` variants consistently: primary for create/save, secondary for edit, ghost for cancel, and destructive ghost for row deletion. Prefer `RowActions` for paired row actions; it keeps Edit before Delete or Remove.

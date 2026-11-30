@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
@@ -122,7 +123,7 @@
 	{/if}
 
 	{#if canCreatePrivate || canCreateShared}
-		<div class="mt-8 flex justify-end"><Button type="button" onclick={() => (createOpen = true)} class="rounded-xl px-5 hover:not-disabled:bg-accent/90 hover:not-disabled:brightness-100">{$t('Create vehicle')}</Button></div>
+		<div class="mt-8 flex justify-end"><Button size="medium" variant="primary" type="button" onclick={() => (createOpen = true)}>{$t(ACTION_LABELS.create)}</Button></div>
 		<Modal bind:open={createOpen} size="wide" title={$t('Add a vehicle.')} description={$t('Keep vehicle details and records together.')}>{#if error}<Notice tone="error" message={error} class="mb-5" />{/if}
 		<div>
 			<p class="mb-6 max-w-2xl text-sm leading-6 text-ink-muted">{$t("Choose the odometer unit before recording mileage. The unit is fixed once readings or maintenance mileage exist.")}</p>
@@ -139,8 +140,8 @@
 			</form>
 		</div>
 			{#snippet footer()}
-				<Button variant="secondary" type="button" onclick={() => (createOpen = false)}>{$t('Cancel')}</Button>
-				<Button type="submit" form="vehicle-create-form" disabled={saving}>{$t(saving ? 'Creating…' : 'Create vehicle')}</Button>
+				<Button size="medium" variant="ghost" type="button" onclick={() => (createOpen = false)}>{$t(ACTION_LABELS.cancel)}</Button>
+				<Button size="medium" variant="primary" type="submit" form="vehicle-create-form" disabled={saving}>{$t(saving ? 'Creating…' : ACTION_LABELS.create)}</Button>
 			{/snippet}
 		</Modal>
 	{:else}
