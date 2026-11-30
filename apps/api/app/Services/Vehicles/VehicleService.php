@@ -144,6 +144,44 @@ class VehicleService
         return $latest;
     }
 
+    /**
+     * Mileage the actor may see on fuel costs and service records, shown read-only beside odometer readings.
+     *
+     * @return list<array{source: string, id: int, date: string, value: string}>
+     */
+    private function mileageFromOtherRecords(User $actor, Vehicle $vehicle, ?string $from = null, ?string $before = null, ?string $to = null): array
+    {
+        $sources = [
+            'maintenance' => [VehicleMaintenanceRecord::class, 'vehicle_maintenance_records', 'occurred_on', 'odometer_value', $vehicle->maintenanceRecords()->getQuery()],
+            'fuel' => [VehicleCost::class, 'vehicle_costs', 'period_start', 'fuel_odometer_value', $vehicle->costs()->getQuery()],
+        ];
+        $entries = [];
+
+        foreach ($sources as $source => [$model, $table, $dateColumn, $valueColumn, $query]) {
+            $query = $this->visibleResources($actor, $model, $table, ModuleCapability::View, $query->whereNotNull($valueColumn));
+            if ($from !== null) {
+                $query->whereDate($dateColumn, '>=', $from);
+            }
+            if ($before !== null) {
+                $query->whereDate($dateColumn, '<', $before);
+            }
+            if ($to !== null) {
+                $query->whereDate($dateColumn, '<=', $to);
+            }
+
+            foreach ($query->get() as $record) {
+                $entries[] = [
+                    'source' => $source,
+                    'id' => (int) $record->id,
+                    'date' => CarbonImmutable::parse($record->{$dateColumn})->format('Y-m-d'),
+                    'value' => (string) $record->{$valueColumn},
+                ];
+            }
+        }
+
+        return $entries;
+    }
+
     /** @return array{unit: string, months: list<array{period: string, distance: string}>, average_monthly_distance: string, projection: list<array{period: string, distance: string}>, has_data: bool} */
     private function monthlyDistanceTrend(User $actor, Vehicle $vehicle): array
     {
@@ -172,16 +210,25 @@ class VehicleService
             ->get();
         $previous = null;
         $hasData = false;
-
+        $points = [];
         foreach ($rows as $row) {
-            if ($row->visible_value === null) {
+            $points[] = ['date' => CarbonImmutable::parse($row->reading_date)->format('Y-m-d'), 'value' => $row->visible_value === null ? null : (string) $row->visible_value];
+        }
+        foreach ($this->mileageFromOtherRecords($actor, $vehicle, null, null, $end) as $entry) {
+            $points[] = ['date' => $entry['date'], 'value' => $entry['value']];
+        }
+        // shortcut: stable sort keeps reading order within a day, then other records; upgrade if same-day order matters.
+        usort($points, fn (array $a, array $b): int => $a['date'] <=> $b['date']);
+
+        foreach ($points as $point) {
+            if ($point['value'] === null) {
                 $previous = null;
 
                 continue;
             }
 
-            $value = (string) $row->visible_value;
-            $readingDate = CarbonImmutable::parse($row->reading_date)->format('Y-m-d');
+            $value = $point['value'];
+            $readingDate = $point['date'];
 
             if ($previous !== null && $readingDate >= $start && $readingDate <= $end) {
                 $monthKey = CarbonImmutable::parse($readingDate)->format('Y-m');
@@ -330,6 +377,33 @@ class VehicleService
             if ($this->canAccess($actor, ModuleCapability::View, $reading)) {
                 $presented[] = $this->presentOdometer($actor, $reading, $vehicle, $previous);
             }
+        }
+
+        $presented = array_map(fn (array $item): array => $item + ['source' => 'odometer'], $presented);
+        $oldestDate = $presented[0]['reading_date'] ?? null;
+        foreach ($this->mileageFromOtherRecords($actor, $vehicle, $hasMore ? $oldestDate : null, $beforeReadingDate) as $entry) {
+            $presented[] = [
+                'id' => $entry['id'],
+                'source' => $entry['source'],
+                'reading_date' => $entry['date'],
+                'value' => $entry['value'],
+                'unit' => $vehicle->odometer_unit,
+                'distance_since_previous' => null,
+                'days_since_previous' => null,
+                'note' => null,
+                'revision_count' => 0,
+                'can_edit' => false,
+                'created_at' => null,
+                'updated_at' => null,
+            ];
+        }
+        usort($presented, fn (array $a, array $b): int => $a['reading_date'] <=> $b['reading_date']);
+
+        // The mileage delta runs over the merged timeline; the oldest entry keeps the delta computed from readings.
+        for ($i = 1; $i < count($presented); $i++) {
+            $prior = $presented[$i - 1];
+            $presented[$i]['distance_since_previous'] = $this->subtractDistance((string) $presented[$i]['value'], (string) $prior['value']);
+            $presented[$i]['days_since_previous'] = CarbonImmutable::parse($prior['reading_date'])->diffInDays(CarbonImmutable::parse($presented[$i]['reading_date']));
         }
 
         return ['odometer_readings' => $presented, 'has_more_odometer_readings' => $hasMore];
