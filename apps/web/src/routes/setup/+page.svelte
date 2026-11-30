@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { goto } from '$app/navigation';
 	import { t } from '#lib/i18n';
@@ -128,8 +129,8 @@
 			{#if formError}
 				<Notice tone="error" message={$t(formError)} />
 			{/if}
-			<Button type="submit" fullWidth disabled={busy} size="large" class="mt-1">
-				{$t(busy ? 'Creating account…' : 'Create administrator account')}
+			<Button variant="primary" type="submit" fullWidth disabled={busy} size="medium" class="mt-1">
+				{$t(busy ? 'Creating account…' : ACTION_LABELS.create)}
 			</Button>
 		</form>
 	{:else if state === 'created'}

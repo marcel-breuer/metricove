@@ -1,4 +1,6 @@
 <script lang="ts">
+	import RowActions from '#lib/ui/RowActions.svelte';
+	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
@@ -488,8 +490,8 @@
 			{#snippet actions()}
 				{#if tracker}
 					{#if tracker.can_manage_schema}
-						<Button variant="secondary" onclick={beginSchemaEdit}>{$t('Edit schema')}</Button>
-						<Button variant="danger" disabled={deletingTracker} onclick={() => (deleteTrackerModalOpen = true)}>{$t(deletingTracker ? 'Deleting…' : 'Delete tracker')}</Button>
+						<Button size="small" variant="secondary" onclick={beginSchemaEdit}>{$t(ACTION_LABELS.edit)}</Button>
+						<Button size="small" variant="danger" disabled={deletingTracker} onclick={() => (deleteTrackerModalOpen = true)}>{$t(deletingTracker ? 'Deleting…' : ACTION_LABELS.delete)}</Button>
 					{/if}
 				{/if}
 			{/snippet}
@@ -509,7 +511,7 @@
 					<div class="space-y-4">
 					<div class="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5 lg:border-t-0 lg:pt-0">
 						<div><h3 class="font-semibold text-ink">{$t("Current fields")}</h3><p class="mt-1 text-sm text-ink-muted">{$t("Leave a field out to retire it while retaining its history.")}</p></div>
-						<Button variant="secondary" type="button" onclick={addSchemaField} class="min-h-10 rounded-lg border border-line-strong px-3 text-sm font-medium text-ink-secondary hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">{$t("Add field")}</Button>
+						<Button size="small" variant="secondary" type="button" onclick={addSchemaField}>{$t(ACTION_LABELS.add)}</Button>
 					</div>
 					<ol class="space-y-3">
 						{#each schemaFields as field, index (field.local_key)}
@@ -525,18 +527,18 @@
 					</div>
 				</form>
 			{#snippet footer()}
-				<Button variant="secondary" type="button" onclick={() => (schemaOpen = false)}>{$t("Cancel")}</Button>
-				<Button variant="ghost" type="submit" form="tracker-schema-form" disabled={savingSchema}>{$t(savingSchema ? 'Saving revision…' : 'Save schema revision')}</Button>
+				<Button size="medium" variant="ghost" type="button" onclick={() => (schemaOpen = false)}>{$t(ACTION_LABELS.cancel)}</Button>
+				<Button size="medium" variant="primary" type="submit" form="tracker-schema-form" disabled={savingSchema}>{$t(savingSchema ? 'Saving revision…' : ACTION_LABELS.save)}</Button>
 			{/snippet}
 		</Modal>
 
 		{#if canCreate}
-			<div class="mt-7 flex justify-end"><Button variant="primary" type="button" onclick={() => { clearEntryForm(); entryModalOpen = true; }} class="min-h-11 rounded-xl bg-accent px-5 text-sm font-semibold text-on-accent hover:bg-accent/90">{$t('Record a measurement')}</Button></div>
-			<Modal bind:open={entryModalOpen} title={$t(editingEntryId ? 'Edit measurement' : 'Record a measurement')} description={$t('Your entries are private to your account by default.')}>
+			<div class="mt-7 flex justify-end"><Button size="small" variant="secondary" type="button" onclick={() => { clearEntryForm(); entryModalOpen = true; }}>{$t(ACTION_LABELS.add)}</Button></div>
+			<Modal bind:open={entryModalOpen} title={$t(editingEntryId ? 'Edit measurement' : 'Add measurement')} description={$t('Your entries are private to your account by default.')}>
 			<Card as="section" variant="glass" class="p-5 sm:p-7" aria-labelledby="new-entry-heading">
 				<div class="flex flex-wrap items-start justify-between gap-4">
 					<div><p class="text-sm font-medium text-accent-ink">{$t("Quick entry")}</p><h2 id="new-entry-heading" class="mt-1 text-xl font-semibold text-ink">{$t(editingEntryId ? 'Edit measurement' : 'Record a measurement')}</h2><p class="mt-1 text-sm text-ink-muted">{$t("Your entries are private to your account by default.")}</p></div>
-					{#if editingEntryId}<Button variant="ghost" type="button" onclick={() => { clearEntryForm(); entryModalOpen = false; }} class="min-h-10 rounded-lg border border-line-strong px-3 text-sm text-ink-secondary hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">{$t("Cancel edit")}</Button>{/if}
+					{#if editingEntryId}<Button size="medium" variant="ghost" type="button" onclick={() => { clearEntryForm(); entryModalOpen = false; }}>{$t(ACTION_LABELS.cancel)}</Button>{/if}
 				</div>
 				<form class="mt-5 space-y-5" onsubmit={saveEntry}>
 					<div class="grid gap-4 sm:grid-cols-2">
@@ -571,7 +573,7 @@
 						{#if attachmentFile}<div class="mt-3 flex flex-wrap items-center gap-3"><span class="max-w-full truncate text-sm text-ink-secondary">{attachmentFile.name}</span><Button variant="ghost" type="button" disabled={previewingAttachment} onclick={() => void previewAttachment()} class="min-h-10 rounded-lg border border-line-strong px-3 text-sm font-medium text-ink-secondary hover:border-accent-ink disabled:opacity-50">{$t(previewingAttachment ? 'Reading file…' : 'Read file and suggest values')}</Button></div>{/if}
 						{#if attachmentNotice}<Alert variant="plain" role="status" class="mt-3 text-sm text-ink-muted">{$t(attachmentNotice)}</Alert>{/if}
 					</Card>
-					<div class="flex justify-end border-t border-line pt-4"><Button variant="primary" type="submit" disabled={savingEntry} class="min-h-11 rounded-xl bg-accent px-5 text-sm font-semibold text-on-accent hover:bg-accent/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink disabled:cursor-wait disabled:opacity-60">{$t(savingEntry ? 'Saving…' : editingEntryId ? 'Save changes' : 'Save measurement')}</Button></div>
+					<div class="flex justify-end border-t border-line pt-4"><Button size="medium" variant="primary" type="submit" disabled={savingEntry} class="disabled:cursor-wait disabled:opacity-60">{$t(savingEntry ? 'Saving…' : editingEntryId ? ACTION_LABELS.save : ACTION_LABELS.add)}</Button></div>
 				</form>
 			</Card>
 			</Modal>
@@ -646,8 +648,7 @@
 									<Table.Cell class="px-4 py-4 text-right align-top">
 										{#if entry.can_edit}
 											<div class="flex justify-end gap-2">
-												<Button variant="ghost" type="button" onclick={() => beginEdit(entry)} class="rounded-lg border border-line-strong px-3 py-2 text-xs font-semibold text-ink-secondary hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">{$t("Edit")}</Button>
-										<Button variant="danger" type="button" disabled={deletingEntryId === entry.id} onclick={() => { deleteTargetEntry = entry; deleteModalOpen = true; }} class="rounded-lg border border-danger/20 px-3 py-2 text-xs font-semibold text-danger hover:border-danger/50 hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:opacity-50">{$t(deletingEntryId === entry.id ? 'Deleting…' : 'Delete')}</Button>
+												<RowActions onEdit={() => beginEdit(entry)} onDelete={() => { deleteTargetEntry = entry; deleteModalOpen = true; }} />
 											</div>
 										{/if}
 									</Table.Cell>

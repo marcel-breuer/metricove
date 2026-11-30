@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
+	import RowActions from '#lib/ui/RowActions.svelte';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Button as PrimitiveButton } from '#lib/components/ui/button/index.js';
 	import Markdown from '#lib/ui/Markdown.svelte';
@@ -132,8 +134,7 @@
 				{#if recipe}
 					<PrimitiveButton type="button" variant="ghost" size="icon-lg" aria-label={$t(recipe.is_favorite ? 'Remove {title} from favorites' : 'Add {title} to favorites', { title: recipe.title })} aria-pressed={recipe.is_favorite} onclick={() => void toggleFavorite(recipe!)} class="{iconButton} aria-pressed:text-warning">{@render star(recipe.is_favorite)}</PrimitiveButton>
 					{#if recipe.can_edit}
-						<Button variant="ghost" onclick={() => (deleteOpen = true)}>{$t('Delete')}</Button>
-						<Button onclick={() => { message = ''; editorOpen = true; }}>{$t('Edit')}</Button>
+						<RowActions onEdit={() => { message = ''; editorOpen = true; }} onDelete={() => (deleteOpen = true)} />
 					{/if}
 				{/if}
 			{/snippet}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import { getContext } from 'svelte';
@@ -135,12 +136,10 @@
 			</div>
 			{#snippet actions()}
 				{#if note}
-					{#if note.is_owner && note.can_edit}
-						<Button variant="ghost" onclick={() => (deleteOpen = true)}>{$t('Delete')}</Button>
-						<Button variant="secondary" onclick={() => void archiveNote(note!, !note!.archived_at)}>{$t(note.archived_at ? 'Restore' : 'Archive')}</Button>
-					{/if}
+					{#if note.can_edit}<Button variant="secondary" size="small" onclick={() => { message = ''; editorOpen = true; }}>{$t(ACTION_LABELS.edit)}</Button>{/if}
+					{#if note.is_owner && note.can_edit}<Button variant="secondary" size="small" onclick={() => void archiveNote(note!, !note!.archived_at)}>{$t(note.archived_at ? 'Restore' : 'Archive')}</Button>{/if}
 					{#if note.can_share}<Button variant="secondary" onclick={() => void toggleSharing(note!)}>{$t(note.shared_with_household ? 'Make private' : 'Share with household')}</Button>{/if}
-					{#if note.can_edit}<Button onclick={() => { message = ''; editorOpen = true; }}>{$t('Edit')}</Button>{/if}
+					{#if note.is_owner && note.can_edit}<Button variant="danger" size="small" onclick={() => (deleteOpen = true)}>{$t(ACTION_LABELS.delete)}</Button>{/if}
 				{/if}
 			{/snippet}
 		</PageHeader>

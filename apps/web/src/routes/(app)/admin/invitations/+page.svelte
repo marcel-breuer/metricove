@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
 	import Button from '#lib/ui/Button.svelte';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
@@ -176,7 +177,7 @@
 			<div class="space-y-6">
 				<Card as="section" variant="glass" class="p-6 sm:p-8" aria-labelledby="invite-heading">
 					<h2 id="invite-heading" class="text-xl font-semibold">{$t("Send an invitation")}</h2>
-					<Button type="button" onclick={() => (createOpen = true)} class="mt-5 rounded-lg py-3 hover:not-disabled:bg-accent/90 hover:not-disabled:brightness-100">{$t("Send an invitation")}</Button>
+					<Button size="medium" variant="primary" type="button" onclick={() => (createOpen = true)} class="mt-5">{$t(ACTION_LABELS.create)}</Button>
 					{#if message}<Notice tone="success" message={message} class="mt-4" />{/if}
 					{#if error}<Notice tone="error" message={error} class="mt-4" />{/if}
 				</Card>
@@ -187,8 +188,8 @@
 							<Input variant="glass" id="email" name="email" type="email" autocomplete="email" bind:value={email} required maxlength={255} />
 						</div>
 						{#if error}<Notice tone="error" message={error} />{/if}
-						<Button type="submit" disabled={busy} fullWidth class="rounded-lg py-3 hover:not-disabled:bg-accent/90 hover:not-disabled:brightness-100 disabled:cursor-wait disabled:opacity-60">
-							{$t(busy ? 'Sending…' : 'Send invitation')}
+						<Button size="medium" variant="primary" type="submit" disabled={busy} fullWidth class="disabled:cursor-wait disabled:opacity-60">
+							{$t(busy ? 'Sending…' : ACTION_LABELS.create)}
 						</Button>
 					</form>
 				</Modal>

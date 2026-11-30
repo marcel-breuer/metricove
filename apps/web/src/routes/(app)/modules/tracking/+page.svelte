@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
@@ -221,7 +222,7 @@
 								</span>
 								<span class="inline-flex items-center gap-2 text-sm font-medium text-accent-ink group-hover:text-accent-ink">{$t("Open history")} <span aria-hidden="true">→</span></span>
 							</a>
-							{#if tracker.can_manage_schema}<Button variant="ghost" type="button" disabled={deletingTrackerId === tracker.id} onclick={() => { trackerToDelete = tracker; deleteModalOpen = true; }} class="min-h-10 shrink-0 rounded-lg border border-danger/20 px-3 text-sm font-medium text-danger hover:border-danger/50 hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:opacity-50">{$t(deletingTrackerId === tracker.id ? 'Deleting…' : 'Delete tracker')}</Button>{/if}
+							{#if tracker.can_manage_schema}<Button size="small" variant="ghost" type="button" disabled={deletingTrackerId === tracker.id} onclick={() => { trackerToDelete = tracker; deleteModalOpen = true; }} class="shrink-0 disabled:opacity-50 text-destructive">{$t(deletingTrackerId === tracker.id ? 'Deleting…' : ACTION_LABELS.delete)}</Button>{/if}
 						</li>
 					{/each}
 				</Card>
@@ -235,7 +236,7 @@
 	{/if}
 
 	{#if canCreatePrivate || canCreateShared}
-		<div class="mt-8 flex justify-end"><Button variant="primary" type="button" onclick={() => (createOpen = true)} class="min-h-11 rounded-xl bg-accent px-5 text-sm font-semibold text-on-accent hover:bg-accent/90">{$t("Create tracker")}</Button></div>
+		<div class="mt-8 flex justify-end"><Button size="medium" variant="primary" type="button" onclick={() => (createOpen = true)}>{$t(ACTION_LABELS.create)}</Button></div>
 		<Modal bind:open={createOpen} size="wide" title={$t('Start with a tracker.')} description={$t('Build a schema around the measurements you want to follow.')}>
 			{#if error}<Notice tone="error" message={error} class="mb-5" />{/if}
 			<form id="tracker-create-form" class="grid gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" onsubmit={createTracker}>
@@ -256,7 +257,7 @@
 				<div class="border-t border-line pt-6 lg:border-t-0 lg:pt-0">
 					<div class="flex flex-wrap items-end justify-between gap-3">
 						<div><h3 class="text-base font-semibold text-ink">{$t("Fields")}</h3><p class="mt-1 text-sm text-ink-muted">{$t("Add numeric, text, date or yes/no fields.")}</p></div>
-						<Button variant="secondary" type="button" onclick={addField} class="min-h-10 rounded-lg border border-line-strong px-3 py-2 text-sm font-medium text-ink-secondary hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">{$t("Add field")}</Button>
+						<Button size="small" variant="secondary" type="button" onclick={addField}>{$t(ACTION_LABELS.add)}</Button>
 					</div>
 					<ol class="mt-4 space-y-4">
 						{#each fields as field, index (field.local_key)}
@@ -279,7 +280,7 @@
 									{/if}
 									<div class="flex flex-wrap items-center gap-3 pt-1 sm:col-span-2 lg:col-span-1 lg:justify-end">
 										<label class="inline-flex min-h-11 items-center gap-2 text-sm text-ink-secondary"><Checkbox bind:checked={field.required} class="size-4" />{$t("Required")}</label>
-						<Button variant="danger" type="button" disabled={fields.length <= 1} onclick={() => removeField(index)} class="min-h-10 rounded-lg px-3 text-sm font-medium text-danger hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:opacity-40">{$t("Remove")}</Button>
+						<Button size="small" variant="ghost" type="button" disabled={fields.length <= 1} onclick={() => removeField(index)} class="disabled:opacity-40 text-ink-muted hover:text-destructive">{$t(ACTION_LABELS.remove)}</Button>
 									</div>
 								</div>
 								{#if field.type === 'number'}
@@ -299,8 +300,8 @@
 				</div>
 			</form>
 			{#snippet footer()}
-				<Button variant="secondary" type="button" disabled={saving} onclick={() => (createOpen = false)}>{$t('Cancel')}</Button>
-				<Button variant="primary" type="submit" form="tracker-create-form" disabled={saving}>{$t(saving ? 'Creating…' : 'Create tracker')}</Button>
+				<Button size="medium" variant="ghost" type="button" disabled={saving} onclick={() => (createOpen = false)}>{$t(ACTION_LABELS.cancel)}</Button>
+				<Button size="medium" variant="primary" type="submit" form="tracker-create-form" disabled={saving}>{$t(saving ? 'Creating…' : ACTION_LABELS.create)}</Button>
 			{/snippet}
 		</Modal>
 		{#if trackerToDelete}<ConfirmModal bind:open={deleteModalOpen} title={$t('Delete tracker?')} message={$t('Delete “{name}” and all its measurements?', { name: trackerToDelete.name })} busy={deletingTrackerId === trackerToDelete.id} onConfirm={() => void deleteTracker(trackerToDelete!)} />{/if}

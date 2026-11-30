@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import Button from '#lib/ui/Button.svelte';
 	import { Alert } from '#lib/components/ui/alert/index.js';
@@ -216,12 +217,12 @@
 		{#if error}<Notice tone="error" message={error} class="mt-5" />{/if}
 
 		{#if canManage}
-			<Button variant="ghost" type="button" onclick={() => (meterModalOpen = true)} class="mt-6 min-h-10 rounded-lg border border-line-strong px-4 text-sm font-semibold text-ink-secondary">{$t('Edit meter settings')}</Button>
+			<Button size="small" variant="secondary" type="button" onclick={() => (meterModalOpen = true)} class="mt-6">{$t(ACTION_LABELS.edit)}</Button>
 			<Modal bind:open={meterModalOpen} title={$t('Edit meter settings')}>
 			<Card as="form" variant="glass" class="mt-6 grid gap-4 rounded-[20px] p-5 sm:grid-cols-[1fr_1fr_auto] sm:items-end" onsubmit={saveMeter}>
 				<label class="block text-sm font-medium text-ink-secondary">{$t("Meter name")}<Input variant="glass" bind:value={meterName} required maxlength={120} class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></label>
 				<label class="block text-sm font-medium text-ink-secondary">{$t("Interval alert threshold")} <span class="font-normal text-ink-subtle">({meter.unit})</span><Input variant="glass" bind:value={alertThreshold} inputmode="decimal" class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("No alert")} /></label>
-				<Button variant="secondary" type="submit" disabled={saving} class="min-h-11 rounded-xl border border-line-strong px-4 text-sm font-semibold text-ink-secondary hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink disabled:opacity-50">{$t(saving ? 'Saving…' : 'Save settings')}</Button>
+				<Button size="medium" variant="primary" type="submit" disabled={saving} class="disabled:opacity-50">{$t(saving ? 'Saving…' : ACTION_LABELS.save)}</Button>
 			</Card>
 			</Modal>
 		{/if}
@@ -248,14 +249,14 @@
 			{#if canCreate}
 				<Card as="section" variant="glass" class="h-fit rounded-[20px] p-5 sm:p-7" aria-labelledby="add-reading-heading">
 					<p class="text-sm font-medium text-accent-ink">{$t("New reading")}</p><h2 id="add-reading-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Record the register.")}</h2><p class="mt-2 text-sm leading-6 text-ink-muted">{$t("A reading can be added out of order when its value fits between the neighboring readings.")}</p>
-					<Button variant="primary" type="button" onclick={() => (readingModalOpen = true)} class="mt-4 min-h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent">{$t('Record reading')}</Button>
-					<Modal bind:open={readingModalOpen} title={$t('Record the register.')}>
+					<Button size="small" variant="secondary" type="button" onclick={() => (readingModalOpen = true)} class="mt-4">{$t(ACTION_LABELS.add)}</Button>
+					<Modal bind:open={readingModalOpen} title={$t('Add reading')}>
 					<form class="mt-5 space-y-4" onsubmit={saveReading}>
 						<label class="block text-sm font-medium text-ink-secondary">{$t("Reading date")}<Input variant="glass" bind:value={readingDate} type="date" required class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></label>
 						<label class="block text-sm font-medium text-ink-secondary">{$t("Cumulative value")} <span class="font-normal text-ink-subtle">({meter.unit})</span><Input variant="glass" bind:value={readingValue} type="number" min={0} step={1} required inputmode="numeric" class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder="1234" /></label>
 						<div class="block text-sm font-medium text-ink-secondary"><label for="markdown-field-3">{$t("Note")} <span class="font-normal text-ink-subtle">{$t("(optional)")}</span></label><MarkdownEditor id="markdown-field-3" bind:value={readingNote} maxlength={2000} rows={2} class="mt-2 w-full rounded-[10px] border border-line-strong bg-page px-3 py-2.5 text-sm leading-6 text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("Meter display or context")} /></div>
 						<label class="block text-sm font-medium text-ink-secondary">{$t("Meter photo")} <span class="font-normal text-ink-subtle">{$t("(optional, max 5 MB)")}</span><Input variant="file" type="file" accept="image/jpeg,image/png,image/webp" onchange={(event) => { readingPhoto = event.currentTarget.files?.[0] ?? null; }} class="mt-2" /></label>
-						<Button variant="primary" type="submit" disabled={saving} class="min-h-11 w-full rounded-xl bg-accent px-5 text-sm font-semibold text-on-accent transition hover:bg-accent/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink disabled:cursor-wait disabled:opacity-60">{$t(saving ? 'Saving…' : 'Save reading')}</Button>
+						<Button size="medium" variant="primary" type="submit" disabled={saving} class="w-full disabled:cursor-wait disabled:opacity-60">{$t(saving ? 'Saving…' : ACTION_LABELS.add)}</Button>
 					</form>
 					</Modal>
 				</Card>
@@ -276,17 +277,17 @@
 							{#if reading.note}<Markdown class="mt-3 text-sm leading-6 text-ink-secondary" value={reading.note} />{/if}
 							{#if reading.photo_url}<a href={reading.photo_url} target="_blank" rel="noreferrer" class="mt-3 inline-flex rounded-lg border border-line-strong p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink"><img src={reading.photo_url} alt={$t('Meter photo for {date}', { date: formatDate(reading.reading_date) })} loading="lazy" class="max-h-36 max-w-48 rounded-md object-cover" /></a>{/if}
 							<div class="mt-4 flex flex-wrap gap-3 border-t border-line pt-3">
-								{#if canEdit}<Button variant="ghost" type="button" onclick={() => beginCorrection(reading)} class="rounded-lg px-2 py-1 text-sm font-medium text-accent-ink hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">{$t("Correct reading")}</Button>{/if}
+								{#if canEdit}<Button size="small" variant="secondary" type="button" onclick={() => beginCorrection(reading)}>{$t(ACTION_LABELS.edit)}</Button>{/if}
 								{#if reading.revision_count > 0}<Button variant="ghost" type="button" onclick={() => void loadRevisions(reading.id)} class="rounded-lg px-2 py-1 text-sm font-medium text-ink-secondary hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">{revisionsByReading[reading.id] ? (revisionsByReading[reading.id].length ? 'Hide correction history' : 'Correction history') : 'Correction history'}</Button>{/if}
 							</div>
 							{#if editingReadingId === reading.id}
-								<Modal bind:open={correctionModalOpen} title={$t('Correct meter reading')}>
+								<Modal bind:open={correctionModalOpen} title={$t('Edit meter reading')}>
 								<Card as="form" variant="inset" class="mt-4 grid gap-3 p-4 sm:grid-cols-2" onsubmit={saveCorrection}>
 									<label class="block text-sm font-medium text-ink-secondary">{$t("Corrected date")}<Input variant="glass" bind:value={correctionDate} type="date" required class="mt-2 min-h-10 w-full rounded-[10px] border glass-control px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></label>
 									<label class="block text-sm font-medium text-ink-secondary">{$t("Corrected value (")}{reading.unit})<Input variant="glass" bind:value={correctionValue} required inputmode="decimal" class="mt-2 min-h-10 w-full rounded-[10px] border glass-control px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></label>
 									<div class="block text-sm font-medium text-ink-secondary sm:col-span-2"><label for="markdown-field-4">{$t("Note")}</label><MarkdownEditor id="markdown-field-4" bind:value={correctionNote} maxlength={2000} rows={2} class="mt-2 w-full rounded-[10px] border glass-control px-3 py-2 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></div>
 									<label class="block text-sm font-medium text-ink-secondary sm:col-span-2">{$t("Reason for correction")} <span class="font-normal text-ink-subtle">{$t("(optional)")}</span><Input variant="glass" bind:value={correctionReason} maxlength={500} class="mt-2 min-h-10 w-full rounded-[10px] border glass-control px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("Explain why the original reading changed")} /></label>
-									<div class="flex flex-wrap gap-2 sm:col-span-2"><Button variant="primary" type="submit" disabled={correcting} class="min-h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent/90 disabled:opacity-50">{$t(correcting ? 'Saving…' : 'Save correction')}</Button><Button variant="ghost" type="button" onclick={() => { editingReadingId = null; correctionModalOpen = false; }} class="min-h-10 rounded-lg border border-line-strong px-4 text-sm font-medium text-ink-secondary hover:border-line-strong">{$t("Cancel")}</Button></div>
+									<div class="flex flex-wrap gap-2 sm:col-span-2"><Button size="medium" variant="primary" type="submit" disabled={correcting} class="disabled:opacity-50">{$t(correcting ? 'Saving…' : ACTION_LABELS.save)}</Button><Button size="medium" variant="ghost" type="button" onclick={() => { editingReadingId = null; correctionModalOpen = false; }}>{$t(ACTION_LABELS.cancel)}</Button></div>
 								</Card>
 								</Modal>
 							{/if}

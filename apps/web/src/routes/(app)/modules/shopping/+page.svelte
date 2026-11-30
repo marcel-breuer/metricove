@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
+	import RowActions from '#lib/ui/RowActions.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
@@ -509,7 +511,7 @@
 				</Card>
 
 				{#if canCreateList}
-					<Button variant="ghost" type="button" onclick={() => (listModalOpen = true)} class="min-h-11 w-full rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent">{$t('Create a list')}</Button>
+					<Button size="medium" variant="primary" type="button" onclick={() => (listModalOpen = true)} class="w-full">{$t(ACTION_LABELS.create)}</Button>
 					<Modal bind:open={listModalOpen} title={$t('Create a list')}>
 					<Card as="form" variant="glass" onsubmit={createList} class="space-y-3 rounded-[20px] p-4">
 						<h2 class="text-sm font-semibold text-ink">{$t("Create a list")}</h2>
@@ -524,7 +526,7 @@
 								</NativeSelect.Root>
 							</label>
 						{/if}
-						<Button variant="ghost" type="submit" disabled={saving} class="min-h-11 w-full rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent/90 disabled:opacity-60">{$t(saving ? 'Creating…' : 'Create list')}</Button>
+						<Button size="medium" variant="primary" type="submit" disabled={saving} class="w-full disabled:opacity-60">{$t(saving ? 'Creating…' : ACTION_LABELS.create)}</Button>
 					</Card>
 					</Modal>
 				{/if}
@@ -539,7 +541,7 @@
 			{:else}
 				<section class="min-w-0 space-y-4">
 					{#if activeList.can_add_items}
-						<Button variant="ghost" type="button" onclick={() => (addItemModalOpen = true)} class="min-h-11 rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent">{$t('Add item')}</Button>
+						<Button size="small" variant="secondary" type="button" onclick={() => (addItemModalOpen = true)}>{$t(ACTION_LABELS.add)}</Button>
 						<Modal bind:open={addItemModalOpen} title={$t('Add item')} description={activeList.name}>
 						<Card as="form" variant="glass" onsubmit={addItem} class="border-accent-ink/30 p-4 sm:p-5">
 							<div class="mb-3 flex items-center justify-between gap-3">
@@ -559,7 +561,7 @@
 								<label class="text-xs font-medium text-ink-muted">{$t("Unit")} <span class="font-normal text-ink-subtle">{$t('optional')}</span>
 									<Input variant="glass" bind:value={quickUnit} maxlength={32} placeholder={$t("kg, cans")} class="mt-1.5 min-h-12 w-full rounded-[10px] border border-line-strong bg-page px-3 text-base text-ink placeholder:text-ink-subtle focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20" />
 								</label>
-								<Button variant="ghost" type="submit" disabled={saving} class="min-h-12 self-end rounded-xl bg-accent px-5 text-sm font-semibold text-on-accent hover:bg-accent/90 disabled:opacity-60">{$t(saving ? 'Adding…' : 'Add item')}</Button>
+								<Button size="medium" variant="primary" type="submit" disabled={saving} class="self-end disabled:opacity-60">{$t(saving ? 'Adding…' : ACTION_LABELS.add)}</Button>
 							</div>
 							<p class="mt-2 text-xs text-ink-subtle">{$t("Add both quantity and unit, or leave both blank. No unit conversions are applied.")}</p>
 						</Card>
@@ -608,7 +610,7 @@
 											{#if suggestionPreview.skipped.unavailable_recipes > 0}<p class="text-xs text-ink-subtle">{$t("Some linked recipes are unavailable to your account and were skipped.")}</p>{/if}
 											{#if suggestionPreview.skipped.unsupported_quantities > 0}<p class="text-xs text-warning">{$t("Some quantities cannot be represented exactly in Shopping and were skipped.")}</p>{/if}
 											<p class="text-xs leading-5 text-ink-subtle">{$t("Adding suggestions copies items into this list only. Confirming will not change meal plans or recipes.")}</p>
-											<Button variant="ghost" type="button" onclick={importMealSuggestions} disabled={selectedSuggestionIds.length === 0 || suggestionImporting} class="min-h-11 w-full rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent/90 disabled:opacity-50">{$t(suggestionImporting ? 'Adding…' : 'Add selected ingredients')} · {selectedSuggestionIds.length}</Button>
+											<Button size="small" variant="secondary" type="button" onclick={importMealSuggestions} disabled={selectedSuggestionIds.length === 0 || suggestionImporting} class="w-full disabled:opacity-50">{$t(suggestionImporting ? 'Adding…' : ACTION_LABELS.add)} · {selectedSuggestionIds.length}</Button>
 										{/if}
 									{/if}
 								</div>
@@ -663,8 +665,7 @@
 												<Button variant="ghost" type="button" disabled={sortMode !== 'manual' || isFirstInGroup(item)} onclick={() => void moveItem(item, 'up')} aria-label={$t('Move {item} up', { item: item.name })} class="min-h-10 w-10 rounded-lg border border-line-strong text-sm text-ink-secondary hover:border-accent-ink/60 disabled:opacity-30">↑</Button>
 												<Button variant="ghost" type="button" disabled={sortMode !== 'manual' || isLastInGroup(item)} onclick={() => void moveItem(item, 'down')} aria-label={$t('Move {item} down', { item: item.name })} class="min-h-10 w-10 rounded-lg border border-line-strong text-sm text-ink-secondary hover:border-accent-ink/60 disabled:opacity-30">↓</Button>
 												{/if}
-												<Button variant="ghost" type="button" onclick={() => startEdit(item)} class="min-h-10 rounded-lg border border-line-strong px-2.5 text-xs text-ink-secondary hover:border-accent-ink/60">{$t("Edit")}</Button>
-											<Button variant="ghost" type="button" onclick={() => { itemToRemove = item; removeModalOpen = true; }} class="min-h-10 rounded-lg border border-line-strong px-2.5 text-xs text-ink-muted hover:border-danger/60 hover:text-danger">{$t("Remove")}</Button>
+											<RowActions onEdit={() => startEdit(item)} onRemove={() => { itemToRemove = item; removeModalOpen = true; }} />
 											</div>
 										{/if}
 									</li>
@@ -681,8 +682,8 @@
 												<label class="text-xs font-medium text-ink-muted">{$t("Unit")}
 													<Input variant="glass" bind:value={editUnit} maxlength={32} class="mt-1 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink max-sm:text-base" />
 												</label>
-												<Button variant="ghost" type="submit" disabled={saving} class="min-h-11 self-end rounded-lg bg-accent px-4 text-xs font-semibold text-on-accent">{$t("Save")}</Button>
-											<Button variant="ghost" type="button" onclick={() => { editingItemId = null; editItemModalOpen = false; }} class="min-h-11 self-end rounded-lg border border-line-strong px-4 text-xs text-ink-secondary">{$t("Cancel")}</Button>
+												<Button size="medium" variant="primary" type="submit" disabled={saving} class="self-end">{$t(ACTION_LABELS.save)}</Button>
+											<Button size="medium" variant="ghost" type="button" onclick={() => { editingItemId = null; editItemModalOpen = false; }} class="self-end">{$t(ACTION_LABELS.cancel)}</Button>
 											</form>
 										</Modal>
 										</li>
@@ -720,7 +721,7 @@
 							</div>
 						{/if}
 					</Card>
-{#if itemToRemove}<ConfirmModal bind:open={removeModalOpen} title={$t('Remove shopping item?')} message={$t('Remove this item? Its activity will remain in the list history.')} onConfirm={() => void removeItem(itemToRemove!)} />{/if}
+{#if itemToRemove}<ConfirmModal bind:open={removeModalOpen} title={$t('Remove shopping item?')} message={$t('Remove this item? Its activity will remain in the list history.')} confirmLabel={$t(ACTION_LABELS.remove)} onConfirm={() => void removeItem(itemToRemove!)} />{/if}
 				</section>
 			{/if}
 		</div>

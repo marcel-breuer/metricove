@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
@@ -183,7 +184,7 @@
 				{:else if recipe?.photo_url && !removePhoto}
 					<div class="flex items-center gap-3">
 						{#if recipe.photo_is_pdf}<a href={recipe.photo_url} target="_blank" rel="noreferrer" class="rounded-lg border border-line px-3 py-2 text-sm text-ink-secondary hover:border-accent-ink">{$t('Open recipe PDF')}</a>{:else}<img src={recipe.photo_url} alt={$t('Current recipe')} class="h-14 w-20 rounded-lg object-cover" />{/if}
-						<Button variant="ghost" size="small" type="button" onclick={() => (removePhoto = true)}>{$t('Remove current file')}</Button>
+						<Button variant="ghost" size="small" type="button" onclick={() => (removePhoto = true)}>{$t(ACTION_LABELS.remove)}</Button>
 					</div>
 				{:else if removePhoto}
 					<p class="text-xs text-ink-muted">{$t('The current photo will be removed when you save.')}</p>
@@ -260,14 +261,14 @@
 				{/each}
 			</ol>
 			<p role="status" aria-live="polite" class="sr-only">{ingredientOrderAnnouncement}</p>
-			<Button variant="secondary" size="small" type="button" onclick={addIngredient} disabled={form.ingredients.length >= 100}>{$t('Add ingredient')}</Button>
+			<Button variant="secondary" size="small" type="button" onclick={addIngredient} disabled={form.ingredients.length >= 100}>{$t(ACTION_LABELS.add)}</Button>
 		</fieldset>
 
 		<p class="text-xs leading-5 text-ink-muted lg:col-span-2">{$t('Private recipes and photos remain hidden from administrators unless you grant access. Household recipes require an active admin with Recipes Manage.')}</p>
 	</form>
 
 	{#snippet footer()}
-		<Button variant="secondary" type="button" disabled={saving} onclick={() => (open = false)}>{$t('Cancel')}</Button>
-		<Button type="submit" form={formId} disabled={saving}>{$t(saving ? 'Saving…' : editing ? 'Save changes' : 'Save recipe')}</Button>
+		<Button size="medium" variant="ghost" type="button" disabled={saving} onclick={() => (open = false)}>{$t(ACTION_LABELS.cancel)}</Button>
+		<Button size="medium" variant="primary" type="submit" form={formId} disabled={saving}>{$t(saving ? 'Saving…' : editing ? ACTION_LABELS.save : ACTION_LABELS.save)}</Button>
 	{/snippet}
 </Modal>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import Badge from '#lib/ui/Badge.svelte';
@@ -245,8 +246,8 @@
 				<Button href={`/admin/members/${member.id}/modules`} variant="secondary" size="small" class="border-accent-ink/30 bg-transparent text-accent-ink hover:border-accent-ink hover:bg-transparent">{$t("Module rights")}</Button>
 				<Button variant="secondary" size="small" type="button" disabled={busy} onclick={() => void updateMember(member, { is_admin: !member.is_admin })} class="border-line-strong text-ink-secondary hover:border-accent-ink">{$t(member.is_admin ? 'Demote' : 'Promote')}</Button>
 				<Button variant="secondary" size="small" type="button" disabled={busy} onclick={() => void updateMember(member, { is_active: !member.is_active })} class="border-line-strong text-ink-secondary hover:border-warning">{$t(member.is_active ? 'Suspend' : 'Reactivate')}</Button>
-				<Button variant="secondary" size="small" type="button" disabled={busy} onclick={() => { memberToRemove = member; removeModalOpen = true; }} class="border-danger/30 bg-transparent text-danger hover:border-danger hover:bg-transparent">
-					{$t("Remove")}
+				<Button variant="ghost" size="small" type="button" disabled={busy} onclick={() => { memberToRemove = member; removeModalOpen = true; }}>
+					{$t(ACTION_LABELS.remove)}
 				</Button>
 							</div>
 						</li>
@@ -254,7 +255,7 @@
 				</ul>
 			{/if}
 	</Card>
-	{#if memberToRemove}<ConfirmModal bind:open={removeModalOpen} title={$t('Remove household member?')} message={$t('Remove {name} from this household? This cannot be undone.', { name: memberToRemove.name })} busy={busy} confirmLabel={$t('Remove')} onConfirm={() => void removeMember(memberToRemove!)} />{/if}
+	{#if memberToRemove}<ConfirmModal bind:open={removeModalOpen} title={$t('Remove household member?')} message={$t('Remove {name} from this household? This cannot be undone.', { name: memberToRemove.name })} busy={busy} confirmLabel={$t(ACTION_LABELS.remove)} onConfirm={() => void removeMember(memberToRemove!)} />{/if}
 
 		<Card as="section" variant="glass" class="mt-8 rounded-[20px] p-5 sm:p-8" aria-labelledby="audit-heading">
 			<div>

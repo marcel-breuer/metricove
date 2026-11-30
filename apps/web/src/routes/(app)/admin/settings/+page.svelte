@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -182,7 +183,7 @@
 							<Label variant="field" class="inline-flex items-start gap-3 text-sm text-ink-secondary"><Checkbox bind:checked={externalProvider} class="mt-0.5" /><span><span class="block font-medium">{$t("External provider")}</span><span class="mt-1 block leading-6 text-ink-muted">{$t("External providers must use HTTPS. Every request requires the member to confirm sending the question and requested data.")}</span></span></Label>
 						</Panel>
 					{/if}
-					<div class="flex flex-wrap gap-3"><Button type="submit" disabled={busy}>{$t(busy ? 'Saving…' : 'Save settings')}</Button><Button type="button" variant="secondary" disabled={busy} onclick={() => void loadSettings()}>{$t("Reload")}</Button></div>
+					<div class="flex flex-wrap gap-3"><Button size="medium" variant="primary" type="submit" disabled={busy}>{$t(busy ? 'Saving…' : ACTION_LABELS.save)}</Button><Button type="button" variant="secondary" disabled={busy} onclick={() => void loadSettings()}>{$t("Reload")}</Button></div>
 				</form>
 			{/if}
 		</Panel>
@@ -209,7 +210,7 @@
 						<p class="mt-2 text-sm leading-6 text-ink-muted">{$t('Enter one IPv4 or IPv6 address or CIDR network per line. Commas are also accepted. Up to 100 entries are supported.')}</p>
 					</div>
 					<Alert variant="warning" role="none" class="border-warning/20 bg-warning/5 p-4 leading-6">{$t('Include the observed address above or a network containing it. Otherwise, connect from an allowed network before managing these settings again.')}</Alert>
-					<div class="flex flex-wrap gap-3"><Button type="submit" disabled={networkBusy}>{$t(networkBusy ? 'Saving…' : 'Save network access')}</Button></div>
+					<div class="flex flex-wrap gap-3"><Button size="medium" variant="secondary" type="submit" disabled={networkBusy}>{$t(networkBusy ? 'Saving…' : ACTION_LABELS.save)}</Button></div>
 				</form>
 			{/if}
 		</Panel>

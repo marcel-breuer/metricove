@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
@@ -131,7 +132,7 @@
 			<Label variant="field" class="flex items-start gap-3 text-sm text-ink-secondary"><Checkbox bind:checked={emailEnabled} class="mt-0.5 border-line-strong bg-page data-checked:border-accent data-checked:bg-accent data-checked:text-on-accent" /><span><span class="font-medium">{$t('Send reminder emails')}</span><span class="mt-1 block text-ink-muted">{$t('Email details are sent only while you retain permission to view the source record.')}</span></span></Label>
 			<Label variant="field" for="reminder-lead-days" class="block max-w-sm gap-0 text-sm font-medium text-ink-secondary">{$t('Days in advance')}<Input id="reminder-lead-days" variant="glass" bind:value={leadDays} type="number" min="0" max="30" required class="mt-2 min-h-11 rounded-[10px] border-line-strong bg-page px-3 text-sm text-ink focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /><span class="mt-1 block text-xs text-ink-subtle">{$t('Choose between 0 and 30 days. Utility threshold alerts are created when a new reading exceeds the meter threshold.')}</span></Label>
 				<fieldset><legend class="text-sm font-medium text-ink-secondary">{$t('Reminder sources')}</legend><div class="mt-3 grid gap-3 sm:grid-cols-2">{#each Object.keys(defaultSources) as source (source)}<Label variant="field" class="flex items-center gap-3 rounded-xl border border-line bg-page px-3 py-3 text-sm text-ink-secondary"><Checkbox bind:checked={sources[source]} class="border-line-strong bg-page data-checked:border-accent data-checked:bg-accent data-checked:text-on-accent" />{$t(source === 'vehicles' ? 'Vehicle insurance and service' : source === 'utilities' ? 'Utility threshold alerts' : source === 'pantry' ? 'Pantry best-before dates' : 'Task checklist reminders')}</Label>{/each}</div></fieldset>
-			<Button type="submit" disabled={saving} class="min-h-11 rounded-xl bg-accent px-5 text-sm font-semibold text-on-accent hover:bg-accent/90 focus-visible:outline-accent-ink disabled:opacity-50">{$t(saving ? 'Saving…' : 'Save reminder settings')}</Button>
+			<Button size="medium" variant="primary" type="submit" disabled={saving} class="disabled:opacity-50">{$t(saving ? 'Saving…' : ACTION_LABELS.save)}</Button>
 		</form>
 	</Card>
 </section>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -18,6 +19,7 @@
 	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import NoteEditor from './NoteEditor.svelte';
+	import RowActions from '#lib/ui/RowActions.svelte';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	const access = $derived(shell.modules.find((module) => module.key === 'notes'));
@@ -131,7 +133,7 @@
 <div class="space-y-6">
 	<PageHeading eyebrow={$t('Household')} title={$t('Notes')} description={$t('Keep ideas and household knowledge in one organized place.')}>
 		{#snippet actions()}
-			{#if canView && canCreate}<Button onclick={() => (editorOpen = true)}>{$t('New note')}</Button>{/if}
+			{#if canView && canCreate}<Button size="medium" variant="primary" onclick={() => (editorOpen = true)}>{$t(ACTION_LABELS.create)}</Button>{/if}
 		{/snippet}
 	</PageHeading>
 	{#if error}<Notice tone="error" message={error} />{/if}
@@ -171,9 +173,9 @@
 			{#if canCreate || canEdit}
 				<Panel class="h-fit">
 					<h2 class="text-sm font-semibold">{$t('Private folders')}</h2>
-					{#if canCreate}<form class="mt-3 flex gap-2" onsubmit={saveFolder}><Label for="note-folder-name" class="sr-only">{$t('Folder name')}</Label><Input variant="glass" id="note-folder-name" bind:value={folderName} placeholder={$t('New folder')} maxlength={80} class="min-w-0 flex-1" /><Button size="small" type="submit">{$t('Add')}</Button></form>{/if}
-					{#if folderEditId}<form class="mt-3 flex flex-wrap gap-2" onsubmit={saveFolder}><Label for="note-folder-edit" class="sr-only">{$t('Folder name')}</Label><Input variant="glass" id="note-folder-edit" bind:value={folderEditName} maxlength={80} required class="min-w-0 flex-1" /><Button size="small" type="submit">{$t('Rename')}</Button><Button size="small" variant="ghost" type="button" onclick={() => { folderEditId = null; folderEditName = ''; }}>{$t('Cancel')}</Button></form>{/if}
-					<ul class="mt-3 space-y-1">{#each folders as folder (folder.id)}<li class="flex items-center justify-between gap-2 rounded-lg py-1.5 text-sm text-ink-secondary"><span class="truncate">{folder.name} <span class="text-xs text-ink-subtle">({folder.note_count})</span></span>{#if canEdit}<span class="flex gap-1"><Button size="small" variant="ghost" onclick={() => { folderEditId = folder.id; folderEditName = folder.name; }}>{$t('Rename')}</Button><Button size="small" variant="ghost" onclick={() => void deleteFolder(folder)}>{$t('Remove')}</Button></span>{/if}</li>{/each}</ul>
+					{#if canCreate}<form class="mt-3 flex gap-2" onsubmit={saveFolder}><Label for="note-folder-name" class="sr-only">{$t('Folder name')}</Label><Input variant="glass" id="note-folder-name" bind:value={folderName} placeholder={$t('New folder')} maxlength={80} class="min-w-0 flex-1" /><Button variant="secondary" size="medium" type="submit">{$t(ACTION_LABELS.create)}</Button></form>{/if}
+					{#if folderEditId}<form class="mt-3 flex flex-wrap gap-2" onsubmit={saveFolder}><Label for="note-folder-edit" class="sr-only">{$t('Folder name')}</Label><Input variant="glass" id="note-folder-edit" bind:value={folderEditName} maxlength={80} required class="min-w-0 flex-1" /><Button size="medium" variant="secondary" type="submit">{$t(ACTION_LABELS.save)}</Button><Button size="medium" variant="ghost" type="button" onclick={() => { folderEditId = null; folderEditName = ''; }}>{$t(ACTION_LABELS.cancel)}</Button></form>{/if}
+					<ul class="mt-3 space-y-1">{#each folders as folder (folder.id)}<li class="flex items-center justify-between gap-2 rounded-lg py-1.5 text-sm text-ink-secondary"><span class="truncate">{folder.name} <span class="text-xs text-ink-subtle">({folder.note_count})</span></span>{#if canEdit}<RowActions onEdit={() => { folderEditId = folder.id; folderEditName = folder.name; }} onRemove={() => void deleteFolder(folder)} />{/if}</li>{/each}</ul>
 				</Panel>
 			{/if}
 		</div>
