@@ -709,6 +709,7 @@ Object.assign(routeGerman, {
 	'Add reading': 'Messwert hinzufügen',
 	'Add measurement': 'Messwert hinzufügen',
 	'Add odometer reading': 'Kilometerstand hinzufügen',
+	'Petrol': 'Benzin', 'Diesel': 'Diesel', 'Hybrid': 'Hybrid', 'Electric': 'Elektro', 'LPG': 'Autogas', 'Odometer in {unit}': 'Kilometerstand in {unit}',
 	'Create note': 'Notiz erstellen',
 	'Create task': 'Aufgabe erstellen',
 	'Delete measurement?': 'Messung löschen?',
