@@ -19,6 +19,10 @@ describe('interface translations', () => {
 		expect(translate('Active')).toBe('Aktiv');
 		expect(translate('Create note')).toBe('Notiz erstellen');
 		expect(translate('Edit meter reading')).toBe('Zählerstand bearbeiten');
+		expect(translate('Actions for {meal}', { meal: 'Tomatensuppe' })).toBe('Aktionen für Tomatensuppe');
+		expect(translate('This removes the meal from your plan. The linked recipe stays unchanged.'))
+			.toBe('Dadurch wird die Mahlzeit aus deinem Plan entfernt. Das verknüpfte Rezept bleibt unverändert.');
+		expect(translate('Remove meal from the plan?')).toBe('Mahlzeit aus dem Plan entfernen?');
 
 		expect(get(uiLanguage)).toBe('de');
 		expect(get(numberLocale)).toBe('de-DE');
