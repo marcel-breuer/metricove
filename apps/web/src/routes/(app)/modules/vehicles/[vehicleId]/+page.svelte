@@ -27,7 +27,7 @@ import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import { canonicalizeDecimalInput, formatDecimalInput, formatMeasurement, formatCurrency } from '#lib/number-format';
 	import { calculateMissingFuelValue, type FuelCalculationField } from '#lib/vehicle-fuel';
 	import { defaultCurrency, formatDate, formatDateTime, numberLocale } from '#lib/i18n';
-	import { vehicleCostCategories, vehicleDistanceChartPoints, vehiclePeriods, type Vehicle, type VehicleCost, type VehicleDistanceTrend, type VehicleInsurancePolicy, type VehicleMaintenanceRecord, type VehicleOdometerReading, type VehicleOdometerRevision, type VehicleResponse } from '#lib/vehicles';
+	import { vehicleCostCategories, vehicleFuelTypes, vehicleDistanceChartPoints, vehiclePeriods, type Vehicle, type VehicleCost, type VehicleDistanceTrend, type VehicleInsurancePolicy, type VehicleMaintenanceRecord, type VehicleOdometerReading, type VehicleOdometerRevision, type VehicleResponse } from '#lib/vehicles';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	const vehicleId = $derived(Number(page.params.vehicleId));
@@ -67,6 +67,7 @@ import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	let model = $state('');
 	let modelYear = $state('');
 	let fuelType = $state('petrol');
+	const fuelLabel = (value: string) => vehicleFuelTypes.find((fuel) => fuel.value === value)?.label ?? value;
 	let odometerUnit = $state<'km' | 'mi'>('km');
 	let description = $state('');
 	let readingDate = $state(localDate());
@@ -474,7 +475,7 @@ import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	<section class="mx-auto max-w-screen-xl">
 		<BackLink href="/modules/vehicles" label="All vehicles" />
 		<PageHeader class="mt-5 border-b border-line pb-6">
-			<div><p class="text-xs font-semibold text-accent-ink">{vehicle.make} {vehicle.model}{vehicle.model_year ? ` · ${vehicle.model_year}` : ''} · {$t(visibilityLabel(vehicle.visibility))}</p><h1 class="page-title break-words">{vehicle.name}</h1><Markdown class="mt-2 max-w-2xl text-sm leading-6 text-ink-muted" value={vehicle.description ?? `${vehicle.fuel_type} · ${vehicle.odometer_unit} odometer`} /></div>
+			<div><p class="text-xs font-semibold text-accent-ink">{vehicle.make} {vehicle.model}{vehicle.model_year ? ` · ${vehicle.model_year}` : ''} · {$t(visibilityLabel(vehicle.visibility))}</p><h1 class="page-title break-words">{vehicle.name}</h1><Markdown class="mt-2 max-w-2xl text-sm leading-6 text-ink-muted" value={vehicle.description ?? `${$t(fuelLabel(vehicle.fuel_type))} · ${$t("Odometer in {unit}", { unit: vehicle.odometer_unit })}`} /></div>
 			{#snippet actions()}
 				{#if vehicle}
 				<div class="grid min-w-0 grid-cols-2 gap-3 text-right"><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Latest odometer")}</span><span class="mt-1 block text-lg font-semibold text-ink">{formatMeasurement(latestReading?.value, vehicle.odometer_unit)} <span class="text-sm font-medium text-ink-muted">{vehicle.odometer_unit}</span></span></Card><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Active cover")}</span><span class="mt-1 block text-lg font-semibold text-ink">{activeInsuranceCount}</span></Card></div>
@@ -486,10 +487,10 @@ import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 			{#if canCreate}
 				<nav aria-label={$t("Vehicle quick actions")} class="sticky top-2 z-30 mt-5 rounded-[20px] border glass-chrome p-2">
 					<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-						<Button size="small" type="button" variant="secondary" onclick={() => (odometerModalOpen = true)} class="w-full text-center">{$t(ACTION_LABELS.add)}</Button>
-						<Button size="small" type="button" variant="secondary" onclick={() => (maintenanceModalOpen = true)} class="w-full text-center">{$t(ACTION_LABELS.add)}</Button>
-						<Button size="small" type="button" variant="secondary" onclick={() => (insuranceModalOpen = true)} class="w-full text-center">{$t(ACTION_LABELS.add)}</Button>
-						<Button size="small" type="button" variant="secondary" onclick={beginCreateCost} class="w-full text-center">{$t(ACTION_LABELS.add)}</Button>
+						<Button size="small" type="button" variant="secondary" onclick={() => (odometerModalOpen = true)} class="w-full text-center">{$t("Add odometer reading")}</Button>
+						<Button size="small" type="button" variant="secondary" onclick={() => (maintenanceModalOpen = true)} class="w-full text-center">{$t("Add service record")}</Button>
+						<Button size="small" type="button" variant="secondary" onclick={() => (insuranceModalOpen = true)} class="w-full text-center">{$t("Add insurance policy")}</Button>
+						<Button size="small" type="button" variant="secondary" onclick={beginCreateCost} class="w-full text-center">{$t("Add vehicle cost")}</Button>
 					</div>
 				</nav>
 			{/if}
