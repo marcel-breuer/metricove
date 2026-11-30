@@ -94,6 +94,20 @@ export function formatDecimalInput(value: NumberInput, locale: string = preferre
 	return `${sign}${whole}${fraction ? `${decimal}${fraction}` : ''}`;
 }
 
+/** Localize an editable quantity, trimming insignificant zeroes without adding grouping. */
+export function formatQuantityInput(value: NumberInput, locale: string = preferredLocale): string {
+	const formatted = formatDecimalInput(value, locale);
+	const canonical = parseLocalizedDecimal(formatted, locale);
+	if (canonical === null) return formatted;
+
+	const localized = formatDecimalInput(canonical, locale);
+	const decimal = localeSeparator(locale, 'decimal');
+	const parts = localized.split(decimal);
+	if (parts.length !== 2) return localized;
+	const fraction = parts[1].replace(/0+$/, '');
+	return fraction ? `${parts[0]}${decimal}${fraction}` : parts[0];
+}
+
 /** Normalize valid localized decimals; leave other input intact for normal validation. */
 export function canonicalizeDecimalInput(value: string, locale: string = preferredLocale): string {
 	return parseLocalizedDecimal(value, locale) ?? value;

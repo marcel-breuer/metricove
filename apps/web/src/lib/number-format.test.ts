@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { canonicalizeDecimalInput, formatCurrency, formatDecimalInput, formatMeasurement, formatNumber, parseLocalizedDecimal } from './number-format';
+import { canonicalizeDecimalInput, formatCurrency, formatDecimalInput, formatMeasurement, formatNumber, formatQuantityInput, parseLocalizedDecimal } from './number-format';
 
 describe('formatNumber', () => {
 	it('groups large integers and removes insignificant fractional zeroes', () => {
@@ -46,6 +46,13 @@ describe('formatMeasurement', () => {
 		expect(formatMeasurement('1200.000', 'm³', 'de-DE')).toBe('1.200');
 	});
 
+	it('removes insignificant decimal zeroes for pantry and shopping quantities', () => {
+		expect(formatMeasurement('1.000', 'piece', 'de-DE')).toBe('1');
+		expect(formatMeasurement('2.000', 'tbsp', 'de-DE')).toBe('2');
+		expect(formatMeasurement('0.500', 'piece', 'de-DE')).toBe('0,5');
+		expect(formatMeasurement('500.000', 'g', 'de-DE')).toBe('500');
+	});
+
 	it('does not hide non-zero values that are smaller than the unit precision', () => {
 		expect(formatMeasurement('0.0004', 'kWh', 'en-US')).toBe('0.0004');
 		expect(formatMeasurement('0.04', 'km', 'en-US')).toBe('0.04');
@@ -90,5 +97,15 @@ describe('formatDecimalInput', () => {
 		expect(canonicalizeDecimalInput(localized, 'de-DE')).toBe('1.234');
 		expect(formatDecimalInput('1234.567800', 'de-DE')).toBe('1234,567800');
 		expect(formatDecimalInput('1234.567800', 'en-US')).toBe('1234.567800');
+	});
+});
+
+describe('formatQuantityInput', () => {
+	it('localizes compact editable quantities without ambiguous grouping', () => {
+		expect(formatQuantityInput('2.000', 'de-DE')).toBe('2');
+		expect(formatQuantityInput('0.500', 'de-DE')).toBe('0,5');
+		expect(formatQuantityInput('500.000', 'de-DE')).toBe('500');
+		expect(formatQuantityInput('1234.000', 'de-DE')).toBe('1234');
+		expect(canonicalizeDecimalInput(formatQuantityInput('0.500', 'de-DE'), 'de-DE')).toBe('0.5');
 	});
 });

@@ -11,6 +11,7 @@
 	import { onMount } from 'svelte';
 	import { csrfToken, firstError, type ApiResponse, type AuthUser } from '#lib/auth';
 	import { formatMeasurement } from '#lib/number-format';
+	import { MEASUREMENT_UNITS } from '#lib/measurement-units';
 	import Button from '#lib/ui/Button.svelte';
 	import IconChoiceGroup from '#lib/ui/IconChoiceGroup.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
@@ -25,7 +26,7 @@
 	let user: AuthUser | null = $state(null);
 	let name = $state('');
 	let email = $state('');
-	let recipeUnits = $state<string[]>(['piece', 'g', 'kg', 'ml', 'l', 'bunch', 'tsp', 'tbsp']);
+	let recipeUnits = $state<string[]>([...MEASUREMENT_UNITS]);
 	let newRecipeUnit = $state('');
 	let loading = $state(true);
 	let busy = $state(false);

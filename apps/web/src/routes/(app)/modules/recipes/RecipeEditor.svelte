@@ -12,6 +12,7 @@
 	import Notice from '#lib/ui/Notice.svelte';
 	import { numberLocale, t } from '#lib/i18n';
 	import { canonicalizeDecimalInput } from '#lib/number-format';
+	import { MEASUREMENT_UNITS, measurementUnitOptions } from '#lib/measurement-units';
 	import { emptyRecipeDraft, emptyRecipeIngredient, moveRecipeIngredient, recipeDraftFrom, type Recipe, type RecipeDraft, type RecipeResponse, type RecipeVisibility } from '#lib/recipes';
 	import { recipeRequest } from '#lib/api-client';
 
@@ -21,7 +22,7 @@
 		draft = null,
 		notices = [],
 		visibilityOptions,
-		unitOptions = ['piece', 'g', 'kg', 'ml', 'l', 'bunch', 'tsp', 'tbsp'],
+		unitOptions = [...MEASUREMENT_UNITS],
 		visibilityHint = '',
 		onSaved
 	}: {
@@ -249,7 +250,7 @@
 								<Label variant="field" for="{formId}-ingredient-unit-{index}" class={index > 0 ? 'sm:sr-only' : ''}>{$t('Unit')}</Label>
 								<NativeSelect.Root variant="glass" id="{formId}-ingredient-unit-{index}" bind:value={ingredient.unit}>
 									<NativeSelect.Option value="">{$t('Optional')}</NativeSelect.Option>
-									{#each [...new Set([...unitOptions, ...(ingredient.unit && !unitOptions.includes(ingredient.unit) ? [ingredient.unit] : [])])] as unit (unit)}<NativeSelect.Option value={unit}>{$t(unit)}</NativeSelect.Option>{/each}
+									{#each measurementUnitOptions(ingredient.unit, unitOptions) as unit (unit)}<NativeSelect.Option value={unit}>{$t(unit)}</NativeSelect.Option>{/each}
 								</NativeSelect.Root>
 							</div>
 						</div>
