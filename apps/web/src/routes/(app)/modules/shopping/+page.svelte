@@ -17,8 +17,10 @@
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
-	import { canonicalizeDecimalInput, formatDecimalInput, formatMeasurement } from '#lib/number-format';
+	import { canonicalizeDecimalInput, formatMeasurement, formatQuantityInput } from '#lib/number-format';
 	import { formatDate as formatLocaleDate, numberLocale } from '#lib/i18n';
+	import { tick } from 'svelte';
+	import { MEASUREMENT_UNITS, isStandardMeasurementUnit, measurementPairError, measurementUnitOptions } from '#lib/measurement-units';
 	import type {
 		MealSuggestionPreview,
 		MealSuggestionsResponse,
@@ -34,6 +36,7 @@
 	const canCreate = $derived(access?.capabilities.create ?? false);
 	const canManageShared = $derived(shell.currentUser?.is_admin === true && (access?.capabilities.manage ?? false));
 	const canCreateList = $derived(canCreate || canManageShared);
+	const unitOptions = $derived(shell.currentUser?.recipe_units ?? MEASUREMENT_UNITS);
 
 	let lists = $state<ShoppingList[]>([]);
 	let activeListId = $state<number | null>(null);
@@ -50,6 +53,8 @@
 	let quickName = $state('');
 	let quickQuantity = $state('');
 	let quickUnit = $state('');
+	let quickNameInput = $state<HTMLInputElement | null>(null);
+	let quickPairSubmitted = $state(false);
 	let filter = $state<'open' | 'checked' | 'all'>('open');
 	let sortMode = $state<'manual' | 'name'>('manual');
 	let historyOpen = $state(false);
@@ -64,6 +69,7 @@
 	let editName = $state('');
 	let editQuantity = $state('');
 	let editUnit = $state('');
+	let editPairSubmitted = $state(false);
 	let suggestionWeekStart = $state(mondayDate());
 	let suggestionPreview = $state<MealSuggestionPreview | null>(null);
 	let selectedSuggestionIds = $state<string[]>([]);
@@ -78,6 +84,12 @@
 		if (sortMode === 'name') result = [...result].sort((a, b) => a.name.localeCompare(b.name));
 		return result;
 	});
+	const quickPairError = $derived(quickPairSubmitted ? measurementPairError(quickQuantity, quickUnit) : null);
+	const editPairError = $derived(editPairSubmitted ? measurementPairError(editQuantity, editUnit) : null);
+	const selectedSuggestionCount = $derived(selectedSuggestionIds.length);
+	const suggestionCount = $derived(suggestionPreview?.suggestions.length ?? 0);
+	const allSuggestionsSelected = $derived(suggestionCount > 0 && selectedSuggestionCount === suggestionCount);
+	const someSuggestionsSelected = $derived(selectedSuggestionCount > 0 && !allSuggestionsSelected);
 
 	$effect(() => {
 		if (!shell.loading && canView) void loadLists();
@@ -184,6 +196,8 @@
 	async function addItem(event: SubmitEvent): Promise<void> {
 		event.preventDefault();
 		if (!activeListId) return;
+		quickPairSubmitted = true;
+		if (measurementPairError(quickQuantity, quickUnit)) return;
 		error = '';
 		message = '';
 		saving = true;
@@ -196,9 +210,11 @@
 			quickName = '';
 			quickQuantity = '';
 			quickUnit = '';
+			quickPairSubmitted = false;
 			message = 'Item added to the list.';
-			addItemModalOpen = false;
 			await refresh();
+			await tick();
+			quickNameInput?.focus();
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'The item could not be added.';
 		} finally {
@@ -226,7 +242,7 @@
 			suggestionQuantities = Object.fromEntries(
 				(suggestionPreview?.suggestions ?? []).map((suggestion) => [
 					suggestion.id,
-					formatDecimalInput(suggestion.quantity, $numberLocale)
+					formatQuantityInput(suggestion.quantity, $numberLocale)
 				])
 			);
 		} catch (cause) {
@@ -298,13 +314,16 @@
 		editItemModalOpen = true;
 		editingItemId = item.id;
 		editName = item.name;
-		editQuantity = formatDecimalInput(item.quantity, $numberLocale);
+		editQuantity = formatQuantityInput(item.quantity, $numberLocale);
 		editUnit = item.unit ?? '';
+		editPairSubmitted = false;
 		error = '';
 	}
 
 	async function saveItem(event: SubmitEvent, item: ShoppingItem): Promise<void> {
 		event.preventDefault();
+		editPairSubmitted = true;
+		if (measurementPairError(editQuantity, editUnit)) return;
 		error = '';
 		message = '';
 		saving = true;
@@ -399,11 +418,18 @@
 		void loadList(id);
 	}
 
-	function toggleSuggestionSelection(): void {
+	function openAddItem(): void {
+		quickName = '';
+		quickQuantity = '';
+		quickUnit = '';
+		quickPairSubmitted = false;
+		addItemModalOpen = true;
+	}
+
+	function toggleSuggestionSelection(checked: boolean | 'indeterminate'): void {
 		if (!suggestionPreview) return;
 		const ids = suggestionPreview.suggestions.map((suggestion) => suggestion.id);
-		const allSelected = ids.every((id) => selectedSuggestionIds.includes(id));
-		selectedSuggestionIds = allSelected ? [] : ids;
+		selectedSuggestionIds = checked === true ? ids : [];
 	}
 
 	function setSuggestionSelected(id: string, checked: boolean | 'indeterminate'): void {
@@ -443,6 +469,10 @@
 	function formatDate(value: string | null): string {
 		if (!value) return $t('Just now');
 		return formatLocaleDate(value, { dateStyle: 'medium', timeStyle: 'short' });
+	}
+
+	function displayUnit(unit: string): string {
+		return isStandardMeasurementUnit(unit) ? $t(unit) : unit;
 	}
 
 	function mondayDate(): string {
@@ -541,39 +571,35 @@
 			{:else}
 				<section class="min-w-0 space-y-4">
 					{#if activeList.can_add_items}
-						<Button size="small" variant="secondary" type="button" onclick={() => (addItemModalOpen = true)}>{$t(ACTION_LABELS.add)}</Button>
-						<Modal bind:open={addItemModalOpen} title={$t('Add item')} description={activeList.name}>
-						<Card as="form" variant="glass" onsubmit={addItem} class="border-accent-ink/30 p-4 sm:p-5">
-							<div class="mb-3 flex items-center justify-between gap-3">
-								<div>
-									<p class="text-xs font-semibold text-accent-ink">{$t("Quick add")}</p>
-									<h2 class="mt-1 text-lg font-semibold text-ink">{$t("What do you need?")}</h2>
-								</div>
-								{#if activeList.visibility === 'household'}<Badge class="border-accent-ink/30 px-3 py-1.5 text-accent-ink font-normal leading-4 whitespace-normal">{$t("Shared list")}</Badge>{/if}
-							</div>
-							<div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem_7rem_auto]">
-								<label class="text-xs font-medium text-ink-muted">{$t("Item")}
-									<Input variant="glass" bind:value={quickName} maxlength={180} required placeholder={$t("Apples, olive oil…")} class="mt-1.5 min-h-12 w-full rounded-[10px] border border-line-strong bg-page px-3 text-base text-ink placeholder:text-ink-subtle focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20" />
-								</label>
-								<label class="text-xs font-medium text-ink-muted">{$t("Quantity")} <span class="font-normal text-ink-subtle">{$t('optional')}</span>
-									<Input variant="glass" bind:value={quickQuantity} type="text" inputmode="decimal" maxlength={15} placeholder="2" class="mt-1.5 min-h-12 w-full rounded-[10px] border border-line-strong bg-page px-3 text-base text-ink placeholder:text-ink-subtle focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20" />
-								</label>
-								<label class="text-xs font-medium text-ink-muted">{$t("Unit")} <span class="font-normal text-ink-subtle">{$t('optional')}</span>
-									<Input variant="glass" bind:value={quickUnit} maxlength={32} placeholder={$t("kg, cans")} class="mt-1.5 min-h-12 w-full rounded-[10px] border border-line-strong bg-page px-3 text-base text-ink placeholder:text-ink-subtle focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20" />
-								</label>
-								<Button size="medium" variant="primary" type="submit" disabled={saving} class="self-end disabled:opacity-60">{$t(saving ? 'Adding…' : ACTION_LABELS.add)}</Button>
-							</div>
-							<p class="mt-2 text-xs text-ink-subtle">{$t("Add both quantity and unit, or leave both blank. No unit conversions are applied.")}</p>
-						</Card>
+						<Button size="small" variant="secondary" type="button" onclick={openAddItem}>{$t(ACTION_LABELS.add)}</Button>
+						<Modal bind:open={addItemModalOpen} title={$t('Add item · {list}', { list: activeList.name })}>
+						<form onsubmit={addItem} class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_5rem_7.5rem_auto] sm:items-end">
+							<label class="min-w-0 text-xs font-medium text-ink-muted">{$t("Item")}
+								<Input bind:ref={quickNameInput} variant="glass" bind:value={quickName} maxlength={180} required placeholder={$t("Apples, olive oil…")} class="mt-1.5 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink placeholder:text-ink-subtle focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
+							</label>
+							<label class="text-xs font-medium text-ink-muted">{$t("Quantity")}
+								<Input variant="glass" bind:value={quickQuantity} type="text" inputmode="decimal" maxlength={15} placeholder={$t('e.g. 2')} aria-invalid={quickPairError === 'quantity'} aria-describedby={quickPairError === 'quantity' ? 'shopping-quick-quantity-error' : undefined} class="mt-1.5 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink placeholder:text-ink-subtle focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
+								{#if quickPairError === 'quantity'}<span id="shopping-quick-quantity-error" class="mt-1 block text-xs text-danger">{$t('Enter both a quantity and its unit, or leave both empty.')}</span>{/if}
+							</label>
+							<label class="text-xs font-medium text-ink-muted">{$t("Unit")}
+								<NativeSelect.Root variant="glass" bind:value={quickUnit} aria-invalid={quickPairError === 'unit'} aria-describedby={quickPairError === 'unit' ? 'shopping-quick-unit-error' : undefined} class="mt-1.5 w-full">
+									<NativeSelect.Option value="">{$t('No unit')}</NativeSelect.Option>
+									{#each measurementUnitOptions(quickUnit, unitOptions) as option (option)}<NativeSelect.Option value={option}>{$t(option)}</NativeSelect.Option>{/each}
+								</NativeSelect.Root>
+								{#if quickPairError === 'unit'}<span id="shopping-quick-unit-error" class="mt-1 block text-xs text-danger">{$t('Enter both a quantity and its unit, or leave both empty.')}</span>{/if}
+							</label>
+							<Button size="medium" variant="primary" type="submit" disabled={saving} class="min-h-11 disabled:opacity-60">{$t(saving ? 'Adding…' : ACTION_LABELS.add)}</Button>
+						</form>
+						<p class="mt-3 text-xs text-ink-subtle">{$t("Add both quantity and unit, or leave both blank. No unit conversions are applied.")}</p>
 						</Modal>
 					{/if}
 
 					{#if activeList.can_add_items}
 						<Card as="section" variant="glass" class="border-accent-ink/25 p-4 sm:p-5" aria-labelledby="meal-suggestions-title">
 							<div>
-								<p class="text-xs font-semibold text-accent-ink">{$t("Optional connection")}</p>
+								<p class="text-xs font-semibold text-accent-ink">{$t("From the weekly plan")}</p>
 								<h2 id="meal-suggestions-title" class="mt-1 text-lg font-semibold text-ink">{$t("Add ingredients from the weekly plan")}</h2>
-								<p class="mt-2 text-sm leading-6 text-ink-muted">{$t("Preview recipe ingredients and combined quantities for a week, then choose only what you want to add to this list.")}</p>
+								<p class="mt-2 text-sm leading-6 text-ink-muted">{$t("Matching ingredients are combined across recipes. Changes are copied to this shopping list only and do not change meal plans or recipes.")}</p>
 							</div>
 							<form onsubmit={previewMealSuggestions} class="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
 								<label class="block text-xs font-medium text-ink-muted">{$t("Week starting Monday")}
@@ -590,27 +616,26 @@
 										{#if suggestionPreview.suggestions.length === 0}
 											<Alert variant="plain" role="status" class="rounded-xl border border-line px-3 py-3 text-sm text-ink-muted">{$t("No importable recipe ingredients were found for this week.")}</Alert>
 										{:else}
-											<div class="flex flex-wrap items-center justify-between gap-2">
-												<p class="text-xs text-ink-muted">{$t("Select the ingredients you want and adjust each quantity for what you already have. Matching ingredients are combined across linked recipes.")}</p>
-												<Button variant="ghost" type="button" onclick={toggleSuggestionSelection} class="min-h-9 rounded-lg border border-line-strong px-3 text-xs font-medium text-ink-secondary hover:border-accent-ink/60">{$t(selectedSuggestionIds.length === suggestionPreview.suggestions.length ? 'Clear selection' : 'Select all')}</Button>
-											</div>
-											<div class="max-h-80 space-y-2 overflow-y-auto">
-												{#each suggestionPreview.suggestions as suggestion (suggestion.id)}
-											<Card variant="inset" class="grid min-h-12 grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl px-3 py-2.5 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
-												<Checkbox id={'meal-suggestion-' + suggestion.id} checked={selectedSuggestionIds.includes(suggestion.id)} onCheckedChange={(checked) => setSuggestionSelected(suggestion.id, checked)} aria-label={$t('Select {item}', { item: suggestion.name })} class="size-4 shrink-0" />
-														<label for={'meal-suggestion-' + suggestion.id} class="break-words text-sm font-medium text-ink">{suggestion.name}</label>
-														<div class="flex items-center gap-2">
-															<Input variant="glass" bind:value={suggestionQuantities[suggestion.id]} type="text" inputmode="decimal" autocomplete="off" aria-label={$t('Quantity to add for {item}', { item: suggestion.name })} class="min-h-10 w-24 rounded-[10px] border border-line-strong bg-page px-2 text-right text-sm tabular-nums text-ink focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
-															<span class="min-w-8 text-sm text-accent-ink">{suggestion.unit}</span>
-														</div>
-											</Card>
-										{/each}
+										<div class="grid grid-cols-[auto_minmax(0,1fr)_5.5rem_3.5rem] items-center gap-3 border-b border-line pb-2 text-xs font-medium text-ink-muted">
+											<Checkbox checked={allSuggestionsSelected} indeterminate={someSuggestionsSelected} onCheckedChange={toggleSuggestionSelection} aria-label={$t('Select all')} class="size-4" />
+											<span>{$t('Ingredient')}</span><span class="text-right">{$t('Quantity')}</span><span>{$t('Unit')}</span>
 										</div>
+										<p class="text-xs text-ink-subtle">{$t('{selected} of {total} selected', { selected: selectedSuggestionCount, total: suggestionCount })}</p>
+										<ol class="divide-y divide-line">
+												{#each suggestionPreview.suggestions as suggestion (suggestion.id)}
+											<li class="grid min-h-12 grid-cols-[auto_minmax(0,1fr)_5.5rem_3.5rem] items-center gap-3 py-1.5">
+												<Checkbox checked={selectedSuggestionIds.includes(suggestion.id)} onCheckedChange={(checked) => setSuggestionSelected(suggestion.id, checked)} aria-label={$t('Select {item}', { item: suggestion.name })} class="size-4 shrink-0" />
+												<span class="min-w-0 break-words text-sm font-medium text-ink">{suggestion.name}</span>
+												<Input variant="glass" bind:value={suggestionQuantities[suggestion.id]} type="text" inputmode="decimal" autocomplete="off" aria-label={$t('Quantity to add for {item}', { item: suggestion.name })} class="min-h-9 w-full rounded-md border border-line-strong bg-page px-2 text-right text-sm tabular-nums text-ink focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
+												<span class="truncate text-sm text-ink-subtle">{displayUnit(suggestion.unit)}</span>
+											</li>
+										{/each}
+										</ol>
 											{#if suggestionPreview.skipped.free_text_meals > 0}<p class="text-xs text-ink-subtle">{suggestionPreview.skipped.free_text_meals} {$t("free-text meal(s) have no recipe ingredients to suggest.")}</p>{/if}
 											{#if suggestionPreview.skipped.unavailable_recipes > 0}<p class="text-xs text-ink-subtle">{$t("Some linked recipes are unavailable to your account and were skipped.")}</p>{/if}
 											{#if suggestionPreview.skipped.unsupported_quantities > 0}<p class="text-xs text-warning">{$t("Some quantities cannot be represented exactly in Shopping and were skipped.")}</p>{/if}
-											<p class="text-xs leading-5 text-ink-subtle">{$t("Adding suggestions copies items into this list only. Confirming will not change meal plans or recipes.")}</p>
-											<Button size="small" variant="secondary" type="button" onclick={importMealSuggestions} disabled={selectedSuggestionIds.length === 0 || suggestionImporting} class="w-full disabled:opacity-50">{$t(suggestionImporting ? 'Adding…' : ACTION_LABELS.add)} · {selectedSuggestionIds.length}</Button>
+											{#if selectedSuggestionCount === 0}<p class="text-xs text-ink-subtle">{$t('Select at least one ingredient to add.')}</p>{/if}
+											<Button size="small" variant="secondary" type="button" onclick={importMealSuggestions} disabled={selectedSuggestionCount === 0 || suggestionImporting} class="w-full disabled:opacity-50">{$t(suggestionImporting ? 'Adding…' : 'Add selected ingredients ({count})', { count: selectedSuggestionCount })}</Button>
 										{/if}
 									{/if}
 								</div>
@@ -677,10 +702,15 @@
 													<Input variant="glass" bind:value={editName} maxlength={180} required class="mt-1 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink max-sm:text-base" />
 												</label>
 												<label class="text-xs font-medium text-ink-muted">{$t("Quantity")}
-													<Input variant="glass" bind:value={editQuantity} type="text" inputmode="decimal" maxlength={15} class="mt-1 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink max-sm:text-base" />
+													<Input variant="glass" bind:value={editQuantity} type="text" inputmode="decimal" maxlength={15} aria-invalid={editPairError === 'quantity'} aria-describedby={editPairError === 'quantity' ? 'shopping-edit-quantity-error' : undefined} class="mt-1 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink max-sm:text-base" />
+													{#if editPairError === 'quantity'}<span id="shopping-edit-quantity-error" class="mt-1 block text-xs text-danger">{$t('Enter both a quantity and its unit, or leave both empty.')}</span>{/if}
 												</label>
 												<label class="text-xs font-medium text-ink-muted">{$t("Unit")}
-													<Input variant="glass" bind:value={editUnit} maxlength={32} class="mt-1 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink max-sm:text-base" />
+													<NativeSelect.Root variant="glass" bind:value={editUnit} aria-invalid={editPairError === 'unit'} aria-describedby={editPairError === 'unit' ? 'shopping-edit-unit-error' : undefined} class="mt-1">
+														<NativeSelect.Option value="">{$t('No unit')}</NativeSelect.Option>
+														{#each measurementUnitOptions(editUnit, unitOptions) as option (option)}<NativeSelect.Option value={option}>{$t(option)}</NativeSelect.Option>{/each}
+													</NativeSelect.Root>
+													{#if editPairError === 'unit'}<span id="shopping-edit-unit-error" class="mt-1 block text-xs text-danger">{$t('Enter both a quantity and its unit, or leave both empty.')}</span>{/if}
 												</label>
 												<Button size="medium" variant="primary" type="submit" disabled={saving} class="self-end">{$t(ACTION_LABELS.save)}</Button>
 											<Button size="medium" variant="ghost" type="button" onclick={() => { editingItemId = null; editItemModalOpen = false; }} class="self-end">{$t(ACTION_LABELS.cancel)}</Button>

@@ -10,15 +10,15 @@
 	import Notice from '#lib/ui/Notice.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
-	import { t } from '#lib/i18n';
-	import { formatDate as formatLocaleDate, formatDateTime } from '#lib/i18n';
+	import { numberLocale, t, formatDate as formatLocaleDate, formatDateTime } from '#lib/i18n';
 	import { goto } from '$app/navigation';
 	import { getContext } from 'svelte';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import Modal from '#lib/ui/Modal.svelte';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
-	import { formatMeasurement } from '#lib/number-format';
+	import { canonicalizeDecimalInput, formatMeasurement } from '#lib/number-format';
+	import { MEASUREMENT_UNITS, measurementUnitOptions } from '#lib/measurement-units';
 	import type { PantryExpiryStatus, PantryItem, PantryMovement, PantryResponse } from '#lib/pantry';
 
 	type ExpiryFilter = 'all' | 'expired' | 'soon' | 'none';
@@ -29,6 +29,7 @@
 	const canCreate = $derived(access?.capabilities.create ?? false);
 	const canManageShared = $derived(shell.currentUser?.is_admin === true && (access?.capabilities.manage ?? false));
 	const canAdd = $derived(canCreate || canManageShared);
+	const unitOptions = $derived(shell.currentUser?.recipe_units ?? MEASUREMENT_UNITS);
 	const expiryFilters: { key: ExpiryFilter; label: string }[] = [
 		{ key: 'all', label: 'All stock' },
 		{ key: 'soon', label: 'Expiring soon' },
@@ -46,7 +47,7 @@
 	let editingItem = $state<PantryItem | null>(null);
 	let name = $state('');
 	let quantity = $state('');
-	let unit = $state('pcs');
+	let unit = $state('piece');
 	let location = $state('');
 	let bestBefore = $state('');
 	let visibility = $state<'private' | 'household'>('private');
@@ -113,7 +114,7 @@
 		editingItem = null;
 		name = '';
 		quantity = '';
-		unit = 'pcs';
+		unit = 'piece';
 		location = '';
 		bestBefore = '';
 		visibility = canCreate ? 'private' : 'household';
@@ -150,7 +151,7 @@
 			}
 			: {
 				name,
-				quantity,
+				quantity: canonicalizeDecimalInput(quantity, $numberLocale),
 				unit,
 				location: location || null,
 				best_before_on: bestBefore || null,
@@ -188,7 +189,7 @@
 		try {
 			await api(`/api/pantry/${adjustmentItem.id}/adjustments`, 'POST', {
 				expected_version: adjustmentItem.version,
-				quantity_delta: adjustment,
+				quantity_delta: canonicalizeDecimalInput(adjustment, $numberLocale),
 				note: adjustmentNote || null
 			});
 			message = 'Stock adjustment recorded.';
@@ -324,11 +325,13 @@
 				{#if !editingItem}
 					<label class="{field}">
 						<span class="{fieldLabel}">{$t("Starting quantity")}</span>
-						<Input variant="glass" bind:value={quantity} required inputmode="decimal" class={control} placeholder="1.000" />
+						<Input variant="glass" bind:value={quantity} type="text" inputmode="decimal" required class={control} placeholder={$t('e.g. 1')} />
 					</label>
 					<label class="{field}">
 						<span class="{fieldLabel}">{$t("Unit")}</span>
-						<Input variant="glass" bind:value={unit} required maxlength={32} class={control} placeholder={$t("pcs, g, ml")} />
+						<NativeSelect.Root variant="glass" bind:value={unit} required>
+							{#each measurementUnitOptions(unit, unitOptions) as option (option)}<NativeSelect.Option value={option}>{$t(option)}</NativeSelect.Option>{/each}
+						</NativeSelect.Root>
 					</label>
 				{:else}
 					<p class="self-end pb-3 text-sm text-ink-muted sm:col-span-2">{$t("Quantity and unit:")} <span class="ml-1 text-ink">{formatMeasurement(editingItem.quantity, editingItem.unit)} {editingItem.unit}</span></p>
@@ -407,7 +410,7 @@
 				{#if adjustmentItem?.id === item.id}
 					<Modal bind:open={adjustmentOpen} title={$t('Adjust stock')} description={item.name}>
 									<Card as="form" variant="inset" onsubmit={saveAdjustment} class="mt-5 grid gap-3 rounded-xl border-positive/15 bg-positive/[0.04] p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-										<label class="space-y-2 text-xs text-ink-secondary"><span>{$t("Change in")} {item.unit} <span class="text-ink-subtle">{$t("(use minus to remove)")}</span></span><Input variant="glass" bind:value={adjustment} required inputmode="decimal" class="w-full rounded-[10px] border border-line bg-page px-3 py-2.5 text-sm text-ink outline-none focus:border-positive/50 max-sm:text-base" placeholder={$t("0.500 or -1")} /></label>
+						<label class="space-y-2 text-xs text-ink-secondary"><span>{$t("Change in")} {item.unit} <span class="text-ink-subtle">{$t("(use minus to remove)")}</span></span><Input variant="glass" bind:value={adjustment} type="text" inputmode="decimal" required class="w-full rounded-[10px] border border-line bg-page px-3 py-2.5 text-sm text-ink outline-none focus:border-positive/50 max-sm:text-base" placeholder={$t("e.g. 0.5 or -1")} /></label>
 										<label class="space-y-2 text-xs text-ink-secondary"><span>{$t("Note")} <span class="text-ink-subtle">{$t("(optional)")}</span></span><Input variant="glass" bind:value={adjustmentNote} maxlength={500} class="w-full rounded-[10px] border border-line bg-page px-3 py-2.5 text-sm text-ink outline-none focus:border-positive/50 max-sm:text-base" placeholder={$t("Used for dinner")} /></label>
 						<div class="flex gap-2"><Button size="medium" variant="primary" disabled={saving} class="disabled:opacity-50">{$t(ACTION_LABELS.save)}</Button><Button size="medium" variant="ghost" type="button" onclick={() => { adjustmentItem = null; adjustmentOpen = false; }}>{$t(ACTION_LABELS.cancel)}</Button></div>
 					</Card>

@@ -20,13 +20,14 @@
 	import { emptyRecipeIngredient, parseImportedIngredient, type Recipe, type RecipeDraft, type RecipeResponse, type RecipeVisibility } from '#lib/recipes';
 	import RecipeEditor from './RecipeEditor.svelte';
 	import { recipeRequest as api } from '#lib/api-client';
+	import { MEASUREMENT_UNITS } from '#lib/measurement-units';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	const access = $derived(shell.modules.find((module) => module.key === 'recipes'));
 	const canView = $derived(access?.capabilities.view ?? false);
 	const canCreate = $derived(access?.capabilities.create ?? false);
 	const canManageShared = $derived(shell.currentUser?.is_admin === true && (access?.capabilities.manage ?? false));
-	const recipeUnitOptions = $derived(shell.currentUser?.recipe_units ?? ['piece', 'g', 'kg', 'ml', 'l', 'bunch', 'tsp', 'tbsp']);
+	const recipeUnitOptions = $derived(shell.currentUser?.recipe_units ?? [...MEASUREMENT_UNITS]);
 	const canAddRecipe = $derived(canCreate || canManageShared);
 
 	let recipes = $state<Recipe[]>([]);
