@@ -7,6 +7,7 @@ use App\Models\Recipe;
 use App\Models\RecipeIngredient;
 use App\Models\ResourceUserPermission;
 use App\Models\User;
+use App\Services\Ingredients\IngredientCatalogService;
 use App\Services\Modules\ModuleAccessService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,7 +23,10 @@ class RecipeService
 {
     private const MODULE = 'recipes';
 
-    public function __construct(private readonly ModuleAccessService $access) {}
+    public function __construct(
+        private readonly ModuleAccessService $access,
+        private readonly IngredientCatalogService $ingredients,
+    ) {}
 
     /** @return list<array<string, mixed>> */
     public function index(User $actor): array
@@ -88,7 +92,7 @@ class RecipeService
                     'photo_path' => $photoPath,
                 ]);
                 $this->access->authorize($actor, self::MODULE, $capability, $recipe);
-                $this->replaceIngredients($recipe, $data['ingredients']);
+                $this->replaceIngredients($recipe, $data['ingredients'], $actor);
                 $this->refreshReviewStatus($recipe);
 
                 return $recipe->load('ingredients');
@@ -154,7 +158,7 @@ class RecipeService
 
                 if (array_key_exists('ingredients', $data)) {
                     $recipe->ingredients()->delete();
-                    $this->replaceIngredients($recipe, $data['ingredients']);
+                    $this->replaceIngredients($recipe, $data['ingredients'], $actor);
                 }
                 $this->refreshReviewStatus($recipe);
 
@@ -271,11 +275,16 @@ class RecipeService
     }
 
     /** @param list<array{name: string, quantity?: mixed, unit?: ?string, note?: ?string}> $ingredients */
-    private function replaceIngredients(Recipe $recipe, array $ingredients): void
+    private function replaceIngredients(Recipe $recipe, array $ingredients, User $actor): void
     {
         $rows = [];
 
         foreach ($ingredients as $position => $ingredient) {
+            $catalogIngredient = $this->ingredients->findOrCreate(
+                $actor,
+                $ingredient['name'],
+                isset($ingredient['ingredient_id']) ? (int) $ingredient['ingredient_id'] : null,
+            );
             $quantity = RecipeQuantity::normalize($ingredient['quantity'] ?? null);
 
             $unit = $this->nullableTrim($ingredient['unit'] ?? null);
@@ -285,7 +294,8 @@ class RecipeService
 
             $rows[] = [
                 'position' => $position,
-                'name' => trim($ingredient['name']),
+                'ingredient_id' => $catalogIngredient->id,
+                'name' => $catalogIngredient->name,
                 'quantity' => $quantity,
                 'unit' => $unit,
                 'note' => $this->nullableTrim($ingredient['note'] ?? null),
@@ -350,6 +360,7 @@ class RecipeService
             'photo_is_pdf' => $recipe->photo_path !== null && strtolower(pathinfo($recipe->photo_path, PATHINFO_EXTENSION)) === 'pdf',
             'ingredients' => $ingredients->map(fn (RecipeIngredient $ingredient): array => [
                 'id' => (int) $ingredient->id,
+                'ingredient_id' => $ingredient->ingredient_id === null ? null : (int) $ingredient->ingredient_id,
                 'position' => (int) $ingredient->position,
                 'name' => $ingredient->name,
                 'quantity' => $ingredient->quantity === null ? null : (string) $ingredient->quantity,

@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\AssistantController;
 use App\Http\Controllers\Api\AuthenticationController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\HouseholdTaskController;
+use App\Http\Controllers\Api\IngredientCatalogController;
 use App\Http\Controllers\Api\InitialSetupController;
 use App\Http\Controllers\Api\InvitationClaimController;
 use App\Http\Controllers\Api\McpAccessController;
@@ -77,6 +78,13 @@ Route::middleware('web')->group(function (): void {
         });
         Route::get('/ai/context', [AiContextController::class, 'index'])->name('ai.context.index');
         Route::post('/ai/context', [AiContextController::class, 'store'])->name('ai.context.store');
+        Route::prefix('ingredients')->name('ingredients.')->group(function (): void {
+            Route::get('/', [IngredientCatalogController::class, 'index'])->name('index');
+            Route::post('/', [IngredientCatalogController::class, 'store'])->name('store');
+            Route::post('/{ingredient}/merge', [IngredientCatalogController::class, 'merge'])->whereNumber('ingredient')->name('merge');
+            Route::patch('/{ingredient}', [IngredientCatalogController::class, 'update'])->whereNumber('ingredient')->name('update');
+            Route::delete('/{ingredient}', [IngredientCatalogController::class, 'destroy'])->whereNumber('ingredient')->name('destroy');
+        });
         Route::patch('/ai/context/preferences', [AiContextController::class, 'preferences'])->name('ai.context.preferences');
         Route::put('/ai/context/{entry}', [AiContextController::class, 'update'])->whereNumber('entry')->name('ai.context.update');
         Route::delete('/ai/context/{entry}', [AiContextController::class, 'destroy'])->whereNumber('entry')->name('ai.context.destroy');
