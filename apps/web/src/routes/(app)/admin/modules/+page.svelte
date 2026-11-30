@@ -221,7 +221,7 @@
 					{#if modules.some((module) => !module.always_enabled)}
 						{@const allEnabled = modules.filter((module) => !module.always_enabled).every((module) => module.enabled)}
 						<Button variant={allEnabled ? 'danger' : 'secondary'} size="small" disabled={busyKey !== ''} onclick={() => void toggleAllModules()}>
-							{busyKey === 'all' ? 'Updating modules…' : allEnabled ? 'Disable all modules' : 'Enable all modules'}
+							{$t(busyKey === 'all' ? 'Updating modules…' : allEnabled ? 'Disable all modules' : 'Enable all modules')}
 						</Button>
 					{/if}
 					<Button variant="secondary" size="small" disabled={busyKey !== ''} onclick={() => void loadModules()}>{$t("Refresh")}</Button>

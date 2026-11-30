@@ -20,6 +20,8 @@
 	import { canonicalizeDecimalInput, formatMeasurement, formatQuantityInput } from '#lib/number-format';
 	import { formatDate as formatLocaleDate, numberLocale } from '#lib/i18n';
 	import { tick } from 'svelte';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import UsersRound from '@lucide/svelte/icons/users-round';
 	import { MEASUREMENT_UNITS, isStandardMeasurementUnit, measurementPairError, measurementUnitOptions } from '#lib/measurement-units';
 	import type {
 		MealSuggestionPreview,
@@ -472,7 +474,13 @@
 	}
 
 	function displayUnit(unit: string): string {
-		return isStandardMeasurementUnit(unit) ? $t(unit) : unit;
+		return isStandardMeasurementUnit(unit) || unit === 'pcs' ? $t(unit) : unit;
+	}
+
+	function listSummary(list: ShoppingList): string {
+		return list.item_count === 0
+			? $t('No items yet')
+			: $t('{open} open of {total} items', { open: list.open_item_count, total: list.item_count });
 	}
 
 	function mondayDate(): string {
@@ -516,49 +524,38 @@
 			<p class="mt-3 text-sm leading-6 text-ink-muted">{$t("Ask a household administrator to enable Shopping and grant your account View access.")}</p>
 		</Card>
 	{:else}
+		{#if lists.length === 0}
+			<Card as="section" variant="glass" class="flex min-h-64 flex-col items-center justify-center rounded-[20px] px-4 py-8 text-center sm:px-6" aria-labelledby="shopping-list-heading">
+				<h2 id="shopping-list-heading" class="text-lg font-semibold text-ink">{$t("Your lists")}</h2>
+				<p class="mt-2 max-w-md text-sm leading-6 text-ink-muted">{$t(canCreateList ? 'No lists yet. Create one to start collecting what you need.' : 'Ask a household administrator to create a shared list or grant you Create access.')}</p>
+				{#if canCreateList}<Button size="medium" variant="primary" type="button" onclick={() => (listModalOpen = true)} class="mt-5 w-full sm:w-auto">{$t('Create a list')}</Button>{/if}
+			</Card>
+		{:else}
 		<div class="grid gap-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
 			<aside class="space-y-4">
-				<Card as="section" variant="glass" class="p-4">
-					<div class="mb-3 flex items-center justify-between gap-3">
-						<h2 class="text-sm font-semibold text-ink">{$t("Your lists")}</h2>
-						<span class="text-xs text-ink-subtle">{lists.length} / 100</span>
+				<Card as="section" variant="glass" class="overflow-hidden p-0" aria-labelledby="shopping-list-heading">
+					<div class="flex items-center justify-between gap-3 px-4 py-3">
+						<h2 id="shopping-list-heading" class="text-sm font-semibold text-ink">{$t("Your lists")}</h2>
+						{#if lists.length >= 80}<span class="shrink-0 text-xs tabular-nums text-ink-subtle">{$t('{count} of 100', { count: lists.length })}</span>{/if}
 					</div>
-					{#if lists.length}
-						<nav aria-label={$t("Shopping lists")} class="space-y-2">
-							{#each lists as list (list.id)}
-								<Button variant="ghost" type="button" onclick={() => chooseList(list.id)} aria-current={activeListId === list.id ? 'page' : undefined} class="w-full rounded-xl border px-3 py-3 text-left text-ink transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink {activeListId === list.id ? 'border-accent-ink/50 bg-accent/10' : 'border-line bg-page hover:border-line-strong'}">
-									<span class="flex items-center justify-between gap-2">
-										<span class="truncate text-sm font-medium text-ink">{list.name}</span>
-										{#if list.visibility === 'household'}<span class="shrink-0 text-[0.65rem] text-accent-ink">{$t("Shared")}</span>{/if}
-									</span>
-									<span class="mt-1 block text-xs text-ink-subtle">{list.open_item_count} {$t("open ·")} {list.item_count} total</span>
-								</Button>
-							{/each}
-						</nav>
-					{:else}
-						<p class="rounded-xl border border-dashed border-line-strong px-3 py-4 text-xs leading-5 text-ink-muted">{$t("No lists yet. Create one to start collecting what you need.")}</p>
-					{/if}
+					<nav aria-label={$t("Shopping lists")}>
+						{#each lists as list (list.id)}
+							<Button variant="ghost" type="button" onclick={() => chooseList(list.id)} aria-current={activeListId === list.id ? 'page' : undefined} aria-label={$t('Shopping list {name}: {summary}', { name: list.name, summary: listSummary(list) })} class="group flex w-full min-w-0 flex-col items-stretch rounded-none border-0 border-t border-line px-3 py-3 text-left text-ink transition-colors focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-ink hover:bg-surface-subtle {activeListId === list.id ? 'bg-surface-subtle' : ''}">
+								<span class="flex min-w-0 items-center gap-2">
+									<span class="min-w-0 flex-1 truncate text-sm font-medium text-ink">{list.name}</span>
+									<ChevronRight aria-hidden="true" class="size-4 shrink-0 text-ink-subtle" />
+								</span>
+								<span class="mt-1 flex min-w-0 flex-nowrap items-center gap-1.5 text-[0.625rem] leading-4 text-ink-subtle">
+									{#if list.visibility === 'household'}<span class="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-1.5 py-0.5 font-medium text-ink-muted"><UsersRound aria-hidden="true" class="size-3" />{$t("Shared")}</span>{/if}
+									<span class="min-w-0 truncate">{listSummary(list)}</span>
+								</span>
+							</Button>
+						{/each}
+					</nav>
 				</Card>
 
 				{#if canCreateList}
-					<Button size="medium" variant="primary" type="button" onclick={() => (listModalOpen = true)} class="w-full">{$t(ACTION_LABELS.create)}</Button>
-					<Modal bind:open={listModalOpen} title={$t('Create a list')}>
-					<Card as="form" variant="glass" onsubmit={createList} class="space-y-3 rounded-[20px] p-4">
-						<h2 class="text-sm font-semibold text-ink">{$t("Create a list")}</h2>
-						<label class="block text-xs font-medium text-ink-muted">{$t("List name")}
-							<Input variant="glass" bind:value={listName} maxlength={160} required placeholder={$t("Weekly groceries")} class="mt-1.5 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink placeholder:text-ink-subtle focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
-						</label>
-						{#if canManageShared}
-							<label class="block text-xs font-medium text-ink-muted">{$t("Who can see it?")}
-								<NativeSelect.Root variant="glass" bind:value={visibility} class="mt-1.5 w-full [&>select]:text-sm max-sm:[&>select]:text-base">
-									<NativeSelect.Option value="private">{$t("Only me")}</NativeSelect.Option>
-									<NativeSelect.Option value="household">{$t("Household")}</NativeSelect.Option>
-								</NativeSelect.Root>
-							</label>
-						{/if}
-						<Button size="medium" variant="primary" type="submit" disabled={saving} class="w-full disabled:opacity-60">{$t(saving ? 'Creating…' : ACTION_LABELS.create)}</Button>
-					</Card>
-					</Modal>
+					<Button size="medium" variant="primary" type="button" onclick={() => (listModalOpen = true)} class="w-full">{$t('Create a list')}</Button>
 				{/if}
 			</aside>
 
@@ -566,7 +563,7 @@
 				<Card as="section" variant="glass" class="flex min-h-64 flex-col items-center justify-center rounded-[20px] px-6 py-10 text-center">
 					<p class="text-xs font-semibold text-accent-ink">{$t("Ready when you are")}</p>
 					<h2 class="mt-3 text-2xl font-semibold text-ink">{$t("Start with one thing.")}</h2>
-					<p class="mt-2 max-w-md text-sm leading-6 text-ink-muted">{$t(canCreateList ? 'Create a list on the left, then add items as you think of them.' : 'Ask a household administrator to create a shared list or grant you Create access.')}</p>
+					<p class="mt-2 max-w-md text-sm leading-6 text-ink-muted">{$t("Select a list to view its items.")}</p>
 				</Card>
 			{:else}
 				<section class="min-w-0 space-y-4">
@@ -650,7 +647,7 @@
 									<h2 class="truncate text-xl font-semibold text-ink">{activeList.name}</h2>
 									<Badge tone={activeList.visibility === 'household' ? 'accent' : 'neutral'}>{$t(visibilityLabel(activeList.visibility))}</Badge>
 								</div>
-								<p class="mt-1 text-xs text-ink-subtle">{activeList.open_item_count} {$t("left to buy ·")} {activeList.item_count} total</p>
+							<p class="mt-1 text-xs text-ink-subtle">{listSummary(activeList)}</p>
 							</div>
 							<div class="flex flex-wrap items-center gap-2">
 								<label class="sr-only" for="shopping-filter">{$t("Show items")}</label>
@@ -755,5 +752,25 @@
 				</section>
 			{/if}
 		</div>
+		{/if}
+		{#if canCreateList}
+			<Modal bind:open={listModalOpen} title={$t('Create a list')}>
+				<Card as="form" variant="glass" onsubmit={createList} class="space-y-3 rounded-[20px] p-4">
+					<h2 class="text-sm font-semibold text-ink">{$t("Create a list")}</h2>
+					<label class="block text-xs font-medium text-ink-muted">{$t("List name")}
+						<Input variant="glass" bind:value={listName} maxlength={160} required placeholder={$t("Weekly groceries")} class="mt-1.5 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink placeholder:text-ink-subtle focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
+					</label>
+					{#if canManageShared}
+						<label class="block text-xs font-medium text-ink-muted">{$t("Who can see it?")}
+							<NativeSelect.Root variant="glass" bind:value={visibility} class="mt-1.5 w-full [&>select]:text-sm max-sm:[&>select]:text-base">
+								<NativeSelect.Option value="private">{$t("Only me")}</NativeSelect.Option>
+								<NativeSelect.Option value="household">{$t("Household")}</NativeSelect.Option>
+							</NativeSelect.Root>
+						</label>
+					{/if}
+					<Button size="medium" variant="primary" type="submit" disabled={saving} class="w-full disabled:opacity-60">{$t(saving ? 'Creating…' : ACTION_LABELS.create)}</Button>
+				</Card>
+			</Modal>
+		{/if}
 	{/if}
 </div>
