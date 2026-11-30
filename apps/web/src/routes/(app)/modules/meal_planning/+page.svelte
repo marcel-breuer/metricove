@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { ACTION_LABELS } from '#lib/action-labels';
-	import RowActions from '#lib/ui/RowActions.svelte';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+	import { Ellipsis } from '@lucide/svelte';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Alert } from '#lib/components/ui/alert/index.js';
@@ -47,6 +48,7 @@
 	let messageParams = $state<Record<string, string | number>>({});
 	let draggedSlotId = $state<number | null>(null);
 	let movingSlotId = $state<number | null>(null);
+	let removingSlot = $state(false);
 	let editorOpen = $state(false);
 	let slotToRemove = $state<MealPlanSlot | null>(null);
 	let removeOpen = $state(false);
@@ -225,8 +227,10 @@
 	}
 
 	async function removeSlot(slot: MealPlanSlot): Promise<void> {
+		if (removingSlot) return;
 		error = '';
 		message = '';
+		removingSlot = true;
 		try {
 			await api(`/api/meal-planning/slots/${slot.id}`, 'DELETE');
 			message = 'Meal removed from the plan.';
@@ -236,6 +240,10 @@
 			await loadWeek();
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'The meal could not be removed.';
+			slotToRemove = null;
+			removeOpen = false;
+		} finally {
+			removingSlot = false;
 		}
 	}
 
@@ -407,54 +415,60 @@
 		<Card variant="glass" class="p-7 text-sm leading-6 text-ink-muted">{$t("Meal Planning is enabled, but your account does not have View access. Ask a household administrator for MealPlanning View permission.")}</Card>
 	{:else}
 		<p class="text-xs text-ink-muted">{$t('Drag an editable meal to an empty slot, or use Move to choose its day and meal.')}</p>
-		<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+		<div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-3">
 			{#each days as day (day)}
 				<Card as="article" variant="glass" class="min-w-0 rounded-[20px] p-3 sm:p-4">
-					<header class="mb-3 border-b border-line pb-3">
-						<p class="text-xs font-semibold text-accent-ink">{formatDay(day, { weekday: 'short' })}</p>
-						<h2 class="mt-1 text-lg font-semibold text-ink">{formatDay(day, { month: 'short', day: 'numeric' })}</h2>
+					<header class="mb-3 flex items-start gap-2 pb-1">
+						{#if day === localDateKey(new Date())}<span class="mt-2 size-1.5 shrink-0 rounded-full bg-accent-ink" aria-hidden="true"></span>{/if}
+						<div class="min-w-0">
+							<p class="text-xs font-medium text-ink-subtle">{formatDay(day, { weekday: 'short' })}</p>
+							<h2 class="mt-1 text-base font-semibold text-ink">{formatDay(day, { month: 'short', day: 'numeric' })}</h2>
+						</div>
 					</header>
 					<div class="space-y-3">
 						{#each mealTypes as entry (entry.key)}
 							{@const slot = slotFor(day, entry.key)}
-							<Card
-								as="section"
-								variant="inset"
+							<section
 								aria-label={$t(entry.label)}
-								class="min-h-24 p-3 {canDropSlot(day, entry.key) ? 'border-dashed border-accent-ink/60 bg-accent-ink/5' : ''}"
+								class="min-h-24 min-w-0 rounded-xl border border-transparent bg-page/35 p-3 {canDropSlot(day, entry.key) ? 'border-dashed border-accent-ink/60 bg-accent-ink/5' : ''}"
+								draggable={slot?.can_edit === true && movingSlotId !== slot?.id}
+								ondragstart={(event) => slot && startSlotDrag(event, slot)}
+								ondragend={endSlotDrag}
 								ondragover={(event) => allowSlotDrop(event, day, entry.key)}
 								ondrop={(event) => void dropSlot(event, day, entry.key)}
 							>
-								<div class="flex items-center justify-between gap-2">
-									<h3 class="text-[0.68rem] font-semibold text-ink-subtle">{$t(entry.label)}</h3>
-									{#if slot && slot.visibility === 'household'}<Badge class="border-0 p-0 text-[0.65rem] font-normal leading-normal whitespace-normal text-accent-ink">{$t("Household")}</Badge>{/if}
+								<div class="flex min-w-0 items-start justify-between gap-2">
+									<h3 class="min-w-0 pt-1 text-xs font-medium text-ink-subtle">{$t(entry.label)}</h3>
+									<div class="flex shrink-0 items-center gap-2">
+										{#if slot && slot.visibility === 'household'}<Badge class="border-0 p-0 text-[0.65rem] font-normal leading-normal whitespace-normal text-accent-ink">{$t("Household")}</Badge>{/if}
+										{#if slot?.can_edit}
+											<DropdownMenu.Root>
+												<DropdownMenu.Trigger
+													class="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent-ink/40 focus-visible:outline-none"
+													aria-label={$t('Actions for {meal}', { meal: slot.dish_label })}
+												>
+													<Ellipsis class="size-4" aria-hidden="true" />
+												</DropdownMenu.Trigger>
+												<DropdownMenu.Content variant="glass" align="end" sideOffset={4}>
+													<DropdownMenu.Item onSelect={() => openEdit(slot)}>{$t('Move')}</DropdownMenu.Item>
+													<DropdownMenu.Item onSelect={() => openEdit(slot)}>{$t(ACTION_LABELS.edit)}</DropdownMenu.Item>
+													<DropdownMenu.Item variant="destructive" onSelect={() => { slotToRemove = slot; removeOpen = true; }}>
+														{$t(ACTION_LABELS.remove)}
+													</DropdownMenu.Item>
+												</DropdownMenu.Content>
+											</DropdownMenu.Root>
+									{/if}
+								</div>
 								</div>
 								{#if slot}
-									<p class="mt-2 break-words text-sm font-medium leading-5 text-ink">{slot.dish_label}</p>
-									<p class="mt-1 text-xs text-ink-subtle">{$t(slot.servings === 1 ? '{count} person' : '{count} people', { count: slot.servings })}{#if slot.notes}<span> · {slot.notes}</span>{/if}</p>
-									{#if slot.can_edit}
-										<div class="mt-3 flex gap-2">
-											<Button variant="ghost"
-												type="button"
-												draggable={movingSlotId !== slot.id}
-												onclick={() => openEdit(slot)}
-												ondragstart={(event) => startSlotDrag(event, slot)}
-												ondragend={endSlotDrag}
-												aria-label={$t('Move {meal}', { meal: slot.dish_label })}
-												class="min-h-9 cursor-grab rounded-lg border border-line-strong px-2.5 text-xs text-ink-secondary hover:border-accent-ink/60 active:cursor-grabbing"
-												title={$t('Drag to move, or select to choose a day and meal')}
-											>
-												{$t('Move')}
-											</Button>
-											<RowActions onEdit={() => openEdit(slot)} onRemove={() => { slotToRemove = slot; removeOpen = true; }} />
-										</div>
-									{/if}
+									<p class="mt-2 min-h-10 min-w-0 line-clamp-2 break-words text-sm font-medium leading-5 text-ink">{slot.dish_label}</p>
+									<p class="mt-1 min-w-0 break-words text-xs text-ink-subtle">{$t(slot.servings === 1 ? '{count} person' : '{count} people', { count: slot.servings })}{#if slot.notes}<span> · {slot.notes}</span>{/if}</p>
 								{:else if canAdd}
-												<Button variant="ghost" type="button" onclick={() => openNewSlot(day, entry.key)} class="mt-3 min-h-9 w-full rounded-lg border border-dashed border-line-strong px-2 text-xs font-medium text-ink-muted hover:border-accent-ink/60 hover:text-accent-ink">+ {$t('Plan meal')}</Button>
+									<Button variant="ghost" type="button" onclick={() => openNewSlot(day, entry.key)} class="mt-2 min-h-[60px] w-full min-w-0 justify-start gap-2 rounded-lg px-2 text-xs font-medium text-ink-muted hover:bg-hover hover:text-accent-ink"><span aria-hidden="true">+</span>{$t(ACTION_LABELS.add)}</Button>
 								{:else}
 									<p class="mt-3 text-xs text-ink-subtle">{$t("Not planned")}</p>
 								{/if}
-							</Card>
+							</section>
 						{/each}
 					</div>
 				</Card>
@@ -465,6 +479,6 @@
 	<Card as="footer" variant="glass" class="px-5 py-4 text-xs leading-5 text-ink-subtle">
 		{$t("Meal plans do not change shopping lists. Recipe links appear only when you can view both Meal Planning and that recipe.")}
 	</Card>
-	{#if slotToRemove}<ConfirmModal bind:open={removeOpen} title={$t('Remove planned meal?')} message={$t('Remove this meal from the plan?')} confirmLabel={$t(ACTION_LABELS.remove)} onConfirm={() => void removeSlot(slotToRemove!)} />{/if}
+	{#if slotToRemove}<ConfirmModal bind:open={removeOpen} title={$t('Remove meal from the plan?')} message={$t('This removes the meal from your plan. The linked recipe stays unchanged.')} confirmLabel={$t(ACTION_LABELS.remove)} busy={removingSlot} onConfirm={() => void removeSlot(slotToRemove!)} />{/if}
 	{#if copyPreviousWeekOpen}<ConfirmModal bind:open={copyPreviousWeekOpen} title={$t('Copy previous week?')} message={$t('Copy visible meals from last week into empty slots this week? Existing meals will stay unchanged. Copied meals will be saved to your private plan.')} confirmLabel={$t('Copy previous week')} busy={copyingWeek} onConfirm={() => void copyPreviousWeek()} />{/if}
 </div>
