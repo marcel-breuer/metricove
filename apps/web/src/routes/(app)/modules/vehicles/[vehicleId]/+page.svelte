@@ -482,7 +482,7 @@ import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 			{#if canCreate}
 				<nav aria-label={$t("Vehicle quick actions")} class="sticky top-2 z-30 mt-5 rounded-[20px] border glass-chrome p-2">
 					<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-						<Button type="button" onclick={() => (odometerModalOpen = true)} class="w-full text-center">{$t("Record mileage")}</Button>
+						<Button type="button" variant="secondary" onclick={() => (odometerModalOpen = true)} class="w-full text-center">{$t("Record mileage")}</Button>
 						<Button type="button" variant="secondary" onclick={() => (maintenanceModalOpen = true)} class="w-full text-center">{$t("Add service record")}</Button>
 						<Button type="button" variant="secondary" onclick={() => (insuranceModalOpen = true)} class="w-full text-center">{$t("Add insurance policy")}</Button>
 						<Button type="button" variant="secondary" onclick={beginCreateCost} class="w-full text-center">{$t("Add vehicle cost")}</Button>
