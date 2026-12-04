@@ -2,7 +2,7 @@
 
 **An open-source, self-hosted home for household metrics, everyday organization, and AI-assisted insights.**
 
-> **Status:** Laravel API, SvelteKit web app, Docker Compose runtime and first-run household setup are implemented. Sign-in, invitations and product modules are still in progress.
+> **Status:** First-run setup, sign-in, email-only invitations, household administration and the API services for the modules below are implemented. The SvelteKit app and self-hosted Docker Compose runtime are in place; product development continues.
 
 Metricove is designed for a **single household per installation**. Members can track utility meters, vehicles, expenses, custom measurements, recipes, meals, shopping lists and assigned household tasks. Household administrators enable modules and manage who may use them.
 
@@ -12,29 +12,34 @@ Metricove is designed for a **single household per installation**. Members can t
 - **Multiple household members.** The first registered account is an administrator; admins invite users **by email address only**. A household always has **at least one active administrator**.
 - **Modular features.** Admins enable modules installation-wide and grant module permissions per user. Disabled modules keep their existing data but expose no functionality via UI, API, jobs, or AI tools.
 - **Respect privacy.** Private user records remain private from other household members, including administrators, unless explicitly shared.
-- **AI without lock-in.** A permission-aware assistant and MCP tools will support optional local models and optional external providers. AI writes require user approval.
+- **AI without lock-in.** A permission-aware assistant and MCP tools support configured local or hosted providers. AI writes require user approval.
 - **Self-host first.** A reproducible Docker Compose deployment and documented backup/restore procedures are release requirements.
 - **Open contributions.** Both humans and coding agents follow the same documented conventions.
 
-## Planned modules
+## Implemented modules
 
-| Module | Planned capabilities |
+| Module | Current capabilities |
 | --- | --- |
-| **Core (always enabled)** | First-run setup, account security, email-only invitations, member/admin management, module registry and permissions |
-| Tracking | User-defined trackers, fields, units, historical readings |
-| Utilities | Electricity, water, gas, meter readings and usage calculations |
-| Vehicles | Odometer readings, servicing, insurance and operating costs |
+| **Core (always enabled)** | First-run setup, sign-in, email-only invitations, member/admin management, module permissions, reminders, AI assistant and MCP access |
+| Tracking | Private and household trackers, typed measurements, attachments and history |
+| Utilities | Electricity, water and gas meters, readings and usage history |
+| Vehicles | Odometer readings, maintenance, insurance and costs |
+| Receipts | Private receipt archive, reviewed local OCR and linked expense or vehicle-cost records |
 | Recipes | Recipes, ingredients, servings, instructions, categories and favorites |
-| Meal Planning | Weekly breakfast/lunch/dinner plans using recipes or free-text meals |
-| Shopping | Shared shopping lists, manual items and optional ingredient suggestions |
-| Tasks | Private and shared household tasks, assignments, due dates, recurring chores and completion history |
-| Analytics | Charts and comparisons for enabled and authorized modules |
-| AI | In-app assistant, model adapters and permission-aware MCP tools |
-| Health (future) | Opt-in, strictly private personal health and fitness metrics |
+| Meal Planning | Weekly meals using saved recipes or free-text dishes |
+| Pantry | Inventory, quantities, storage, expiry dates and stock events |
+| Shopping | Private and shared lists, items, quantities and check-off history |
+| Tasks | Private and shared tasks, assignments, due dates, recurring chores and completion history |
+| Notes | Private Markdown notes, folders, tags and optional household sharing |
+| Analytics | Charts for data the member can access across enabled modules |
 
 Modules should integrate with each other **without unnecessary hard dependencies**. For example, Shopping must work without Recipes, and Meal Planning must support meals entered without a saved recipe.
 
-## Planned technology
+## Roadmap
+
+- **Health (future):** Opt-in, strictly private personal health and fitness metrics.
+
+## Technology in use
 
 - **Backend:** Laravel / PHP, API-first modular monolith
 - **Frontend:** SvelteKit, TypeScript, Tailwind CSS 4 and shadcn-svelte for an accessible, responsive UI
