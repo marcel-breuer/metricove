@@ -67,24 +67,6 @@ parameters:
 			path: app/Providers/AppServiceProvider.php
 
 		-
-			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: app/Services/AI/Tools/FinanceMonthSummaryTool.php
-
-		-
-			message: '#^Result of \|\| is always false\.$#'
-			identifier: booleanOr.alwaysFalse
-			count: 1
-			path: app/Services/AI/Tools/FinanceMonthSummaryTool.php
-
-		-
-			message: '#^Strict comparison using \!\=\= between array\{''month''\} and array\{''month''\} will always evaluate to false\.$#'
-			identifier: notIdentical.alwaysFalse
-			count: 1
-			path: app/Services/AI/Tools/FinanceMonthSummaryTool.php
-
-		-
 			message: '#^Strict comparison using \!\=\= between array\{\} and array\{\} will always evaluate to false\.$#'
 			identifier: notIdentical.alwaysFalse
 			count: 1
@@ -103,9 +85,9 @@ parameters:
 			path: app/Services/AI/Tools/VehiclesSnapshotTool.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$amount\.$#'
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
 			identifier: property.notFound
-			count: 1
+			count: 2
 			path: app/Services/Analytics/AnalyticsService.php
 
 		-
@@ -115,20 +97,38 @@ parameters:
 			path: app/Services/Analytics/AnalyticsService.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$period\.$#'
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$unit\.$#'
 			identifier: property.notFound
 			count: 1
 			path: app/Services/Analytics/AnalyticsService.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$unit\.$#'
-			identifier: property.notFound
-			count: 2
+			message: '#^Match expression does not handle remaining value\: string$#'
+			identifier: match.unhandled
+			count: 1
 			path: app/Services/Analytics/AnalyticsService.php
 
 		-
-			message: '#^Match expression does not handle remaining value\: string$#'
-			identifier: match.unhandled
+			message: '#^Offset ''group_key'' on array\{expected_version\: int, title\: string, range_key\: string, chart_type\: string\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Analytics/AnalyticsService.php
+
+		-
+			message: '#^Offset ''group_key'' on array\{metric_key\: string, title\?\: string\|null, range_key\: string, chart_type\: string\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Analytics/AnalyticsService.php
+
+		-
+			message: '#^Offset ''measure_key'' on array\{expected_version\: int, title\: string, range_key\: string, chart_type\: string\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/Analytics/AnalyticsService.php
+
+		-
+			message: '#^Offset ''measure_key'' on array\{metric_key\: string, title\?\: string\|null, range_key\: string, chart_type\: string\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
 			count: 1
 			path: app/Services/Analytics/AnalyticsService.php
 
@@ -379,12 +379,6 @@ parameters:
 			path: app/Services/Finance/FinanceService.php
 
 		-
-			message: '#^Parameter \#1 \$array \(array\{0\: int, 1\: int, 2\?\: int\}\) of array_values is already a list, call has no effect\.$#'
-			identifier: arrayValues.list
-			count: 1
-			path: app/Services/Import/UtilityReadingsCsvParser.php
-
-		-
 			message: '#^Cannot call method toISOString\(\) on string\.$#'
 			identifier: method.nonObject
 			count: 4
@@ -403,6 +397,12 @@ parameters:
 			path: app/Services/Modules/ModuleAccessService.php
 
 		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Pantry/PantryService.php
+
+		-
 			message: '#^Method App\\Services\\Recipes\\RecipeService\:\:findForMutation\(\) should return App\\Models\\Recipe but returns Illuminate\\Database\\Eloquent\\Model\.$#'
 			identifier: return.type
 			count: 1
@@ -415,10 +415,22 @@ parameters:
 			path: app/Services/Recipes/RecipeService.php
 
 		-
+			message: '#^Offset ''ingredient_id'' on array\{name\: string, quantity\?\: mixed, unit\?\: string\|null, note\?\: string\|null\} in isset\(\) does not exist\.$#'
+			identifier: isset.offset
+			count: 1
+			path: app/Services/Recipes/RecipeService.php
+
+		-
 			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\<string, mixed\>, Closure\(App\\Models\\Recipe\)\: array\<string, mixed\> given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Services/Recipes/RecipeService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$ingredient_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Shopping/MealShoppingSuggestionService.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
@@ -441,6 +453,12 @@ parameters:
 		-
 			message: '#^Instanceof between App\\Models\\Recipe and App\\Models\\Recipe will always evaluate to true\.$#'
 			identifier: instanceof.alwaysTrue
+			count: 1
+			path: app/Services/Shopping/MealShoppingSuggestionService.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
 			count: 1
 			path: app/Services/Shopping/MealShoppingSuggestionService.php
 
@@ -505,19 +523,19 @@ parameters:
 			path: app/Services/Shopping/ShoppingService.php
 
 		-
-			message: '#^Offset ''name'' on array\{name\: string, quantity\: string, unit\: string\} on left side of \?\? always exists and is not nullable\.$#'
+			message: '#^Offset ''name'' on array\{name\: string, quantity\: string, unit\: string, ingredient_id\?\: int\|null\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
 			count: 1
 			path: app/Services/Shopping/ShoppingService.php
 
 		-
-			message: '#^Offset ''quantity'' on array\{name\: string, quantity\: string, unit\: string\} on left side of \?\? always exists and is not nullable\.$#'
+			message: '#^Offset ''quantity'' on array\{name\: string, quantity\: string, unit\: string, ingredient_id\?\: int\|null\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
 			count: 1
 			path: app/Services/Shopping/ShoppingService.php
 
 		-
-			message: '#^Offset ''unit'' on array\{name\: string, quantity\: string, unit\: string\} on left side of \?\? always exists and is not nullable\.$#'
+			message: '#^Offset ''unit'' on array\{name\: string, quantity\: string, unit\: string, ingredient_id\?\: int\|null\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
 			count: 1
 			path: app/Services/Shopping/ShoppingService.php
@@ -727,9 +745,15 @@ parameters:
 			path: app/Services/Vehicles/VehicleService.php
 
 		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$fuel_odometer_value\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/Vehicles/VehicleService.php
+
+		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
 			identifier: property.notFound
-			count: 1
+			count: 2
 			path: app/Services/Vehicles/VehicleService.php
 
 		-
@@ -751,6 +775,18 @@ parameters:
 			path: app/Services/Vehicles/VehicleService.php
 
 		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$occurred_on\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/Vehicles/VehicleService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$odometer_value\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/Vehicles/VehicleService.php
+
+		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$old_note\.$#'
 			identifier: property.notFound
 			count: 1
@@ -769,7 +805,25 @@ parameters:
 			path: app/Services/Vehicles/VehicleService.php
 
 		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$period_start\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/Vehicles/VehicleService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$reading_date\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Vehicles/VehicleService.php
+
+		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$reason\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Vehicles/VehicleService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$value\.$#'
 			identifier: property.notFound
 			count: 1
 			path: app/Services/Vehicles/VehicleService.php

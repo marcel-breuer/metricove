@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\HouseholdSettings;
 use App\Models\ModuleUserPermission;
-use App\Models\ResourceUserPermission;
 use App\Models\User;
 use App\Models\UtilityMeter;
 use App\Models\UtilityReading;
@@ -12,9 +11,7 @@ use App\Models\Vehicle;
 use App\Models\VehicleOdometerReading;
 use App\Services\Modules\ModuleManagementService;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class AnalyticsModuleTest extends TestCase
