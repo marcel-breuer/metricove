@@ -1,5 +1,6 @@
 <script lang="ts">
 	import RowActions from '#lib/ui/RowActions.svelte';
+	import { chartTip } from '#lib/ui/chart-tip';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -537,9 +538,9 @@ import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 							{@const x = chartX(index)}
 							{@const height = Number(point.distance) === 0 ? 0 : Math.max(2, Number(point.distance) / chartMaximum * 112)}
 							{#if point.kind === 'actual'}
-								<rect x={x - 11} y={154 - height} width="22" height={height} rx="4" fill="#67e8f9" opacity="0.9"><title>{point.accessibleLabel}: {formatMeasurement(point.distance, distanceTrend.unit, $numberLocale)} {distanceTrend.unit} — {$t("Recorded distance")}</title></rect>
+								<rect use:chartTip={`${point.accessibleLabel}: ${formatMeasurement(point.distance, distanceTrend.unit, $numberLocale)} ${distanceTrend.unit} — ${$t("Recorded distance")}`} x={x - 11} y={154 - height} width="22" height={height} rx="4" fill="#67e8f9" opacity="0.9"></rect>
 							{:else}
-								<circle cx={x} cy={chartY(point.distance)} r="4.5" fill="#0f172a" stroke="#fcd34d" stroke-width="2.5"><title>{point.accessibleLabel}: {formatMeasurement(point.distance, distanceTrend.unit, $numberLocale)} {distanceTrend.unit} — {$t("Projected distance")}</title></circle>
+								<circle use:chartTip={`${point.accessibleLabel}: ${formatMeasurement(point.distance, distanceTrend.unit, $numberLocale)} ${distanceTrend.unit} — ${$t("Projected distance")}`} cx={x} cy={chartY(point.distance)} r="4.5" fill="#0f172a" stroke="#fcd34d" stroke-width="2.5"></circle>
 							{/if}
 							<text x={x} y="176" text-anchor="middle" fill={point.kind === 'projection' ? '#fcd34d' : '#94a3b8'} font-size="10">{point.label}</text>
 						{/each}

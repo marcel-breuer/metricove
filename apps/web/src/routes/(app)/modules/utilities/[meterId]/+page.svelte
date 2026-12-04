@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { chartTip } from '#lib/ui/chart-tip';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import Button from '#lib/ui/Button.svelte';
@@ -238,7 +239,7 @@
 						{@const barWidth = Math.min(36, 560 / chartData.length)}
 						{@const x = 48 + index * (620 / chartData.length)}
 						{@const height = Math.max(3, Number(reading.consumption_since_previous ?? 0) / chartMaximum * 118)}
-						<rect x={x} y={155 - height} width={barWidth} height={height} rx="5" fill={reading.alert ? '#fbbf24' : '#67e8f9'} opacity="0.9"><title>{formatDate(reading.reading_date)}: {formatMeasurement(reading.consumption_since_previous, meter.unit)} {meter.unit}{$t(reading.alert ? ' — alert' : '')}</title></rect>
+						<rect use:chartTip={`${formatDate(reading.reading_date)}: ${formatMeasurement(reading.consumption_since_previous, meter.unit)} ${meter.unit}${$t(reading.alert ? ' — alert' : '')}`} x={x} y={155 - height} width={barWidth} height={height} rx="5" fill={reading.alert ? '#fbbf24' : '#67e8f9'} opacity="0.9" />
 						<text x={x + barWidth / 2} y="174" text-anchor="middle" fill="#94a3b8" font-size="10">{formatDate(reading.reading_date, { month: '2-digit', day: '2-digit' })}</text>
 					{/each}
 				</svg></div>
