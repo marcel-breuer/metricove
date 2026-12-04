@@ -52,7 +52,7 @@ class ReminderModuleTest extends TestCase
         $this->actingAs($owner, 'web')->patchJson('/api/reminders/'.$ownerReminder->id, ['action' => 'read'])
             ->assertOk();
         $this->actingAs($owner, 'web')->getJson('/api/reminders')->assertOk()
-        ->assertJsonPath('reminders.0.is_read', true)->assertJsonPath('unread_count', 2);
+            ->assertJsonPath('reminders.0.is_read', true)->assertJsonPath('unread_count', 2);
     }
 
     public function test_member_can_disable_a_source_and_disabled_source_module_removes_its_reminders(): void

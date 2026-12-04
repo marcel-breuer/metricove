@@ -78,7 +78,7 @@ class IngredientCatalogService
     {
         $this->authorizeAny($actor, ModuleCapability::View);
         $ingredients = Ingredient::query()
-            ->when($query !== null && trim($query) !== '', fn (Builder $builder) => $builder->where('name', 'like', '%'.trim($query).'%'))
+            ->when($query !== null && trim($query) !== '', fn (Builder $builder) => $builder->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower(trim($query)).'%']))
             ->orderBy('normalized_name')->limit($limit)->get();
 
         return $ingredients->map(fn (Ingredient $ingredient): array => $this->present($actor, $ingredient))->all();

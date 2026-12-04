@@ -378,5 +378,4 @@ class ReceiptScannerTest extends TestCase
 
         return UploadedFile::fake()->createWithContent($name, $contents);
     }
-
 }
