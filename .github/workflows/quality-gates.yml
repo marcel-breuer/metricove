@@ -35,6 +35,32 @@ jobs:
         working-directory: apps/api
         run: composer test
 
+  backend-quality:
+    name: Backend lint and static analysis
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Install backend dependencies
+        working-directory: apps/api
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Check PHP formatting
+        working-directory: apps/api
+        run: composer pint:check
+
+      - name: Run PHPStan
+        working-directory: apps/api
+        run: composer analyse
+
   frontend:
     name: Frontend tests
     runs-on: ubuntu-24.04
@@ -54,3 +80,68 @@ jobs:
       - name: Run frontend unit tests
         working-directory: apps/web
         run: bun test
+
+  frontend-typecheck:
+    name: Frontend typecheck
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Install frontend dependencies
+        working-directory: apps/web
+        run: bun install --frozen-lockfile
+
+      - name: Check frontend types
+        working-directory: apps/web
+        run: bun run check
+
+  postgresql:
+    name: Backend tests (PostgreSQL)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17.12-alpine3.24
+        env:
+          POSTGRES_DB: metricove_test
+          POSTGRES_USER: metricove
+          POSTGRES_PASSWORD: metricove
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U metricove -d metricove_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: metricove_test
+      DB_USERNAME: metricove
+      DB_PASSWORD: metricove
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pcntl, posix, pdo_pgsql, pdo_sqlite
+          tools: composer:v2
+          coverage: none
+
+      - name: Install backend dependencies
+        working-directory: apps/api
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Run backend test suite against PostgreSQL
+        working-directory: apps/api
+        run: composer test
