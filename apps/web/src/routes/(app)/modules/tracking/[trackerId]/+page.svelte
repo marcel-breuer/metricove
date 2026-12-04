@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { chartTip } from '#lib/ui/chart-tip';
 	import RowActions from '#lib/ui/RowActions.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -593,7 +594,7 @@
 										<path d="M0 30H1000M0 105H1000M0 180H1000" stroke="#1e293b" stroke-width="2" />
 										{#if series.length > 1}<polyline points={chartPoints(field)} fill="none" stroke="#67e8f9" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />{/if}
 										{#each series as point (point.at + point.x)}
-											<circle cx={point.x} cy={point.y} r="8" fill="#67e8f9" stroke="#0f172a" stroke-width="4" vector-effect="non-scaling-stroke"><title>{point.displayedValue} {field.unit ?? ''} on {formatDate(point.at)}</title></circle>
+											<circle use:chartTip={`${formatDate(point.at)} · ${point.displayedValue} ${field.unit ?? ''}`} cx={point.x} cy={point.y} r="12" fill="#67e8f9" stroke="#0f172a" stroke-width="4" vector-effect="non-scaling-stroke"></circle>
 										{/each}
 									</svg>
 								</Card>

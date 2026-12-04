@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { chartTip } from '#lib/ui/chart-tip';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
@@ -290,7 +291,7 @@
 												{#each values as value, index (index)}
 													{@const x = values.length === 1 ? 360 : 34 + index * (652 / (values.length - 1))}
 													{@const y = 166 - (value / maximum) * 132}
-									<circle cx={x} cy={y} r="3.5" fill="#67e8f9"><title>{widget.periods[index]}: {displayedValue(series.values[index], false)} {series.unit}</title></circle>
+									<circle cx={x} cy={y} r="3.5" fill="#67e8f9" /><circle use:chartTip={`${widget.periods[index]}: ${displayedValue(series.values[index], false)} ${series.unit}`} cx={x} cy={y} r="12" fill="transparent" />
 												{/each}
 											{:else}
 												{@const values = series.values.map((value) => Math.max(0, Number(value) || 0))}
@@ -298,7 +299,7 @@
 												{@const slot = 652 / Math.max(1, values.length)}
 												{#each values as value, index (index)}
 													{@const height = value === 0 ? 0 : Math.max(2, (value / maximum) * 132)}
-									<rect x={34 + index * slot + slot * 0.16} y={166 - height} width={Math.max(1, slot * 0.68)} height={height} rx="3" fill="#67e8f9" opacity="0.88"><title>{widget.periods[index]}: {displayedValue(series.values[index], false)} {series.unit}</title></rect>
+									<rect use:chartTip={`${widget.periods[index]}: ${displayedValue(series.values[index], false)} ${series.unit}`} x={34 + index * slot + slot * 0.16} y={166 - height} width={Math.max(1, slot * 0.68)} height={height} rx="3" fill="#67e8f9" opacity="0.88" />
 												{/each}
 											{/if}
 											<text x="30" y="198" fill="#94a3b8" font-size="11">{widget.periods.length ? periodLabel(widget.periods[0], widget.range_key) : ''}</text>
