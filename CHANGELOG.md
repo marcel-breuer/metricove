@@ -8,6 +8,25 @@ Metricove follows Semantic Versioning. Before 1.0.0, releases use `0.MINOR.PATCH
 
 * **import:** remove the Notion food import (the Notion section on `/modules/import`, `POST /api/import/notion/food/preview`, `POST /api/import/notion/food/import`, the `preview_import_notion_recipes` MCP tool and the `import:create` MCP token scope). Recipes and meal plans that were already imported from Notion are kept unchanged, including their `source_system`/`source_id` references and review flags, and stay editable in Recipes and Meal Planning. CSV, CAMT.053 and meter photo imports are unaffected.
 
+## [0.32.0](https://github.com/marcel-breuer/metricove/compare/metricove-v0.31.2...metricove-v0.32.0) (2026-12-04)
+
+
+### Features
+
+* **web:** show hover tooltips with exact values on charts ([#352](https://github.com/marcel-breuer/metricove/issues/352)) ([9c0592b](https://github.com/marcel-breuer/metricove/commit/9c0592bb3330ff2c6b48dae4d59fd3095a58d754))
+
+
+### Bug Fixes
+
+* case-insensitive ingredient search on PostgreSQL, apply Pint, refresh PHPStan baseline ([59e6aef](https://github.com/marcel-breuer/metricove/commit/59e6aef4a8150ecdd090f0c0b2a6ac052a38b7d0))
+* case-insensitive ingredient search on PostgreSQL, apply Pint, refresh PHPStan baseline ([#357](https://github.com/marcel-breuer/metricove/issues/357)) ([b37a99d](https://github.com/marcel-breuer/metricove/commit/b37a99d6e4cb26002e9eb42f5a4e730e084e44d7))
+
+
+### Documentation
+
+* update README status and module table to implemented state ([#353](https://github.com/marcel-breuer/metricove/issues/353)) ([fc53051](https://github.com/marcel-breuer/metricove/commit/fc530514580fea0a8a5f6cb1a7911fba088106a7))
+* update README status and module table to implemented state ([#353](https://github.com/marcel-breuer/metricove/issues/353)) ([e414a5e](https://github.com/marcel-breuer/metricove/commit/e414a5e5c96861a1ef2f0d4eb2150d6678fc383a))
+
 ## [0.31.2](https://github.com/marcel-breuer/metricove/compare/metricove-v0.31.1...metricove-v0.31.2) (2026-11-30)
 
 
