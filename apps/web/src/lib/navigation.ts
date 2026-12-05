@@ -149,6 +149,22 @@ export function buildNavigationGroups(
 		.filter((group) => group.links.length > 0);
 }
 
+export function buildMobileTabLinks(modules: AvailableModule[]): NavigationLink[] {
+	const visibleModules = buildNavigationGroups(modules, false, false)
+		.flatMap((group) => group.links)
+		.filter((link) => link.moduleKey || link.anyModuleKeys?.length);
+	const selected = ['/modules/shopping', '/modules/tasks']
+		.map((href) => visibleModules.find((link) => link.href === href))
+		.filter((link): link is NavigationLink => link !== undefined);
+
+	for (const link of visibleModules) {
+		if (selected.length === 2) break;
+		if (!selected.some((current) => current.href === link.href)) selected.push(link);
+	}
+
+	return [{ href: '/', label: 'Today', icon: 'overview' }, ...selected];
+}
+
 export function buildQuickCreateGroups(modules: AvailableModule[], isAdmin: boolean, pathname: string): QuickCreateGroup[] {
 	return navigationRegistry
 		.filter((group) => group.region === 'main')
