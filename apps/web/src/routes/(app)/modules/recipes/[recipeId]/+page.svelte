@@ -45,12 +45,11 @@
 	}
 
 	function addRecipeToShopping(current: Recipe): void {
-		const servings = current.servings ?? 1;
 		void goto('/modules/shopping?new=item', {
 			state: {
 				recipeShoppingDraft: {
 					recipeTitle: current.title,
-					servings,
+					servings: current.servings,
 					items: current.ingredients.map((ingredient) => ({
 						name: ingredient.name,
 						ingredientId: ingredient.ingredient_id ?? null,

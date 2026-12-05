@@ -47,11 +47,11 @@ export function scaleRecipeShoppingQuantity(
 	quantity: string,
 	fromUnit: string,
 	toUnit: string,
-	fromServings: number,
+	fromServings: number | null,
 	toServings: number
 ): { quantity: string; unit: string; rounded: boolean; supported: boolean } {
 	const unchanged = { quantity, unit: fromUnit, rounded: false, supported: false };
-	if (!Number.isInteger(fromServings) || !Number.isInteger(toServings) || fromServings < 1 || toServings < 1 || fromServings > 1000 || toServings > 1000) return unchanged;
+	if (fromServings === null || !Number.isInteger(fromServings) || !Number.isInteger(toServings) || fromServings < 1 || toServings < 1 || fromServings > 1000 || toServings > 1000) return unchanged;
 	if (quantity === '') return { quantity: '', unit: fromUnit, rounded: false, supported: fromUnit === toUnit };
 	if (!fromUnit.trim()) return unchanged;
 	if (fromUnit !== toUnit && (!UNIT_FACTORS[fromUnit] || UNIT_FACTORS[fromUnit].family !== UNIT_FACTORS[toUnit]?.family)) return unchanged;

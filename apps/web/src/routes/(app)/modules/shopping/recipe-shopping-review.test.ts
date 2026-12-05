@@ -11,10 +11,11 @@ test('recipe shopping review previews target servings and converted units before
 	expect(source).toContain('scaleRecipeShoppingQuantity(');
 	expect(source).toContain('recipeShoppingUnitOptions(item.unit, shell.measurementUnits)');
 	expect(source).toContain('Recipe quantities for {recipe} start from {count} servings.');
+	expect(source).toContain("$t('Recipe serving count is missing. Set it before adding ingredients.')");
 	expect(source).toContain('{formatMeasurement(recipeShoppingPreview[index].quantity)}');
 	expect(source).toContain('displayUnit(recipeShoppingPreview[index].unit)');
 	expect(source).toContain('quantity: converted.quantity || null');
 	expect(source).toContain('unit: converted.quantity ? converted.unit : null');
 	expect(source).toContain("$t('Rounded to shopping-list precision.')");
-	expect(source).toContain('disabled={saving || !validRecipeTargetServings || recipeShoppingPreview.some((item) => item.quantity && !item.supported)}');
+	expect(source).toContain('disabled={saving || !recipeSourceServingsAvailable || !validRecipeTargetServings || recipeShoppingPreview.some((item) => item.quantity && !item.supported)}');
 });
