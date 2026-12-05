@@ -300,7 +300,7 @@
 </svelte:head>
 
 <div class="mx-auto max-w-6xl space-y-8">
-	<PageHeading eyebrow="Food · Stock" title="Pantry" description="Keep quantities and best-before dates together. Each stock change is recorded with its own unit and history.">
+	<PageHeading area="Kitchen" title="Pantry" description="Keep quantities and best-before dates together. Each stock change is recorded with its own unit and history.">
 		{#snippet actions()}
 			{#if canAdd}<Button size="medium" variant="primary" onclick={openNewItem}>{$t(ACTION_LABELS.create)}</Button>{/if}
 		{/snippet}

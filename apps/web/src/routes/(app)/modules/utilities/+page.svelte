@@ -115,13 +115,19 @@
 </svelte:head>
 
 <section class="mx-auto max-w-screen-xl">
-	<PageHeading eyebrow="Utilities module" title="Know what your meters use" description="Keep dated electricity, gas and water readings together. Metricove derives interval usage from the cumulative register and highlights unusually large jumps." />
+	<PageHeading area="Home & mobility" title="Utilities" description="Keep dated electricity, gas and water readings together. Metricove derives interval usage from the cumulative register and highlights unusually large jumps.">
+		{#snippet actions()}
+			{#if canCreatePrivate || canCreateShared}
+				<Button size="medium" variant="primary" type="button" onclick={() => (createOpen = true)}>{$t(ACTION_LABELS.create)}</Button>
+			{/if}
+		{/snippet}
+	</PageHeading>
 	{#if message}<Notice tone="success" message={message} class="mt-6" />{/if}
 	{#if error}<Notice tone="error" message={error} class="mt-6" />{/if}
 
 	{#if canView}
 		<section class="mt-8" aria-labelledby="meters-heading">
-			<div class="flex flex-wrap items-center justify-between gap-3"><div><h2 id="meters-heading" class="text-xl font-semibold text-ink">{$t("Meters")}</h2><p class="mt-1 text-sm text-ink-muted">{$t("Private meters are visible to their owner. Shared meters are visible to members with Utilities View access.")}</p></div><Button variant="ghost" type="button" onclick={() => void loadMeters()} disabled={loading} class="rounded-lg border border-line-strong px-3 py-2 text-sm font-medium text-ink-secondary hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink disabled:opacity-50">{$t("Refresh")}</Button></div>
+			<div class="flex flex-wrap items-center justify-between gap-3"><div><h2 id="meters-heading" class="text-xl font-semibold text-ink">{$t("Meters")}</h2><p class="mt-1 text-sm text-ink-muted">{$t("Private meters are visible to their owner. Shared meters are visible to members with read-only permission for Utilities.")}</p></div><Button variant="ghost" type="button" onclick={() => void loadMeters()} disabled={loading} class="rounded-lg border border-line-strong px-3 py-2 text-sm font-medium text-ink-secondary hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink disabled:opacity-50">{$t("Refresh")}</Button></div>
 			{#if loading}
 				<Alert variant="glass" role="status" class="mt-5 rounded-xl px-4 py-5 text-sm text-ink-secondary">{$t("Loading meters…")}</Alert>
 			{:else if meters.length === 0}
@@ -138,11 +144,10 @@
 			{/if}
 		</section>
 	{:else}
-		<Alert variant="warning" role="none" class="mt-8 rounded-2xl border-warning/20 bg-warning/5 p-5 leading-6"><p class="font-semibold">{$t("View access is not enabled.")}</p><p class="mt-1 text-warning/75">{$t("You can create a private meter if you have Create access, but browsing readings requires an explicit View grant.")}</p></Alert>
+		<Alert variant="warning" role="none" class="mt-8 rounded-2xl border-warning/20 bg-warning/5 p-5 leading-6"><p class="font-semibold">{$t("Read-only access is not enabled.")}</p><p class="mt-1 text-warning/75">{$t("You can create a private meter if you have permission to add records, but reading records requires explicit permission.")}</p></Alert>
 	{/if}
 
 	{#if canCreatePrivate || canCreateShared}
-		<div class="mt-8 flex justify-end"><Button size="medium" variant="primary" type="button" onclick={() => (createOpen = true)}>{$t(ACTION_LABELS.create)}</Button></div>
 		<Modal bind:open={createOpen} size="wide" title={$t('Add a meter.')} description={$t('Register a meter and its units for future readings.')}>{#if error}<Notice tone="error" message={error} class="mb-5" />{/if}
 		<div>
 			<p class="mb-6 max-w-2xl text-sm leading-6 text-ink-muted">{$t("Register units are fixed by type to prevent accidental conversions: electricity uses kWh; gas and water use m³. Enter cumulative readings from the meter display.")}</p>
@@ -161,7 +166,7 @@
 			{/snippet}
 		</Modal>
 	{:else}
-		<Card as="p" variant="glass" class="mt-8 rounded-xl px-4 py-5 text-sm leading-6 text-ink-muted">{$t("Your account does not have permission to create a meter. Ask an administrator for Utilities Create access.")}</Card>
+		<Card as="p" variant="glass" class="mt-8 rounded-xl px-4 py-5 text-sm leading-6 text-ink-muted">{$t("Your account does not have permission to create a meter. Ask an administrator to grant it.")}</Card>
 	{/if}
-	<QuickRecordPicker bind:open={readingPickerOpen} title={$t('Choose a meter')} description={$t('Choose a meter you can access to add a reading.')} emptyMessage={$t('No viewable meters are available. Create a meter or ask for View access.')} busy={loading} records={meters.map((meter) => ({ id: meter.id, label: meter.name }))} onSelect={(id) => void goto(`/modules/utilities/${id}?new=reading`)} />
+	<QuickRecordPicker bind:open={readingPickerOpen} title={$t('Choose a meter')} description={$t('Choose a meter you can access to add a reading.')} emptyMessage={$t('No meters are available to read. Create one or ask for read-only access.')} busy={loading} records={meters.map((meter) => ({ id: meter.id, label: meter.name }))} onSelect={(id) => void goto(`/modules/utilities/${id}?new=reading`)} />
 </section>

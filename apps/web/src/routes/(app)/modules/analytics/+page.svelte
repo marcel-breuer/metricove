@@ -198,13 +198,16 @@
 </svelte:head>
 
 <section class="mx-auto max-w-screen-xl">
-	<PageHeading eyebrow="Your data, at a glance" title="Analytics dashboard" description="Choose an available data table, its date, measure and grouping columns, and the chart type. Only records you can view are included." />
+	<PageHeading area="Data" title="Analytics" description="Choose an available data table, its date, measure and grouping columns, and the chart type.">
+		{#snippet actions()}
+			{#if canCreate}<Button size="small" variant="secondary" type="button" onclick={() => (createOpen = true)}>{$t(ACTION_LABELS.add)}</Button>{/if}
+		{/snippet}
+	</PageHeading>
 
 	{#if error}<Notice tone="error" message={error} class="mt-5" />{/if}
 	{#if message}<Notice tone="success" message={message} class="mt-5" />{/if}
 
 	{#if canCreate}
-		<div class="mt-6 flex justify-end"><Button size="small" variant="secondary" type="button" onclick={() => (createOpen = true)}>{$t(ACTION_LABELS.add)}</Button></div>
 		<Modal bind:open={createOpen} title={$t('Add a chart')} description={$t('Available charts follow your current module access.')}>
 		<Card as="section" variant="glass" class="p-4 sm:p-6" aria-labelledby="add-widget-heading">
 			<div class="flex flex-wrap items-start justify-between gap-3">
@@ -212,7 +215,7 @@
 				<Badge class="border-line-strong px-3 py-1 font-medium text-ink-muted leading-4 whitespace-normal">{$t('{count} / 12 widgets', { count: widgets.length })}</Badge>
 			</div>
 			{#if catalog.length === 0}
-				<Alert variant="plain" role="status" class="mt-5 rounded-xl border border-line bg-page p-4 text-sm leading-6 text-ink-muted">{$t("No data sources are available yet. Ask an administrator to enable a source module and grant you view access.")}</Alert>
+				<Alert variant="plain" role="status" class="mt-5 rounded-xl border border-line bg-page p-4 text-sm leading-6 text-ink-muted">{$t("No data sources are available yet. Ask an administrator to enable a source module and give you read-only access.")}</Alert>
 			{:else}
 				<form class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3" onsubmit={createWidget}>
 					<label class="block text-xs font-medium text-ink-secondary">{$t('Data table')}
@@ -272,7 +275,7 @@
 					</div>
 
 					{#if !widget.available}
-						<Alert variant="plain" role="status" class="mt-5 rounded-xl border border-line bg-page p-4 text-sm leading-6 text-ink-muted">{$t("This source is no longer available to your account. Its records are not loaded. The widget will return when view access is restored.")}</Alert>
+						<Alert variant="plain" role="status" class="mt-5 rounded-xl border border-line bg-page p-4 text-sm leading-6 text-ink-muted">{$t("This source is no longer available to your account. Its records are not loaded. The widget will return when read-only access is restored.")}</Alert>
 					{:else if widget.series.length === 0}
 						<Alert variant="plain" role="status" class="mt-5 grid min-h-48 place-items-center rounded-xl border border-line bg-page p-5 text-center text-sm text-ink-muted">{$t("No visible records match this time range.")}</Alert>
 					{:else}

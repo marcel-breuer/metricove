@@ -8,7 +8,7 @@
 	import Badge from '#lib/ui/Badge.svelte';
 	import Markdown from '#lib/ui/Markdown.svelte';
 	import MarkdownEditor from '#lib/ui/MarkdownEditor.svelte';
-	import PageHeader from '#lib/ui/PageHeader.svelte';
+	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import BackLink from '#lib/ui/BackLink.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import { t, uiLanguage, visibilityLabel } from '#lib/i18n';
@@ -103,7 +103,7 @@
 	async function saveReading(event: SubmitEvent): Promise<void> {
 		event.preventDefault();
 		message = ''; error = '';
-		if (!meter || !canCreate) { error = 'Your account does not have Utilities Create access.'; return; }
+		if (!meter || !canCreate) { error = 'Your account does not have permission to add readings in Utilities.'; return; }
 		const token = csrfToken();
 		if (!token) { error = 'Reload this page and try again.'; return; }
 		const form = new FormData();
@@ -210,18 +210,18 @@
 {#if loading}
 	<Alert variant="glass" role="status" class="p-6 text-sm text-ink-secondary">{$t("Loading meter…")}</Alert>
 {:else if !canView}
-	<Card as="section" variant="warning" class="mx-auto max-w-2xl p-6 sm:p-8"><p class="text-sm font-medium text-warning">{$t("Utilities View access is required.")}</p><h1 class="mt-2 text-2xl font-semibold text-ink">{$t("This meter is private to its authorized members.")}</h1><p class="mt-3 text-sm leading-6 text-ink-muted">{$t("An administrator can enable Utilities and grant the exact module capability. Private meter records still require an explicit record grant.")}</p><a href="/modules/utilities" class="mt-6 inline-flex rounded-xl border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink-secondary hover:border-accent-ink">{$t("Back to Utilities")}</a></Card>
+	<Card as="section" variant="warning" class="mx-auto max-w-2xl p-6 sm:p-8"><p class="text-sm font-medium text-warning">{$t("Read-only permission for Utilities is required.")}</p><h1 class="mt-2 text-2xl font-semibold text-ink">{$t("This meter is private to its authorized members.")}</h1><p class="mt-3 text-sm leading-6 text-ink-muted">{$t("An administrator can enable Utilities and grant the specific module permission. Private meter records still require an explicit record grant.")}</p><a href="/modules/utilities" class="mt-6 inline-flex rounded-xl border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink-secondary hover:border-accent-ink">{$t("Back to Utilities")}</a></Card>
 {:else if meter}
 	<section class="mx-auto max-w-screen-xl">
 		<BackLink href="/modules/utilities" label="All meters" />
-		<PageHeader class="mt-5 border-b border-line pb-6">
-			<div><p class="text-xs font-semibold text-accent-ink">{meter.meter_label} {$t("meter ·")} {$t(visibilityLabel(meter.visibility))}</p><h1 class="page-title break-words">{meter.name}</h1><Markdown class="mt-2 max-w-2xl text-sm leading-6 text-ink-muted" value={meter.description ?? $t('Readings are cumulative. Consumption is calculated from adjacent dates in chronological order.')} /></div>
+		<PageHeading class="mt-5 border-b border-line pb-6" area="Home & mobility" title={meter?.name ?? ''} translateTitle={false}>
+			{#snippet details()}{#if meter}<p class="mt-2 text-sm text-ink-muted">{meter.meter_label} · {$t(visibilityLabel(meter.visibility))}</p><Markdown class="mt-2 max-w-2xl text-sm leading-6 text-ink-muted" value={meter.description ?? $t('Readings are cumulative. Consumption is calculated from adjacent dates in chronological order.')} />{/if}{/snippet}
 			{#snippet actions()}
 				{#if meter}
 				<div class="grid min-w-0 grid-cols-2 gap-3 text-right"><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Latest interval")}</span><span class="mt-1 block text-lg font-semibold text-ink">{formatMeasurement(latestUsage?.consumption_since_previous, meter.unit)} <span class="text-sm font-medium text-ink-muted">{meter.unit}</span></span></Card><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Alerts")}</span><span class="mt-1 block text-lg font-semibold {alertCount > 0 ? 'text-warning' : 'text-ink'}">{alertCount}</span></Card></div>
 				{/if}
 			{/snippet}
-		</PageHeader>
+		</PageHeading>
 		{#if message}<Notice tone="success" message={message} class="mt-5" />{/if}
 		{#if error}<Notice tone="error" message={error} class="mt-5" />{/if}
 

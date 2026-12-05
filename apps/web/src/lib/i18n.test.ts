@@ -190,6 +190,14 @@ describe('interface translations', () => {
 		expect(translate('Choose the capabilities available to {name}.', { name: 'Alex' })).toBe('Lege fest, welche Berechtigungen Alex erhält.');
 		expect(translate('Alert above {value} {unit} per interval', { value: '12,5', unit: 'kWh' })).toBe('Warnung über 12,5 kWh pro Intervall');
 		expect(translate('Reorder ingredients')).toBe('Zutaten neu anordnen');
+		expect(translate('Read-only access is not enabled.')).toBe('Der Lesezugriff ist nicht aktiviert.');
+		expect(translate('Read-only permission for Vehicles is required.')).toBe('Die Leseberechtigung für Fahrzeuge ist erforderlich.');
+		expect(translate('Field history')).toBe('Feldverlauf');
+		expect(translate('Available permissions:')).toBe('Verfügbare Berechtigungen:');
+		expect(translate('Read records')).toBe('Einträge lesen');
+		expect(translate('Add records')).toBe('Einträge hinzufügen');
+		expect(translate('Edit records')).toBe('Einträge bearbeiten');
+		expect(translate('Manage module')).toBe('Modul verwalten');
 		expect(translate('Drag ingredient {number} to reorder', { number: 2 })).toBe('Zutat 2 zum Neuordnen ziehen');
 		expect(translate('Move ingredient {number} up', { number: 2 })).toBe('Zutat 2 nach oben verschieben');
 		expect(translate('Move ingredient {number} down', { number: 2 })).toBe('Zutat 2 nach unten verschieben');

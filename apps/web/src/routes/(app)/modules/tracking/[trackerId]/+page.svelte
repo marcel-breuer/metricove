@@ -10,7 +10,7 @@
 	import Badge from '#lib/ui/Badge.svelte';
 	import Markdown from '#lib/ui/Markdown.svelte';
 	import MarkdownEditor from '#lib/ui/MarkdownEditor.svelte';
-	import PageHeader from '#lib/ui/PageHeader.svelte';
+	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import BackLink from '#lib/ui/BackLink.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -409,14 +409,14 @@
 				return;
 			}
 			if (!response.ok) {
-				error = firstError(result) || result.message || 'The tracker schema could not be updated.';
+				error = firstError(result) || result.message || 'The tracker fields could not be updated.';
 				return;
 			}
-			message = 'Schema revision saved. Earlier entries keep their original field labels and units.';
+			message = 'Field history updated. Earlier entries keep their original field labels and units.';
 			schemaOpen = false;
 			await loadTracker();
 		} catch {
-			error = 'The tracker schema could not be updated. Check your connection and try again.';
+			error = 'The tracker fields could not be updated. Check your connection and try again.';
 		} finally {
 			savingSchema = false;
 		}
@@ -487,15 +487,14 @@
 {:else if tracker}
 	<section class="mx-auto max-w-screen-xl">
 		<BackLink href="/modules/tracking" label="All trackers" />
-		<PageHeader class="mt-5 border-b border-line pb-6">
-			<div class="min-w-0">
+		<PageHeading class="mt-5 border-b border-line pb-6" area="Data" title={tracker?.name ?? ''} translateTitle={false}>
+			{#snippet details()}{#if tracker}
 				<div class="flex flex-wrap items-center gap-2">
 					<p class="text-sm font-medium text-accent-ink">{$t(tracker.visibility === 'household' ? 'Household template' : 'Private tracker')}</p>
-					<Badge class="border-line-strong px-2 py-0.5 text-ink-muted font-normal leading-4 whitespace-normal">{$t("Schema v")}{tracker.schema_version}</Badge>
+					<Badge class="border-line-strong px-2 py-0.5 text-ink-muted font-normal leading-4 whitespace-normal">{$t("Fields")} · {tracker.schema_version}</Badge>
 				</div>
-				<h1 class="page-title break-words">{tracker.name}</h1>
 				{#if tracker.description}<Markdown class="mt-3 max-w-2xl text-sm leading-6 text-ink-muted" value={tracker.description} />{/if}
-			</div>
+			{/if}{/snippet}
 			{#snippet actions()}
 				{#if tracker}
 					{#if tracker.can_manage_schema}
@@ -504,7 +503,7 @@
 					{/if}
 				{/if}
 			{/snippet}
-		</PageHeader>
+		</PageHeading>
 
 		{#if message}<Notice tone="success" message={message} class="mt-6" />{/if}
 		{#if error}<Notice tone="error" message={error} class="mt-6" />{/if}
@@ -643,7 +642,7 @@
 								<Table.Row variant="plain">
 									<Table.Head scope="row" class="h-auto px-4 py-4 align-top text-ink-secondary sm:px-5">
 										<time datetime={entry.recorded_at}>{formatDate(entry.recorded_at)}</time>
-										<span class="mt-1 block text-xs font-normal text-ink-subtle">{$t("Schema v")}{entry.schema_version}</span>
+										<span class="mt-1 block text-xs font-normal text-ink-subtle">{$t("Version")} {entry.schema_version}</span>
 									</Table.Head>
 									{#each historyColumns as field (field.key)}
 										<Table.Cell class="px-4 py-4 align-top text-ink-secondary sm:px-5">{valueForEntry(entry, field.key)}</Table.Cell>
@@ -678,7 +677,7 @@
 				<Collapsible.Root>
 					<Collapsible.Trigger class="group flex w-full cursor-pointer items-center gap-1 text-left font-semibold text-ink-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
 						<ChevronRight aria-hidden="true" class="size-3 shrink-0 group-data-[state=open]:rotate-90" />
-						<span>{$t("Schema revisions")} <span class="ml-1 text-sm font-normal text-ink-muted">({revisions.length})</span></span>
+						<span>{$t("Field history")} <span class="ml-1 text-sm font-normal text-ink-muted">({revisions.length})</span></span>
 					</Collapsible.Trigger>
 					<Collapsible.Content>
 						<ol class="mt-4 divide-y divide-line">

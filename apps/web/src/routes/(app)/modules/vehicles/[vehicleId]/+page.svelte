@@ -13,7 +13,7 @@
 	import MarkdownEditor from '#lib/ui/MarkdownEditor.svelte';
 	import VehicleFormField from '#lib/ui/VehicleFormField.svelte';
 	import VehicleFormGrid from '#lib/ui/VehicleFormGrid.svelte';
-	import PageHeader from '#lib/ui/PageHeader.svelte';
+	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import BackLink from '#lib/ui/BackLink.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import { t, visibilityLabel } from '#lib/i18n';
@@ -480,18 +480,18 @@
 {#if loading}
 	<Alert variant="glass" role="status" class="p-6 text-sm text-ink-secondary">{$t("Loading vehicle…")}</Alert>
 {:else if !canView}
-	<Card as="section" variant="warning" class="mx-auto max-w-2xl p-6 sm:p-8"><p class="text-sm font-medium text-warning">{$t("Vehicles View access is required.")}</p><h1 class="mt-2 text-2xl font-semibold text-ink">{$t("This vehicle is private to its authorized members.")}</h1><p class="mt-3 text-sm leading-6 text-ink-muted">{$t("An administrator can enable Vehicles and grant the exact module capability. Private vehicle records still require an explicit record grant.")}</p><Button href="/modules/vehicles" variant="secondary" class="mt-6 border-line-strong bg-transparent text-ink-secondary hover:not-disabled:border-accent-ink hover:not-disabled:bg-transparent">{$t("Back to Vehicles")}</Button></Card>
+	<Card as="section" variant="warning" class="mx-auto max-w-2xl p-6 sm:p-8"><p class="text-sm font-medium text-warning">{$t("Read-only permission for Vehicles is required.")}</p><h1 class="mt-2 text-2xl font-semibold text-ink">{$t("This vehicle is private to its authorized members.")}</h1><p class="mt-3 text-sm leading-6 text-ink-muted">{$t("An administrator can enable Vehicles and grant the specific module permission. Private vehicle records still require an explicit record grant.")}</p><Button href="/modules/vehicles" variant="secondary" class="mt-6 border-line-strong bg-transparent text-ink-secondary hover:not-disabled:border-accent-ink hover:not-disabled:bg-transparent">{$t("Back to Vehicles")}</Button></Card>
 {:else if vehicle}
 	<section class="mx-auto max-w-screen-xl">
 		<BackLink href="/modules/vehicles" label="All vehicles" />
-		<PageHeader class="mt-5 border-b border-line pb-6">
-			<div><p class="text-xs font-semibold text-accent-ink">{vehicle.make} {vehicle.model}{vehicle.model_year ? ` · ${vehicle.model_year}` : ''} · {$t(visibilityLabel(vehicle.visibility))}</p><h1 class="page-title break-words">{vehicle.name}</h1><Markdown class="mt-2 max-w-2xl text-sm leading-6 text-ink-muted" value={vehicle.description ?? `${$t(fuelLabel(vehicle.fuel_type))} · ${$t("Odometer in {unit}", { unit: vehicle.odometer_unit })}`} /></div>
+		<PageHeading class="mt-5 border-b border-line pb-6" area="Home & mobility" title={vehicle?.name ?? ''} translateTitle={false}>
+			{#snippet details()}{#if vehicle}<p class="mt-2 text-sm text-ink-muted">{vehicle.make} {vehicle.model}{vehicle.model_year ? ` · ${vehicle.model_year}` : ''} · {$t(visibilityLabel(vehicle.visibility))}</p><Markdown class="mt-2 max-w-2xl text-sm leading-6 text-ink-muted" value={vehicle.description ?? `${$t(fuelLabel(vehicle.fuel_type))} · ${$t("Odometer in {unit}", { unit: vehicle.odometer_unit })}`} />{/if}{/snippet}
 			{#snippet actions()}
 				{#if vehicle}
 				<div class="grid min-w-0 grid-cols-2 gap-3 text-right"><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Latest odometer")}</span><span class="mt-1 block text-lg font-semibold text-ink">{formatMeasurement(latestOdometer?.value, vehicle.odometer_unit)} <span class="text-sm font-medium text-ink-muted">{vehicle.odometer_unit}</span></span></Card><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Active cover")}</span><span class="mt-1 block text-lg font-semibold text-ink">{activeInsuranceCount}</span></Card></div>
 				{/if}
 			{/snippet}
-		</PageHeader>
+		</PageHeading>
 		{#if message}<Notice tone="success" message={message} class="mt-5" />{/if}
 		{#if error}<Notice tone="error" message={error} class="mt-5" />{/if}
 			{#if canCreate}

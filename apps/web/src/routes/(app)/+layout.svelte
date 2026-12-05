@@ -23,7 +23,7 @@
 		type AppShellContext,
 		type AvailableModule
 	} from '#lib/app-shell';
-	import { buildNavigationGroups, buildQuickCreateGroups, navigationOpenState, quickCreateHref, shouldOpenQuickCreate, type NavigationLink } from '#lib/navigation';
+	import { buildNavigationGroups, buildQuickCreateGroups, navigationAreaForModule, navigationOpenState, quickCreateHref, shouldOpenQuickCreate, type NavigationLink } from '#lib/navigation';
 
 	let { children }: LayoutProps = $props();
 
@@ -62,7 +62,9 @@
 	const quickCreateGroups = $derived(buildQuickCreateGroups(modules, currentUser?.is_admin === true, pathname));
 	const mainNavigationGroups = $derived(navigationGroups.filter((group) => group.region === 'main'));
 	const footerNavigationLinks = $derived(navigationGroups.find((group) => group.region === 'footer')?.links ?? []);
-	const pageTitle = $derived($t(titleForPath(pathname)));
+	const pageTitle = $derived(pathname.startsWith('/modules/')
+		? `${$t(navigationAreaForModule(pathname.split('/')[2] ?? ''))} · ${$t(titleForPath(pathname))}`
+		: $t(titleForPath(pathname)));
 
 	onMount(() => {
 		void loadShell();

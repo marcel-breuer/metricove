@@ -173,7 +173,7 @@
 {/snippet}
 
 <div class="mx-auto max-w-7xl space-y-8">
-	<PageHeading eyebrow="Food · Recipes" title="Recipes worth keeping" description="A private collection for your household: clear quantities, useful notes and the way you like to make it.">
+	<PageHeading area="Kitchen" title="Recipes" description="A private collection for your household: clear quantities, useful notes and the way you like to make it.">
 		{#snippet actions()}
 			<Badge>{recipes.length} {$t(recipes.length === 1 ? 'recipe' : 'recipes')}</Badge>
 			{#if canAddRecipe}<Button variant="secondary" onclick={openImport}>{$t("Import recipe")}</Button><Button size="medium" variant="primary" onclick={createRecipe}>{$t(ACTION_LABELS.create)}</Button>{/if}
@@ -203,7 +203,7 @@
 		{#if loading}
 			<Alert variant="glass" role="status" class="p-5 max-sm:p-4 text-sm text-ink-muted">{$t("Loading recipes…")}</Alert>
 		{:else if !canView}
-			<Notice tone="info" message="Recipes is enabled, but your account does not have Recipes View access. Ask a household administrator to grant the required module permission." />
+			<Notice tone="info" message="Recipes is enabled, but your account does not have read-only permission. Ask a household administrator to grant it." />
 		{:else if visibleRecipes.length === 0}
 			<EmptyState
 				title={recipes.length === 0 ? 'Your recipe book is ready.' : 'No recipes match these filters.'}

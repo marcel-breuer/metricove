@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { AvailableModule } from './app-shell';
 import { hasGermanTranslation } from './i18n';
-import { buildNavigationGroups, buildQuickCreateGroups, clearQuickCreateFromUrl, groupModulesByNavigationArea, navigationOpenState, navigationRegistry, quickCreateHref, quickCreateRegistry, shouldOpenQuickCreate } from './navigation';
+import { buildNavigationGroups, buildQuickCreateGroups, clearQuickCreateFromUrl, groupModulesByNavigationArea, navigationAreaForModule, navigationOpenState, navigationRegistry, quickCreateHref, quickCreateRegistry, shouldOpenQuickCreate } from './navigation';
 
 const available = (key: string, view = true): AvailableModule => ({
 	key,
@@ -11,6 +11,15 @@ const available = (key: string, view = true): AvailableModule => ({
 });
 
 describe('navigation registry', () => {
+	it('uses the navigation registry as the source for module heading areas', () => {
+		expect(navigationAreaForModule('tasks')).toBe('Household');
+		expect(navigationAreaForModule('recipes')).toBe('Kitchen');
+		expect(navigationAreaForModule('ingredients')).toBe('Kitchen');
+		expect(navigationAreaForModule('vehicles')).toBe('Home & mobility');
+		expect(navigationAreaForModule('tracking')).toBe('Data');
+		expect(hasGermanTranslation(navigationAreaForModule('tracking'))).toBe(true);
+	});
+
 	it('localizes every visible group name', () => {
 		expect(navigationRegistry.filter((group) => group.region === 'main').every((group) => hasGermanTranslation(group.label))).toBe(true);
 	});

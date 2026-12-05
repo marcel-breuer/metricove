@@ -124,7 +124,7 @@
 			return;
 		}
 		if (visibility === 'private' && !canCreatePrivate) {
-			error = 'Your administrator must grant create access for a private tracker.';
+			error = 'Your administrator must give you permission to create a private tracker.';
 			return;
 		}
 		if (visibility === 'household' && !canCreateShared) {
@@ -150,7 +150,9 @@
 				return;
 			}
 
-			message = visibility === 'household' ? 'Household tracker created.' : 'Private tracker created.';
+			message = visibility === 'household'
+				? 'Household tracker created. Get read-only access to open its fields and history.'
+				: 'Private tracker created. Get read-only access to open its fields and history.';
 			name = '';
 			description = '';
 			visibility = canCreatePrivate ? 'private' : 'household';
@@ -159,7 +161,6 @@
 				await goto('/modules/tracking/' + result.tracker.id);
 				return;
 			}
-			message += ' Grant View access to open its schema and history.';
 			await loadTrackers();
 		} catch {
 			error = 'The tracker could not be created. Check your connection and try again.';
@@ -200,7 +201,13 @@
 </svelte:head>
 
 <section class="mx-auto max-w-screen-xl">
-	<PageHeading eyebrow="Tracking module" title="Make your own measures" description="Build a small schema around what matters to your household. Each measurement is saved with its own owner, date and unit." />
+	<PageHeading area="Data" title="Tracking" description="Choose fields for the measurements that matter to your household. Each measurement is saved with its own owner, date and unit.">
+		{#snippet actions()}
+			{#if canCreatePrivate || canCreateShared}
+				<Button size="medium" variant="primary" type="button" onclick={() => (createOpen = true)}>{$t(ACTION_LABELS.create)}</Button>
+			{/if}
+		{/snippet}
+	</PageHeading>
 
 	{#if message}<Notice tone="success" message={message} class="mt-6" />{/if}
 	{#if error}<Notice tone="error" message={error} class="mt-6" />{/if}
@@ -229,7 +236,7 @@
 										<Badge>{$t(visibilityLabel(tracker.visibility))}</Badge>
 									</span>
 									<MarkdownInline class="mt-1 block text-sm leading-5 text-ink-muted" value={tracker.description ?? tracker.fields.map((field) => field.label).join(' · ')} />
-									<span class="mt-2 block text-xs text-ink-subtle">{tracker.fields.length} {$t(tracker.fields.length === 1 ? 'field' : 'fields')} {$t("· schema v")}{tracker.schema_version}</span>
+									<span class="mt-2 block text-xs text-ink-subtle">{tracker.fields.length} {$t(tracker.fields.length === 1 ? 'field' : 'fields')} · {$t("Version")} {tracker.schema_version}</span>
 								</span>
 								<span class="inline-flex items-center gap-2 text-sm font-medium text-accent-ink group-hover:text-accent-ink">{$t("Open history")} <span aria-hidden="true">→</span></span>
 							</a>
@@ -241,14 +248,13 @@
 		</section>
 	{:else}
 		<Alert variant="warning" role="none" class="mt-8 rounded-2xl border-warning/20 bg-warning/5 p-5 leading-6">
-			<p class="font-semibold">{$t("View access is not enabled.")}</p>
-			<p class="mt-1 text-warning/75">{$t("You can create a tracker if you have create access, but browsing schemas and histories requires an explicit View grant.")}</p>
+			<p class="font-semibold">{$t("Read-only access is not enabled.")}</p>
+			<p class="mt-1 text-warning/75">{$t("You can create a tracker if you have permission to add records, but reading fields and history requires explicit permission.")}</p>
 		</Alert>
 	{/if}
 
 	{#if canCreatePrivate || canCreateShared}
-		<div class="mt-8 flex justify-end"><Button size="medium" variant="primary" type="button" onclick={() => (createOpen = true)}>{$t(ACTION_LABELS.create)}</Button></div>
-		<Modal bind:open={createOpen} size="wide" title={$t('Start with a tracker.')} description={$t('Build a schema around the measurements you want to follow.')}>
+		<Modal bind:open={createOpen} size="wide" title={$t('Start with a tracker.')} description={$t('Choose fields for the measurements you want to follow.')}>
 			{#if error}<Notice tone="error" message={error} class="mb-5" />{/if}
 			<form id="tracker-create-form" class="grid gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" onsubmit={createTracker}>
 				<div class="grid h-fit gap-4 sm:grid-cols-2 lg:grid-cols-1">
@@ -317,7 +323,7 @@
 		</Modal>
 		{#if trackerToDelete}<ConfirmModal bind:open={deleteModalOpen} title={$t('Delete tracker?')} message={$t('Delete “{name}” and all its measurements?', { name: trackerToDelete.name })} busy={deletingTrackerId === trackerToDelete.id} onConfirm={() => void deleteTracker(trackerToDelete!)} />{/if}
 	{:else}
-		<Card as="p" variant="glass" class="mt-8 rounded-xl px-4 py-5 text-sm leading-6 text-ink-muted">{$t("Your account does not have permission to create a tracker. Ask an administrator for create access.")}</Card>
+		<Card as="p" variant="glass" class="mt-8 rounded-xl px-4 py-5 text-sm leading-6 text-ink-muted">{$t("Your account does not have permission to create a tracker. Ask an administrator to grant it.")}</Card>
 	{/if}
-	<QuickRecordPicker bind:open={entryPickerOpen} title={$t('Choose a tracker')} description={$t('Choose a tracker you can access to add an entry.')} emptyMessage={$t('No viewable trackers are available. Create a tracker or ask for View access.')} busy={loading} records={trackers.map((tracker) => ({ id: tracker.id, label: tracker.name }))} onSelect={(id) => void goto(`/modules/tracking/${id}?new=entry`)} />
+	<QuickRecordPicker bind:open={entryPickerOpen} title={$t('Choose a tracker')} description={$t('Choose a tracker you can access to add an entry.')} emptyMessage={$t('No trackers are available to read. Create one or ask for read-only access.')} busy={loading} records={trackers.map((tracker) => ({ id: tracker.id, label: tracker.name }))} onSelect={(id) => void goto(`/modules/tracking/${id}?new=entry`)} />
 </section>

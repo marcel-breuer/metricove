@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Alert } from '#lib/components/ui/alert/index.js';
-	import PageHeader from '#lib/ui/PageHeader.svelte';
+	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import { getContext } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -116,7 +116,7 @@
 	{#if shell.loading || loading}
 		<Alert variant="glass" class="p-5 max-sm:p-4 text-sm text-ink-muted" role="status">{$t('Loading note…')}</Alert>
 	{:else if !canView}
-		<Panel><h1 class="text-lg font-semibold">{$t('Notes are not available')}</h1><p class="mt-2 text-sm leading-6 text-ink-muted">{$t('Ask a household administrator to enable Notes and grant your account View access.')}</p></Panel>
+		<Panel><h1 class="text-lg font-semibold">{$t('Notes are not available')}</h1><p class="mt-2 text-sm leading-6 text-ink-muted">{$t('Ask a household administrator to enable Notes and give your account read-only permission.')}</p></Panel>
 	{:else if !note}
 		<Panel>
 			<h1 class="text-xl font-semibold">{$t('Note unavailable')}</h1>
@@ -124,16 +124,15 @@
 			<Button href="/modules/notes" variant="secondary" class="mt-5">{$t('All notes')}</Button>
 		</Panel>
 	{:else}
-		<PageHeader>
-			<div class="min-w-0">
-				<p class="text-[0.8125rem] font-semibold tracking-[0.01em] text-accent-ink">{$t(note.shared_with_household ? 'Shared with household' : 'Private note')}{#if note.archived_at} · {$t('Archived')}{/if}</p>
-				<h1 class="page-title break-words">{note.title}</h1>
+		<PageHeading area="Household" title={note?.title ?? ''} translateTitle={false}>
+			{#snippet details()}{#if note}
+				<p class="text-[0.8125rem] font-semibold tracking-[0.01em] text-ink-muted">{$t(note.shared_with_household ? 'Shared with household' : 'Private note')}{#if note.archived_at} · {$t('Archived')}{/if}</p>
 				<div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink-muted">
 					{#if note.folder}<span>{$t('Folder')}: {note.folder.name}</span>{/if}
 					{#if note.updated_at}<span>{$t('Updated')} {formatDateTime(note.updated_at)}</span>{/if}
 					{#each note.tags as tag (tag.id)}<Badge>{tag.name}</Badge>{/each}
 				</div>
-			</div>
+			{/if}{/snippet}
 			{#snippet actions()}
 				{#if note}
 					{#if note.can_edit}<Button variant="secondary" size="small" onclick={() => { message = ''; editorOpen = true; }}>{$t(ACTION_LABELS.edit)}</Button>{/if}
@@ -142,7 +141,7 @@
 					{#if note.is_owner && note.can_edit}<Button variant="danger" size="small" onclick={() => (deleteOpen = true)}>{$t(ACTION_LABELS.delete)}</Button>{/if}
 				{/if}
 			{/snippet}
-		</PageHeader>
+		</PageHeading>
 
 		{#if !note.is_owner}<Notice tone="info" message="This note is shared for reading. Only its owner can edit it." />{/if}
 
