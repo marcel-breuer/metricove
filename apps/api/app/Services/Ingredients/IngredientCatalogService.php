@@ -73,11 +73,11 @@ class IngredientCatalogService
         return ['ingredient' => $this->present($actor, $ingredient), 'created' => $ingredient->wasRecentlyCreated];
     }
 
-    /** @return list<array<string, mixed>> */
-    public function index(User $actor, ?string $query, int $limit, ?string $usage = null, string $sort = 'asc'): array
+    /** @return array{ingredients: list<array<string, mixed>>, pagination: array{current_page: int, last_page: int, per_page: int, total: int}} */
+    public function index(User $actor, ?string $query, int $limit, ?string $usage = null, string $sort = 'asc', int $page = 1): array
     {
         $this->authorizeAny($actor, ModuleCapability::View);
-        $ingredients = Ingredient::query()
+        $paginator = Ingredient::query()
             ->when($query !== null && trim($query) !== '', fn (Builder $builder) => $builder->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower(trim($query)).'%']))
             ->when($usage !== null, function (Builder $builder) use ($actor, $usage): void {
                 $builder->where(function (Builder $references) use ($actor, $usage): void {
@@ -106,9 +106,17 @@ class IngredientCatalogService
                     }
                 });
             })
-            ->orderBy('normalized_name', $sort)->orderBy('id')->limit($limit)->get();
+            ->orderBy('normalized_name', $sort)->orderBy('id')->paginate($limit, ['*'], 'page', $page);
 
-        return $ingredients->map(fn (Ingredient $ingredient): array => $this->present($actor, $ingredient))->all();
+        return [
+            'ingredients' => $paginator->getCollection()->map(fn (Ingredient $ingredient): array => $this->present($actor, $ingredient))->all(),
+            'pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+            ],
+        ];
     }
 
     public function update(User $actor, int $id, array $data): Ingredient

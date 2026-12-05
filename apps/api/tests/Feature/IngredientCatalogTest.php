@@ -82,11 +82,19 @@ class IngredientCatalogTest extends TestCase
         ])->assertCreated()->json('item.ingredient_id');
 
         $this->actingAs($admin, 'web')->getJson('/api/ingredients?usage=used&limit=1')
-            ->assertOk()->assertJsonCount(1, 'ingredients')->assertJsonPath('ingredients.0.id', $usedId);
+            ->assertOk()->assertJsonCount(1, 'ingredients')->assertJsonPath('ingredients.0.id', $usedId)
+            ->assertJsonPath('pagination.total', 1)->assertJsonPath('pagination.current_page', 1)
+            ->assertJsonPath('pagination.last_page', 1)->assertJsonPath('pagination.per_page', 1);
         $this->actingAs($admin, 'web')->getJson('/api/ingredients?q=ingredient&usage=unused&sort=asc&limit=1')
             ->assertOk()->assertJsonPath('ingredients.0.name', 'Ingredient 001');
         $this->actingAs($admin, 'web')->getJson('/api/ingredients?q=ingredient&usage=unused&sort=desc&limit=1')
             ->assertOk()->assertJsonPath('ingredients.0.name', 'Ingredient 101');
+        $this->actingAs($admin, 'web')->getJson('/api/ingredients?q=ingredient&usage=unused&sort=asc&limit=10&page=2')
+            ->assertOk()->assertJsonCount(10, 'ingredients')->assertJsonPath('ingredients.0.name', 'Ingredient 011')
+            ->assertJsonPath('pagination.current_page', 2)->assertJsonPath('pagination.last_page', 11)
+            ->assertJsonPath('pagination.total', 101);
+        $this->actingAs($admin, 'web')->getJson('/api/ingredients?page=0')
+            ->assertUnprocessable()->assertJsonValidationErrors('page');
         $privateList = (int) $this->actingAs($admin, 'web')->postJson('/api/shopping/lists', ['name' => 'Private use'])
             ->assertCreated()->json('list.id');
         $this->actingAs($admin, 'web')->postJson("/api/shopping/lists/{$privateList}/items", [

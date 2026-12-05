@@ -14,9 +14,15 @@
 	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import { t } from '#lib/i18n';
+	import { formatNumber } from '#lib/number-format';
 	import type { CatalogIngredient } from '#lib/ingredients';
 
-	type IngredientResponse = { ingredients?: CatalogIngredient[]; ingredient?: CatalogIngredient; message?: string };
+	type IngredientResponse = {
+		ingredients?: CatalogIngredient[];
+		ingredient?: CatalogIngredient;
+		message?: string;
+		pagination?: { current_page: number; last_page: number; per_page: number; total: number };
+	};
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	const foodModules = $derived(shell.modules.filter((module) => ['recipes', 'shopping', 'pantry'].includes(module.key)));
 	const canView = $derived(foodModules.some((module) => module.capabilities.view));
@@ -27,6 +33,9 @@
 	let search = $state('');
 	let usage = $state('all');
 	let sort = $state('asc');
+	let catalogPage = $state(1);
+	let pageSize = $state('100');
+	let pagination = $state({ current_page: 1, last_page: 1, per_page: 100, total: 0 });
 	let loading = $state(true);
 	let saving = $state(false);
 	let error = $state('');
@@ -70,7 +79,15 @@
 
 	function searchChanged(): void {
 		if (searchTimer) clearTimeout(searchTimer);
-		searchTimer = setTimeout(() => void loadIngredients(search.trim()), 250);
+		searchTimer = setTimeout(() => {
+			catalogPage = 1;
+			void loadIngredients(search.trim());
+		}, 250);
+	}
+
+	function resetCatalogPage(): void {
+		catalogPage = 1;
+		void loadIngredients();
 	}
 
 	async function loadIngredients(query = search.trim()): Promise<CatalogIngredient[]> {
@@ -78,12 +95,17 @@
 		loading = true;
 		error = '';
 		try {
-			const params = new URLSearchParams({ limit: '100' });
+			const params = new URLSearchParams({ limit: pageSize, page: String(catalogPage) });
 			if (query) params.set('q', query);
 			if (usage !== 'all') params.set('usage', usage);
 			params.set('sort', sort);
 			const result = await apiRequest<IngredientResponse>(`/api/ingredients?${params}`);
 			if (version !== requestVersion) return [];
+			pagination = result.pagination ?? { current_page: catalogPage, last_page: 1, per_page: Number(pageSize), total: result.ingredients?.length ?? 0 };
+			if (catalogPage > pagination.last_page) {
+				catalogPage = pagination.last_page;
+				return await loadIngredients(query);
+			}
 			ingredients = result.ingredients ?? [];
 			return ingredients;
 		} catch (cause) {
@@ -244,10 +266,10 @@
 			{$t('Search ingredients')}
 			<Input id="ingredient-catalog-search" variant="glass" bind:value={search} oninput={searchChanged} maxlength={180} placeholder={$t('Search ingredients')} />
 		</label>
-		<div class="grid gap-4 sm:grid-cols-2">
+		<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 			<label class="grid gap-2 text-sm font-medium text-ink-secondary" for="ingredient-catalog-usage">
 				{$t('Usage')}
-				<NativeSelect.Root id="ingredient-catalog-usage" variant="glass" bind:value={usage} onchange={() => void loadIngredients()}>
+				<NativeSelect.Root id="ingredient-catalog-usage" variant="glass" bind:value={usage} onchange={resetCatalogPage}>
 					<NativeSelect.Option value="all">{$t('All ingredients')}</NativeSelect.Option>
 					<NativeSelect.Option value="used">{$t('With visible references')}</NativeSelect.Option>
 					<NativeSelect.Option value="unused">{$t('Without visible references')}</NativeSelect.Option>
@@ -255,12 +277,21 @@
 			</label>
 			<label class="grid gap-2 text-sm font-medium text-ink-secondary" for="ingredient-catalog-sort">
 				{$t('Sort by name')}
-				<NativeSelect.Root id="ingredient-catalog-sort" variant="glass" bind:value={sort} onchange={() => void loadIngredients()}>
+				<NativeSelect.Root id="ingredient-catalog-sort" variant="glass" bind:value={sort} onchange={resetCatalogPage}>
 					<NativeSelect.Option value="asc">{$t('Name A–Z')}</NativeSelect.Option>
 					<NativeSelect.Option value="desc">{$t('Name Z–A')}</NativeSelect.Option>
 				</NativeSelect.Root>
 			</label>
+			<label class="grid gap-2 text-sm font-medium text-ink-secondary" for="ingredient-catalog-page-size">
+				{$t('Items per page')}
+				<NativeSelect.Root id="ingredient-catalog-page-size" variant="glass" bind:value={pageSize} onchange={resetCatalogPage}>
+					<NativeSelect.Option value="25">25</NativeSelect.Option>
+					<NativeSelect.Option value="50">50</NativeSelect.Option>
+					<NativeSelect.Option value="100">100</NativeSelect.Option>
+				</NativeSelect.Root>
+			</label>
 		</div>
+		{#if pagination.total > 0}<p class="text-sm text-ink-muted" aria-live="polite">{$t('Showing {start}–{end} of {total} ingredients', { start: formatNumber((catalogPage - 1) * Number(pageSize) + 1), end: formatNumber(Math.min(catalogPage * Number(pageSize), pagination.total)), total: formatNumber(pagination.total) })}</p>{/if}
 		<Card variant="glass" class="overflow-hidden">
 			{#if loading}
 				<p role="status" class="p-6 text-sm text-ink-muted">{$t('Loading ingredients…')}</p>
@@ -289,6 +320,13 @@
 				</ul>
 			{/if}
 		</Card>
+		{#if pagination.last_page > 1}
+			<nav class="flex items-center justify-between gap-3" aria-label={$t('Ingredient catalog pages')}>
+				<Button size="small" variant="secondary" type="button" disabled={loading || catalogPage <= 1} onclick={() => { catalogPage -= 1; void loadIngredients(); }} aria-label={$t('Previous page')}>{$t('Previous')}</Button>
+				<span class="text-sm text-ink-muted">{$t('Page {current} of {total}', { current: formatNumber(catalogPage), total: formatNumber(pagination.last_page) })}</span>
+				<Button size="small" variant="secondary" type="button" disabled={loading || catalogPage >= pagination.last_page} onclick={() => { catalogPage += 1; void loadIngredients(); }} aria-label={$t('Next page')}>{$t('Next')}</Button>
+			</nav>
+		{/if}
 	{/if}
 </div>
 
