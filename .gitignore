@@ -4,3 +4,5 @@
 /.compose-env.*
 /backups/
 /.claude/
+
+.DS_Store
