@@ -617,7 +617,7 @@
 	{#if statusMessage}<Alert variant="success" role="status" class="bg-positive/10 p-4">{statusMessage}</Alert>{/if}
 
 	{#if canCreate}
-		<Card as="section" variant="glass" class="p-5 sm:p-6" aria-labelledby="receipt-upload-heading">
+		<Card id="receipt-upload" as="section" variant="glass" class="p-5 sm:p-6" aria-labelledby="receipt-upload-heading">
 			<div class="mb-5">
 				<h2 id="receipt-upload-heading" class="text-xl font-semibold text-ink">{$t('Scan a new receipt')}</h2>
 				<p class="mt-1 text-sm leading-6 text-ink-muted">{$t('Local OCR suggests invoice fields. Nothing is saved until you confirm the preview.')}</p>

@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { ACTION_LABELS } from '#lib/action-labels';
 	import { iconButton } from '#lib/ui/styles';
 	import { page } from '$app/state';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -8,6 +7,7 @@
 	import Menu from '@lucide/svelte/icons/menu';
 	import X from '@lucide/svelte/icons/x';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import Plus from '@lucide/svelte/icons/plus';
 	import type { LayoutProps } from './$types';
 	import { csrfToken, type ApiResponse, type AuthUser } from '#lib/auth';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
@@ -23,7 +23,7 @@
 		type AppShellContext,
 		type AvailableModule
 	} from '#lib/app-shell';
-	import { buildNavigationGroups, navigationOpenState, type NavigationLink } from '#lib/navigation';
+	import { buildNavigationGroups, buildQuickCreateGroups, navigationOpenState, quickCreateHref, shouldOpenQuickCreate, type NavigationLink } from '#lib/navigation';
 
 	let { children }: LayoutProps = $props();
 
@@ -37,6 +37,7 @@
 	let assistantSearch = $state('');
 	let assistantAvailable = $state(false);
 	let navigationOpen = $state<Record<string, boolean>>({});
+	let createMenuOpen = $state(false);
 	const accountItemClass = 'min-h-11 cursor-pointer rounded-[10px] px-3 text-ink-secondary focus:bg-surface-subtle focus:text-ink';
 
 	const shellContext: AppShellContext = {
@@ -58,14 +59,10 @@
 
 	const pathname = $derived(page.url.pathname);
 	const navigationGroups = $derived(buildNavigationGroups(modules, currentUser?.is_admin === true, assistantAvailable));
+	const quickCreateGroups = $derived(buildQuickCreateGroups(modules, currentUser?.is_admin === true, pathname));
 	const mainNavigationGroups = $derived(navigationGroups.filter((group) => group.region === 'main'));
 	const footerNavigationLinks = $derived(navigationGroups.find((group) => group.region === 'footer')?.links ?? []);
 	const pageTitle = $derived($t(titleForPath(pathname)));
-	const trackingModule = $derived(modules.find((module) => module.key === 'tracking'));
-	const canCreateTracker = $derived(
-		trackingModule?.capabilities.create === true ||
-		(currentUser?.is_admin === true && trackingModule?.capabilities.manage === true)
-	);
 
 	onMount(() => {
 		void loadShell();
@@ -225,6 +222,13 @@
 	}
 
 	function handleWindowKeydown(event: KeyboardEvent): void {
+		const target = event.target;
+		const isEditing = target instanceof HTMLElement && Boolean(target.closest('input, textarea, select, [contenteditable], [role="textbox"]'));
+		if (shouldOpenQuickCreate(event, isEditing, createMenuOpen, quickCreateGroups.length > 0)) {
+			event.preventDefault();
+			createMenuOpen = true;
+			return;
+		}
 		if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
 			event.preventDefault();
 			drawerOpen = false;
@@ -360,11 +364,30 @@
 						<p class="hidden text-xs text-ink-muted xl:block">{$t('Your household, in one private place')}</p>
 					</div>
 				</div>
-				{#if canCreateTracker}
-					<Button size="medium" variant="primary" href="/modules/tracking?create=1" aria-label={$t('Create tracker')} class="shrink-0">
-						<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
-						<span>{$t(ACTION_LABELS.create)}</span>
-					</Button>
+				{#if !loading && quickCreateGroups.length > 0}
+					<DropdownMenu.Root bind:open={createMenuOpen}>
+						<DropdownMenu.Trigger aria-label={$t('New')} aria-keyshortcuts="N" class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-accent px-4 py-2 text-sm font-semibold text-on-accent transition-[filter] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
+							<Plus aria-hidden="true" class="size-4" strokeWidth={2} />
+							<span>{$t('New')}</span>
+						</DropdownMenu.Trigger>
+						<DropdownMenu.Content variant="glass" align="end" sideOffset={8} class="max-h-[min(70dvh,32rem)] w-64 overflow-y-auto">
+							{#each quickCreateGroups as group (group.id)}
+								<DropdownMenu.Group>
+									<DropdownMenu.GroupHeading class="px-3 py-1.5 text-xs font-semibold text-ink-muted">{$t(group.label)}</DropdownMenu.GroupHeading>
+									{#each group.actions as action (action.id)}
+										<DropdownMenu.Item class={accountItemClass}>
+											{#snippet child({ props })}
+												<a {...props} href={quickCreateHref(action, pathname)} class="flex min-h-11 items-center gap-3">
+													<ModuleIcon name={action.icon} class="size-4" />
+													<span>{$t(action.label)}</span>
+												</a>
+											{/snippet}
+										</DropdownMenu.Item>
+									{/each}
+								</DropdownMenu.Group>
+							{/each}
+						</DropdownMenu.Content>
+					</DropdownMenu.Root>
 				{/if}
 				<form
 					role="search"

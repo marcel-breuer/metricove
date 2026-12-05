@@ -22,9 +22,10 @@
 	import { getContext } from 'svelte';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
+	import { clearQuickCreateFromUrl } from '#lib/navigation';
 	import Button from '#lib/ui/Button.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
-import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
+	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import { canonicalizeDecimalInput, formatDecimalInput, formatMeasurement, formatCurrency } from '#lib/number-format';
 	import { calculateMissingFuelValue, type FuelCalculationField } from '#lib/vehicle-fuel';
 	import { defaultCurrency, formatDate, formatDateTime, numberLocale, uiLanguage } from '#lib/i18n';
@@ -32,6 +33,7 @@ import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	const vehicleId = $derived(Number(page.params.vehicleId));
+	const odometerRequested = $derived(page.url.searchParams.get('new') === 'odometer');
 	const access = $derived(shell.modules.find((module) => module.key === 'vehicles'));
 	const canView = $derived(access?.capabilities.view ?? false);
 	const canCreate = $derived(access?.capabilities.create ?? false);
@@ -119,6 +121,12 @@ import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 
 	$effect(() => {
 		if (!shell.loading) void loadVehicle();
+	});
+
+	$effect(() => {
+		if (!odometerRequested || !canCreate || !vehicle) return;
+		odometerModalOpen = true;
+		void goto(clearQuickCreateFromUrl(page.url), { replaceState: true });
 	});
 
 	function localDate(): string {

@@ -13,9 +13,11 @@
 	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import { numberLocale, t, uiLanguage, formatDate as formatLocaleDate, formatDateTime } from '#lib/i18n';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { getContext } from 'svelte';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
+	import { clearQuickCreateFromUrl } from '#lib/navigation';
 	import Modal from '#lib/ui/Modal.svelte';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import { canonicalizeDecimalInput, formatMeasurement } from '#lib/number-format';
@@ -30,6 +32,7 @@
 	const canCreate = $derived(access?.capabilities.create ?? false);
 	const canManageShared = $derived(shell.currentUser?.is_admin === true && (access?.capabilities.manage ?? false));
 	const canAdd = $derived(canCreate || canManageShared);
+	const createRequested = $derived(page.url.searchParams.get('new') === 'item');
 	const unitOptions = $derived(shell.measurementUnits);
 	function displayUnit(unit: string): string { return unitLabel(unit, $uiLanguage); }
 	const expiryFilters: { key: ExpiryFilter; label: string }[] = [
@@ -63,6 +66,12 @@
 	let historyItemId = $state<number | null>(null);
 	let history = $state<PantryMovement[]>([]);
 	let historyLoading = $state(false);
+
+	$effect(() => {
+		if (!createRequested || !canAdd) return;
+		openNewItem();
+		void goto(clearQuickCreateFromUrl(page.url), { replaceState: true });
+	});
 
 	const expiringSoon = $derived(items.filter((item) => item.expiry_status === 'today' || item.expiry_status === 'soon').length);
 	const expired = $derived(items.filter((item) => item.expiry_status === 'expired').length);

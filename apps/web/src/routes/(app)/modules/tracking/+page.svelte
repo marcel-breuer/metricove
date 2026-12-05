@@ -18,6 +18,8 @@
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import Modal from '#lib/ui/Modal.svelte';
+	import QuickRecordPicker from '#lib/ui/QuickRecordPicker.svelte';
+	import { clearQuickCreateFromUrl } from '#lib/navigation';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import { canonicalizeDecimalInput } from '#lib/number-format';
 	import { newTrackerField, type Tracker, type TrackerFieldDraft, type TrackerResponse } from '#lib/tracking';
@@ -28,6 +30,7 @@
 	const canCreatePrivate = $derived(access?.capabilities.create ?? false);
 	const canCreateShared = $derived(shell.currentUser?.is_admin === true && (access?.capabilities.manage ?? false));
 	const createRequested = $derived(page.url.searchParams.get('create') === '1');
+	const entryPickerRequested = $derived(page.url.searchParams.get('new') === 'entry');
 
 	let trackers = $state<Tracker[]>([]);
 	let loading = $state(true);
@@ -36,6 +39,7 @@
 	let trackerToDelete = $state<Tracker | null>(null);
 	let deleteModalOpen = $state(false);
 	let createOpen = $state(false);
+	let entryPickerOpen = $state(false);
 	let error = $state('');
 	let message = $state('');
 	let visibility = $state<'private' | 'household'>('private');
@@ -43,6 +47,13 @@
 	let description = $state('');
 	let nextLocalKey = 2;
 	let fields = $state<TrackerFieldDraft[]>([newTrackerField(1)]);
+
+	$effect(() => {
+		if (entryPickerRequested && !shell.loading && !loading && canCreatePrivate) {
+			entryPickerOpen = true;
+			void goto(clearQuickCreateFromUrl(page.url), { replaceState: true });
+		}
+	});
 
 	onMount(() => {
 		void loadTrackers();
@@ -308,4 +319,5 @@
 	{:else}
 		<Card as="p" variant="glass" class="mt-8 rounded-xl px-4 py-5 text-sm leading-6 text-ink-muted">{$t("Your account does not have permission to create a tracker. Ask an administrator for create access.")}</Card>
 	{/if}
+	<QuickRecordPicker bind:open={entryPickerOpen} title={$t('Choose a tracker')} description={$t('Choose a tracker you can access to add an entry.')} emptyMessage={$t('No viewable trackers are available. Create a tracker or ask for View access.')} busy={loading} records={trackers.map((tracker) => ({ id: tracker.id, label: tracker.name }))} onSelect={(id) => void goto(`/modules/tracking/${id}?new=entry`)} />
 </section>

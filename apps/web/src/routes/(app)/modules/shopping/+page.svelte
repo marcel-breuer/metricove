@@ -13,9 +13,11 @@
 	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import { t, uiLanguage, visibilityLabel } from '#lib/i18n';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { getContext } from 'svelte';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
+	import { clearQuickCreateFromUrl } from '#lib/navigation';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
 	import { canonicalizeDecimalInput, formatMeasurement, formatQuantityInput } from '#lib/number-format';
@@ -39,6 +41,7 @@
 	const canCreate = $derived(access?.capabilities.create ?? false);
 	const canManageShared = $derived(shell.currentUser?.is_admin === true && (access?.capabilities.manage ?? false));
 	const canCreateList = $derived(canCreate || canManageShared);
+	const addItemRequested = $derived(page.url.searchParams.get('new') === 'item');
 	const unitOptions = $derived(shell.measurementUnits);
 
 	let lists = $state<ShoppingList[]>([]);
@@ -81,6 +84,21 @@
 	let suggestionQuantities = $state<Record<string, string>>({});
 	let suggestionLoading = $state(false);
 	let suggestionImporting = $state(false);
+	let pendingQuickAddItem = false;
+
+	$effect(() => {
+		if (!addItemRequested || !canCreateList || shell.loading || loading || listLoading) return;
+		void goto(clearQuickCreateFromUrl(page.url), { replaceState: true });
+		if (activeList?.can_add_items) openAddItem();
+		else if (canCreateList) {
+			pendingQuickAddItem = true;
+			listModalOpen = true;
+		}
+	});
+
+	$effect(() => {
+		if (!listModalOpen && pendingQuickAddItem) pendingQuickAddItem = false;
+	});
 
 	const openItems = $derived(items.filter((item) => !item.is_checked));
 	const checkedItems = $derived(items.filter((item) => item.is_checked));
@@ -189,8 +207,11 @@
 			listName = '';
 			visibility = 'private';
 			message = 'Shopping list created.';
+			const addItemAfterCreate = pendingQuickAddItem;
+			pendingQuickAddItem = false;
 			listModalOpen = false;
 			await loadLists(result.list?.id ?? null);
+			if (addItemAfterCreate && activeList?.can_add_items) openAddItem();
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'The shopping list could not be created.';
 		} finally {

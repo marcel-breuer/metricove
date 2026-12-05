@@ -18,12 +18,14 @@
 	import { getContext } from 'svelte';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
+	import { clearQuickCreateFromUrl } from '#lib/navigation';
 	import Modal from '#lib/ui/Modal.svelte';
 	import { canonicalizeDecimalInput, formatDecimalInput, formatMeasurement } from '#lib/number-format';
 	import type { UtilityMeter, UtilityReading, UtilityReadingRevision, UtilitiesResponse } from '#lib/utilities';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	const meterId = $derived(Number(page.params.meterId));
+	const readingRequested = $derived(page.url.searchParams.get('new') === 'reading');
 	const access = $derived(shell.modules.find((module) => module.key === 'utilities'));
 	const canView = $derived(access?.capabilities.view ?? false);
 	const canCreate = $derived(access?.capabilities.create ?? false);
@@ -60,6 +62,12 @@
 	const latestUsage = $derived([...readings].reverse().find((reading) => reading.consumption_since_previous !== null) ?? null);
 
 	$effect(() => { if (!shell.loading) void loadMeter(); });
+
+	$effect(() => {
+		if (!readingRequested || !canCreate || !meter) return;
+		readingModalOpen = true;
+		void goto(clearQuickCreateFromUrl(page.url), { replaceState: true });
+	});
 
 	function localDate(): string {
 		const date = new Date();

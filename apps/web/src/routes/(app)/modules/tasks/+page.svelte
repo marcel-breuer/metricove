@@ -12,11 +12,13 @@
 	import MarkdownEditor from '#lib/ui/MarkdownEditor.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { getContext } from 'svelte';
 	import { get } from 'svelte/store';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 	import { formatDateTime, t } from '#lib/i18n';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
+	import { clearQuickCreateFromUrl } from '#lib/navigation';
 	import Button from '#lib/ui/Button.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
@@ -31,6 +33,7 @@
 	const canCreate = $derived(access?.capabilities.create ?? false);
 	const canManage = $derived(access?.capabilities.manage ?? false);
 	const canCreateShared = $derived(shell.currentUser?.is_admin === true && canManage);
+	const createRequested = $derived(page.url.searchParams.get('new') === 'task');
 	const canAssign = $derived(canManage);
 
 	let tasks = $state<HouseholdTask[]>([]);
@@ -70,6 +73,13 @@
 	let checklistEditLead = $state('0');
 	let checklistDeleteTarget = $state<{ task: HouseholdTask; item: TaskChecklistItem } | null>(null);
 	let checklistDeleteOpen = $state(false);
+
+	$effect(() => {
+		if (!createRequested || (!canCreate && !canCreateShared)) return;
+		resetForm();
+		formOpen = true;
+		void goto(clearQuickCreateFromUrl(page.url), { replaceState: true });
+	});
 
 	$effect(() => {
 		if (!shell.loading && canView) {

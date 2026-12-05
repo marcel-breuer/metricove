@@ -7,10 +7,12 @@
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { field } from '#lib/ui/styles';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { getContext, untrack } from 'svelte';
 	import { notesRequest as api } from '#lib/api-client';
 	import { formatDateTime, t } from '#lib/i18n';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
+	import { clearQuickCreateFromUrl } from '#lib/navigation';
 	import type { NoteFolder, PersonalNote, NotesResponse } from '#lib/notes';
 	import Badge from '#lib/ui/Badge.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -25,6 +27,7 @@
 	const access = $derived(shell.modules.find((module) => module.key === 'notes'));
 	const canView = $derived(access?.capabilities.view === true);
 	const canCreate = $derived(access?.capabilities.create === true);
+	const createRequested = $derived(page.url.searchParams.get('new') === 'note');
 	const canEdit = $derived(access?.capabilities.edit === true);
 
 	let notes = $state<PersonalNote[]>([]);
@@ -40,6 +43,12 @@
 	let folderName = $state('');
 	let folderEditId = $state<number | null>(null);
 	let folderEditName = $state('');
+
+	$effect(() => {
+		if (!createRequested || !canCreate) return;
+		editorOpen = true;
+		void goto(clearQuickCreateFromUrl(page.url), { replaceState: true });
+	});
 
 	$effect(() => {
 		if (!shell.loading && canView) {

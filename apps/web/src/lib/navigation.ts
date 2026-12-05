@@ -23,6 +23,34 @@ export type AdminModuleGroup<T> = {
 	modules: T[];
 };
 
+export type QuickCreateAction = {
+	id: string;
+	label: string;
+	icon: string;
+	groupId: string;
+	moduleKey: string;
+	href: string;
+	adminManage?: boolean;
+	requiresView?: boolean;
+	detailPrefix?: string;
+	detailQuery?: string;
+};
+
+export type QuickCreateGroup = Pick<NavigationGroup, 'id' | 'label'> & { actions: QuickCreateAction[] };
+
+export const quickCreateRegistry: QuickCreateAction[] = [
+	{ id: 'task', label: 'Task', icon: 'tasks', groupId: 'household', moduleKey: 'tasks', href: '/modules/tasks?new=task', adminManage: true },
+	{ id: 'note', label: 'Note', icon: 'notes', groupId: 'household', moduleKey: 'notes', href: '/modules/notes?new=note' },
+	{ id: 'shopping-item', label: 'Shopping item', icon: 'shopping', groupId: 'kitchen', moduleKey: 'shopping', href: '/modules/shopping?new=item', adminManage: true, requiresView: true },
+	{ id: 'pantry-item', label: 'Pantry item', icon: 'pantry', groupId: 'kitchen', moduleKey: 'pantry', href: '/modules/pantry?new=item', adminManage: true },
+	{ id: 'recipe', label: 'Recipe', icon: 'recipes', groupId: 'kitchen', moduleKey: 'recipes', href: '/modules/recipes?new=recipe', adminManage: true },
+	{ id: 'meter-reading', label: 'Meter reading', icon: 'utilities', groupId: 'home-mobility', moduleKey: 'utilities', href: '/modules/utilities?new=reading', requiresView: true, detailPrefix: '/modules/utilities/', detailQuery: 'new=reading' },
+	{ id: 'odometer-reading', label: 'Odometer reading', icon: 'vehicles', groupId: 'home-mobility', moduleKey: 'vehicles', href: '/modules/vehicles?new=odometer', requiresView: true, detailPrefix: '/modules/vehicles/', detailQuery: 'new=odometer' },
+	{ id: 'receipt-scan', label: 'Scan receipt', icon: 'receipts', groupId: 'home-mobility', moduleKey: 'receipts', href: '/modules/receipts#receipt-upload' },
+	{ id: 'tracker-entry', label: 'Tracker entry', icon: 'tracking', groupId: 'data', moduleKey: 'tracking', href: '/modules/tracking?new=entry', requiresView: true, detailPrefix: '/modules/tracking/', detailQuery: 'new=entry' },
+	{ id: 'new-tracker', label: 'New tracker', icon: 'tracking', groupId: 'data', moduleKey: 'tracking', href: '/modules/tracking?create=1', adminManage: true }
+];
+
 export const navigationRegistry: NavigationGroup[] = [
 	{
 		id: 'today', label: 'Today', region: 'main', links: [
@@ -104,6 +132,43 @@ export function buildNavigationGroups(
 				}))
 		}))
 		.filter((group) => group.links.length > 0);
+}
+
+export function buildQuickCreateGroups(modules: AvailableModule[], isAdmin: boolean, pathname: string): QuickCreateGroup[] {
+	return navigationRegistry
+		.filter((group) => group.region === 'main')
+		.map((group) => ({
+			id: group.id,
+			label: group.label,
+			actions: quickCreateRegistry.filter((action) => {
+				if (action.groupId !== group.id) return false;
+				const module = modules.find((candidate) => candidate.key === action.moduleKey);
+				if (!module || (!module.capabilities.create && !(action.adminManage && isAdmin && module.capabilities.manage))) return false;
+				return !action.requiresView || module.capabilities.view;
+			}).sort((left, right) => Number(pathname === `/modules/${right.moduleKey}` || pathname.startsWith(`/modules/${right.moduleKey}/`)) - Number(pathname === `/modules/${left.moduleKey}` || pathname.startsWith(`/modules/${left.moduleKey}/`)))
+		}))
+		.filter((group) => group.actions.length > 0)
+		.sort((left, right) => Number(right.actions.some((action) => pathname === `/modules/${action.moduleKey}` || pathname.startsWith(`/modules/${action.moduleKey}/`))) - Number(left.actions.some((action) => pathname === `/modules/${action.moduleKey}` || pathname.startsWith(`/modules/${action.moduleKey}/`))));
+}
+
+export function quickCreateHref(action: QuickCreateAction, pathname: string): string {
+	if (action.detailPrefix && action.detailQuery && pathname.startsWith(action.detailPrefix)) return `${pathname}?${action.detailQuery}`;
+	return action.href;
+}
+
+export function clearQuickCreateFromUrl(url: Pick<URL, 'href'>): string {
+	const clean = new URL(url.href);
+	clean.searchParams.delete('new');
+	return `${clean.pathname}${clean.search}${clean.hash}`;
+}
+
+export function shouldOpenQuickCreate(
+	event: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'repeat'>,
+	isEditing: boolean,
+	isOpen: boolean,
+	hasActions: boolean
+): boolean {
+	return event.key.toLowerCase() === 'n' && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && !event.repeat && !isEditing && !isOpen && hasActions;
 }
 
 export function navigationOpenState(serialized: string | null, groupIds: string[]): Record<string, boolean> {

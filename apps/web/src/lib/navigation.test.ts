@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { AvailableModule } from './app-shell';
 import { hasGermanTranslation } from './i18n';
-import { buildNavigationGroups, groupModulesByNavigationArea, navigationOpenState, navigationRegistry } from './navigation';
+import { buildNavigationGroups, buildQuickCreateGroups, clearQuickCreateFromUrl, groupModulesByNavigationArea, navigationOpenState, navigationRegistry, quickCreateHref, quickCreateRegistry, shouldOpenQuickCreate } from './navigation';
 
 const available = (key: string, view = true): AvailableModule => ({
 	key,
@@ -62,6 +62,80 @@ describe('admin module groups', () => {
 		expect(hasGermanTranslation(groups.at(-1)!.label)).toBe(true);
 		expect(groups.flatMap((group) => group.modules).map((module) => module.key).sort())
 			.toEqual(['analytics', 'core', 'finance', 'shopping', 'tasks', 'vehicles']);
+	});
+});
+
+describe('quick create registry', () => {
+	const creator = (key: string, view = true, create = true, manage = false): AvailableModule => ({
+		...available(key, view),
+		capabilities: { view, create, edit: false, manage }
+	});
+
+	it('localizes every action and groups only enabled modules with create rights', () => {
+		const groups = buildQuickCreateGroups([creator('tasks'), creator('recipes'), creator('utilities', false), creator('vehicles')], false, '/');
+		const actions = groups.flatMap((group) => group.actions);
+
+		expect(actions.map((action) => action.id)).toEqual(['task', 'recipe', 'odometer-reading']);
+		expect(quickCreateRegistry.every((action) => hasGermanTranslation(action.label))).toBe(true);
+	});
+
+	it('requires record visibility for reading and entry actions, and only grants manage-only creation to admins where the page supports it', () => {
+		const modules = [creator('tasks', true, false, true), creator('tracking', false, false, true), creator('utilities', false, false, true)];
+		const memberActions = buildQuickCreateGroups(modules, false, '/').flatMap((group) => group.actions);
+		const adminActions = buildQuickCreateGroups(modules, true, '/').flatMap((group) => group.actions);
+
+		expect(memberActions.map((action) => action.id)).toEqual([]);
+		expect(adminActions.map((action) => action.id)).toEqual(['task', 'new-tracker']);
+	});
+
+	it('allows admin manage-only shared creation where forms support it and still requires view for shopping items', () => {
+		const modules = [creator('recipes', false, false, true), creator('pantry', false, false, true), creator('shopping', false, false, true)];
+		const actions = buildQuickCreateGroups(modules, true, '/').flatMap((group) => group.actions);
+
+		expect(actions.map((action) => action.id)).toEqual(['pantry-item', 'recipe']);
+		expect(buildQuickCreateGroups([creator('shopping', true, false, true)], true, '/').flatMap((group) => group.actions).map((action) => action.id)).toEqual(['shopping-item']);
+	});
+
+	it('puts the current module action first and opens the selected record from its detail route', () => {
+		const groups = buildQuickCreateGroups([creator('recipes'), creator('pantry'), creator('utilities')], false, '/modules/utilities/42');
+		const firstGroup = groups[0];
+
+		expect(firstGroup?.id).toBe('home-mobility');
+		expect(firstGroup?.actions[0]?.id).toBe('meter-reading');
+		expect(quickCreateHref(firstGroup!.actions[0]!, '/modules/utilities/42')).toBe('/modules/utilities/42?new=reading');
+		expect(quickCreateHref(firstGroup!.actions[0]!, '/modules/utilities')).toBe('/modules/utilities?new=reading');
+	});
+
+	it('removes only the action query while preserving unrelated URL state', () => {
+		expect(clearQuickCreateFromUrl(new URL('https://example.test/modules/tasks?new=task&status=open#list')))
+			.toBe('/modules/tasks?status=open#list');
+	});
+
+	it('has German copy for the shared explicit record picker', () => {
+		const copy = [
+			'Loading records…', 'Choose a record', 'Continue', 'Choose a meter',
+			'Choose a meter you can access to add a reading.',
+			'No viewable meters are available. Create a meter or ask for View access.',
+			'Choose a vehicle', 'Choose a vehicle you can access to add an odometer reading.',
+			'No viewable vehicles are available. Create a vehicle or ask for View access.',
+			'Choose a tracker', 'Choose a tracker you can access to add an entry.',
+			'No viewable trackers are available. Create a tracker or ask for View access.'
+		];
+
+		expect(copy.every((message) => hasGermanTranslation(message))).toBe(true);
+	});
+
+	it('opens the menu with bare N only when focus, modifiers, and menu state allow it', () => {
+		const key = (overrides: Partial<KeyboardEvent> = {}) => ({
+			key: 'n', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, repeat: false, ...overrides
+		});
+
+		expect(shouldOpenQuickCreate(key(), false, false, true)).toBe(true);
+		expect(shouldOpenQuickCreate(key(), true, false, true)).toBe(false);
+		expect(shouldOpenQuickCreate(key({ ctrlKey: true }), false, false, true)).toBe(false);
+		expect(shouldOpenQuickCreate(key({ repeat: true }), false, false, true)).toBe(false);
+		expect(shouldOpenQuickCreate(key(), false, true, true)).toBe(false);
+		expect(shouldOpenQuickCreate(key(), false, false, false)).toBe(false);
 	});
 });
 
