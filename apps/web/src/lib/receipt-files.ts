@@ -1,5 +1,15 @@
 export const receiptPageLimit = 5;
 export const receiptFileSizeLimit = 10 * 1024 * 1024;
+export type ReceiptUploadKind = 'pdf' | 'photos' | 'invalid';
+
+export function receiptUploadKind(files: readonly Pick<File, 'name' | 'type'>[]): ReceiptUploadKind {
+	const file = files[0];
+	if (files.length === 1 && file && (file.type.toLowerCase() === 'application/pdf' || /\.pdf$/i.test(file.name))) return 'pdf';
+	return files.length > 0 && files.every((file) => ['image/jpeg', 'image/png', 'image/heic', 'image/heif', 'image/heic-sequence', 'image/heif-sequence'].includes(file.type.toLowerCase()) || /\.(?:jpe?g|png|heic|heif)$/i.test(file.name))
+		? 'photos'
+		: 'invalid';
+}
+
 const sourcePageSizeLimit = 5 * 1024 * 1024;
 const sourceBatchSizeLimit = 25 * 1024 * 1024;
 const maxImageDimension = 2200;
