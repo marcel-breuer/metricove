@@ -30,6 +30,12 @@ describe('entity detail subpages', () => {
 				expect(read(route.detail)).toContain('unitOptions={shell.measurementUnits}');
 				expect(read(route.detail)).toContain("$t('Unit missing')");
 			});
+
+			it('recipe detail does not link ingredients to the catalog editor', () => {
+				const detail = read(route.detail);
+				expect(detail).not.toContain('/modules/ingredients?ingredient=');
+				expect(detail).not.toContain('Edit {name} in ingredient catalog');
+			});
 		}
 
 		it(`${route.module} create/edit forms use the fullscreen modal`, () => {
