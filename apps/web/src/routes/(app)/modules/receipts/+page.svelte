@@ -254,6 +254,10 @@
 		void loadReceipts();
 	}
 
+	function resumeReceiptReview(): void {
+		if (preview) reviewOpen = true;
+	}
+
 	function applyQuickFilter(filter: 'month' | 'linked' | 'unlinked'): void {
 		receiptSearch = '';
 		dateFrom = filter === 'month' ? monthStart : '';
@@ -840,6 +844,7 @@
 							<Button type="button" size="small" variant={quickFilter === 'month' ? 'primary' : 'secondary'} aria-pressed={quickFilter === 'month'} onclick={() => applyQuickFilter('month')}>{$t('This month')}</Button>
 							<Button type="button" size="small" variant={quickFilter === 'linked' ? 'primary' : 'secondary'} aria-pressed={quickFilter === 'linked'} onclick={() => applyQuickFilter('linked')}>{$t('Linked')}</Button>
 							<Button type="button" size="small" variant={quickFilter === 'unlinked' ? 'primary' : 'secondary'} aria-pressed={quickFilter === 'unlinked'} onclick={() => applyQuickFilter('unlinked')}>{$t('Unlinked')}</Button>
+								{#if preview && !reviewOpen}<Button type="button" size="small" variant="secondary" onclick={resumeReceiptReview}>{$t('Needs review')}</Button>{/if}
 						</div>
 						<Disclosure summary="More filters" hint={$t('Receipts found') + ': ' + pagination.total} defaultOpen={false}>
 			<form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onsubmit={applyReceiptFilters} aria-label={$t('Filter receipts')}>
@@ -892,6 +897,11 @@
 						</Disclosure>
 					</div>
 				{/if}
+					{#if pagination.total === 0 && !hasReceiptFilters && preview && !reviewOpen}
+						<div class="mt-5" role="group" aria-label={$t('Quick filters')}>
+							<Button type="button" size="small" variant="secondary" onclick={resumeReceiptReview}>{$t('Needs review')}</Button>
+						</div>
+					{/if}
 			<ol class="mt-4 space-y-3">
 				{#each receipts as receipt (receipt.id)}
 					<Card as="li" variant="inset" class="p-4">
