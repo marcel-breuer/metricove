@@ -18,6 +18,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 	import * as Collapsible from '#lib/components/ui/collapsible/index.js';
 	import * as Sheet from '#lib/components/ui/sheet/index.js';
 	import Button from '#lib/ui/Button.svelte';
+	import MobileTabBar from '#lib/ui/MobileTabBar.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import ModuleIcon from '#lib/ui/ModuleIcon.svelte';
 	import { setUserPreferences, t } from '#lib/i18n';
@@ -27,7 +28,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 		type AppShellContext,
 		type AvailableModule
 	} from '#lib/app-shell';
-	import { buildNavigationGroups, buildQuickCreateGroups, isCommandShortcut, navigationAreaForModule, navigationOpenState, quickCreateHref, shouldOpenQuickCreate, type NavigationLink } from '#lib/navigation';
+	import { buildMobileTabLinks, buildNavigationGroups, buildQuickCreateGroups, isCommandShortcut, navigationAreaForModule, navigationOpenState, quickCreateHref, shouldOpenQuickCreate, type NavigationLink } from '#lib/navigation';
 
 	let { children }: LayoutProps = $props();
 
@@ -71,6 +72,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 
 	const pathname = $derived(page.url.pathname);
 	const navigationGroups = $derived(buildNavigationGroups(modules, currentUser?.is_admin === true, assistantAvailable));
+	const mobileTabLinks = $derived(buildMobileTabLinks(modules));
 	const quickCreateGroups = $derived(buildQuickCreateGroups(modules, currentUser?.is_admin === true, pathname));
 	const mainNavigationGroups = $derived(navigationGroups.filter((group) => group.region === 'main'));
 	const footerNavigationLinks = $derived(navigationGroups.find((group) => group.region === 'footer')?.links ?? []);
@@ -122,6 +124,10 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 		if (path === '/admin/settings') return pathname.startsWith('/admin/');
 		if (path === '/admin/members') return pathname.startsWith('/admin/members');
 		return pathname === path || pathname.startsWith(`${path}/`);
+	}
+
+	function openMobileNavigation(): void {
+		drawerOpen = true;
 	}
 
 	function navigationStorageKey(): string {
@@ -403,7 +409,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 
 	<div class="min-w-0 flex-1">
 		<header class="sticky top-0 z-20 border-b glass-chrome px-4 sm:px-7 lg:px-10">
-			<div class="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-3 py-3 sm:flex-nowrap">
+			<div class="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-3 py-2 sm:flex-nowrap sm:py-3">
 				<div class="flex min-w-0 flex-1 items-center gap-3 sm:flex-none">
 					<Sheet.Root bind:open={drawerOpen}>
 						<Sheet.Trigger aria-label={$t('Open navigation')} class="{iconButton} lg:hidden">
@@ -428,9 +434,9 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 				</div>
 				{#if !loading && quickCreateGroups.length > 0}
 					<DropdownMenu.Root bind:open={createMenuOpen}>
-						<DropdownMenu.Trigger aria-label={$t('New')} aria-keyshortcuts="N" class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-accent px-4 py-2 text-sm font-semibold text-on-accent transition-[filter] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
+						<DropdownMenu.Trigger aria-label={$t('New')} aria-keyshortcuts="N" class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-accent px-4 py-2 text-sm font-semibold text-on-accent transition-[filter] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink max-sm:gap-0 max-sm:px-2">
 							<Plus aria-hidden="true" class="size-4" strokeWidth={2} />
-							<span>{$t('New')}</span>
+							<span class="max-sm:sr-only">{$t('New')}</span>
 						</DropdownMenu.Trigger>
 						<DropdownMenu.Content variant="glass" align="end" sideOffset={8} class="max-h-[min(70dvh,32rem)] w-64 overflow-y-auto">
 							{#each quickCreateGroups as group (group.id)}
@@ -456,7 +462,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 					onclick={openCommandPalette}
 					aria-label={$t('Search pages, records and actions')}
 					aria-keyshortcuts="Meta+K Control+K"
-					class="flex w-full min-w-0 items-center gap-2 rounded-xl border border-control-line bg-control py-1 pr-1 pl-3 focus-within:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink sm:mx-auto sm:w-auto sm:max-w-2xl sm:flex-1"
+					class="hidden w-full min-w-0 items-center gap-2 rounded-xl border border-control-line bg-control py-1 pr-1 pl-3 focus-within:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink sm:mx-auto sm:w-auto sm:max-w-2xl sm:flex-1 lg:flex"
 				>
 					<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5 shrink-0 text-ink-muted">
 						<circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.7" />
@@ -468,7 +474,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 			</div>
 		</header>
 
-		<main id="main-content" class="mx-auto w-full max-w-screen-2xl px-4 py-6 sm:px-7 sm:py-8 lg:px-10 lg:py-10">
+		<main id="main-content" class="mx-auto w-full max-w-screen-2xl px-4 py-6 pb-28 sm:px-7 sm:py-8 sm:pb-8 lg:px-10 lg:py-10">
 			<a href="#main-content" class="sr-only focus:not-sr-only focus:mb-5 focus:inline-flex focus:rounded-lg focus:bg-accent focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-accent">{$t('Skip to content')}</a>
 			{#if shellError}
 				<div role="alert" class="rounded-xl border border-danger/30 bg-danger/9 px-4 py-3 text-sm leading-normal text-danger mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -529,6 +535,9 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 				<p role="status" class="text-sm text-ink-muted">{$t('Loading account')}…</p>
 			{:else if !shellError && currentUser}
 				{@render children()}
+			{/if}
+			{#if !loading && !shellError && currentUser}
+				<MobileTabBar links={mobileTabLinks} {isActive} onSearch={openCommandPalette} onMore={openMobileNavigation} />
 			{/if}
 		</main>
 	</div>
