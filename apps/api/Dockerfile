@@ -17,7 +17,11 @@ LABEL org.opencontainers.image.source="https://github.com/marcel-breuer/metricov
 
 USER root
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-deu \
+    && apt-get install -y --no-install-recommends ca-certificates curl gnupg poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-deu \
+    && curl --fail --silent --show-error https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor -o /usr/share/keyrings/postgresql.gpg \
+    && echo 'deb [signed-by=/usr/share/keyrings/postgresql.gpg] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main' > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-client-17 \
     && rm -rf /var/lib/apt/lists/* \
     && install-php-extensions pdo_pgsql redis
 

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\HouseholdSettings;
 use App\Models\User;
+use Illuminate\Database\Events\SchemaLoaded;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,17 @@ class InitialSetupTest extends TestCase
 
         $this->assertDatabaseCount('household_settings', 1);
         $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_schema_dump_restores_the_required_household_settings_singleton(): void
+    {
+        DB::table('household_settings')->delete();
+
+        event(new SchemaLoaded(DB::connection(), database_path('schema/sqlite-schema.sql')));
+        event(new SchemaLoaded(DB::connection(), database_path('schema/sqlite-schema.sql')));
+
+        $this->assertDatabaseCount('household_settings', 1);
+        $this->assertDatabaseHas('household_settings', ['id' => 1]);
     }
 
     public function test_database_rejects_a_second_household_settings_row(): void
