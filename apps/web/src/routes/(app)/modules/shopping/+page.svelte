@@ -26,6 +26,7 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import UsersRound from '@lucide/svelte/icons/users-round';
 	import { groupedMeasurementUnitOptions, measurementPairError, unitLabel } from '#lib/measurement-units';
+	import { recipeShoppingUnitOptions, scaleRecipeShoppingQuantity } from '#lib/recipe-shopping-quantity';
 	import type {
 		MealSuggestionPreview,
 		MealSuggestionsResponse,
@@ -92,6 +93,8 @@
 	let pantryTransferOpen = $state(false);
 	let pendingShoppingDraft = $state<App.PageState['pantryShoppingDraft']>();
 	let pendingRecipeDraft = $state<App.PageState['recipeShoppingDraft']>();
+	let recipeTargetServings = $state('');
+	let recipeTargetUnits = $state<Record<number, string>>({});
 	let recipeReviewOpen = $state(false);
 
 	$effect(() => {
@@ -100,6 +103,10 @@
 		const recipeDraft = page.state.recipeShoppingDraft;
 		pendingShoppingDraft = draft;
 		pendingRecipeDraft = recipeDraft;
+		if (recipeDraft) {
+			recipeTargetServings = String(recipeDraft.servings);
+			recipeTargetUnits = Object.fromEntries(recipeDraft.items.map((item, index) => [index, item.unit]));
+		}
 		void goto(clearQuickCreateFromUrl(page.url), { replaceState: true, state: {} });
 		if (recipeDraft && activeList?.can_add_items) {
 			recipeReviewOpen = true;
@@ -126,6 +133,17 @@
 	});
 	const quickPairError = $derived(quickPairSubmitted ? measurementPairError(quickQuantity, quickUnit) : null);
 	const editPairError = $derived(editPairSubmitted ? measurementPairError(editQuantity, editUnit) : null);
+	const validRecipeTargetServings = $derived(/^[1-9]\d*$/.test(recipeTargetServings) && Number(recipeTargetServings) <= 1000);
+	const recipeShoppingPreview = $derived.by(() => {
+		const draft = pendingRecipeDraft;
+		return draft?.items.map((item, index) => scaleRecipeShoppingQuantity(
+			item.quantity,
+			item.unit,
+			recipeTargetUnits[index] ?? item.unit,
+			draft.servings,
+			Number(recipeTargetServings)
+		)) ?? [];
+	});
 	const selectedSuggestionCount = $derived(selectedSuggestionIds.length);
 	const suggestionCount = $derived(suggestionPreview?.suggestions.length ?? 0);
 	const allSuggestionsSelected = $derived(suggestionCount > 0 && selectedSuggestionCount === suggestionCount);
@@ -384,21 +402,25 @@
 
 	async function addRecipeItemsToShopping(): Promise<void> {
 		if (!canCreate || !activeListId || !pendingRecipeDraft || !activeList?.can_add_items) return;
+		if (!validRecipeTargetServings || recipeShoppingPreview.some((item) => item.quantity && !item.supported)) return;
 		error = '';
 		message = '';
 		saving = true;
 		try {
-			for (const item of pendingRecipeDraft.items) {
+			for (const [index, item] of pendingRecipeDraft.items.entries()) {
+				const converted = recipeShoppingPreview[index];
 				await api('/api/shopping/lists/' + activeListId + '/items', 'POST', {
 					name: item.name,
 					ingredient_id: item.ingredientId,
-					quantity: item.quantity || null,
-					unit: item.quantity ? item.unit : null
+					quantity: converted.quantity || null,
+					unit: converted.quantity ? converted.unit : null
 				});
 			}
 			message = 'Ingredients added to the shopping list.';
 			recipeReviewOpen = false;
 			pendingRecipeDraft = undefined;
+			recipeTargetServings = '';
+			recipeTargetUnits = {};
 			await refresh();
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'The ingredients could not be added to the shopping list.';
@@ -852,7 +874,7 @@
 						{/if}
 					</Card>
 {#if pantryTransferItems.length}<ConfirmModal bind:open={pantryTransferOpen} title={$t('Add checked items to pantry?')} message={$t('Copy {count} checked shopping item(s) to your private pantry?', { count: pantryTransferItems.length })} confirmLabel={$t('Add to pantry')} onConfirm={() => void addCheckedItemsToPantry()} />{/if}
-{#if pendingRecipeDraft}<Modal bind:open={recipeReviewOpen} title={$t('Review recipe ingredients')} description={$t('Add ingredients for {recipe} ({count} servings) to this shopping list?', { recipe: pendingRecipeDraft.recipeTitle, count: pendingRecipeDraft.servings })}><div class="space-y-3"><ul class="max-h-64 divide-y divide-line overflow-y-auto rounded-xl border border-line px-3">{#each pendingRecipeDraft.items as item}<li class="py-2 text-sm text-ink-secondary">{item.name}{#if item.quantity}<span class="ml-2 text-ink-muted">{item.quantity} {displayUnit(item.unit)}</span>{/if}</li>{/each}</ul><div class="flex justify-end gap-2"><Button variant="ghost" type="button" onclick={() => { recipeReviewOpen = false; pendingRecipeDraft = undefined; }} class="min-h-10 rounded-lg border border-line-strong px-3">{$t('Cancel')}</Button><Button variant="primary" type="button" disabled={saving} onclick={() => void addRecipeItemsToShopping()} class="min-h-10 rounded-lg px-4">{$t('Add ingredients')}</Button></div></div></Modal>{/if}
+{#if pendingRecipeDraft}<Modal bind:open={recipeReviewOpen} title={$t('Review recipe ingredients')} description={$t('Recipe quantities for {recipe} start from {count} servings.', { recipe: pendingRecipeDraft.recipeTitle, count: pendingRecipeDraft.servings })}><div class="space-y-3"><label class="block text-sm font-medium text-ink-secondary" for="recipe-shopping-servings">{$t('Servings for shopping list')}<Input id="recipe-shopping-servings" type="number" min="1" max="1000" step="1" bind:value={recipeTargetServings} class="mt-1.5 min-h-11 w-full" /></label>{#if !validRecipeTargetServings}<p class="text-sm text-warning" role="alert">{$t('Enter servings from 1 to 1000.')}</p>{/if}<ul class="max-h-64 divide-y divide-line overflow-y-auto rounded-xl border border-line px-3">{#each pendingRecipeDraft.items as item, index}<li class="space-y-2 py-3 text-sm text-ink-secondary"><div class="flex flex-wrap items-baseline justify-between gap-2"><span>{item.name}</span>{#if item.quantity}<span class="text-ink-muted">{formatMeasurement(recipeShoppingPreview[index].quantity)} {displayUnit(recipeShoppingPreview[index].unit)}</span>{/if}</div>{#if item.quantity}{#if recipeShoppingUnitOptions(item.unit, shell.measurementUnits).length > 1}<div class="flex flex-wrap items-center gap-2"><label class="text-xs text-ink-muted" for="recipe-shopping-unit-{index}">{$t('Convert to')}</label><NativeSelect.Root id="recipe-shopping-unit-{index}" variant="glass" value={recipeTargetUnits[index] ?? item.unit} onchange={(event) => (recipeTargetUnits = { ...recipeTargetUnits, [index]: event.currentTarget.value })} class="w-fit">{#each recipeShoppingUnitOptions(item.unit, shell.measurementUnits) as unit}<NativeSelect.Option value={unit}>{unitLabel(unit, $uiLanguage)}</NativeSelect.Option>{/each}</NativeSelect.Root></div>{/if}{#if recipeShoppingPreview[index].rounded}<p class="text-xs text-warning">{$t('Rounded to shopping-list precision.')}</p>{/if}{#if !recipeShoppingPreview[index].supported}<p class="text-xs text-warning" role="alert">{$t('This amount cannot be scaled safely. Edit the recipe quantity or unit.')}</p>{/if}{/if}</li>{/each}</ul><div class="flex justify-end gap-2"><Button variant="ghost" type="button" onclick={() => { recipeReviewOpen = false; pendingRecipeDraft = undefined; recipeTargetServings = ''; recipeTargetUnits = {}; }} class="min-h-10 rounded-lg border border-line-strong px-3">{$t('Cancel')}</Button><Button variant="primary" type="button" disabled={saving || !validRecipeTargetServings || recipeShoppingPreview.some((item) => item.quantity && !item.supported)} onclick={() => void addRecipeItemsToShopping()} class="min-h-10 rounded-lg px-4">{$t('Add ingredients')}</Button></div></div></Modal>{/if}
 {#if itemToRemove}<ConfirmModal bind:open={removeModalOpen} title={$t('Remove shopping item?')} message={$t('Remove this item? Its activity will remain in the list history.')} confirmLabel={$t(ACTION_LABELS.remove)} onConfirm={() => void removeItem(itemToRemove!)} />{/if}
 				</section>
 			{/if}
