@@ -3886,11 +3886,46 @@ paths:
     get:
       summary: 'Get receipts'
       operationId: getApiReceipts
-      description: ''
+      description: 'For a linked finance expense, the receipt owner receives a receipt-scoped summary with amount, currency, date and category. Shared receipt viewers receive no linked_expense details; sharing never grants access to a private financial transaction or category.'
       parameters: {}
       responses:
         200:
           description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  receipts:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                      properties:
+                        linked_expense:
+                          oneOf:
+                            -
+                              type: object
+                              required:
+                                - amount
+                                - currency
+                                - date
+                                - category
+                              properties:
+                                amount:
+                                  type: string
+                                currency:
+                                  type: string
+                                date:
+                                  type: string
+                                  format: date
+                                category:
+                                  type:
+                                    - string
+                                    - 'null'
+                            -
+                              type: 'null'
+                          description: 'Receipt-owner-only finance summary; null for other viewers, private transactions owned by another member, and unlinked receipts.'
         401:
           $ref: '#/components/responses/Unauthenticated'
         403:

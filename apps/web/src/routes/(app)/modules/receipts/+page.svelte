@@ -135,6 +135,7 @@
 	}
 	const currentReceiptTarget = (receipt: ReceiptDocument): string => {
 		if (receipt.target_type === 'vehicle') return 'Vehicle cost';
+		if (receipt.target_type === 'finance') return 'Linked expense';
 		return receipt.target_linked ? 'Target entry unavailable' : 'Archived only';
 	};
 
@@ -909,6 +910,7 @@
 							<div class="min-w-0">
 								<p class="truncate font-semibold text-ink">{receipt.merchant ?? $t('Invoice')}</p>
 								<p class="mt-1 text-sm text-ink-muted">{formatDate(receipt.invoice_date)} · {formatCurrency(receipt.amount, receipt.currency)} · {$t(currentReceiptTarget(receipt))}</p>
+								{#if receipt.linked_expense}<p class="mt-2 text-sm text-ink-secondary">{$t('Linked expense')}: {formatCurrency(receipt.linked_expense.amount, receipt.linked_expense.currency)} · {formatDate(receipt.linked_expense.date)} · {receipt.linked_expense.category ?? $t('Uncategorized')}</p>{/if}
 								{#if receipt.invoice_number}<p class="mt-1 text-xs text-ink-subtle">{$t('Invoice number')}: {receipt.invoice_number}</p>{/if}
 								{#if receipt.fuel_liters && receipt.fuel_unit_price}<p class="mt-1 text-xs text-ink-muted">{receipt.fuel_liters} {$t('liters')} × {formatCurrency(receipt.fuel_unit_price, receipt.currency)}/{$t('liter')}{#if receipt.fuel_odometer_value} · {$t('Odometer reading')}: {receipt.fuel_odometer_value}{/if}{#if receipt.fuel_full_tank} · {$t('Full tank')}{/if}</p>{/if}
 								<Badge class="mt-2 px-2.5 py-1 font-medium {receipt.shared_with_household ? 'border-positive/30 bg-positive/10 text-positive' : 'border-line-strong text-ink-secondary'} leading-4 whitespace-normal">{$t(receipt.shared_with_household ? 'Shared with household' : 'Private')}</Badge>

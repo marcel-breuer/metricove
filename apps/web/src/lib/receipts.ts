@@ -40,10 +40,11 @@ export type ReceiptPreview = {
 
 export type ReceiptDocument = {
 	id: number;
-	target_type: 'vehicle' | null;
+	target_type: 'finance' | 'vehicle' | null;
 	target_record_id: number | null;
 	target_linked: boolean;
 	target_category: string | null;
+	linked_expense: { amount: string; currency: string; date: string; category: string | null } | null;
 	merchant: string | null;
 	description: string | null;
 	invoice_number: string | null;

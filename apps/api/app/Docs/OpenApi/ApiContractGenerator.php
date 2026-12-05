@@ -136,6 +136,7 @@ class ApiContractGenerator extends OpenApiGenerator
                 'api/pantry' => 'For linked ingredients, name is read from the current catalog entry. Legacy items without an ingredient_id keep their saved name.',
                 'api/shopping/lists/{list}', 'api/shopping/lists/{id}' => 'For linked ingredients in list items, name is read from the current catalog entry. Legacy items without an ingredient_id keep their saved name.',
                 'api/dashboard/today' => 'Returns cards only for enabled modules and records the member may view. The optional shopping_list_id must identify a visible shopping list.',
+                'api/receipts' => 'For a linked finance expense, the receipt owner receives a receipt-scoped summary with amount, currency, date and category. Shared receipt viewers receive no linked_expense details; sharing never grants access to a private financial transaction or category.',
                 default => null,
             };
             if ($description !== null) {
@@ -166,6 +167,25 @@ class ApiContractGenerator extends OpenApiGenerator
                         ],
                     ],
                 ];
+            }
+
+            if ($endpoint->uri === 'api/receipts') {
+                $pathItem['responses']['200']['content'] = ['application/json' => ['schema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'receipts' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => true, 'properties' => [
+                            'linked_expense' => ['oneOf' => [
+                                ['type' => 'object', 'required' => ['amount', 'currency', 'date', 'category'], 'properties' => [
+                                    'amount' => ['type' => 'string'],
+                                    'currency' => ['type' => 'string'],
+                                    'date' => ['type' => 'string', 'format' => 'date'],
+                                    'category' => ['type' => ['string', 'null']],
+                                ]],
+                                ['type' => 'null'],
+                            ], 'description' => 'Receipt-owner-only finance summary; null for other viewers, private transactions owned by another member, and unlinked receipts.'],
+                        ]]],
+                    ],
+                ]]];
             }
 
             if ($endpoint->uri === 'api/dashboard/today') {
