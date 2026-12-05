@@ -7,9 +7,11 @@
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import Menu from '@lucide/svelte/icons/menu';
 	import X from '@lucide/svelte/icons/x';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import type { LayoutProps } from './$types';
 	import { csrfToken, type ApiResponse, type AuthUser } from '#lib/auth';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+	import * as Collapsible from '#lib/components/ui/collapsible/index.js';
 	import * as Sheet from '#lib/components/ui/sheet/index.js';
 	import Button from '#lib/ui/Button.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
@@ -21,6 +23,7 @@
 		type AppShellContext,
 		type AvailableModule
 	} from '#lib/app-shell';
+	import { buildNavigationGroups, navigationOpenState, type NavigationLink } from '#lib/navigation';
 
 	let { children }: LayoutProps = $props();
 
@@ -32,6 +35,8 @@
 	let signOutError = $state('');
 	let drawerOpen = $state(false);
 	let assistantSearch = $state('');
+	let assistantAvailable = $state(false);
+	let navigationOpen = $state<Record<string, boolean>>({});
 	const accountItemClass = 'min-h-11 cursor-pointer rounded-[10px] px-3 text-ink-secondary focus:bg-surface-subtle focus:text-ink';
 
 	const shellContext: AppShellContext = {
@@ -51,21 +56,10 @@
 	};
 	setContext(APP_SHELL_CONTEXT, shellContext);
 
-	type NavLink = { href: string; label: string; icon: string };
-
-	const generalLinks: NavLink[] = [
-		{ href: '/', label: 'Overview', icon: 'overview' },
-		{ href: '/reminders', label: 'Reminders', icon: 'reminders' },
-	];
-	const adminLinks: NavLink[] = [{ href: '/admin/settings', label: 'Settings', icon: 'settings' }];
-
 	const pathname = $derived(page.url.pathname);
-	const moduleLinks = $derived<NavLink[]>([
-		...modules.map((module) => ({ href: `/modules/${module.key}`, label: module.label, icon: module.key })),
-		...(modules.some((module) => ['recipes', 'shopping', 'pantry'].includes(module.key) && module.capabilities.view)
-			? [{ href: '/modules/ingredients', label: 'Ingredient catalog', icon: 'ingredients' }]
-			: [])
-	]);
+	const navigationGroups = $derived(buildNavigationGroups(modules, currentUser?.is_admin === true, assistantAvailable));
+	const mainNavigationGroups = $derived(navigationGroups.filter((group) => group.region === 'main'));
+	const footerNavigationLinks = $derived(navigationGroups.find((group) => group.region === 'footer')?.links ?? []);
 	const pageTitle = $derived($t(titleForPath(pathname)));
 	const trackingModule = $derived(modules.find((module) => module.key === 'tracking'));
 	const canCreateTracker = $derived(
@@ -84,6 +78,8 @@
 	});
 	afterNavigate(() => {
 		drawerOpen = false;
+		const activeGroup = mainNavigationGroups.find((group) => group.links.some((link) => isActive(link.href)));
+		if (activeGroup && currentUser) setNavigationOpen(activeGroup.id, true);
 	});
 
 	function titleForPath(path: string): string {
@@ -112,6 +108,39 @@
 		if (path === '/admin/settings') return pathname.startsWith('/admin/');
 		if (path === '/admin/members') return pathname.startsWith('/admin/members');
 		return pathname === path || pathname.startsWith(`${path}/`);
+	}
+
+	function navigationStorageKey(): string {
+		return `metricove.navigation.groups.${currentUser?.id ?? ''}`;
+	}
+
+	function restoreNavigationState(): void {
+		try {
+			navigationOpen = navigationOpenState(
+				window.localStorage.getItem(navigationStorageKey()),
+				mainNavigationGroups.map((group) => group.id)
+			);
+		} catch {
+			navigationOpen = navigationOpenState(null, mainNavigationGroups.map((group) => group.id));
+		}
+
+		const activeGroup = mainNavigationGroups.find((group) => group.links.some((link) => isActive(link.href)));
+		if (activeGroup) navigationOpen = { ...navigationOpen, [activeGroup.id]: true };
+		persistNavigationState();
+	}
+
+	function setNavigationOpen(groupId: string, open: boolean): void {
+		navigationOpen = { ...navigationOpen, [groupId]: open };
+		persistNavigationState();
+	}
+
+	function persistNavigationState(): void {
+		if (!currentUser) return;
+		try {
+			window.localStorage.setItem(navigationStorageKey(), JSON.stringify(navigationOpen));
+		} catch {
+			// Navigation remains usable when browser storage is unavailable.
+		}
 	}
 
 	async function loadShell(): Promise<void> {
@@ -151,6 +180,15 @@
 			measurementUnits = session.household?.measurement_units ?? [...MEASUREMENT_UNITS];
 			setUserPreferences(session.user);
 
+			const assistantStatusRequest = fetch('/api/ai/assistant', {
+				credentials: 'same-origin',
+				headers: { Accept: 'application/json' }
+			}).then(async (response) => {
+				if (!response.ok) return false;
+				const status = (await response.json()) as { available?: boolean };
+				return status.available === true;
+			}).catch(() => false);
+
 			const modulesResponse = await fetch('/api/modules', {
 				credentials: 'same-origin',
 				headers: { Accept: 'application/json' }
@@ -163,6 +201,8 @@
 
 			const result = (await modulesResponse.json()) as { available_modules?: AvailableModule[] };
 			modules = result.available_modules ?? [];
+			assistantAvailable = await assistantStatusRequest;
+			restoreNavigationState();
 		} catch (cause) {
 			shellError = cause instanceof Error
 				? cause.message
@@ -233,7 +273,7 @@
 	</a>
 {/snippet}
 
-{#snippet navLinks(links: NavLink[])}
+{#snippet navLinks(links: NavigationLink[])}
 	<div class="space-y-1">
 		{#each links as link (link.href)}
 			<a href={link.href} aria-current={isActive(link.href) ? 'page' : undefined} class="relative flex min-h-11 items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm font-medium transition-colors {isActive(link.href) ? 'bg-accent-ink/10 text-accent-ink before:absolute before:left-0 before:h-[1.6rem] before:w-[3px] before:rounded-r-full before:bg-accent' : 'text-ink-secondary hover:bg-surface-subtle hover:text-ink'}">
@@ -246,18 +286,19 @@
 
 {#snippet navigation(label: string)}
 	<nav aria-label={$t(label)} class="min-h-0 flex-1 space-y-6 overflow-y-auto">
-		{@render navLinks(generalLinks)}
-		{#if moduleLinks.length > 0}
-			<div>
-				<p class="px-3 text-xs font-semibold tracking-[0.01em] text-ink-muted">{$t('Your modules')}</p>
-				<div class="mt-2">{@render navLinks(moduleLinks)}</div>
-			</div>
-		{/if}
-		{#if currentUser?.is_admin}
-			<div class="border-t border-line pt-5">
-				<p class="px-3 text-xs font-semibold tracking-[0.01em] text-ink-muted">{$t('Administration')}</p>
-				<div class="mt-2">{@render navLinks(adminLinks)}</div>
-			</div>
+		{#each mainNavigationGroups as group (group.id)}
+			<Collapsible.Root open={navigationOpen[group.id] ?? false} onOpenChange={(open) => setNavigationOpen(group.id, open)}>
+				<Collapsible.Trigger class="group flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-[10px] px-3 py-2 text-left text-xs font-semibold text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
+					<span>{$t(group.label)}</span>
+					<ChevronDown class="size-4 shrink-0 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
+				</Collapsible.Trigger>
+				<Collapsible.Content>
+					<div class="mt-1">{@render navLinks(group.links)}</div>
+				</Collapsible.Content>
+			</Collapsible.Root>
+		{/each}
+		{#if footerNavigationLinks.length > 0}
+			<div class="border-t border-line pt-4">{@render navLinks(footerNavigationLinks)}</div>
 		{/if}
 	</nav>
 {/snippet}

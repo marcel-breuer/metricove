@@ -42,6 +42,7 @@ const german: Record<string, string> = {
 	'Consumption cannot be calculated because the odometer values are not comparable.': 'Der Verbrauch kann nicht berechnet werden, da die Kilometerstände nicht vergleichbar sind.',
 	'Overview': 'Übersicht', 'Profile': 'Profil', 'Members': 'Mitglieder', 'Module rights': 'Modulrechte',
 	'Full access': 'Voller Zugriff', 'Can edit': 'Kann bearbeiten', 'Can add': 'Kann hinzufügen', 'Read only': 'Nur Lesen',
+	'Today': 'Heute', 'Kitchen': 'Küche', 'Home & mobility': 'Wohnen & Mobilität', 'Data': 'Daten',
 	'Modules': 'Module', 'General settings': 'Allgemeine Einstellungen', 'Invitations': 'Einladungen',
 	'Assistant': 'Assistent', 'Tracking': 'Tracking', 'Tracker history': 'Tracker-Verlauf', 'Module': 'Modul',
 	'Home': 'Startseite', 'Your profile': 'Dein Profil', 'Sign out': 'Abmelden', 'Sign in': 'Anmelden',
