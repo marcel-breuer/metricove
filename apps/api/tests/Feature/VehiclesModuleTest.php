@@ -178,23 +178,44 @@ class VehiclesModuleTest extends TestCase
         $this->assertCount(12, $trend['months']);
         $this->assertSame('2025-12', $trend['months'][0]['period']);
         $this->assertSame('2026-11', $trend['months'][11]['period']);
-        $this->assertSame('100.000', $trend['months'][0]['distance']);
+        $this->assertSame('40.000', $trend['months'][0]['distance']);
         $this->assertSame('0.000', $trend['months'][1]['distance']);
-        $this->assertSame('0.000', $trend['months'][2]['distance']);
-        $this->assertSame('50.000', $trend['months'][3]['distance']);
-        $this->assertSame('50.000', $trend['months'][4]['distance']);
-        $this->assertSame('600.000', $trend['months'][9]['distance']);
-        $this->assertSame('66.667', $trend['average_monthly_distance']);
+        $this->assertSame('32.143', $trend['months'][2]['distance']);
+        $this->assertSame('51.728', $trend['months'][3]['distance']);
+        $this->assertSame('94.560', $trend['months'][4]['distance']);
+        $this->assertSame('39.215', $trend['months'][9]['distance']);
+        $this->assertSame('61.667', $trend['average_monthly_distance']);
         $this->assertSame([
-            ['period' => '2026-12', 'distance' => '66.667'],
-            ['period' => '2027-01', 'distance' => '66.667'],
-            ['period' => '2027-02', 'distance' => '66.667'],
+            ['period' => '2026-12', 'distance' => '61.667'],
+            ['period' => '2027-01', 'distance' => '61.667'],
+            ['period' => '2027-02', 'distance' => '61.667'],
         ], $trend['projection']);
         $this->assertTrue($trend['has_data']);
         $this->assertStringNotContainsString('18888.888', json_encode($response->json(), JSON_THROW_ON_ERROR));
         $this->assertStringNotContainsString('9876.54', json_encode($response->json(), JSON_THROW_ON_ERROR));
         $this->assertContains($grantedReading->id, array_column($response->json('odometer_readings'), 'id'));
         $this->assertNotContains($hiddenReading->id, array_column($response->json('odometer_readings'), 'id'));
+    }
+
+    public function test_monthly_distance_splits_reading_intervals_across_calendar_months(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-30 10:00:00'));
+        $admin = $this->admin();
+        app(ModuleManagementService::class)->setEnabled($admin, 'vehicles', true);
+        $this->grant($admin, ['view' => true, 'create' => true, 'manage' => true]);
+        $vehicleId = $this->createVehicle($admin, 'household');
+        $vehicle = Vehicle::query()->findOrFail($vehicleId);
+
+        $this->trendReading($vehicle, null, false, '60500.000', '2026-10-01');
+        $this->trendReading($vehicle, null, false, '62000.000', '2026-11-01');
+        $this->trendReading($vehicle, null, false, '63639.000', '2026-11-17');
+        $this->trendReading($vehicle, null, false, '63795.000', '2026-11-20');
+        $this->trendReading($vehicle, null, false, '64242.000', '2026-11-30');
+
+        $trend = $this->actingAs($admin, 'web')->getJson("/api/vehicles/{$vehicleId}")->assertOk()->json('distance_trend');
+
+        $this->assertSame('1451.613', $trend['months'][10]['distance']);
+        $this->assertSame('2290.387', $trend['months'][11]['distance']);
     }
 
     public function test_vehicle_record_histories_load_the_newest_five_then_older_records(): void
