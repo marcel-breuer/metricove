@@ -18,13 +18,18 @@ use Illuminate\Support\Facades\Validator;
 
 class HouseholdTaskController extends Controller
 {
+    /**
+     * @queryParam due string Filter by due date: today, overdue, upcoming, or none. Enum: today, overdue, upcoming, none. Example: today
+     * @queryParam timezone string IANA timezone used to determine the local day when due=today. Example: Europe/Berlin
+     */
     public function index(Request $request, HouseholdTaskService $tasks): JsonResponse
     {
         $filters = Validator::make($request->query(), [
             'status' => ['sometimes', 'in:open,completed,all'],
             'assignee_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'priority' => ['sometimes', 'in:low,medium,high'],
-            'due' => ['sometimes', 'in:overdue,upcoming,none'],
+            'due' => ['sometimes', 'in:today,overdue,upcoming,none'],
+            'timezone' => ['sometimes', 'timezone'],
             'sort' => ['sometimes', 'in:due_at,priority,assignee,created_at'],
             'direction' => ['sometimes', 'in:asc,desc'],
         ])->validate();

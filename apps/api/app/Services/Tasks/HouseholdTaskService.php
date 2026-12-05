@@ -28,7 +28,7 @@ class HouseholdTaskService
 
     public function __construct(private readonly ModuleAccessService $access) {}
 
-    /** @param array{status?: string, assignee_id?: int|null, priority?: string, due?: string, sort?: string, direction?: string} $filters
+    /** @param array{status?: string, assignee_id?: int|null, priority?: string, due?: string, sort?: string, direction?: string, timezone?: string} $filters
      * @return list<array<string, mixed>>
      */
     public function index(User $actor, array $filters): array
@@ -50,7 +50,12 @@ class HouseholdTaskService
         if (isset($filters['priority'])) {
             $query->where('household_tasks.priority', $filters['priority']);
         }
-        if (($filters['due'] ?? null) === 'none') {
+        if (($filters['due'] ?? null) === 'today') {
+            $today = CarbonImmutable::now($filters['timezone'] ?? config('app.timezone'))->startOfDay();
+            $query->where('household_tasks.due_at', '>=', $today->utc())
+                ->where('household_tasks.due_at', '<', $today->addDay()->utc())
+                ->where('household_tasks.is_completed', false);
+        } elseif (($filters['due'] ?? null) === 'none') {
             $query->whereNull('household_tasks.due_at');
         } elseif (($filters['due'] ?? null) === 'overdue') {
             $query->where('household_tasks.due_at', '<', now())->where('household_tasks.is_completed', false);

@@ -1,0 +1,43 @@
+<script lang="ts">
+	import Button from '#lib/ui/Button.svelte';
+	import { t } from '#lib/i18n';
+	import { cn } from '#lib/utils.js';
+
+	type Option = { value: string; label: string; disabled?: boolean };
+
+	let {
+		options,
+		value,
+		label,
+		onSelect,
+		class: className = ''
+	}: {
+		options: Option[];
+		value: string;
+		label: string;
+		onSelect: (value: string) => void;
+		class?: string;
+	} = $props();
+</script>
+
+<div role="group" aria-label={label} class={cn('flex min-w-0 flex-nowrap gap-2 overflow-x-auto py-1', className)}>
+	{#each options as option (option.value)}
+		{@const selected = value === option.value}
+		<Button
+			variant="ghost"
+			size="small"
+			type="button"
+			aria-pressed={selected}
+			disabled={option.disabled}
+			onclick={() => onSelect(option.value)}
+			class={cn(
+				'shrink-0 rounded-full border px-3 text-xs font-medium',
+				selected
+					? 'border-accent-ink/25 bg-accent/10 text-accent-ink'
+					: 'border-line bg-surface/[0.03] text-ink-muted hover:text-ink'
+			)}
+		>
+			{$t(option.label)}
+		</Button>
+	{/each}
+</div>

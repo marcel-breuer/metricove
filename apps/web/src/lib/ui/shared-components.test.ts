@@ -14,6 +14,7 @@ const { default: MarkdownEditor } = await import('./MarkdownEditor.svelte');
 const { default: VehicleFormField } = await import('./VehicleFormField.svelte');
 const { default: VehicleFormGrid } = await import('./VehicleFormGrid.svelte');
 const { default: RowActions } = await import('./RowActions.svelte');
+const { default: FilterChips } = await import('./FilterChips.svelte');
 
 const text = (value: string) => createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
 
@@ -49,6 +50,18 @@ describe('shared UI components', () => {
 		expect(body).toContain('href="/modules/tracking"');
 		expect(body).toContain('border-input bg-secondary');
 		expect(body).not.toContain('<button');
+	});
+
+	it('renders localized accessible filter chips with a pressed state', () => {
+		setUserPreferences({ language: 'de' });
+		const { body } = render(FilterChips, { props: {
+			options: [{ value: 'mine', label: 'Mine' }, { value: 'today', label: 'Today' }],
+			value: 'mine', label: 'Aufgabenansicht', onSelect: () => {}
+		} });
+		expect(body).toContain('role="group" aria-label="Aufgabenansicht"');
+		expect(body).toContain('aria-pressed="true"');
+		expect(body).toContain('Meine');
+		expect(body).toContain('Heute');
 	});
 
 	it('keeps action buttons as native buttons', () => {
