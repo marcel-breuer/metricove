@@ -1464,7 +1464,7 @@ CREATE TABLE public.shopping_list_events (
     after_state json,
     created_at timestamp(0) with time zone,
     updated_at timestamp(0) with time zone,
-    CONSTRAINT shopping_list_events_type_check CHECK (((event_type)::text = ANY (ARRAY[('list_created'::character varying)::text, ('list_renamed'::character varying)::text, ('item_added'::character varying)::text, ('item_updated'::character varying)::text, ('item_checked'::character varying)::text, ('item_unchecked'::character varying)::text, ('item_deleted'::character varying)::text, ('item_reordered'::character varying)::text])))
+    CONSTRAINT shopping_list_events_type_check CHECK (((event_type)::text = ANY (ARRAY[('list_created'::character varying)::text, ('list_renamed'::character varying)::text, ('item_added'::character varying)::text, ('item_updated'::character varying)::text, ('item_checked'::character varying)::text, ('item_unchecked'::character varying)::text, ('item_deleted'::character varying)::text, ('item_reordered'::character varying)::text, ('item_added_to_pantry'::character varying)::text])))
 );
 
 
