@@ -131,7 +131,7 @@ class ShoppingModuleTest extends TestCase
         $this->actingAs($admin, 'web')->getJson('/api/shopping/lists')->assertOk()->assertJsonCount(0, 'lists');
     }
 
-    public function test_checking_a_purchased_item_adds_it_to_the_users_private_pantry_once(): void
+    public function test_checked_items_are_added_to_pantry_only_after_an_authorized_explicit_request(): void
     {
         $admin = $this->member(true);
         $owner = $this->member();
@@ -150,18 +150,50 @@ class ShoppingModuleTest extends TestCase
 
         $this->actingAs($owner, 'web')->patchJson("/api/shopping/items/{$itemId}/checked", [
             'expected_version' => 1, 'checked' => true,
-        ])->assertOk()->assertJsonPath('item.pantry_received', true);
+        ])->assertOk()->assertJsonPath('item.pantry_received', false)->assertJsonPath('item.version', 2);
+        $this->assertDatabaseCount('pantry_items', 0);
+
+        $this->actingAs($owner, 'web')->postJson("/api/shopping/items/{$itemId}/pantry-receipt", [
+            'expected_version' => 2,
+        ])->assertOk()->assertJsonPath('item.pantry_received', true)->assertJsonPath('item.version', 3);
         $this->assertDatabaseHas('pantry_items', [
             'owner_user_id' => $owner->id, 'is_private' => true, 'name' => 'Oat milk', 'quantity' => '1.000', 'unit' => 'piece',
         ]);
 
         $this->actingAs($owner, 'web')->patchJson("/api/shopping/items/{$itemId}/checked", [
-            'expected_version' => 2, 'checked' => false,
+            'expected_version' => 3, 'checked' => false,
         ])->assertOk()->assertJsonPath('item.pantry_received', true);
         $this->actingAs($owner, 'web')->patchJson("/api/shopping/items/{$itemId}/checked", [
-            'expected_version' => 3, 'checked' => true,
+            'expected_version' => 4, 'checked' => true,
         ])->assertOk()->assertJsonPath('item.pantry_received', true);
         $this->assertDatabaseCount('pantry_items', 1);
+    }
+
+    public function test_pantry_receipt_requires_checked_item_and_pantry_create_permission(): void
+    {
+        $admin = $this->member(true);
+        $owner = $this->member();
+        $this->grant($admin, ['view' => true, 'manage' => true]);
+        $this->grant($owner, ['view' => true, 'create' => true, 'edit' => true]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'shopping', true);
+        app(ModuleManagementService::class)->setEnabled($admin, 'pantry', true);
+        ModuleUserPermission::query()->updateOrCreate(
+            ['user_id' => $owner->id, 'module_key' => 'pantry'],
+            ['can_view' => true, 'can_create' => false, 'can_edit' => true, 'can_manage' => false],
+        );
+        $listId = (int) $this->actingAs($owner, 'web')->postJson('/api/shopping/lists', ['name' => 'Groceries'])
+            ->assertCreated()->json('list.id');
+        $itemId = (int) $this->addItem($owner, $listId, 'Rice')->assertCreated()->json('item.id');
+        $this->actingAs($owner, 'web')->postJson("/api/shopping/items/{$itemId}/pantry-receipt", [
+            'expected_version' => 1,
+        ])->assertUnprocessable();
+        $this->actingAs($owner, 'web')->patchJson("/api/shopping/items/{$itemId}/checked", [
+            'expected_version' => 1, 'checked' => true,
+        ])->assertOk();
+        $this->actingAs($owner, 'web')->postJson("/api/shopping/items/{$itemId}/pantry-receipt", [
+            'expected_version' => 2,
+        ])->assertForbidden();
+        $this->assertDatabaseCount('pantry_items', 0);
     }
 
     public function test_household_list_allows_members_with_item_edit_but_not_view_only_members(): void

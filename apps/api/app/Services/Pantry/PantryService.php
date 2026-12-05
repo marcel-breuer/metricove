@@ -97,13 +97,9 @@ class PantryService
     }
 
     /** Add one checked shopping item to the purchaser's private pantry, once per list item. */
-    public function receiveShoppingPurchase(User $actor, ShoppingItem $shoppingItem): bool
+    public function receiveShoppingPurchase(User $actor, ShoppingItem $shoppingItem): void
     {
-        try {
-            $this->access->authorize($actor, self::MODULE, ModuleCapability::Create);
-        } catch (AuthorizationException|ModuleDisabled|ModuleNotFound) {
-            return false;
-        }
+        $this->access->authorize($actor, self::MODULE, ModuleCapability::Create);
 
         $quantity = PantryQuantity::quantity($shoppingItem->quantity === null ? '1.000' : (string) $shoppingItem->quantity) ?? '1.000';
         $unit = trim((string) $shoppingItem->unit) ?: 'piece';
@@ -122,7 +118,6 @@ class PantryService
 
         $this->recordMovement($item, $actor, 'initial', '0.000', $quantity, $quantity, $unit, 'Added from a checked shopping item.');
 
-        return true;
     }
 
     /** @param array<string, mixed> $data

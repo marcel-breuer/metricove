@@ -267,13 +267,38 @@ class ShoppingService
             $item->is_checked = $checked;
             $item->checked_at = $checked ? now() : null;
             $item->checked_by_user_id = $checked ? $actor->id : null;
-            if ($checked && $item->pantry_received_at === null && $this->pantry->receiveShoppingPurchase($actor, $item)) {
-                $item->pantry_received_at = now();
-            }
             $item->version++;
             $item->save();
             $this->bumpList($list);
             $this->recordEvent($list, $item, $actor, $checked ? 'item_checked' : 'item_unchecked', $before, $this->itemSnapshot($item));
+
+            return [$item->fresh(), $this->canUse($actor, $list, ModuleCapability::Edit)];
+        }, 3);
+
+        return $this->presentItem($item, $canEdit);
+    }
+
+    /** Transfer one checked shopping item to the actor's private pantry after an explicit request. */
+    public function receiveCheckedItem(User $actor, int $itemId, int $expectedVersion): array
+    {
+        [$item, $canEdit] = DB::transaction(function () use ($actor, $itemId, $expectedVersion): array {
+            [$list, $item] = $this->lockItemForMutation($actor, $itemId, [ModuleCapability::Edit, ModuleCapability::Manage]);
+            $this->authorizeListCapability($actor, $list, ModuleCapability::Edit);
+            $this->assertVersion($item->version, $expectedVersion, 'This shopping item changed since it was loaded. Refresh it and retry.');
+
+            if (! $item->is_checked) {
+                throw ValidationException::withMessages(['item' => 'Check off this item before adding it to the pantry.']);
+            }
+            $this->access->authorize($actor, 'pantry', ModuleCapability::Create);
+            if ($item->pantry_received_at === null) {
+                $before = $this->itemSnapshot($item);
+                $this->pantry->receiveShoppingPurchase($actor, $item);
+                $item->pantry_received_at = now();
+                $item->version++;
+                $item->save();
+                $this->bumpList($list);
+                $this->recordEvent($list, $item, $actor, 'item_added_to_pantry', $before, $this->itemSnapshot($item));
+            }
 
             return [$item->fresh(), $this->canUse($actor, $list, ModuleCapability::Edit)];
         }, 3);

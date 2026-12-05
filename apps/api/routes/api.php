@@ -368,6 +368,8 @@ Route::middleware('web')->group(function (): void {
                 ->middleware('module.enabled:shopping')->whereNumber('item')->name('items.update');
             Route::patch('/items/{item}/checked', [ShoppingController::class, 'setChecked'])
                 ->middleware('module.enabled:shopping')->whereNumber('item')->name('items.checked');
+            Route::post('/items/{item}/pantry-receipt', [ShoppingController::class, 'receiveCheckedItem'])
+                ->middleware('module.enabled:shopping')->whereNumber('item')->name('items.pantry-receipt');
             Route::post('/items/{item}/move', [ShoppingController::class, 'moveItem'])
                 ->middleware('module.enabled:shopping')->whereNumber('item')->name('items.move');
             Route::delete('/items/{item}', [ShoppingController::class, 'deleteItem'])

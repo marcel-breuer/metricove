@@ -8,6 +8,9 @@ declare global {
 		interface PageState {
 			assistantQuestion?: string;
 			assistantSearchRequestId?: string;
+			pantryShoppingDraft?: { name: string; ingredientId: number | null; quantity: string; unit: string };
+			recipeShoppingDraft?: { recipeTitle: string; servings: number; items: { name: string; ingredientId: number | null; quantity: string; unit: string }[] };
+			recipeToPlan?: { id: number; servings: number | null };
 		}
 		// interface Platform {}
 	}

@@ -32,6 +32,7 @@
 	const canCreate = $derived(access?.capabilities.create ?? false);
 	const canManageShared = $derived(shell.currentUser?.is_admin === true && (access?.capabilities.manage ?? false));
 	const canAdd = $derived(canCreate || canManageShared);
+	const canAddShoppingItems = $derived(shell.modules.find((module) => module.key === 'shopping')?.capabilities.create ?? false);
 	const createRequested = $derived(page.url.searchParams.get('new') === 'item');
 	const unitOptions = $derived(shell.measurementUnits);
 	function displayUnit(unit: string): string { return unitLabel(unit, $uiLanguage); }
@@ -420,6 +421,7 @@
 										</div>
 									</div>
 									<div class="flex flex-wrap gap-2 sm:justify-end">
+										{#if canAddShoppingItems}<Button variant="ghost" type="button" onclick={() => void goto('/modules/shopping?new=item', { state: { pantryShoppingDraft: { name: item.name, ingredientId: item.ingredient_id ?? null, quantity: Number(item.quantity) > 0 ? item.quantity : '', unit: item.unit } } })} class="rounded-lg border border-accent-ink/25 px-3 py-2 text-xs font-semibold text-accent-ink hover:bg-accent/10">{$t('Add to shopping list')}</Button>{/if}
 										{#if item.can_edit}
 										<Button variant="ghost" type="button" onclick={() => openAdjustment(item)} class="rounded-lg border border-positive/20 px-3 py-2 text-xs font-semibold text-positive hover:bg-positive/10">{$t("Adjust stock")}</Button>
 						<RowActions onEdit={() => openEdit(item)} onDelete={() => { itemToDelete = item; deleteOpen = true; }} />

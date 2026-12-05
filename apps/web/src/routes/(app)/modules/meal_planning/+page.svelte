@@ -14,6 +14,7 @@
 	import { t } from '#lib/i18n';
 	import { formatDate as formatLocaleDate } from '#lib/i18n';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { getContext } from 'svelte';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
@@ -78,6 +79,16 @@
 	$effect(() => {
 		if (!shell.loading && canViewRecipes) void loadRecipes();
 		else if (!canViewRecipes) recipes = [];
+	});
+
+	$effect(() => {
+		const requested = page.state.recipeToPlan;
+		if (!requested || shell.loading || loading || !canCreate || !canViewRecipes || !recipes.some((recipe) => recipe.id === requested.id)) return;
+		openNewSlot(mondayOf(new Date()), 'dinner');
+		dishType = 'recipe';
+		recipeId = String(requested.id);
+		servings = String(requested.servings ?? 2);
+		void goto(page.url.pathname + page.url.search, { replaceState: true, state: {} });
 	});
 
 	async function api<T>(path: string, method = 'GET', body?: object): Promise<T> {
