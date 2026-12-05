@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\HouseholdSettings;
+use App\Models\Ingredient;
 use App\Models\ModuleUserPermission;
 use App\Models\User;
 use App\Services\Ingredients\IngredientCatalogService;
@@ -60,6 +61,32 @@ class IngredientCatalogTest extends TestCase
             ->assertJsonMissingPath('ingredients.0.quantity')
             ->assertJsonMissingPath('ingredients.0.location')
             ->assertJsonMissingPath('ingredients.0.owner_user_id');
+    }
+
+    public function test_catalog_filters_by_category_before_limit_and_lists_all_categories(): void
+    {
+        [$admin] = $this->members();
+
+        foreach (range(1, 101) as $number) {
+            $name = sprintf('Ingredient %03d', $number);
+            Ingredient::query()->create([
+                'name' => $name,
+                'normalized_name' => IngredientCatalogService::normalize($name),
+                'category' => 'Other',
+                'created_by_user_id' => $admin->id,
+            ]);
+        }
+        Ingredient::query()->create([
+            'name' => 'Zaatar',
+            'normalized_name' => IngredientCatalogService::normalize('Zaatar'),
+            'category' => 'Herbs',
+            'created_by_user_id' => $admin->id,
+        ]);
+
+        $this->actingAs($admin, 'web')->getJson('/api/ingredients?q=zaa&category=Herbs&limit=1')
+            ->assertOk()
+            ->assertJsonPath('ingredients.0.name', 'Zaatar')
+            ->assertJsonPath('categories', ['Herbs', 'Other']);
     }
 
     public function test_catalog_rename_collision_merge_and_referenced_delete_are_safe(): void

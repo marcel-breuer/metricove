@@ -15,7 +15,7 @@
 	import { t } from '#lib/i18n';
 	import type { CatalogIngredient } from '#lib/ingredients';
 
-	type IngredientResponse = { ingredients?: CatalogIngredient[]; ingredient?: CatalogIngredient; message?: string };
+	type IngredientResponse = { ingredients?: CatalogIngredient[]; categories?: string[]; ingredient?: CatalogIngredient; message?: string };
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	const foodModules = $derived(shell.modules.filter((module) => ['recipes', 'shopping', 'pantry'].includes(module.key)));
 	const canView = $derived(foodModules.some((module) => module.capabilities.view));
@@ -23,7 +23,9 @@
 	const canManage = $derived(foodModules.some((module) => module.capabilities.manage));
 
 	let ingredients = $state<CatalogIngredient[]>([]);
+	let categories = $state<string[]>([]);
 	let search = $state('');
+	let category = $state('');
 	let loading = $state(true);
 	let saving = $state(false);
 	let error = $state('');
@@ -77,9 +79,11 @@
 		try {
 			const params = new URLSearchParams({ limit: '100' });
 			if (query) params.set('q', query);
+			if (category) params.set('category', category);
 			const result = await apiRequest<IngredientResponse>(`/api/ingredients?${params}`);
 			if (version !== requestVersion) return [];
 			ingredients = result.ingredients ?? [];
+			categories = result.categories ?? [];
 			return ingredients;
 		} catch (cause) {
 			if (version === requestVersion) error = cause instanceof Error ? cause.message : $t('The ingredient catalog could not be loaded.');
@@ -238,6 +242,13 @@
 		<label class="grid gap-2 text-sm font-medium text-ink-secondary" for="ingredient-catalog-search">
 			{$t('Search ingredients')}
 			<Input id="ingredient-catalog-search" variant="glass" bind:value={search} oninput={searchChanged} maxlength={180} placeholder={$t('Search ingredients')} />
+		</label>
+		<label class="grid gap-2 text-sm font-medium text-ink-secondary sm:max-w-xs" for="ingredient-catalog-category">
+			{$t('Category')}
+			<select id="ingredient-catalog-category" class="min-h-11 rounded-[10px] border border-control-line bg-control px-3 py-2 text-base text-ink focus:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink" bind:value={category} onchange={() => void loadIngredients()}>
+				<option value="">{$t('All categories')}</option>
+				{#each categories as option (option)}<option value={option}>{option}</option>{/each}
+			</select>
 		</label>
 		<Card variant="glass" class="overflow-hidden">
 			{#if loading}
