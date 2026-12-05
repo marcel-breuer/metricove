@@ -10,6 +10,13 @@ export type AvailableModule = {
 	capabilities: Record<ModuleCapability, boolean>;
 };
 
+export function moduleAccessLabel(capabilities: AvailableModule['capabilities']): string {
+	if (capabilities.manage) return 'Full access';
+	if (capabilities.edit) return 'Can edit';
+	if (capabilities.create) return 'Can add';
+	return 'Read only';
+}
+
 export type AppShellContext = {
 	get currentUser(): AuthUser | null;
 	get measurementUnits(): string[];
