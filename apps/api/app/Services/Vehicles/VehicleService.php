@@ -45,6 +45,46 @@ class VehicleService
             ->all();
     }
 
+    /** @return list<array{id: int, vehicle_id: int, vehicle_name: string, reading_date: string, value: string, unit: string}> */
+    public function latestOdometerReadings(User $actor, int $limit = 8): array
+    {
+        $this->access->authorize($actor, self::MODULE, ModuleCapability::View);
+        $morphType = (new VehicleOdometerReading)->getMorphClass();
+        $visibleVehicleIds = $this->visibleVehicles($actor, ModuleCapability::View)->select('vehicles.id');
+        $ranked = DB::table('vehicle_odometer_readings as candidate')
+            ->select(['candidate.id', 'candidate.vehicle_id'])
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY candidate.vehicle_id ORDER BY candidate.reading_date DESC, candidate.id DESC) AS reading_rank')
+            ->whereIn('candidate.vehicle_id', $visibleVehicleIds)
+            ->where(function (QueryBuilder $query) use ($actor, $morphType): void {
+                $query->where('candidate.is_private', false)
+                    ->orWhere('candidate.owner_user_id', $actor->id)
+                    ->orWhereExists(function (QueryBuilder $permissions) use ($actor, $morphType): void {
+                        $permissions->selectRaw('1')->from('resource_user_permissions')
+                            ->whereColumn('resource_user_permissions.resource_id', 'candidate.id')
+                            ->where('resource_user_permissions.resource_type', $morphType)
+                            ->where('resource_user_permissions.user_id', $actor->id)
+                            ->where('resource_user_permissions.capability', ModuleCapability::View->value);
+                    });
+            });
+
+        return VehicleOdometerReading::query()
+            ->join('vehicles as dashboard_vehicles', 'dashboard_vehicles.id', '=', 'vehicle_odometer_readings.vehicle_id')
+            ->joinSub($ranked, 'visible_latest_readings', fn ($join) => $join->on('visible_latest_readings.id', '=', 'vehicle_odometer_readings.id'))
+            ->where('visible_latest_readings.reading_rank', 1)
+            ->orderByDesc('vehicle_odometer_readings.reading_date')
+            ->orderByDesc('vehicle_odometer_readings.id')
+            ->limit(max(1, min($limit, 20)))
+            ->get(['vehicle_odometer_readings.*', 'dashboard_vehicles.name as dashboard_vehicle_name', 'dashboard_vehicles.odometer_unit as dashboard_odometer_unit'])
+            ->map(static fn (VehicleOdometerReading $reading): array => [
+                'id' => (int) $reading->id,
+                'vehicle_id' => (int) $reading->vehicle_id,
+                'vehicle_name' => (string) $reading->getAttribute('dashboard_vehicle_name'),
+                'reading_date' => CarbonImmutable::parse($reading->getRawOriginal('reading_date'))->format('Y-m-d'),
+                'value' => (string) $reading->value,
+                'unit' => (string) $reading->getAttribute('dashboard_odometer_unit'),
+            ])->all();
+    }
+
     /** @param array<string, mixed> $data
      * @return array<string, mixed>
      */

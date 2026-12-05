@@ -44,6 +44,46 @@ class UtilityService
             ->all();
     }
 
+    /** @return list<array{id: int, meter_id: int, meter_name: string, reading_date: string, value: string, unit: string}> */
+    public function latestReadings(User $actor, int $limit = 8): array
+    {
+        $this->access->authorize($actor, self::MODULE, ModuleCapability::View);
+        $morphType = (new UtilityReading)->getMorphClass();
+        $visibleMeterIds = $this->visibleMeters($actor)->select('utility_meters.id');
+        $ranked = DB::table('utility_readings as candidate')
+            ->select(['candidate.id', 'candidate.utility_meter_id'])
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY candidate.utility_meter_id ORDER BY candidate.reading_date DESC, candidate.id DESC) AS reading_rank')
+            ->whereIn('candidate.utility_meter_id', $visibleMeterIds)
+            ->where(function (QueryBuilder $query) use ($actor, $morphType): void {
+                $query->where('candidate.is_private', false)
+                    ->orWhere('candidate.owner_user_id', $actor->id)
+                    ->orWhereExists(function (QueryBuilder $permissions) use ($actor, $morphType): void {
+                        $permissions->selectRaw('1')->from('resource_user_permissions')
+                            ->whereColumn('resource_user_permissions.resource_id', 'candidate.id')
+                            ->where('resource_user_permissions.resource_type', $morphType)
+                            ->where('resource_user_permissions.user_id', $actor->id)
+                            ->where('resource_user_permissions.capability', ModuleCapability::View->value);
+                    });
+            });
+
+        return UtilityReading::query()
+            ->join('utility_meters as dashboard_meters', 'dashboard_meters.id', '=', 'utility_readings.utility_meter_id')
+            ->joinSub($ranked, 'visible_latest_readings', fn ($join) => $join->on('visible_latest_readings.id', '=', 'utility_readings.id'))
+            ->where('visible_latest_readings.reading_rank', 1)
+            ->orderByDesc('utility_readings.reading_date')
+            ->orderByDesc('utility_readings.id')
+            ->limit(max(1, min($limit, 20)))
+            ->get(['utility_readings.*', 'dashboard_meters.name as dashboard_meter_name', 'dashboard_meters.unit as dashboard_meter_unit'])
+            ->map(static fn (UtilityReading $reading): array => [
+                'id' => (int) $reading->id,
+                'meter_id' => (int) $reading->utility_meter_id,
+                'meter_name' => (string) $reading->getAttribute('dashboard_meter_name'),
+                'reading_date' => CarbonImmutable::parse($reading->getRawOriginal('reading_date'))->format('Y-m-d'),
+                'value' => (string) $reading->value,
+                'unit' => (string) $reading->getAttribute('dashboard_meter_unit'),
+            ])->all();
+    }
+
     /** @param array<string, mixed> $data
      * @return array<string, mixed>
      */

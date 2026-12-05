@@ -27,6 +27,7 @@ use App\Http\Controllers\Api\ReceiptController;
 use App\Http\Controllers\Api\RecipesController;
 use App\Http\Controllers\Api\ReminderController;
 use App\Http\Controllers\Api\ShoppingController;
+use App\Http\Controllers\Api\TodayDashboardController;
 use App\Http\Controllers\Api\TrackingController;
 use App\Http\Controllers\Api\UtilitiesController;
 use App\Http\Controllers\Api\VehiclesController;
@@ -58,6 +59,7 @@ Route::middleware('web')->group(function (): void {
         ->name('invitations.claim');
 
     Route::middleware(['auth:web', 'active-member'])->group(function (): void {
+        Route::get('/dashboard/today', TodayDashboardController::class)->name('dashboard.today');
         Route::get('/reminders', [ReminderController::class, 'index'])->name('reminders.index');
         Route::get('/reminders/preferences', [ReminderController::class, 'preferences'])->name('reminders.preferences');
         Route::patch('/reminders/preferences', [ReminderController::class, 'updatePreferences'])->name('reminders.preferences.update');

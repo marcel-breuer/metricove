@@ -388,6 +388,57 @@ paths:
                 - name
                 - password
       security: {}
+  /api/dashboard/today:
+    get:
+      summary: 'Get dashboard today'
+      operationId: returnAPermissionFilteredSummaryOfRecordsThatNeedAttentionToday
+      description: 'Returns cards only for enabled modules and records the member may view. The optional shopping_list_id must identify a visible shopping list.'
+      parameters:
+        -
+          in: query
+          name: shopping_list_id
+          description: 'Select a visible shopping list.'
+          required: false
+          schema:
+            type: integer
+            description: 'Select a visible shopping list.'
+      responses:
+        200:
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - date
+                  - first_run
+                  - onboarding_modules
+                  - cards
+                properties:
+                  date:
+                    type: string
+                    format: date
+                  first_run:
+                    type: boolean
+                  onboarding_modules:
+                    type: array
+                    items:
+                      type: string
+                  cards:
+                    type: object
+                    description: 'Permission-filtered cards. Available keys include due, meals, shopping, pantry, readings and analytics.'
+                    additionalProperties: true
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - Core
+      security:
+        -
+          sessionCookie: {}
   /api/reminders:
     get:
       summary: 'Get reminders'
