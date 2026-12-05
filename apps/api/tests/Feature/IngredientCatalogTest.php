@@ -35,7 +35,7 @@ class IngredientCatalogTest extends TestCase
 
         $recipeId = (int) $this->actingAs($admin, 'web')->postJson('/api/recipes', [
             'title' => 'Tomato salad', 'instructions' => 'Mix.', 'servings' => 2, 'visibility' => 'private',
-            'ingredients' => [['name' => ' tomaten ', 'quantity' => '2', 'unit' => 'piece']],
+            'ingredients' => [['name' => ' tomaten ', 'quantity' => '2', 'unit' => 'g']],
         ])->assertCreated()->assertJsonPath('recipe.ingredients.0.name', 'Tomaten')
             ->assertJsonPath('recipe.ingredients.0.ingredient_id', $id)->json('recipe.id');
 
@@ -105,7 +105,7 @@ class IngredientCatalogTest extends TestCase
         [$admin] = $this->members();
         $recipeId = (int) $this->actingAs($admin, 'web')->postJson('/api/recipes', [
             'title' => 'Tomato salad', 'instructions' => 'Mix.', 'servings' => 2, 'visibility' => 'private',
-            'ingredients' => [['name' => 'Old tomato name', 'quantity' => '2', 'unit' => 'piece']],
+            'ingredients' => [['name' => 'Old tomato name', 'quantity' => '2', 'unit' => 'g']],
         ])->assertCreated()->json('recipe.id');
         $listId = (int) $this->actingAs($admin, 'web')->postJson('/api/shopping/lists', ['name' => 'Shop'])
             ->assertCreated()->json('list.id');
@@ -143,8 +143,8 @@ class IngredientCatalogTest extends TestCase
         $recipeId = (int) $this->actingAs($admin, 'web')->postJson('/api/recipes', [
             'title' => 'Tomato salad', 'instructions' => 'Mix.', 'servings' => 2, 'visibility' => 'household',
             'ingredients' => [
-                ['name' => 'Tomato', 'quantity' => '2', 'unit' => 'piece'],
-                ['name' => 'Tomato', 'quantity' => '1', 'unit' => 'piece'],
+                ['name' => 'Tomato', 'quantity' => '2', 'unit' => 'g'],
+                ['name' => 'Tomato', 'quantity' => '1', 'unit' => 'g'],
             ],
         ])->assertCreated()->json('recipe.id');
         $ingredientId = (int) DB::table('recipe_ingredients')->where('recipe_id', $recipeId)->value('ingredient_id');
@@ -201,7 +201,7 @@ class IngredientCatalogTest extends TestCase
         $shoppingItem = DB::table('shopping_items')->first();
         $recipeId = (int) $this->actingAs($admin, 'web')->postJson('/api/recipes', [
             'title' => 'Apple pie', 'instructions' => 'Bake.', 'servings' => 4, 'visibility' => 'private',
-            'ingredients' => [['name' => ' apples ', 'quantity' => '2', 'unit' => 'piece']],
+            'ingredients' => [['name' => ' apples ', 'quantity' => '2', 'unit' => 'g']],
         ])->assertCreated()->json('recipe.id');
         $pantryId = (int) $this->actingAs($admin, 'web')->postJson('/api/pantry', [
             'name' => 'APPLES', 'quantity' => '3.500', 'unit' => 'piece', 'visibility' => 'private',
@@ -221,7 +221,7 @@ class IngredientCatalogTest extends TestCase
         $this->assertNotNull($ingredientId);
         $this->assertSame($ingredientId, DB::table('recipe_ingredients')->where('recipe_id', $recipeId)->value('ingredient_id'));
         $this->assertSame($ingredientId, DB::table('pantry_items')->where('id', $pantryId)->value('ingredient_id'));
-        $this->assertDatabaseHas('recipe_ingredients', ['recipe_id' => $recipeId, 'quantity' => '2.0000', 'unit' => 'piece']);
+        $this->assertDatabaseHas('recipe_ingredients', ['recipe_id' => $recipeId, 'quantity' => '2.0000', 'unit' => 'g']);
         $this->assertDatabaseHas('pantry_items', ['id' => $pantryId, 'quantity' => '3.500', 'unit' => 'piece']);
         $this->assertDatabaseHas('ingredients', ['normalized_name' => 'apples']);
     }

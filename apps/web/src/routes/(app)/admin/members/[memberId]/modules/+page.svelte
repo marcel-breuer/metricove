@@ -11,7 +11,6 @@
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 	import Button from '#lib/ui/Button.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
-	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import { getContext } from 'svelte';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
@@ -127,7 +126,8 @@
 
 <section class="mx-auto w-full max-w-screen-xl">
 	<div class="mx-auto max-w-5xl">
-		<PageHeading class="max-w-2xl" eyebrow="Member access" title="Module rights" description={`${member ? $t('Choose the capabilities available to {name}.', { name: member.name }) : $t('Choose the capabilities available to this household member.')}${$t(' Administrators need explicit module rights too; administrator status does not grant access to private records.')}`} />
+		<h2 class="text-xl font-semibold">{$t('Module rights')}</h2>
+		<p class="mt-1 max-w-2xl text-sm text-ink-muted">{member ? $t('Choose the capabilities available to {name}.', { name: member.name }) : $t('Choose the capabilities available to this household member.')}{' '}{$t('Administrators need explicit module rights too; administrator status does not grant access to private records.')}</p>
 
 		{#if message}
 			<Notice class="mt-8" tone="success" message={$t(message)} />

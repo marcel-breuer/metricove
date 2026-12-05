@@ -1,3 +1,5 @@
+import { MEASUREMENT_UNITS, type UnitLanguage } from '#lib/measurement-units';
+
 export type RecipeVisibility = 'private' | 'household';
 
 export type RecipeIngredient = {
@@ -103,7 +105,7 @@ export function recipeDraftFrom(recipe: Recipe): RecipeDraft {
 }
 
 /** Splits an imported free-text ingredient line into quantity, unit and name where it is unambiguous. */
-export function parseImportedIngredient(raw: string): RecipeIngredientInput {
+export function parseImportedIngredient(raw: string, language: UnitLanguage = 'en', units: readonly string[] = MEASUREMENT_UNITS): RecipeIngredientInput {
 	const fractionValues: Record<string, string> = { '¼': '0.25', '½': '0.5', '¾': '0.75', '⅓': '0.3333', '⅔': '0.6667' };
 	const match = raw.trim().match(/^(?:(\d+\s+)?(\d+\s*\/\s*\d+|\d+(?:[.,]\d+)?|[¼½¾⅓⅔]))\s*(.*)$/u);
 	if (!match) return { name: raw.trim(), ingredientId: null, quantity: '', unit: '', note: '' };
@@ -115,6 +117,35 @@ export function parseImportedIngredient(raw: string): RecipeIngredientInput {
 	} else quantity = quantity.replace(',', '.');
 	if (match[1]) quantity = String(Number(match[1]) + Number(quantity));
 	const tail = match[3].trim();
-	const unitMatch = tail.match(/^(tsp|teaspoons?|tbsp|tablespoons?|cups?|ml|l|liters?|litres?|g|grams?|kg|kilograms?|oz|ounces?|lb|pounds?|pinches?|cloves?)\b\s*(.*)$/i);
-	return { name: unitMatch?.[2]?.trim() || tail, ingredientId: null, quantity, unit: unitMatch?.[1] ?? '', note: '' };
+	const configured = new Map(units.map((key) => [key.toLocaleLowerCase(), key]));
+	const aliases: Record<string, string | undefined> = {};
+	const add = (key: string, values: string[]) => values.forEach((value) => { aliases[value.toLocaleLowerCase()] = configured.get(key); });
+	const defaults: Record<string, string[]> = {
+		g: ['gram', 'grams', 'gramm'], kg: ['kilogram', 'kilograms', 'kilogramm', 'kilogramme'], pf: ['pf.', 'pfund'],
+		tsp: ['teaspoon', 'teaspoons', 'tl', 'teelöffel'], tbsp: ['tablespoon', 'tablespoons', 'el', 'esslöffel'],
+		cup: ['cups', 'tasse', 'tassen'], dag: [], cl: [], dl: [], ml: ['milliliter', 'millilitre', 'milliliters', 'millilitres'],
+		l: ['liter', 'liters', 'litre', 'litres'], oz: ['ounce', 'ounces'], fl_oz: ['fl oz', 'fl. oz.', 'fluid ounce', 'fluid ounces'],
+		lb: ['pound', 'pounds'],
+	};
+	for (const key of MEASUREMENT_UNITS) add(key, [key, ...(defaults[key] ?? [])]);
+	add('piece', ['piece', 'pieces', 'pc', 'pcs', 'stk', 'stk.', 'stück', 'stücke']);
+	add('bunch', ['bunch', 'bunches', 'bund', 'bünde', 'bündel']);
+	add('pinch', ['pinch', 'pinches', 'prise', 'prisen']);
+	for (const key of units) add(key, [key]);
+	const unitMatch = Object.keys(aliases).sort((a, b) => b.length - a.length).map((alias) => {
+		const pattern = alias.split(/\s+/).map((word) => word.split('.').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\.?')).join('\\s+');
+		const match = tail.match(new RegExp(`^(${pattern})(?=\\s|$)(?:\\s+|$)(.*)$`, 'iu'));
+		return match ? { alias, original: match[1], name: match[2].trim() || tail } : null;
+	}).find((match) => match !== null);
+	if (!unitMatch) return { name: tail, ingredientId: null, quantity, unit: '', note: '' };
+	const key = aliases[unitMatch.alias];
+	const unit = key ?? '';
+	if (unit) return { name: unitMatch.name, ingredientId: null, quantity, unit, note: '' };
+	const originalUnit = unitMatch.alias;
+	const legacy = ['piece', 'pieces', 'pc', 'pcs', 'stk', 'stk.', 'stück', 'stücke'].includes(originalUnit)
+		? (language === 'de' ? 'Stk.' : 'pc')
+		: ['bunch', 'bunches', 'bund', 'bünde', 'bündel'].includes(originalUnit)
+			? (language === 'de' ? 'Bund' : 'bunch')
+			: unitMatch.original;
+	return { name: unitMatch.name, ingredientId: null, quantity, unit: '', note: `${language === 'de' ? 'Einheit prüfen: ' : 'Check unit: '}${legacy}` };
 }

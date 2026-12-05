@@ -16,7 +16,6 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class RecipeService
@@ -288,9 +287,6 @@ class RecipeService
             $quantity = RecipeQuantity::normalize($ingredient['quantity'] ?? null);
 
             $unit = $this->nullableTrim($ingredient['unit'] ?? null);
-            if (($quantity === null) !== ($unit === null)) {
-                throw ValidationException::withMessages(["ingredients.{$position}.quantity" => 'Add both quantity and unit, or leave both blank.']);
-            }
 
             $rows[] = [
                 'position' => $position,

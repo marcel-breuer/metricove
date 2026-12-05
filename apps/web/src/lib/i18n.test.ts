@@ -205,6 +205,10 @@ describe('interface translations', () => {
 		expect(translate('Updating modules…')).toBe('Module werden aktualisiert …');
 		expect(translate('Disable all modules')).toBe('Alle Module deaktivieren');
 		expect(translate('Enable all modules')).toBe('Alle Module aktivieren');
+		expect(translate('Measurement units saved.')).toBe('Maßeinheiten gespeichert.');
+		expect(translate('Unit {unit} is used by {count} recipe ingredients.', { unit: 'TL', count: 2 })).toBe('Die Maßeinheit TL wird von 2 Rezeptzutaten verwendet.');
+		expect(translate('In use by {count} recipe ingredients', { count: 2 })).toBe('Wird von 2 Rezeptzutaten verwendet');
+		expect(translate('Unit missing')).toBe('Einheit fehlt');
 	});
 });
 

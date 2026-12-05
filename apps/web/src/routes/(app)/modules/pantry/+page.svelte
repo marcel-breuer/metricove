@@ -11,7 +11,7 @@
 	import Notice from '#lib/ui/Notice.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
-	import { numberLocale, t, formatDate as formatLocaleDate, formatDateTime } from '#lib/i18n';
+	import { numberLocale, t, uiLanguage, formatDate as formatLocaleDate, formatDateTime } from '#lib/i18n';
 	import { goto } from '$app/navigation';
 	import { getContext } from 'svelte';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
@@ -19,7 +19,7 @@
 	import Modal from '#lib/ui/Modal.svelte';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import { canonicalizeDecimalInput, formatMeasurement } from '#lib/number-format';
-	import { MEASUREMENT_UNITS, isStandardMeasurementUnit, measurementUnitOptions } from '#lib/measurement-units';
+	import { groupedMeasurementUnitOptions, unitLabel } from '#lib/measurement-units';
 	import type { PantryExpiryStatus, PantryItem, PantryMovement, PantryResponse } from '#lib/pantry';
 
 	type ExpiryFilter = 'all' | 'expired' | 'soon' | 'none';
@@ -30,10 +30,8 @@
 	const canCreate = $derived(access?.capabilities.create ?? false);
 	const canManageShared = $derived(shell.currentUser?.is_admin === true && (access?.capabilities.manage ?? false));
 	const canAdd = $derived(canCreate || canManageShared);
-	const unitOptions = $derived(shell.currentUser?.recipe_units ?? MEASUREMENT_UNITS);
-	function displayUnit(unit: string): string {
-		return isStandardMeasurementUnit(unit) || unit === 'pcs' ? $t(unit) : unit;
-	}
+	const unitOptions = $derived(shell.measurementUnits);
+	function displayUnit(unit: string): string { return unitLabel(unit, $uiLanguage); }
 	const expiryFilters: { key: ExpiryFilter; label: string }[] = [
 		{ key: 'all', label: 'All stock' },
 		{ key: 'soon', label: 'Expiring soon' },
@@ -52,7 +50,7 @@
 	let name = $state('');
 	let ingredientId = $state<number | null>(null);
 	let quantity = $state('');
-	let unit = $state('piece');
+	let unit = $state('g');
 	let location = $state('');
 	let bestBefore = $state('');
 	let visibility = $state<'private' | 'household'>('private');
@@ -120,7 +118,7 @@
 		name = '';
 		ingredientId = null;
 		quantity = '';
-		unit = 'piece';
+		unit = 'g';
 		location = '';
 		bestBefore = '';
 		visibility = canCreate ? 'private' : 'household';
@@ -339,7 +337,9 @@
 					<label class="{field}">
 						<span class="{fieldLabel}">{$t("Unit")}</span>
 						<NativeSelect.Root variant="glass" bind:value={unit} required>
-							{#each measurementUnitOptions(unit, unitOptions) as option (option)}<NativeSelect.Option value={option}>{$t(option)}</NativeSelect.Option>{/each}
+							{@const unitGroups = groupedMeasurementUnitOptions(unit, unitOptions, $uiLanguage)}
+							{#each unitGroups.common as option (option)}<NativeSelect.Option value={option}>{unitLabel(option, $uiLanguage)}</NativeSelect.Option>{/each}
+							{#if unitGroups.other.length > 0}<NativeSelect.OptGroup label={$t('Other units')}>{#each unitGroups.other as option (option)}<NativeSelect.Option value={option}>{unitLabel(option, $uiLanguage)}</NativeSelect.Option>{/each}</NativeSelect.OptGroup>{/if}
 						</NativeSelect.Root>
 					</label>
 				{:else}
@@ -419,7 +419,7 @@
 				{#if adjustmentItem?.id === item.id}
 					<Modal bind:open={adjustmentOpen} title={$t('Adjust stock')} description={item.name}>
 									<Card as="form" variant="inset" onsubmit={saveAdjustment} class="mt-5 grid gap-3 rounded-xl border-positive/15 bg-positive/[0.04] p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-						<label class="space-y-2 text-xs text-ink-secondary"><span>{$t("Change in")} {item.unit} <span class="text-ink-subtle">{$t("(use minus to remove)")}</span></span><Input variant="glass" bind:value={adjustment} type="text" inputmode="decimal" required class="w-full rounded-[10px] border border-line bg-page px-3 py-2.5 text-sm text-ink outline-none focus:border-positive/50 max-sm:text-base" placeholder={$t("e.g. 0.5 or -1")} /></label>
+						<label class="space-y-2 text-xs text-ink-secondary"><span>{$t("Change in")} {displayUnit(item.unit)} <span class="text-ink-subtle">{$t("(use minus to remove)")}</span></span><Input variant="glass" bind:value={adjustment} type="text" inputmode="decimal" required class="w-full rounded-[10px] border border-line bg-page px-3 py-2.5 text-sm text-ink outline-none focus:border-positive/50 max-sm:text-base" placeholder={$t("e.g. 0.5 or -1")} /></label>
 										<label class="space-y-2 text-xs text-ink-secondary"><span>{$t("Note")} <span class="text-ink-subtle">{$t("(optional)")}</span></span><Input variant="glass" bind:value={adjustmentNote} maxlength={500} class="w-full rounded-[10px] border border-line bg-page px-3 py-2.5 text-sm text-ink outline-none focus:border-positive/50 max-sm:text-base" placeholder={$t("Used for dinner")} /></label>
 						<div class="flex gap-2"><Button size="medium" variant="primary" disabled={saving} class="disabled:opacity-50">{$t(ACTION_LABELS.save)}</Button><Button size="medium" variant="ghost" type="button" onclick={() => { adjustmentItem = null; adjustmentOpen = false; }}>{$t(ACTION_LABELS.cancel)}</Button></div>
 					</Card>

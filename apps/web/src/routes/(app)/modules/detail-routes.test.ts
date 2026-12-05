@@ -25,6 +25,13 @@ describe('entity detail subpages', () => {
 			expect(detail).toContain(`<BackLink href="/modules/${route.module}"`);
 		});
 
+		if (route.module === 'recipes') {
+			it('recipe detail editor receives household measurement units from the shell', () => {
+				expect(read(route.detail)).toContain('unitOptions={shell.measurementUnits}');
+				expect(read(route.detail)).toContain("$t('Unit missing')");
+			});
+		}
+
 		it(`${route.module} create/edit forms use the fullscreen modal`, () => {
 			const editor = read(route.editor);
 			expect(editor).toMatch(/<Modal bind:open size="fullscreen"/);

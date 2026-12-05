@@ -6,20 +6,31 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
-	import { t } from '#lib/i18n';
+	import { t, uiLanguage } from '#lib/i18n';
 	import { onMount } from 'svelte';
 	import { csrfToken, firstError } from '#lib/auth';
 	import Button from '#lib/ui/Button.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
-	import PageHeading from '#lib/ui/PageHeading.svelte';
+	import Badge from '#lib/ui/Badge.svelte';
+	import { getContext } from 'svelte';
+	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
+	import { canonicalMeasurementUnit, unitLabel } from '#lib/measurement-units';
 	import Panel from '#lib/ui/Panel.svelte';
 
 	type Provider = 'disabled' | 'openai-compatible' | 'claude' | 'gemini' | 'openrouter';
 	type Settings = { provider: Provider; base_url: string | null; model: string | null; api_key_configured: boolean; external_provider: boolean };
 	type NetworkAccessSettings = { enabled: boolean; allowed_ip_ranges: string[]; client_ip: string | null };
+	type MeasurementUnits = { units: string[]; in_use_counts: Record<string, number>; is_default: boolean };
+	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 
 	let settings = $state<Settings | null>(null);
 	let networkAccess = $state<NetworkAccessSettings | null>(null);
+	let measurementUnits = $state<MeasurementUnits | null>(null);
+	let units = $state<string[]>([]);
+	let newUnit = $state('');
+	let unitsBusy = $state(false);
+	let unitsMessage = $state('');
+	let unitsError = $state('');
 	let provider = $state<Provider>('disabled');
 	let baseUrl = $state('');
 	let model = $state('');
@@ -47,9 +58,11 @@
 			if (response.status === 401) { window.location.assign('/login'); return; }
 			if (response.status === 403) throw new Error('Only an active household administrator can change general settings.');
 			const result = await response.json();
-			if (!response.ok || !result.ai || !result.network_access) throw new Error(result.message ?? 'General settings are unavailable.');
+			if (!response.ok || !result.ai || !result.network_access || !result.measurement_units) throw new Error(result.message ?? 'General settings are unavailable.');
 			settings = result.ai;
 			networkAccess = result.network_access;
+			measurementUnits = result.measurement_units;
+			units = [...result.measurement_units.units];
 			allowedIpRanges = result.network_access.allowed_ip_ranges.join('\n');
 			provider = result.ai.provider;
 			baseUrl = result.ai.base_url ?? '';
@@ -59,6 +72,42 @@
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'General settings are unavailable.';
 		} finally { loading = false; }
+	}
+
+	function addUnit(): void {
+		const value = canonicalMeasurementUnit(newUnit) ?? newUnit.trim();
+		if (!value || value.length > 40 || units.length >= 80 || units.some((unit) => unit.toLocaleLowerCase() === value.toLocaleLowerCase())) return;
+			units = [...units, value];
+		newUnit = '';
+	}
+
+	async function saveUnits(reset = false): Promise<void> {
+		unitsMessage = '';
+		unitsError = '';
+		const token = csrfToken();
+		if (!token) { unitsError = 'Reload this page and try again.'; return; }
+		unitsBusy = true;
+		try {
+			const response = await fetch('/api/admin/settings/measurement-units', {
+				method: 'PATCH', credentials: 'same-origin',
+				headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': token },
+				body: JSON.stringify({ units: reset ? null : units })
+			});
+			const result = await response.json();
+			if (!response.ok || !result.measurement_units) throw new Error(firstError(result) || result.message || 'Measurement units could not be saved.');
+			measurementUnits = result.measurement_units;
+			units = [...result.measurement_units.units];
+			unitsMessage = result.message;
+			await shell.refresh();
+		} catch (cause) { unitsError = cause instanceof Error ? cause.message : 'Measurement units could not be saved.'; }
+		finally { unitsBusy = false; }
+	}
+
+	function localizedUnitsError(error: string): string {
+		const inUse = error.match(/^Unit (.+) is used by (\d+) recipe ingredients\.$/);
+		return inUse
+			? $t('Unit {unit} is used by {count} recipe ingredients.', { unit: unitLabel(inUse[1], $uiLanguage), count: Number(inUse[2]) })
+			: $t(error);
 	}
 
 	async function saveSettings(event: SubmitEvent): Promise<void> {
@@ -140,9 +189,22 @@
 
 <section class="mx-auto w-full max-w-screen-xl">
 	<div class="mx-auto max-w-5xl">
-		<PageHeading eyebrow="Household settings" title="General settings" description="Configure the assistant provider and network access for this installation. Provider credentials are encrypted at rest and never shown again after saving." />
+		<h2 class="text-xl font-semibold">{$t('General')}</h2>
+		<p class="mt-1 text-sm text-ink-muted">{$t('Configure household-wide preferences and access.')}</p>
 		{#if message}<Notice class="mt-8" tone="success" message={$t(message)} />{/if}
 		{#if error}<Notice class="mt-8" tone="error" message={$t(error)} />{/if}
+		<section class="mt-8" aria-labelledby="measurement-units-heading">
+			<h3 id="measurement-units-heading" class="text-lg font-semibold">{$t('Measurement units')}</h3>
+			<p class="mt-1 text-sm text-ink-muted">{$t('Units offered for ingredients in recipes, shopping lists and pantry for everyone in the household.')}</p>
+			<Panel padding="large" class="mt-4 space-y-4">
+				<ul class="flex flex-wrap gap-2">{#each units as unit (unit)}<li><Badge class="inline-flex min-h-9 items-center gap-2 rounded-lg border-line-strong bg-page px-3 text-sm text-ink">{unitLabel(unit, $uiLanguage)}{#if measurementUnits?.in_use_counts[unit]}<span class="text-xs text-ink-muted" aria-label={$t('In use by {count} recipe ingredients', { count: measurementUnits.in_use_counts[unit] })}>{measurementUnits.in_use_counts[unit]}</span>{/if}<Button variant="ghost" size="small" type="button" aria-label={$t('Remove measurement unit {unit}', { unit: unitLabel(unit, $uiLanguage) })} onclick={() => units = units.filter((entry) => entry !== unit)} disabled={units.length <= 1 || (measurementUnits?.in_use_counts[unit] ?? 0) > 0} class="h-auto min-h-0 px-0 py-0 text-ink-muted hover:text-danger">×</Button></Badge></li>{/each}</ul>
+				<div class="flex flex-col gap-2 sm:flex-row"><label class="sr-only" for="new-measurement-unit">{$t('Add a measurement unit')}</label><Input variant="glass" id="new-measurement-unit" bind:value={newUnit} maxlength={40} disabled={units.length >= 80} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addUnit(); } }} class="min-h-11 min-w-0 flex-1" /><Button type="button" variant="secondary" disabled={!newUnit.trim() || units.length >= 80} onclick={addUnit}>{$t('Add')}</Button></div>
+				{#if unitsMessage}<Notice tone="success" message={$t(unitsMessage)} />{/if}{#if unitsError}<Notice tone="error" message={localizedUnitsError(unitsError)} />{/if}
+				<div class="flex flex-wrap justify-between gap-2"><Button variant="ghost" type="button" disabled={loading || !measurementUnits || unitsBusy || measurementUnits.is_default} onclick={() => void saveUnits(true)}>{$t('Reset to defaults')}</Button><Button type="button" disabled={loading || unitsBusy || units.length < 1} onclick={() => void saveUnits()}>{unitsBusy ? $t('Saving…') : $t('Save')}</Button></div>
+			</Panel>
+		</section>
+		<section class="mt-8" aria-labelledby="assistant-heading">
+			<h3 id="assistant-heading" class="text-lg font-semibold">{$t('Assistant')}</h3>
 		<Panel padding="large" class="mt-8 sm:p-8">
 			{#if loading}
 				<Alert variant="plain" role="status" class="text-sm text-ink-secondary">{$t("Loading settings…")}</Alert>
@@ -187,6 +249,7 @@
 				</form>
 			{/if}
 		</Panel>
+		</section>
 		<Panel padding="large" class="mt-8 sm:p-8">
 			<div class="mb-6">
 				<h2 class="text-xl font-semibold text-ink">{$t('Network access')}</h2>

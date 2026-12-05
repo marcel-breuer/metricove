@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Services\Recipes\RecipeQuantity;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 use JsonException;
 
@@ -45,8 +46,8 @@ class UpdateRecipeRequest extends FormRequest
             'ingredients.*.name' => ['required', 'string', 'max:180'],
             'ingredients.*.ingredient_id' => ['sometimes', 'nullable', 'integer', 'exists:ingredients,id'],
             'ingredients.*.quantity' => ['nullable'],
-            'ingredients.*.unit' => ['nullable', 'string', 'max:40'],
-            'ingredients.*.note' => ['nullable', 'string', 'max:160'],
+            'ingredients.*.unit' => ['nullable', 'string', 'max:40', Rule::exists('measurement_units', 'key')],
+            'ingredients.*.note' => ['nullable', 'string', 'max:255'],
             'photo' => $this->photoRules(),
             'remove_photo' => ['sometimes', 'boolean'],
         ];
@@ -62,9 +63,8 @@ class UpdateRecipeRequest extends FormRequest
                     if (! is_array($ingredient)) {
                         continue;
                     }
-                    $quantity = RecipeQuantity::normalize($ingredient['quantity'] ?? null);
-                    $unit = trim((string) ($ingredient['unit'] ?? ''));
-                    if (($quantity === null) !== ($unit === '')) {
+                    $quantityInput = $ingredient['quantity'] ?? null;
+                    if ($quantityInput !== null && $quantityInput !== '' && RecipeQuantity::normalize($quantityInput) === null) {
                         $validator->errors()->add("ingredients.{$index}.quantity", 'Enter a positive quantity with up to 10 whole and 4 fractional digits.');
                     }
                 }

@@ -78,6 +78,23 @@ class ShoppingModuleTest extends TestCase
         $this->assertDatabaseHas('shopping_items', ['id' => $firstId, 'is_checked' => false, 'quantity' => '1.500']);
     }
 
+    public function test_custom_units_up_to_forty_characters_are_preserved(): void
+    {
+        $admin = $this->member(true);
+        $owner = $this->member();
+        $this->grant($admin, ['view' => true, 'manage' => true]);
+        $this->grant($owner, ['view' => true, 'create' => true, 'edit' => true]);
+        $this->enable($admin, true);
+        $listId = (int) $this->actingAs($owner, 'web')->postJson('/api/shopping/lists', ['name' => 'Long unit'])->assertCreated()->json('list.id');
+        foreach ([str_repeat('u', 33), str_repeat('v', 40)] as $unit) {
+            $item = $this->addItem($owner, $listId, 'Long unit item', '1', $unit)->assertCreated()->assertJsonPath('item.unit', $unit);
+            $this->assertDatabaseHas('shopping_items', ['id' => $item->json('item.id'), 'unit' => $unit]);
+            $this->actingAs($owner, 'web')->patchJson('/api/shopping/items/'.$item->json('item.id'), [
+                'expected_version' => 1, 'unit' => $unit,
+            ])->assertOk()->assertJsonPath('item.unit', $unit);
+        }
+    }
+
     public function test_private_lists_and_activity_require_ownership_or_exact_resource_grants(): void
     {
         $admin = $this->member(true);

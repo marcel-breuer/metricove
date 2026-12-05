@@ -28,7 +28,9 @@ class McpWriteWorkflowService
     {
         $validated = $this->registry->validate($workflowName, $arguments);
         $definition = $this->registry->get($workflowName);
-        $summary = isset($definition['preview']) ? ($definition['preview'])($this->access->assertTokenAllows($token, $definition['module'].':'.$definition['capability']), $validated) : null;
+        $actor = $this->access->assertTokenAllows($token, $definition['module'].':'.$definition['capability']);
+        $this->registry->assertRecipeUnitNotesFit($actor, $workflowName, $validated);
+        $summary = isset($definition['preview']) ? ($definition['preview'])($actor, $validated) : null;
 
         return DB::transaction(function () use ($token, $workflowName, $validated, $definition, $summary): array {
             HouseholdSettings::query()->whereKey(1)->lockForUpdate()->firstOrFail();
@@ -115,6 +117,7 @@ class McpWriteWorkflowService
                 return;
             }
 
+            $this->registry->assertRecipeUnitNotesFit($actor, $workflowName, $arguments);
             $preview->forceFill(['state' => 'approved', 'approved_at' => now()])->save();
             $this->audit($actor, 'mcp.action.approved', $preview, $token, ['module' => $definition['module']]);
         }, 3);
@@ -183,6 +186,7 @@ class McpWriteWorkflowService
                     return null;
                 }
 
+                $this->registry->assertRecipeUnitNotesFit($actor, $workflowName, $arguments);
                 $this->registry->execute($workflowName, $actor, $arguments);
                 $result = ['status' => 'completed'];
                 $preview->forceFill([

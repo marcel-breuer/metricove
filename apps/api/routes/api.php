@@ -405,6 +405,9 @@ Route::middleware('web')->group(function (): void {
             Route::patch('/settings/network-access', [AdminSettingsController::class, 'updateNetworkAccess'])
                 ->middleware('throttle:module-manage')
                 ->name('settings.network-access.update');
+            Route::patch('/settings/measurement-units', [AdminSettingsController::class, 'updateMeasurementUnits'])
+                ->middleware('throttle:module-manage')
+                ->name('settings.measurement-units.update');
             Route::get('/modules', [AdminModuleController::class, 'index'])->name('modules.index');
             Route::patch('/modules/{moduleKey}', [AdminModuleController::class, 'update'])
                 ->middleware('throttle:module-manage')

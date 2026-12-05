@@ -222,6 +222,29 @@ paths:
       responses:
         200:
           description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    oneOf:
+                      -
+                        type: object
+                      -
+                        type: 'null'
+                  household:
+                    oneOf:
+                      -
+                        type: object
+                        properties:
+                          measurement_units:
+                            type: array
+                            description: 'Ordered household unit keys. Defaults: g, kg, pf, dag, ml, cl, dl, l, tsp, tbsp, cup, oz, fl_oz, lb.'
+                            items:
+                              type: string
+                      -
+                        type: 'null'
       tags:
         - Authentication
       security: {}
@@ -1339,15 +1362,9 @@ paths:
                   enum:
                     - code
                     - symbol
-                recipe_units:
-                  type: array
-                  description: 'Must not be greater than 40 characters.'
-                  items:
-                    type: string
               required:
                 - name
                 - email
-                - recipe_units
       security:
         -
           sessionCookie: {}
@@ -4504,12 +4521,12 @@ paths:
                         type:
                           - string
                           - 'null'
-                        description: 'Must not be greater than 40 characters.'
+                        description: 'Must match an existing stored value. Must not be greater than 40 characters.'
                       note:
                         type:
                           - string
                           - 'null'
-                        description: 'Must not be greater than 160 characters.'
+                        description: 'Must not be greater than 255 characters.'
                     required:
                       - name
                 photo:
@@ -4631,12 +4648,12 @@ paths:
                         type:
                           - string
                           - 'null'
-                        description: 'Must not be greater than 40 characters.'
+                        description: 'Must match an existing stored value. Must not be greater than 40 characters.'
                       note:
                         type:
                           - string
                           - 'null'
-                        description: 'Must not be greater than 160 characters.'
+                        description: 'Must not be greater than 255 characters.'
                     required:
                       - name
                 photo:
@@ -5105,7 +5122,7 @@ paths:
                   description: 'Must match the regex /\A(?:0|[1-9]\d{0,10})(?:\.\d{1,3})?\z/.'
                 unit:
                   type: string
-                  description: 'Must not be greater than 32 characters.'
+                  description: 'Must not be greater than 40 characters.'
                 location:
                   type:
                     - string
@@ -5641,7 +5658,7 @@ paths:
                   type:
                     - string
                     - 'null'
-                  description: 'Must not be greater than 32 characters.'
+                  description: 'Must not be greater than 40 characters.'
               required:
                 - name
       security:
@@ -5703,7 +5720,7 @@ paths:
                   type:
                     - string
                     - 'null'
-                  description: 'Must not be greater than 32 characters.'
+                  description: 'Must not be greater than 40 characters.'
                 sort_order:
                   type: integer
                   description: 'Must be at least 0. Must not be greater than 2147483647.'
@@ -6472,6 +6489,29 @@ paths:
       responses:
         200:
           description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  measurement_units:
+                    type: object
+                    required:
+                      - units
+                      - in_use_counts
+                      - is_default
+                    properties:
+                      units:
+                        type: array
+                        description: 'Ordered canonical unit keys. The usage counts are returned separately in in_use_counts. Defaults: g, kg, pf, dag, ml, cl, dl, l, tsp, tbsp, cup, oz, fl_oz, lb.'
+                        items:
+                          type: string
+                      in_use_counts:
+                        type: object
+                        additionalProperties:
+                          type: integer
+                      is_default:
+                        type: boolean
         401:
           $ref: '#/components/responses/Unauthenticated'
         403:
@@ -6582,6 +6622,79 @@ paths:
                 confirm_lockout:
                   type: boolean
                   description: ''
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-admin-only: true
+  /api/admin/settings/measurement-units:
+    patch:
+      summary: 'Update admin settings measurement units'
+      operationId: patchApiAdminSettingsMeasurementUnits
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - measurement_units
+                properties:
+                  message:
+                    type: string
+                  measurement_units:
+                    type: object
+                    required:
+                      - units
+                      - in_use_counts
+                      - is_default
+                    properties:
+                      units:
+                        type: array
+                        items:
+                          type: string
+                      in_use_counts:
+                        type: object
+                        additionalProperties:
+                          type: integer
+                      is_default:
+                        type: boolean
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+        429:
+          $ref: '#/components/responses/TooManyRequests'
+      tags:
+        - Administration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - units
+              properties:
+                units:
+                  oneOf:
+                    -
+                      type: array
+                      minItems: 1
+                      maxItems: 80
+                      items:
+                        type: string
+                        maxLength: 40
+                    -
+                      type: 'null'
+                  description: 'Ordered unit keys; null resets the list to defaults. Keys are unique case-insensitively.'
       security:
         -
           sessionCookie: {}

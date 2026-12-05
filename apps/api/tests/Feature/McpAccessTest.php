@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\HouseholdAuditEvent;
 use App\Models\HouseholdSettings;
 use App\Models\McpAccessToken;
+use App\Models\MeasurementUnit;
 use App\Models\ModuleUserPermission;
 use App\Models\ReceiptDocument;
 use App\Models\User;
@@ -234,13 +235,14 @@ class McpAccessTest extends TestCase
     {
         $admin = $this->admin();
         $this->enableModule($admin, 'recipes');
-        $this->grant($admin, 'recipes', ['view' => true, 'create' => true]);
-        $secret = $this->createToken($admin, ['recipes:create']);
+        $this->grant($admin, 'recipes', ['view' => true, 'create' => true, 'edit' => true]);
+        MeasurementUnit::query()->create(['key' => 'bunch', 'position' => 14]);
+        $secret = $this->createToken($admin, ['recipes:create', 'recipes:edit']);
         $tools = $this->mcp($secret, 'tools/list')->assertOk();
         $names = array_column($tools->json('result.tools'), 'name');
         $this->assertContains('preview_create_recipe', $names);
-        $this->assertNotContains('preview_update_recipe', $names);
-        $this->assertNotContains('preview_delete_recipe', $names);
+        $this->assertContains('preview_update_recipe', $names);
+        $this->assertContains('preview_delete_recipe', $names);
 
         $previewResponse = $this->mcp($secret, 'tools/call', [
             'name' => 'preview_create_recipe',
@@ -249,7 +251,7 @@ class McpAccessTest extends TestCase
                 'instructions' => 'Boil and serve.',
                 'servings' => 2,
                 'visibility' => 'private',
-                'ingredients' => [['name' => 'Pasta', 'quantity' => '250', 'unit' => 'g']],
+                'ingredients' => [['name' => 'Pasta', 'quantity' => '250', 'unit' => 'BUNCH']],
             ],
         ])->assertOk();
         $preview = $previewResponse->json('result.structuredContent');
@@ -276,7 +278,23 @@ class McpAccessTest extends TestCase
         }
         $this->assertSame(['status' => 'completed'], $first);
         $this->assertDatabaseCount('recipes', 1);
-        $this->assertDatabaseHas('recipe_ingredients', ['name' => 'Pasta', 'quantity' => '250.0000']);
+        $this->assertDatabaseHas('recipe_ingredients', ['name' => 'Pasta', 'quantity' => '250.0000', 'unit' => 'bunch']);
+
+        $recipeId = DB::table('recipes')->value('id');
+        $updateResponse = $this->mcp($secret, 'tools/call', [
+            'name' => 'preview_update_recipe',
+            'arguments' => ['recipe_id' => $recipeId, 'ingredients' => [['name' => 'Pasta', 'quantity' => '300', 'unit' => 'bunch']]],
+        ])->assertOk();
+        $updatePreview = $updateResponse->json('result.structuredContent');
+        if (! is_array($updatePreview)) {
+            $updatePreview = json_decode($updateResponse->json('result.content.0.text'), true, flags: JSON_THROW_ON_ERROR);
+        }
+        $this->actingAs($admin, 'web')->postJson('/api/profile/mcp/actions/'.$updatePreview['preview_id'].'/approve')->assertOk();
+        $this->mcp($secret, 'tools/call', [
+            'name' => 'complete_approved_mcp_change',
+            'arguments' => ['preview_id' => $updatePreview['preview_id'], 'idempotency_key' => (string) Str::uuid()],
+        ])->assertOk();
+        $this->assertDatabaseHas('recipe_ingredients', ['name' => 'Pasta', 'quantity' => '300.0000', 'unit' => 'bunch']);
 
         $replay = $this->mcp($secret, 'tools/call', [
             'name' => 'complete_approved_mcp_change',
@@ -287,6 +305,55 @@ class McpAccessTest extends TestCase
         $this->assertDatabaseHas('household_audit_events', ['action' => 'mcp.action.previewed']);
         $this->assertDatabaseHas('household_audit_events', ['action' => 'mcp.action.approved']);
         $this->assertDatabaseHas('household_audit_events', ['action' => 'mcp.action.executed']);
+    }
+
+    public function test_unknown_mcp_unit_with_full_length_note_is_rejected_before_preview_creation(): void
+    {
+        $admin = $this->admin();
+        $this->enableModule($admin, 'recipes');
+        $this->grant($admin, 'recipes', ['view' => true, 'create' => true]);
+        MeasurementUnit::query()->whereKey('tsp')->delete();
+        $secret = $this->createToken($admin, ['recipes:create']);
+
+        $response = $this->mcp($secret, 'tools/call', [
+            'name' => 'preview_create_recipe',
+            'arguments' => [
+                'title' => 'Salt test', 'instructions' => 'Season.', 'servings' => 2, 'visibility' => 'private',
+                'ingredients' => [['name' => 'Salt', 'quantity' => '1', 'unit' => 'TL', 'note' => str_repeat('x', 255)]],
+            ],
+        ])->assertOk();
+
+        $this->assertTrue($response->json('result.isError') === true);
+        $this->assertDatabaseCount('mcp_action_previews', 0);
+        $this->assertDatabaseCount('recipes', 0);
+    }
+
+    public function test_removed_default_alias_becomes_review_note_for_mcp_recipe_create_and_update(): void
+    {
+        $admin = $this->admin();
+        $this->enableModule($admin, 'recipes');
+        $this->grant($admin, 'recipes', ['view' => true, 'create' => true, 'edit' => true]);
+        MeasurementUnit::query()->whereKey('tsp')->delete();
+        $secret = $this->createToken($admin, ['recipes:create', 'recipes:edit']);
+        $base = ['name' => 'Salt', 'quantity' => '1', 'unit' => 'TL', 'note' => str_repeat('x', 159)];
+
+        $this->completeMcpRecipeWrite($admin, $secret, 'preview_create_recipe', [
+            'title' => 'Salt test', 'instructions' => 'Season.', 'servings' => 2, 'visibility' => 'private',
+            'ingredients' => [$base],
+        ]);
+        $recipeId = DB::table('recipes')->value('id');
+        $this->assertDatabaseHas('recipe_ingredients', [
+            'recipe_id' => $recipeId, 'name' => 'Salt', 'quantity' => '1.0000', 'unit' => null,
+            'note' => str_repeat('x', 159).' · Check unit: TL',
+        ]);
+
+        $this->completeMcpRecipeWrite($admin, $secret, 'preview_update_recipe', [
+            'recipe_id' => $recipeId,
+            'ingredients' => [['name' => 'Salt', 'quantity' => '2', 'unit' => 'TL']],
+        ]);
+        $this->assertDatabaseHas('recipe_ingredients', [
+            'recipe_id' => $recipeId, 'name' => 'Salt', 'quantity' => '2.0000', 'unit' => null, 'note' => 'Check unit: TL',
+        ]);
     }
 
     public function test_notion_recipe_import_tool_is_no_longer_offered(): void
@@ -509,6 +576,21 @@ class McpAccessTest extends TestCase
             'scopes' => $scopes,
             'expires_in_days' => 30,
         ])->assertCreated()->json('secret');
+    }
+
+    /** @param array<string, mixed> $arguments */
+    private function completeMcpRecipeWrite(User $admin, string $secret, string $tool, array $arguments): void
+    {
+        $response = $this->mcp($secret, 'tools/call', ['name' => $tool, 'arguments' => $arguments])->assertOk();
+        $preview = $response->json('result.structuredContent');
+        if (! is_array($preview)) {
+            $preview = json_decode($response->json('result.content.0.text'), true, flags: JSON_THROW_ON_ERROR);
+        }
+        $this->actingAs($admin, 'web')->postJson('/api/profile/mcp/actions/'.$preview['preview_id'].'/approve')->assertOk();
+        $this->mcp($secret, 'tools/call', [
+            'name' => 'complete_approved_mcp_change',
+            'arguments' => ['preview_id' => $preview['preview_id'], 'idempotency_key' => (string) Str::uuid()],
+        ])->assertOk();
     }
 
     /** @param array<string, mixed> $params */

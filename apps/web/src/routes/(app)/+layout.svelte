@@ -15,6 +15,7 @@
 	import Notice from '#lib/ui/Notice.svelte';
 	import ModuleIcon from '#lib/ui/ModuleIcon.svelte';
 	import { setUserPreferences, t } from '#lib/i18n';
+	import { MEASUREMENT_UNITS } from '#lib/measurement-units';
 	import {
 		APP_SHELL_CONTEXT,
 		type AppShellContext,
@@ -24,6 +25,7 @@
 	let { children }: LayoutProps = $props();
 
 	let currentUser = $state<AuthUser | null>(null);
+	let measurementUnits = $state<string[]>([...MEASUREMENT_UNITS]);
 	let modules = $state<AvailableModule[]>([]);
 	let loading = $state(true);
 	let shellError = $state('');
@@ -35,6 +37,9 @@
 	const shellContext: AppShellContext = {
 		get currentUser() {
 			return currentUser;
+		},
+		get measurementUnits() {
+			return measurementUnits;
 		},
 		get modules() {
 			return modules;
@@ -51,14 +56,8 @@
 	const generalLinks: NavLink[] = [
 		{ href: '/', label: 'Overview', icon: 'overview' },
 		{ href: '/reminders', label: 'Reminders', icon: 'reminders' },
-		{ href: '/mcp-docs', label: 'MCP documentation', icon: 'mcp' }
 	];
-	const adminLinks: NavLink[] = [
-		{ href: '/admin/members', label: 'Members', icon: 'members' },
-		{ href: '/admin/modules', label: 'Modules', icon: 'modules' },
-		{ href: '/admin/settings', label: 'General settings', icon: 'settings' },
-		{ href: '/admin/invitations', label: 'Invitations', icon: 'invitations' }
-	];
+	const adminLinks: NavLink[] = [{ href: '/admin/settings', label: 'Settings', icon: 'settings' }];
 
 	const pathname = $derived(page.url.pathname);
 	const moduleLinks = $derived<NavLink[]>([
@@ -110,6 +109,7 @@
 
 	function isActive(path: string): boolean {
 		if (path === '/') return pathname === '/';
+		if (path === '/admin/settings') return pathname.startsWith('/admin/');
 		if (path === '/admin/members') return pathname.startsWith('/admin/members');
 		return pathname === path || pathname.startsWith(`${path}/`);
 	}
@@ -148,6 +148,7 @@
 				return;
 			}
 			currentUser = session.user;
+			measurementUnits = session.household?.measurement_units ?? [...MEASUREMENT_UNITS];
 			setUserPreferences(session.user);
 
 			const modulesResponse = await fetch('/api/modules', {

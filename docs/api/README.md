@@ -66,6 +66,10 @@ All errors are JSON with a human-readable `message`; validation errors add `erro
 
 Error messages are written to avoid secrets and other members' data.
 
+## Household measurement units
+
+`GET /api/auth/session` returns the ordered household unit keys at `household.measurement_units` for every signed-in member. The defaults are `g`, `kg`, `pf`, `dag`, `ml`, `cl`, `dl`, `l`, `tsp`, `tbsp`, `cup`, `oz`, `fl_oz`, and `lb`. Administrators can read the configured list and per-key recipe usage counts at `GET /api/admin/settings`; `PATCH /api/admin/settings/measurement-units` replaces the ordered list, while `{"units":null}` restores the defaults. Removing a key still used by recipe ingredients returns `422` and leaves the list unchanged.
+
 ## Endpoint reference
 
 Every operation, with request fields and validation rules, is in [`openapi.yaml`](openapi.yaml) and the live `/docs/api`. This table lists the resource families.

@@ -7,7 +7,6 @@
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 	import Button from '#lib/ui/Button.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
-	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
 	import { getContext } from 'svelte';
@@ -202,7 +201,8 @@
 
 <section class="mx-auto w-full max-w-screen-xl">
 	<div class="mx-auto max-w-5xl">
-		<PageHeading class="max-w-3xl" eyebrow="Household settings" title="Manage modules" description="Optional modules start disabled. Enabling one gives every active member all four module capabilities; you can narrow access per member afterward. Disabling a module preserves its data." />
+		<h2 class="text-xl font-semibold">{$t('Modules')}</h2>
+		<p class="mt-1 text-sm text-ink-muted">{$t('Optional modules start disabled. Enabling one gives every active member all four module capabilities; you can narrow access per member afterward. Disabling a module preserves its data.')}</p>
 
 		{#if message}
 			<Notice class="mt-8" tone="success" message={$t(message)} />
@@ -214,16 +214,11 @@
 		<section class="mt-10" aria-labelledby="module-list-heading">
 			<div class="flex flex-wrap items-end justify-between gap-3">
 				<div>
-					<h2 id="module-list-heading" class="text-xl font-semibold">{$t("Available modules")}</h2>
+					<h3 id="module-list-heading" class="text-xl font-semibold">{$t("Available modules")}</h3>
 					<p class="mt-1 text-sm text-ink-muted">{modules.filter((module) => module.enabled && !module.always_enabled).length} {$t("optional module(s) enabled")}</p>
 				</div>
 				<div class="flex flex-wrap gap-2">
-					{#if modules.some((module) => !module.always_enabled)}
-						{@const allEnabled = modules.filter((module) => !module.always_enabled).every((module) => module.enabled)}
-						<Button variant={allEnabled ? 'danger' : 'secondary'} size="small" disabled={busyKey !== ''} onclick={() => void toggleAllModules()}>
-							{$t(busyKey === 'all' ? 'Updating modules…' : allEnabled ? 'Disable all modules' : 'Enable all modules')}
-						</Button>
-					{/if}
+					<Button variant="secondary" size="small" disabled={loading || busyKey !== '' || modules.every((module) => module.always_enabled || module.enabled)} onclick={() => void toggleAllModules()}>{$t('Enable all modules')}</Button>
 					<Button variant="secondary" size="small" disabled={busyKey !== ''} onclick={() => void loadModules()}>{$t("Refresh")}</Button>
 				</div>
 			</div>
@@ -271,6 +266,14 @@
 				</ul>
 					</Panel>
 			{/if}
+		</section>
+		<section class="mt-10" aria-labelledby="danger-zone-heading">
+			<h3 id="danger-zone-heading" class="text-lg font-semibold text-danger">{$t('Danger zone')}</h3>
+			<Panel padding="medium" class="mt-3 border-danger/30">
+				<p class="text-sm leading-6 text-ink-muted">{$t('Disable all optional modules. Existing data and member rights will be kept.')}</p>
+				{@const allEnabled = modules.filter((module) => !module.always_enabled).every((module) => module.enabled)}
+				<Button class="mt-4" variant="danger" size="small" disabled={busyKey !== '' || !allEnabled} onclick={() => void toggleAllModules()}>{$t(busyKey === 'all' ? 'Updating modules…' : 'Disable all modules')}</Button>
+			</Panel>
 		</section>
 
 	</div>

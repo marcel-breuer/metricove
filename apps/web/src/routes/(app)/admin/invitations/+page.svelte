@@ -6,7 +6,6 @@
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import Notice from '#lib/ui/Notice.svelte';
-	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import { t } from '#lib/i18n';
 	import { formatDateTime } from '#lib/i18n';
 	import { goto } from '$app/navigation';
@@ -171,7 +170,8 @@
 	<div class="mx-auto max-w-5xl">
 		<section class="grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-start lg:gap-16">
 			<div class="max-w-xl">
-				<PageHeading eyebrow="Household access" title="Invite a member" description="Send an invitation using only their email address. They will choose their own name and password." />
+				<h2 class="text-xl font-semibold">{$t('Invitations')}</h2>
+				<p class="mt-1 text-sm text-ink-muted">{$t('Send an invitation using only their email address. They will choose their own name and password.')}</p>
 			</div>
 
 			<div class="space-y-6">
