@@ -25,10 +25,8 @@ describe('ingredient catalog page', () => {
 		expect(source).toContain('recipeImpact(deleting)');
 	});
 
-	it('opens central ingredient editing from recipes only when the recipe is editable', () => {
+	it('selects a central catalog entry from its query parameter', () => {
 		expect(source).toContain("page.url.searchParams.get('ingredient')");
-		expect(recipeSource).toContain('recipe.can_edit && ingredient.ingredient_id');
-		expect(recipeSource).toContain('/modules/ingredients?ingredient=${ingredient.ingredient_id}');
 	});
 
 	it('compiles without Svelte diagnostics', () => {

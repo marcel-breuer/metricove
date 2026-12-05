@@ -357,7 +357,6 @@ const german: Record<string, string> = {
 	'This household is already set up.': 'Dieser Haushalt ist bereits eingerichtet.',
 	'Reorder ingredients': 'Zutaten neu anordnen',
 	'Ingredient catalog': 'Zutatenkatalog', 'Food · Catalog': 'Lebensmittel · Katalog',
-	'Edit {name} in ingredient catalog': '{name} im Zutatenkatalog bearbeiten',
 	'The ingredient catalog could not be loaded.': 'Der Zutatenkatalog konnte nicht geladen werden.',
 	'Ingredient search is unavailable. Try again.': 'Die Zutatensuche ist nicht verfügbar. Versuche es erneut.',
 	'Manage shared ingredient names used by recipes, shopping and pantry.': 'Verwalte gemeinsame Zutatenbezeichnungen für Rezepte, Einkauf und Vorrat.',

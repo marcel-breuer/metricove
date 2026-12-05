@@ -154,9 +154,6 @@
 							{#if ingredient.quantity}<span class="tabular-nums text-accent-ink">{formatMeasurement(ingredient.quantity, ingredient.unit ?? '')}{ingredient.unit ? ` ${unitLabel(ingredient.unit, $uiLanguage)}` : ''}</span>{/if}{#if !ingredient.quantity}<span class="text-xs leading-5 text-warning">{$t('Amount missing')}</span>{:else if !ingredient.unit}<span class="text-xs leading-5 text-warning">{$t('Unit missing')}</span>{/if}
 							<span class="text-ink">
 								{ingredient.name}{#if ingredient.note}<span class="text-ink-muted"> · {ingredient.note}</span>{/if}
-								{#if recipe.can_edit && ingredient.ingredient_id}
-									<a class="ml-2 text-xs font-medium text-accent-ink underline underline-offset-2" href={`/modules/ingredients?ingredient=${ingredient.ingredient_id}`}>{$t('Edit {name} in ingredient catalog', { name: ingredient.name })}</a>
-								{/if}
 							</span>
 						</li>
 					{/each}
