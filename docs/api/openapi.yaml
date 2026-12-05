@@ -991,7 +991,7 @@ paths:
     get:
       summary: 'Get ingredients'
       operationId: listAndSearchTheSharedIngredientCatalog
-      description: 'Returns the shared ingredient catalog with per-module counts of records visible to the current member. A usage count is null when that module is disabled or the member cannot view it.'
+      description: 'Returns the shared ingredient catalog and all available categories, with per-module counts of records visible to the current member. A usage count is null when that module is disabled or the member cannot view it.'
       parameters:
         -
           in: query
@@ -1001,6 +1001,14 @@ paths:
           schema:
             type: string
             description: 'Search by ingredient name.'
+        -
+          in: query
+          name: category
+          description: 'Filter by category.'
+          required: false
+          schema:
+            type: string
+            description: 'Filter by category.'
         -
           in: query
           name: limit
@@ -1018,11 +1026,16 @@ paths:
                 type: object
                 required:
                   - ingredients
+                  - categories
                 properties:
                   ingredients:
                     type: array
                     items:
                       $ref: '#/components/schemas/IngredientCatalogEntry'
+                  categories:
+                    type: array
+                    items:
+                      type: string
         401:
           $ref: '#/components/responses/Unauthenticated'
         403:

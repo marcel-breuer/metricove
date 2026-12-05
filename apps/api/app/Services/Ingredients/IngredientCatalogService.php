@@ -74,14 +74,23 @@ class IngredientCatalogService
     }
 
     /** @return list<array<string, mixed>> */
-    public function index(User $actor, ?string $query, int $limit): array
+    public function index(User $actor, ?string $query, int $limit, ?string $category = null): array
     {
         $this->authorizeAny($actor, ModuleCapability::View);
         $ingredients = Ingredient::query()
             ->when($query !== null && trim($query) !== '', fn (Builder $builder) => $builder->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower(trim($query)).'%']))
+            ->when($category !== null && $category !== '', fn (Builder $builder) => $builder->where('category', $category))
             ->orderBy('normalized_name')->limit($limit)->get();
 
         return $ingredients->map(fn (Ingredient $ingredient): array => $this->present($actor, $ingredient))->all();
+    }
+
+    /** @return list<string> */
+    public function categories(User $actor): array
+    {
+        $this->authorizeAny($actor, ModuleCapability::View);
+
+        return Ingredient::query()->whereNotNull('category')->distinct()->orderBy('category')->pluck('category')->all();
     }
 
     public function update(User $actor, int $id, array $data): Ingredient

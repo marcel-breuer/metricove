@@ -15,6 +15,7 @@ class IngredientCatalogController extends Controller
      * List and search the shared ingredient catalog.
      *
      * @queryParam q string Search by ingredient name. Example: tomato
+     * @queryParam category string Filter by category. Example: Vegetables
      * @queryParam limit integer Maximum results from 1 to 100. Example: 50
      */
     public function index(Request $request, IngredientCatalogService $catalog): JsonResponse
@@ -23,12 +24,21 @@ class IngredientCatalogController extends Controller
         if ($query !== null && (! is_string($query) || mb_strlen($query) > 180)) {
             throw ValidationException::withMessages(['q' => 'The search query must be a string of at most 180 characters.']);
         }
+        $category = $request->query('category');
+        if ($category !== null && (! is_string($category) || mb_strlen($category) > 80)) {
+            throw ValidationException::withMessages(['category' => 'The category must be a string of at most 80 characters.']);
+        }
         $limit = filter_var($request->query('limit', 50), FILTER_VALIDATE_INT);
         if ($limit === false || $limit < 1 || $limit > 100) {
             throw ValidationException::withMessages(['limit' => 'The result limit must be between 1 and 100.']);
         }
 
-        return response()->json(['ingredients' => $catalog->index($this->actor($request), $query, $limit)]);
+        $actor = $this->actor($request);
+
+        return response()->json([
+            'ingredients' => $catalog->index($actor, $query, $limit, $category),
+            'categories' => $catalog->categories($actor),
+        ]);
     }
 
     public function store(Request $request, IngredientCatalogService $catalog): JsonResponse

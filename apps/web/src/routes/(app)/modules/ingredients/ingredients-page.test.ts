@@ -29,6 +29,12 @@ describe('ingredient catalog page', () => {
 		expect(source).toContain("page.url.searchParams.get('ingredient')");
 	});
 
+	it('combines name search with a category filter and offers every catalog category', () => {
+		expect(source).toContain("params.set('category', category)");
+		expect(source).toContain("result.categories ?? []");
+		expect(source).toContain("$t('All categories')");
+	});
+
 	it('compiles without Svelte diagnostics', () => {
 		const result = compile(source, { filename: 'modules/ingredients/+page.svelte', generate: 'client' });
 		expect(result.warnings.map((warning) => warning.code)).toEqual([]);
