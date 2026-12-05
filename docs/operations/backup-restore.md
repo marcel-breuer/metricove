@@ -35,6 +35,12 @@ The script requires --apply, checks the bundle checksums and PostgreSQL archive,
 
 Use application images compatible with the restored database schema. For a rollback across a non-backward-compatible migration, restore a database and app_storage bundle made before that upgrade, then run the matching earlier image.
 
+## Database upgrades and fresh installs
+
+Compose runs `php artisan migrate --force --no-interaction` before starting the API. Laravel loads the checked-in database schema dump only when the migration repository has no recorded migrations; it then runs any migrations added after that dump. Existing installations with migration history continue through their pending migrations, and the historical migration files remain available for rollback. Do not run `schema:dump --prune` for this project.
+
+For a normal release upgrade, take a backup first and start the new image with the installation's usual Compose command. If rolling back across a migration that is not backward-compatible, restore the matching pre-upgrade database and app_storage backup before starting the earlier image.
+
 ## Exercise recovery
 
 Run the Compose smoke test from the repository root:

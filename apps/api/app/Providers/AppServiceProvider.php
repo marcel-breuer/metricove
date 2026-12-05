@@ -24,7 +24,10 @@ use App\Services\Shopping\ShoppingService;
 use App\Services\Tasks\HouseholdTaskService;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Events\SchemaLoaded;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -74,6 +77,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Event::listen(SchemaLoaded::class, function (SchemaLoaded $event): void {
+            $now = now();
+
+            DB::connection($event->connectionName)->table('household_settings')->insertOrIgnore([
+                'id' => 1,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        });
+
         RateLimiter::for('login', function (Request $request): array {
             $email = $request->input('email');
             $emailKey = is_string($email) ? Str::lower(trim($email)) : '';
