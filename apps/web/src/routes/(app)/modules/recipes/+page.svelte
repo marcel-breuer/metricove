@@ -13,9 +13,12 @@
 	import Button from '#lib/ui/Button.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import { tick } from 'svelte';
+	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
 	import { t, uiLanguage } from '#lib/i18n';
 	import { getContext } from 'svelte';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
+	import { clearQuickCreateFromUrl } from '#lib/navigation';
 	import Modal from '#lib/ui/Modal.svelte';
 	import { emptyRecipeIngredient, parseImportedIngredient, type Recipe, type RecipeDraft, type RecipeResponse, type RecipeVisibility } from '#lib/recipes';
 	import RecipeEditor from './RecipeEditor.svelte';
@@ -28,6 +31,7 @@
 	const canManageShared = $derived(shell.currentUser?.is_admin === true && (access?.capabilities.manage ?? false));
 	const recipeUnitOptions = $derived(shell.measurementUnits);
 	const canAddRecipe = $derived(canCreate || canManageShared);
+	const createRequested = $derived(page.url.searchParams.get('new') === 'recipe');
 
 	let recipes = $state<Recipe[]>([]);
 	let loading = $state(true);
@@ -54,6 +58,12 @@
 	}));
 	const formVisibilityOptions = $derived<RecipeVisibility[]>(canCreate && canManageShared ? ['private', 'household'] : canManageShared ? ['household'] : ['private']);
 	const visibilityHint = $derived(canManageShared && !canCreate ? 'Shared recipes are managed by household admins.' : 'New recipes are private to you.');
+
+	$effect(() => {
+		if (!createRequested || !canAddRecipe) return;
+		createRecipe();
+		void goto(clearQuickCreateFromUrl(page.url), { replaceState: true });
+	});
 
 	$effect(() => {
 		if (!shell.loading) void loadRecipes();

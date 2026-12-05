@@ -24,6 +24,7 @@
 	import { getContext, onMount } from 'svelte';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
+	import { clearQuickCreateFromUrl } from '#lib/navigation';
 	import Modal from '#lib/ui/Modal.svelte';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import { canonicalizeDecimalInput, formatDecimalInput, formatMeasurement } from '#lib/number-format';
@@ -40,6 +41,7 @@
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	const trackerId = $derived(Number(page.params.trackerId));
+	const entryRequested = $derived(page.url.searchParams.get('new') === 'entry');
 	const access = $derived(shell.modules.find((module) => module.key === 'tracking'));
 	const canCreate = $derived(access?.capabilities.create ?? false);
 
@@ -79,6 +81,12 @@
 
 	onMount(() => {
 		void loadTracker();
+	});
+
+	$effect(() => {
+		if (!entryRequested || !canCreate || !tracker) return;
+		entryModalOpen = true;
+		void goto(clearQuickCreateFromUrl(page.url), { replaceState: true });
 	});
 
 	$effect(() => {

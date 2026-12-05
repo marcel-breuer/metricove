@@ -11,10 +11,13 @@
 	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import { t, uiLanguage, visibilityLabel } from '#lib/i18n';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { getContext, onMount } from 'svelte';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import Modal from '#lib/ui/Modal.svelte';
+	import QuickRecordPicker from '#lib/ui/QuickRecordPicker.svelte';
+	import { clearQuickCreateFromUrl } from '#lib/navigation';
 	import Button from '#lib/ui/Button.svelte';
 	import { canonicalizeDecimalInput, formatMeasurement } from '#lib/number-format';
 	import { numberLocale } from '#lib/i18n';
@@ -25,11 +28,13 @@
 	const canView = $derived(access?.capabilities.view ?? false);
 	const canCreatePrivate = $derived(access?.capabilities.create ?? false);
 	const canCreateShared = $derived(shell.currentUser?.is_admin === true && (access?.capabilities.manage ?? false));
+	const readingPickerRequested = $derived(page.url.searchParams.get('new') === 'reading');
 
 	let meters = $state<UtilityMeter[]>([]);
 	let loading = $state(true);
 	let saving = $state(false);
 	let createOpen = $state(false);
+	let readingPickerOpen = $state(false);
 	let error = $state('');
 	let message = $state('');
 	let name = $state('');
@@ -37,6 +42,13 @@
 	let visibility = $state<UtilityVisibility>('private');
 	let description = $state('');
 	let alertThreshold = $state('');
+
+	$effect(() => {
+		if (readingPickerRequested && !shell.loading && !loading && canCreatePrivate) {
+			readingPickerOpen = true;
+			void goto(clearQuickCreateFromUrl(page.url), { replaceState: true });
+		}
+	});
 
 	$effect(() => {
 		if (!canCreatePrivate && canCreateShared) visibility = 'household';
@@ -151,4 +163,5 @@
 	{:else}
 		<Card as="p" variant="glass" class="mt-8 rounded-xl px-4 py-5 text-sm leading-6 text-ink-muted">{$t("Your account does not have permission to create a meter. Ask an administrator for Utilities Create access.")}</Card>
 	{/if}
+	<QuickRecordPicker bind:open={readingPickerOpen} title={$t('Choose a meter')} description={$t('Choose a meter you can access to add a reading.')} emptyMessage={$t('No viewable meters are available. Create a meter or ask for View access.')} busy={loading} records={meters.map((meter) => ({ id: meter.id, label: meter.name }))} onSelect={(id) => void goto(`/modules/utilities/${id}?new=reading`)} />
 </section>
