@@ -7,6 +7,7 @@ use App\Models\HouseholdTask;
 use App\Models\ModuleUserPermission;
 use App\Models\User;
 use App\Services\Modules\ModuleManagementService;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -281,6 +282,7 @@ class HouseholdTasksModuleTest extends TestCase
 
     public function test_filters_sorting_and_result_limit_apply_to_visible_tasks(): void
     {
+        CarbonImmutable::setTestNow(CarbonImmutable::now('UTC')->startOfDay()->addHours(10));
         $admin = $this->member(true);
         $assignee = $this->member();
         $otherAssignee = $this->member();
@@ -297,15 +299,21 @@ class HouseholdTasksModuleTest extends TestCase
             'title' => 'Medium upcoming', 'visibility' => 'household', 'assignee_id' => $otherAssignee->id,
             'due_at' => now()->addDay()->toIso8601String(), 'timezone' => 'UTC', 'priority' => 'medium',
         ])->assertCreated();
+        $this->actingAs($admin, 'web')->postJson('/api/tasks', [
+            'title' => 'Due today', 'visibility' => 'household',
+            'due_at' => now()->startOfDay()->addHours(12)->toIso8601String(), 'timezone' => 'UTC', 'priority' => 'low',
+        ])->assertCreated();
         $completedId = (int) $this->actingAs($admin, 'web')->postJson('/api/tasks', [
             'title' => 'Complete', 'visibility' => 'household', 'priority' => 'low',
         ])->assertCreated()->json('task.id');
         $this->actingAs($admin, 'web')->postJson("/api/tasks/{$completedId}/complete", ['expected_version' => 1])->assertOk();
 
-        $this->actingAs($admin, 'web')->getJson('/api/tasks?status=open')->assertOk()->assertJsonCount(3, 'tasks');
+        $this->actingAs($admin, 'web')->getJson('/api/tasks?status=open')->assertOk()->assertJsonCount(4, 'tasks');
         $this->getJson('/api/tasks?status=completed')->assertOk()->assertJsonCount(1, 'tasks')->assertJsonPath('tasks.0.title', 'Complete');
         $this->getJson('/api/tasks?due=overdue')->assertOk()->assertJsonCount(1, 'tasks')->assertJsonPath('tasks.0.title', 'High overdue');
-        $this->getJson('/api/tasks?due=upcoming')->assertOk()->assertJsonCount(1, 'tasks')->assertJsonPath('tasks.0.title', 'Medium upcoming');
+        $this->getJson('/api/tasks?due=today&timezone=UTC')->assertOk()->assertJsonCount(1, 'tasks')->assertJsonPath('tasks.0.title', 'Due today');
+        $this->getJson('/api/tasks?due=upcoming')->assertOk()->assertJsonCount(2, 'tasks')
+            ->assertJsonPath('tasks.0.title', 'Due today')->assertJsonPath('tasks.1.title', 'Medium upcoming');
         $this->getJson('/api/tasks?due=none')->assertOk()->assertJsonCount(1, 'tasks')->assertJsonPath('tasks.0.title', 'Low no due');
         $this->getJson('/api/tasks?priority=high')->assertOk()->assertJsonCount(1, 'tasks')->assertJsonPath('tasks.0.title', 'High overdue');
         $this->getJson('/api/tasks?assignee_id='.$assignee->id)->assertOk()->assertJsonCount(1, 'tasks')->assertJsonPath('tasks.0.title', 'High overdue');
@@ -325,6 +333,12 @@ class HouseholdTasksModuleTest extends TestCase
             ]);
         }
         $this->getJson('/api/tasks?status=all')->assertOk()->assertJsonCount(200, 'tasks');
+    }
+
+    protected function tearDown(): void
+    {
+        CarbonImmutable::setTestNow();
+        parent::tearDown();
     }
 
     private function member(bool $admin = false): User

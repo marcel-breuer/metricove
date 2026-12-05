@@ -11,7 +11,7 @@
 	import Markdown from '#lib/ui/Markdown.svelte';
 	import MarkdownEditor from '#lib/ui/MarkdownEditor.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { getContext } from 'svelte';
 	import { get } from 'svelte/store';
@@ -23,9 +23,10 @@
 	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
+	import FilterChips from '#lib/ui/FilterChips.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
-	import { visibleTaskAssignees, type HouseholdTask, type TaskAssignee, type TaskChecklistItem, type TaskCompletion, type TasksResponse } from '#lib/tasks';
+	import { DEFAULT_TASK_FILTERS, taskFilterPreset, taskFiltersForPreset, taskFiltersFromSearchParams, taskFiltersToQuery, visibleTaskAssignees, type HouseholdTask, type TaskAssignee, type TaskChecklistItem, type TaskCompletion, type TaskFilterPreset, type TaskFilters, type TasksResponse } from '#lib/tasks';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	const access = $derived(shell.modules.find((module) => module.key === 'tasks'));
@@ -43,11 +44,17 @@
 	let saving = $state(false);
 	let error = $state('');
 	let message = $state('');
-	let statusFilter = $state<'open' | 'completed' | 'all'>('open');
-	let priorityFilter = $state<'all' | 'low' | 'medium' | 'high'>('all');
-	let dueFilter = $state<'all' | 'overdue' | 'upcoming' | 'none'>('all');
-	let assigneeFilter = $state('');
-	let sortMode = $state<'due_at' | 'priority' | 'assignee'>('due_at');
+	const initialTaskFilters = taskFiltersFromSearchParams(new URLSearchParams(page.url.searchParams.toString()));
+	let taskFilters = $state<TaskFilters>(initialTaskFilters);
+	let lastFilterQuery = taskFiltersToQuery(initialTaskFilters);
+	const activePreset = $derived(taskFilterPreset(taskFilters, String(shell.currentUser?.id ?? '')));
+	const hasActiveTaskFilters = $derived(taskFiltersToQuery(taskFilters) !== '');
+	const presetOptions = $derived([
+		{ value: 'mine', label: 'Mine', disabled: !shell.currentUser },
+		{ value: 'today', label: 'Today' },
+		{ value: 'overdue', label: 'Overdue' },
+		{ value: 'all', label: 'All' }
+	]);
 	let editing = $state<HouseholdTask | null>(null);
 	let formOpen = $state(false);
 	let deleteTarget = $state<HouseholdTask | null>(null);
@@ -73,6 +80,15 @@
 	let checklistEditLead = $state('0');
 	let checklistDeleteTarget = $state<{ task: HouseholdTask; item: TaskChecklistItem } | null>(null);
 	let checklistDeleteOpen = $state(false);
+
+	afterNavigate(() => {
+		const nextFilters = taskFiltersFromSearchParams(page.url.searchParams);
+		const nextQuery = taskFiltersToQuery(nextFilters);
+		if (nextQuery === lastFilterQuery) return;
+		lastFilterQuery = nextQuery;
+		taskFilters = nextFilters;
+		void loadTasks();
+	});
 
 	$effect(() => {
 		if (!createRequested || (!canCreate && !canCreateShared)) return;
@@ -114,14 +130,11 @@
 	async function loadTasks(): Promise<void> {
 		loading = true;
 		error = '';
-		const query = new URLSearchParams({ status: statusFilter, sort: sortMode });
-		if (priorityFilter !== 'all') query.set('priority', priorityFilter);
-		if (dueFilter !== 'all') query.set('due', dueFilter);
-		if (assigneeFilter) query.set('assignee_id', assigneeFilter);
+		const query = taskFiltersToQuery(taskFilters);
 		try {
-			const result = await api<TasksResponse>('/api/tasks?' + query.toString());
+			const result = await api<TasksResponse>('/api/tasks' + (query ? '?' + query : ''));
 			tasks = result.tasks ?? [];
-			if (!assigneeFilter) visibleAssignees = visibleTaskAssignees(tasks);
+			if (!taskFilters.assigneeId) visibleAssignees = visibleTaskAssignees(tasks);
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'Tasks could not be loaded.';
 		} finally {
@@ -352,7 +365,26 @@
 	}
 
 	function updateFilters(): void {
+		const query = taskFiltersToQuery(taskFilters);
+		const url = new URL(page.url.href);
+		for (const key of ['status', 'priority', 'due', 'assignee_id', 'sort', 'timezone']) url.searchParams.delete(key);
+		for (const [key, value] of new URLSearchParams(query)) url.searchParams.set(key, value);
+		lastFilterQuery = query;
+		void goto(url.href, { reset: false });
 		void loadTasks();
+	}
+
+	function selectPreset(preset: string): void {
+		if (!['mine', 'today', 'overdue', 'all'].includes(preset)) return;
+		const userId = String(shell.currentUser?.id ?? '');
+		if (preset === 'mine' && !userId) return;
+		taskFilters = taskFiltersForPreset(preset as TaskFilterPreset, userId, Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+		updateFilters();
+	}
+
+	function clearTaskFilters(): void {
+		taskFilters = { ...DEFAULT_TASK_FILTERS, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' };
+		updateFilters();
 	}
 
 	function describeRecurrence(task: HouseholdTask): string {
@@ -447,21 +479,30 @@
 		<Panel>
 			<div class="flex flex-wrap items-end justify-between gap-4">
 				<div><p class="text-[0.8125rem] font-semibold tracking-[0.01em] text-accent-ink">{$t('Your tasks')}</p><h2 class="mt-2 text-xl font-semibold text-ink">{$t('Keep the household moving.')}</h2></div>
-				<Disclosure summary="Filter and sort" class="w-full">
-				<div class="grid w-full gap-3 sm:grid-cols-2 xl:grid-cols-5">
-					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Status')}<NativeSelect.Root variant="glass" bind:value={statusFilter} onchange={updateFilters}><option value="open">{$t('Open')}</option><option value="completed">{$t('Completed')}</option><option value="all">{$t('All')}</option></NativeSelect.Root></Label>
-					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Priority')}<NativeSelect.Root variant="glass" bind:value={priorityFilter} onchange={updateFilters}><option value="all">{$t('All priorities')}</option><option value="high">{$t('High')}</option><option value="medium">{$t('Medium')}</option><option value="low">{$t('Low')}</option></NativeSelect.Root></Label>
-					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Due date')}<NativeSelect.Root variant="glass" bind:value={dueFilter} onchange={updateFilters}><option value="all">{$t('Any date')}</option><option value="overdue">{$t('Overdue')}</option><option value="upcoming">{$t('Upcoming')}</option><option value="none">{$t('No due date')}</option></NativeSelect.Root></Label>
-					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Assignee')}<NativeSelect.Root variant="glass" bind:value={assigneeFilter} onchange={updateFilters}><option value="">{$t('Anyone')}</option>{#each visibleAssignees as assignee (assignee.id)}<option value={String(assignee.id)}>{assignee.name}</option>{/each}</NativeSelect.Root></Label>
-					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Sort by')}<NativeSelect.Root variant="glass" bind:value={sortMode} onchange={updateFilters}><option value="due_at">{$t('Due date')}</option><option value="priority">{$t('Priority')}</option><option value="assignee">{$t('Assignee')}</option></NativeSelect.Root></Label>
-				</div>
-				</Disclosure>
 			</div>
+			{#if !loading && tasks.length > 0}
+				<div class="mt-4 grid gap-2">
+					<FilterChips label={$t('Task views')} options={presetOptions} value={activePreset ?? ''} onSelect={selectPreset} />
+					<Disclosure summary="Filter and sort" defaultOpen={false} class="w-full">
+				<div class="grid w-full gap-3 sm:grid-cols-2 xl:grid-cols-5">
+					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Status')}<NativeSelect.Root variant="glass" bind:value={taskFilters.status} onchange={updateFilters}><option value="open">{$t('Open')}</option><option value="completed">{$t('Completed')}</option><option value="all">{$t('All')}</option></NativeSelect.Root></Label>
+					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Priority')}<NativeSelect.Root variant="glass" bind:value={taskFilters.priority} onchange={updateFilters}><option value="all">{$t('All priorities')}</option><option value="high">{$t('High')}</option><option value="medium">{$t('Medium')}</option><option value="low">{$t('Low')}</option></NativeSelect.Root></Label>
+					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Due date')}<NativeSelect.Root variant="glass" bind:value={taskFilters.due} onchange={updateFilters}><option value="all">{$t('Any date')}</option><option value="today">{$t('Today')}</option><option value="overdue">{$t('Overdue')}</option><option value="upcoming">{$t('Upcoming')}</option><option value="none">{$t('No due date')}</option></NativeSelect.Root></Label>
+					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Assignee')}<NativeSelect.Root variant="glass" bind:value={taskFilters.assigneeId} onchange={updateFilters}><option value="">{$t('Anyone')}</option>{#each visibleAssignees as assignee (assignee.id)}<option value={String(assignee.id)}>{assignee.name}</option>{/each}</NativeSelect.Root></Label>
+					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Sort by')}<NativeSelect.Root variant="glass" bind:value={taskFilters.sort} onchange={updateFilters}><option value="due_at">{$t('Due date')}</option><option value="priority">{$t('Priority')}</option><option value="assignee">{$t('Assignee')}</option></NativeSelect.Root></Label>
+				</div>
+					</Disclosure>
+				</div>
+			{/if}
 
 			{#if loading}
 				<Alert variant="plain" role="status" class="mt-6 text-sm text-ink-muted">{$t('Loading tasks…')}</Alert>
 			{:else if tasks.length === 0}
-				<Card variant="inset" class="mt-6 rounded-2xl border-dashed border-line-strong px-5 py-8 text-center"><p class="text-base font-semibold text-ink">{$t('Nothing on the list yet.')}</p><p class="mt-2 text-sm text-ink-muted">{$t('Add a household task or adjust your filters.')}</p></Card>
+				<Card variant="inset" class="mt-6 rounded-2xl border-dashed border-line-strong px-5 py-8 text-center">
+					<p class="text-base font-semibold text-ink">{$t(hasActiveTaskFilters ? 'No tasks match these filters.' : 'Nothing on the list yet.')}</p>
+					<p class="mt-2 text-sm text-ink-muted">{$t(hasActiveTaskFilters ? 'Clear filters to see all open tasks.' : 'Add a household task to get started.')}</p>
+					{#if hasActiveTaskFilters}<Button variant="secondary" size="small" class="mt-4" onclick={clearTaskFilters}>{$t('Clear filters')}</Button>{/if}
+				</Card>
 			{:else}
 				<ul class="mt-5 space-y-3">
 					{#each tasks as task (task.id)}

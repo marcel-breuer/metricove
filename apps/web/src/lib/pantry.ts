@@ -1,6 +1,10 @@
 export type PantryVisibility = 'private' | 'household';
 export type PantryExpiryStatus = 'expired' | 'today' | 'soon' | 'later' | 'none';
 
+export function pantryStatTone(count: number, activeTone: 'warning' | 'danger'): 'neutral' | 'warning' | 'danger' {
+	return count > 0 ? activeTone : 'neutral';
+}
+
 export type PantryItem = {
 	id: number;
 	ingredient_id?: number | null;

@@ -8,6 +8,7 @@
 		summary,
 		hint,
 		openFrom = '(min-width: 640px)',
+		defaultOpen = true,
 		class: className = '',
 		children
 	}: {
@@ -16,14 +17,16 @@
 		hint?: string;
 		/** Media query that opens the disclosure by default; collapsed on smaller screens. */
 		openFrom?: string;
+		/** Whether the disclosure starts open when its media query matches. */
+		defaultOpen?: boolean;
 		class?: string;
 		children: Snippet;
 	} = $props();
 
-	let open = $state(true);
+	let open = $state(false);
 
 	onMount(() => {
-		open = window.matchMedia(openFrom).matches;
+		open = defaultOpen && window.matchMedia(openFrom).matches;
 	});
 </script>
 

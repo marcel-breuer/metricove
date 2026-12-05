@@ -5906,7 +5906,28 @@ paths:
       summary: 'Get tasks'
       operationId: getApiTasks
       description: ''
-      parameters: {}
+      parameters:
+        -
+          in: query
+          name: due
+          description: 'Filter by due date: today, overdue, upcoming, or none.'
+          required: false
+          schema:
+            type: string
+            description: 'Filter by due date: today, overdue, upcoming, or none.'
+            enum:
+              - today
+              - overdue
+              - upcoming
+              - none
+        -
+          in: query
+          name: timezone
+          description: 'IANA timezone used to determine the local day when due=today.'
+          required: false
+          schema:
+            type: string
+            description: 'IANA timezone used to determine the local day when due=today.'
       responses:
         200:
           description: 'Successful response.'
@@ -5948,9 +5969,13 @@ paths:
                   type: string
                   description: ''
                   enum:
+                    - today
                     - overdue
                     - upcoming
                     - none
+                timezone:
+                  type: string
+                  description: 'Must be a valid time zone, such as <code>Africa/Accra</code>.'
                 sort:
                   type: string
                   description: ''

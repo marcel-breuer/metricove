@@ -36,6 +36,78 @@ export type HouseholdTask = {
 
 export type TaskAssignee = { id: number; name: string };
 
+export type TaskFilters = {
+	status: 'open' | 'completed' | 'all';
+	priority: 'all' | TaskPriority;
+	due: 'all' | 'today' | 'overdue' | 'upcoming' | 'none';
+	assigneeId: string;
+	sort: 'due_at' | 'priority' | 'assignee';
+	timezone: string;
+};
+
+export type TaskFilterPreset = 'mine' | 'today' | 'overdue' | 'all';
+
+export const DEFAULT_TASK_FILTERS: TaskFilters = {
+	status: 'open', priority: 'all', due: 'all', assigneeId: '', sort: 'due_at', timezone: 'UTC'
+};
+
+function localTimezone(): string {
+	return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+}
+
+function validTimezone(value: string | null): string {
+	if (!value) return localTimezone();
+	try {
+		Intl.DateTimeFormat('en', { timeZone: value });
+		return value;
+	} catch {
+		return localTimezone();
+	}
+}
+
+export function taskFiltersFromSearchParams(params: Pick<URLSearchParams, 'get'>): TaskFilters {
+	const status = params.get('status');
+	const priority = params.get('priority');
+	const due = params.get('due');
+	const sort = params.get('sort');
+	return {
+		status: status === 'completed' || status === 'all' ? status : 'open',
+		priority: priority === 'low' || priority === 'medium' || priority === 'high' ? priority : 'all',
+		due: due === 'today' || due === 'overdue' || due === 'upcoming' || due === 'none' ? due : 'all',
+		assigneeId: /^[1-9]\d*$/.test(params.get('assignee_id') ?? '') ? params.get('assignee_id')! : '',
+		sort: sort === 'priority' || sort === 'assignee' ? sort : 'due_at',
+		timezone: validTimezone(params.get('timezone'))
+	};
+}
+
+export function taskFiltersToQuery(filters: TaskFilters): string {
+	const params = new URLSearchParams();
+	if (filters.status !== 'open') params.set('status', filters.status);
+	if (filters.priority !== 'all') params.set('priority', filters.priority);
+	if (filters.due !== 'all') params.set('due', filters.due);
+	if (filters.assigneeId) params.set('assignee_id', filters.assigneeId);
+	if (filters.sort !== 'due_at') params.set('sort', filters.sort);
+	if (filters.due === 'today') params.set('timezone', filters.timezone || localTimezone());
+	return params.toString();
+}
+
+export function taskFiltersForPreset(preset: TaskFilterPreset, userId: string, timezone = localTimezone()): TaskFilters {
+	const filters = { ...DEFAULT_TASK_FILTERS, timezone };
+	if (preset === 'mine') filters.assigneeId = userId;
+	if (preset === 'today') filters.due = 'today';
+	if (preset === 'overdue') filters.due = 'overdue';
+	if (preset === 'all') filters.status = 'all';
+	return filters;
+}
+
+export function taskFilterPreset(filters: TaskFilters, userId: string): TaskFilterPreset | null {
+	for (const preset of ['mine', 'today', 'overdue', 'all'] as const) {
+		const expected = taskFiltersForPreset(preset, userId, filters.timezone);
+		if (taskFiltersToQuery(filters) === taskFiltersToQuery(expected)) return preset;
+	}
+	return null;
+}
+
 /** Extract filter choices from a task list the API has already authorized for the current member. */
 export function visibleTaskAssignees(tasks: Pick<HouseholdTask, 'assignee'>[]): TaskAssignee[] {
 	const options = new Map<number, TaskAssignee>();

@@ -22,7 +22,7 @@
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import { canonicalizeDecimalInput, formatMeasurement } from '#lib/number-format';
 	import { groupedMeasurementUnitOptions, unitLabel } from '#lib/measurement-units';
-	import type { PantryExpiryStatus, PantryItem, PantryMovement, PantryResponse } from '#lib/pantry';
+	import { pantryStatTone, type PantryExpiryStatus, type PantryItem, type PantryMovement, type PantryResponse } from '#lib/pantry';
 
 	type ExpiryFilter = 'all' | 'expired' | 'soon' | 'none';
 
@@ -76,6 +76,8 @@
 	const expiringSoon = $derived(items.filter((item) => item.expiry_status === 'today' || item.expiry_status === 'soon').length);
 	const expired = $derived(items.filter((item) => item.expiry_status === 'expired').length);
 	const totalStockLines = $derived(items.length);
+	const expiringTone = $derived(pantryStatTone(expiringSoon, 'warning'));
+	const expiredTone = $derived(pantryStatTone(expired, 'danger'));
 
 	$effect(() => {
 		if (!shell.loading && canView) void loadItems();
@@ -316,18 +318,18 @@
 	{#if !shell.loading && !canView}
 		<Card as="section" variant="glass" class="p-6 text-sm text-ink-secondary">{$t("Pantry access is not enabled for your account.")}</Card>
 	{:else}
-		<section class="grid gap-3 sm:grid-cols-3" aria-label={$t("Pantry summary")}>
-			<Card variant="glass" class="p-5">
-				<p class="text-sm text-ink-muted">{$t("Stock lines")}</p>
-				<p class="mt-2 text-3xl font-semibold text-ink">{loading ? '—' : totalStockLines}</p>
+		<section class="grid grid-cols-3 gap-2 sm:gap-3" aria-label={$t("Pantry summary")}>
+			<Card variant="glass" class="min-w-0 p-3 sm:p-5">
+				<p class="line-clamp-2 text-xs leading-tight text-ink-muted sm:text-sm">{$t("Stock lines")}</p>
+				<p class="mt-1 text-xl font-semibold text-ink sm:mt-2 sm:text-3xl">{loading ? '—' : totalStockLines}</p>
 			</Card>
-			<Card variant="warning" class="border-warning/15 bg-warning/[0.06] p-5">
-				<p class="text-sm text-warning/70">{$t("Expiring in 7 days")}</p>
-				<p class="mt-2 text-3xl font-semibold text-warning">{loading ? '—' : expiringSoon}</p>
+			<Card variant={expiringTone === 'neutral' ? 'glass' : expiringTone} class="min-w-0 p-3 sm:p-5">
+				<p class="line-clamp-2 text-xs leading-tight sm:text-sm {expiringTone === 'neutral' ? 'text-ink-muted' : 'text-warning/70'}">{$t("Expiring in 7 days")}</p>
+				<p class="mt-1 text-xl font-semibold sm:mt-2 sm:text-3xl {expiringTone === 'neutral' ? 'text-ink' : 'text-warning'}">{loading ? '—' : expiringSoon}</p>
 			</Card>
-			<Card variant="danger" class="border-danger/15 p-5">
-				<p class="text-sm text-danger/70">{$t("Past best-before")}</p>
-				<p class="mt-2 text-3xl font-semibold text-danger">{loading ? '—' : expired}</p>
+			<Card variant={expiredTone === 'neutral' ? 'glass' : expiredTone} class="min-w-0 p-3 sm:p-5">
+				<p class="line-clamp-2 text-xs leading-tight sm:text-sm {expiredTone === 'neutral' ? 'text-ink-muted' : 'text-danger/70'}">{$t("Past best-before")}</p>
+				<p class="mt-1 text-xl font-semibold sm:mt-2 sm:text-3xl {expiredTone === 'neutral' ? 'text-ink' : 'text-danger'}">{loading ? '—' : expired}</p>
 			</Card>
 		</section>
 
