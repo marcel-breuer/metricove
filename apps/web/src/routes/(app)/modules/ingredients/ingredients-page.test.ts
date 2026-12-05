@@ -38,6 +38,15 @@ describe('ingredient catalog page', () => {
 		expect(source).toContain("$t('Name Z–A')");
 	});
 
+	it('requests and displays paginated item counts with a page-size selector', () => {
+		expect(source).toContain("new URLSearchParams({ limit: pageSize, page: String(catalogPage) })");
+		expect(source).toContain("$t('Items per page')");
+		expect(source).toContain("$t('Showing {start}–{end} of {total} ingredients'");
+		expect(source).toContain("$t('Page {current} of {total}'");
+		expect(source).toContain("$t('Previous page')");
+		expect(source).toContain("$t('Next page')");
+	});
+
 	it('compiles without Svelte diagnostics', () => {
 		const result = compile(source, { filename: 'modules/ingredients/+page.svelte', generate: 'client' });
 		expect(result.warnings.map((warning) => warning.code)).toEqual([]);

@@ -1042,7 +1042,7 @@ paths:
     get:
       summary: 'Get ingredients'
       operationId: listAndSearchTheSharedIngredientCatalog
-      description: 'Returns the shared ingredient catalog with per-module counts of records visible to the current member. Usage filters match visible references only; a usage count is null when that module is disabled or the member cannot view it.'
+      description: 'Returns the shared ingredient catalog with per-module counts of records visible to the current member. Usage filters match visible references only; a usage count is null when that module is disabled or the member cannot view it. Results are filtered and sorted before the requested page is applied.'
       parameters:
         -
           in: query
@@ -1076,6 +1076,14 @@ paths:
           schema:
             type: integer
             description: 'Maximum results from 1 to 100.'
+        -
+          in: query
+          name: page
+          description: 'Page number, starting at 1.'
+          required: false
+          schema:
+            type: integer
+            description: 'Page number, starting at 1.'
       responses:
         200:
           description: 'Successful response.'
@@ -1085,11 +1093,28 @@ paths:
                 type: object
                 required:
                   - ingredients
+                  - pagination
                 properties:
                   ingredients:
                     type: array
                     items:
                       $ref: '#/components/schemas/IngredientCatalogEntry'
+                  pagination:
+                    type: object
+                    required:
+                      - current_page
+                      - last_page
+                      - per_page
+                      - total
+                    properties:
+                      current_page:
+                        type: integer
+                      last_page:
+                        type: integer
+                      per_page:
+                        type: integer
+                      total:
+                        type: integer
         401:
           $ref: '#/components/responses/Unauthenticated'
         403:

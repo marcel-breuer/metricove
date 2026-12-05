@@ -18,6 +18,7 @@ class IngredientCatalogController extends Controller
      * @queryParam usage string Filter by visible usage: used or unused. Example: used
      * @queryParam sort string Sort by ingredient name, asc or desc. Example: desc
      * @queryParam limit integer Maximum results from 1 to 100. Example: 50
+     * @queryParam page integer Page number, starting at 1. Example: 2
      */
     public function index(Request $request, IngredientCatalogService $catalog): JsonResponse
     {
@@ -37,12 +38,14 @@ class IngredientCatalogController extends Controller
         if ($limit === false || $limit < 1 || $limit > 100) {
             throw ValidationException::withMessages(['limit' => 'The result limit must be between 1 and 100.']);
         }
+        $page = filter_var($request->query('page', 1), FILTER_VALIDATE_INT);
+        if ($page === false || $page < 1) {
+            throw ValidationException::withMessages(['page' => 'The page number must be at least 1.']);
+        }
 
         $actor = $this->actor($request);
 
-        return response()->json([
-            'ingredients' => $catalog->index($actor, $query, $limit, $usage, $sort),
-        ]);
+        return response()->json($catalog->index($actor, $query, $limit, $usage, $sort, $page));
     }
 
     public function store(Request $request, IngredientCatalogService $catalog): JsonResponse

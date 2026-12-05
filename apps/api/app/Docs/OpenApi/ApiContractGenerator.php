@@ -127,7 +127,7 @@ class ApiContractGenerator extends OpenApiGenerator
 
         if ($method === 'GET') {
             $description = match ($endpoint->uri) {
-                'api/ingredients' => 'Returns the shared ingredient catalog with per-module counts of records visible to the current member. Usage filters match visible references only; a usage count is null when that module is disabled or the member cannot view it.',
+                'api/ingredients' => 'Returns the shared ingredient catalog with per-module counts of records visible to the current member. Usage filters match visible references only; a usage count is null when that module is disabled or the member cannot view it. Results are filtered and sorted before the requested page is applied.',
                 'api/recipes', 'api/recipes/{recipe}', 'api/recipes/{id}' => 'For linked ingredients, name is read from the current catalog entry. Legacy rows without an ingredient_id keep their saved name.',
                 'api/pantry' => 'For linked ingredients, name is read from the current catalog entry. Legacy items without an ingredient_id keep their saved name.',
                 'api/shopping/lists/{list}', 'api/shopping/lists/{id}' => 'For linked ingredients in list items, name is read from the current catalog entry. Legacy items without an ingredient_id keep their saved name.',
@@ -142,11 +142,21 @@ class ApiContractGenerator extends OpenApiGenerator
                     'application/json' => [
                         'schema' => [
                             'type' => 'object',
-                            'required' => ['ingredients'],
+                            'required' => ['ingredients', 'pagination'],
                             'properties' => [
                                 'ingredients' => [
                                     'type' => 'array',
                                     'items' => ['$ref' => '#/components/schemas/IngredientCatalogEntry'],
+                                ],
+                                'pagination' => [
+                                    'type' => 'object',
+                                    'required' => ['current_page', 'last_page', 'per_page', 'total'],
+                                    'properties' => [
+                                        'current_page' => ['type' => 'integer'],
+                                        'last_page' => ['type' => 'integer'],
+                                        'per_page' => ['type' => 'integer'],
+                                        'total' => ['type' => 'integer'],
+                                    ],
                                 ],
                             ],
                         ],
