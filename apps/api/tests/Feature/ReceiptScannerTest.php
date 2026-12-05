@@ -313,7 +313,10 @@ class ReceiptScannerTest extends TestCase
 
         $this->actingAs($owner, 'web')->getJson('/api/receipts')
             ->assertOk()
-            ->assertJsonPath('receipts.0.linked_expense', null);
+            ->assertJsonPath('receipts.0.linked_expense', null)
+            ->assertJsonPath('receipts.0.target_type', null)
+            ->assertJsonPath('receipts.0.target_record_id', null)
+            ->assertJsonPath('receipts.0.target_category', null);
     }
 
     public function test_receipt_archive_searches_and_filters_visible_rows_by_date_amount_and_currency(): void

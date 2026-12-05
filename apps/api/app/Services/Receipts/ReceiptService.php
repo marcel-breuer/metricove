@@ -959,11 +959,19 @@ class ReceiptService
     {
         if ($receipt->ownerUserId() === $actor->id) {
             if ($receipt->financial_transaction_id !== null) {
-                $transaction = FinancialTransaction::query()->find($receipt->financial_transaction_id);
+                $transaction = FinancialTransaction::query()->with('category')->find($receipt->financial_transaction_id);
+                if (! $transaction instanceof FinancialTransaction
+                    || ($transaction->ownerUserId() !== $actor->id && $transaction->isPrivate())) {
+                    return null;
+                }
 
-                return $transaction instanceof FinancialTransaction
-                    ? ['type' => 'finance', 'id' => (int) $transaction->id, 'category' => 'finance:'.(int) $transaction->finance_category_id]
+                $category = $transaction->category;
+                $categoryValue = $category instanceof FinanceCategory
+                    && ($category->ownerUserId() === $actor->id || ! $category->isPrivate())
+                    ? 'finance:'.(int) $category->id
                     : null;
+
+                return ['type' => 'finance', 'id' => (int) $transaction->id, 'category' => $categoryValue];
             }
             if ($receipt->vehicle_cost_id !== null) {
                 $cost = VehicleCost::query()->find($receipt->vehicle_cost_id);
