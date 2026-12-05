@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ImportMealSuggestionsRequest;
 use App\Http\Requests\MoveShoppingItemRequest;
 use App\Http\Requests\PreviewMealSuggestionsRequest;
+use App\Http\Requests\ReceiveShoppingItemRequest;
 use App\Http\Requests\SetShoppingItemCheckedRequest;
 use App\Http\Requests\StoreShoppingItemRequest;
 use App\Http\Requests\StoreShoppingListRequest;
@@ -92,6 +93,14 @@ class ShoppingController extends Controller
         return response()->json([
             'message' => $request->validated('checked') ? 'Item checked off.' : 'Item restored to the shopping list.',
             'item' => $shopping->setChecked($this->actor($request), $item, $request->validated()),
+        ]);
+    }
+
+    public function receiveCheckedItem(ReceiveShoppingItemRequest $request, int $item, ShoppingService $shopping): JsonResponse
+    {
+        return response()->json([
+            'message' => 'Shopping item added to your private pantry.',
+            'item' => $shopping->receiveCheckedItem($this->actor($request), $item, (int) $request->validated('expected_version')),
         ]);
     }
 

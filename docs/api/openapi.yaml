@@ -5966,6 +5966,50 @@ paths:
         in: path
         name: item
         required: true
+  '/api/shopping/items/{item}/pantry-receipt':
+    post:
+      summary: 'Create shopping items pantry receipt'
+      operationId: postApiShoppingItemsItemPantryReceipt
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - Shopping
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                expected_version:
+                  type: integer
+                  description: 'Must be at least 1.'
+              required:
+                - expected_version
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: shopping
+        capability: resource-checked
+    parameters:
+      -
+        in: path
+        name: item
+        required: true
   '/api/shopping/items/{item}/move':
     post:
       summary: 'Create shopping items move'

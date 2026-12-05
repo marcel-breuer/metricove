@@ -39,6 +39,8 @@
 	const access = $derived(shell.modules.find((module) => module.key === 'shopping'));
 	const canView = $derived(access?.capabilities.view ?? false);
 	const canCreate = $derived(access?.capabilities.create ?? false);
+	const pantryAccess = $derived(shell.modules.find((module) => module.key === 'pantry'));
+	const canAddToPantry = $derived(pantryAccess?.capabilities.create ?? false);
 	const canManageShared = $derived(shell.currentUser?.is_admin === true && (access?.capabilities.manage ?? false));
 	const canCreateList = $derived(canCreate || canManageShared);
 	const addItemRequested = $derived(page.url.searchParams.get('new') === 'item');
@@ -86,11 +88,25 @@
 	let suggestionLoading = $state(false);
 	let suggestionImporting = $state(false);
 	let pendingQuickAddItem = false;
+	let pantryTransferItems = $state<ShoppingItem[]>([]);
+	let pantryTransferOpen = $state(false);
+	let pendingShoppingDraft = $state<App.PageState['pantryShoppingDraft']>();
+	let pendingRecipeDraft = $state<App.PageState['recipeShoppingDraft']>();
+	let recipeReviewOpen = $state(false);
 
 	$effect(() => {
 		if (!addItemRequested || !canCreateList || shell.loading || loading || listLoading) return;
-		void goto(clearQuickCreateFromUrl(page.url), { replaceState: true });
-		if (activeList?.can_add_items) openAddItem();
+		const draft = page.state.pantryShoppingDraft;
+		const recipeDraft = page.state.recipeShoppingDraft;
+		pendingShoppingDraft = draft;
+		pendingRecipeDraft = recipeDraft;
+		void goto(clearQuickCreateFromUrl(page.url), { replaceState: true, state: {} });
+		if (recipeDraft && activeList?.can_add_items) {
+			recipeReviewOpen = true;
+		} else if (activeList?.can_add_items) {
+			openAddItem(draft);
+			pendingShoppingDraft = undefined;
+		}
 		else if (canCreateList) {
 			pendingQuickAddItem = true;
 			listModalOpen = true;
@@ -212,7 +228,12 @@
 			pendingQuickAddItem = false;
 			listModalOpen = false;
 			await loadLists(result.list?.id ?? null);
-			if (addItemAfterCreate && activeList?.can_add_items) openAddItem();
+			if (addItemAfterCreate && activeList?.can_add_items && pendingRecipeDraft) {
+				recipeReviewOpen = true;
+			} else if (addItemAfterCreate && activeList?.can_add_items) {
+				openAddItem(pendingShoppingDraft);
+				pendingShoppingDraft = undefined;
+			}
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'The shopping list could not be created.';
 		} finally {
@@ -332,10 +353,57 @@
 				expected_version: item.version,
 				checked
 			});
-			message = checked && result.item?.pantry_received ? 'Item checked off and added to your private pantry.' : checked ? 'Item checked off.' : 'Item restored to the list.';
+			message = checked ? 'Item checked off.' : 'Item restored to the list.';
 			await refresh();
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'The item status could not be changed.';
+		}
+	}
+
+	function askToAddToPantry(itemsToTransfer: ShoppingItem[]): void {
+		pantryTransferItems = itemsToTransfer.filter((item) => item.is_checked && !item.pantry_received);
+		if (pantryTransferItems.length) pantryTransferOpen = true;
+	}
+
+	async function addCheckedItemsToPantry(): Promise<void> {
+		if (!canAddToPantry || !pantryTransferItems.length) return;
+		error = '';
+		message = '';
+		try {
+			for (const item of pantryTransferItems) {
+				await api<ShoppingListsResponse>(`/api/shopping/items/${item.id}/pantry-receipt`, 'POST', { expected_version: item.version });
+			}
+			message = pantryTransferItems.length === 1 ? 'Item added to your private pantry.' : 'Checked items added to your private pantry.';
+			pantryTransferOpen = false;
+			pantryTransferItems = [];
+			await refresh();
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : 'The items could not be added to your pantry.';
+		}
+	}
+
+	async function addRecipeItemsToShopping(): Promise<void> {
+		if (!canCreate || !activeListId || !pendingRecipeDraft || !activeList?.can_add_items) return;
+		error = '';
+		message = '';
+		saving = true;
+		try {
+			for (const item of pendingRecipeDraft.items) {
+				await api('/api/shopping/lists/' + activeListId + '/items', 'POST', {
+					name: item.name,
+					ingredient_id: item.ingredientId,
+					quantity: item.quantity || null,
+					unit: item.quantity ? item.unit : null
+				});
+			}
+			message = 'Ingredients added to the shopping list.';
+			recipeReviewOpen = false;
+			pendingRecipeDraft = undefined;
+			await refresh();
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : 'The ingredients could not be added to the shopping list.';
+		} finally {
+			saving = false;
 		}
 	}
 
@@ -449,11 +517,11 @@
 		void loadList(id);
 	}
 
-	function openAddItem(): void {
-		quickName = '';
-		quickIngredientId = null;
-		quickQuantity = '';
-		quickUnit = '';
+	function openAddItem(draft?: App.PageState['pantryShoppingDraft']): void {
+		quickName = draft?.name ?? '';
+		quickIngredientId = draft?.ingredientId ?? null;
+		quickQuantity = draft?.quantity ?? '';
+		quickUnit = draft?.unit ?? '';
 		quickPairSubmitted = false;
 		addItemModalOpen = true;
 	}
@@ -595,7 +663,7 @@
 			{:else}
 				<section class="min-w-0 space-y-4">
 					{#if activeList.can_add_items}
-						<Button size="small" variant="secondary" type="button" onclick={openAddItem}>{$t(ACTION_LABELS.add)}</Button>
+					<Button size="small" variant="secondary" type="button" onclick={() => openAddItem()}>{$t(ACTION_LABELS.add)}</Button>
 						<Modal bind:open={addItemModalOpen} title={$t('Add item · {list}', { list: activeList.name })}>
 						<form onsubmit={addItem} class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_5rem_7.5rem_auto] sm:items-end">
 							<label class="min-w-0 text-xs font-medium text-ink-muted">{$t("Item")}
@@ -693,6 +761,9 @@
 								{#if activeList.can_edit}
 									<Button variant="ghost" type="button" onclick={() => (renameModalOpen = true)} class="min-h-10 rounded-lg border border-line-strong px-3 text-xs text-ink-secondary hover:border-accent-ink/60">{$t("Rename list")}</Button>
 								{/if}
+				{#if canAddToPantry && activeList.can_edit && checkedItems.some((item) => !item.pantry_received)}
+					<Button variant="ghost" type="button" onclick={() => askToAddToPantry(checkedItems)} class="min-h-10 rounded-lg border border-line-strong px-3 text-xs text-ink-secondary hover:border-accent-ink/60">{$t('Add checked items to pantry')}</Button>
+				{/if}
 							</div>
 						</header>
 						{#if activeList.can_edit}<Modal bind:open={renameModalOpen} title={$t('Rename shopping list')}><form onsubmit={renameList} class="space-y-4"><label class="block text-sm font-medium text-ink-secondary" for="shopping-list-name">{$t('List name')}<Input variant="glass" id="shopping-list-name" bind:value={activeList.name} maxlength={160} required class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink max-sm:text-base" /></label><Button variant="ghost" type="submit" disabled={saving} class="min-h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent">{$t('Rename')}</Button></form></Modal>{/if}
@@ -712,6 +783,7 @@
 											<div class="flex shrink-0 flex-wrap items-center justify-end gap-1">
 												{#if item.is_checked}
 													<Button variant="ghost" type="button" onclick={() => void setChecked(item, false)} class="min-h-10 rounded-lg border border-accent-ink/30 px-2.5 text-xs font-medium text-accent-ink hover:bg-accent/10">{$t("Put back")}</Button>
+													{#if canAddToPantry && !item.pantry_received}<Button variant="ghost" type="button" onclick={() => askToAddToPantry([item])} class="min-h-10 rounded-lg border border-line-strong px-2.5 text-xs text-ink-secondary hover:border-accent-ink/60">{$t('Add to pantry')}</Button>{/if}
 												{:else}
 												<Button variant="ghost" type="button" disabled={sortMode !== 'manual' || isFirstInGroup(item)} onclick={() => void moveItem(item, 'up')} aria-label={$t('Move {item} up', { item: item.name })} class="min-h-10 w-10 rounded-lg border border-line-strong text-sm text-ink-secondary hover:border-accent-ink/60 disabled:opacity-30">↑</Button>
 												<Button variant="ghost" type="button" disabled={sortMode !== 'manual' || isLastInGroup(item)} onclick={() => void moveItem(item, 'down')} aria-label={$t('Move {item} down', { item: item.name })} class="min-h-10 w-10 rounded-lg border border-line-strong text-sm text-ink-secondary hover:border-accent-ink/60 disabled:opacity-30">↓</Button>
@@ -779,6 +851,8 @@
 							</div>
 						{/if}
 					</Card>
+{#if pantryTransferItems.length}<ConfirmModal bind:open={pantryTransferOpen} title={$t('Add checked items to pantry?')} message={$t('Copy {count} checked shopping item(s) to your private pantry?', { count: pantryTransferItems.length })} confirmLabel={$t('Add to pantry')} onConfirm={() => void addCheckedItemsToPantry()} />{/if}
+{#if pendingRecipeDraft}<Modal bind:open={recipeReviewOpen} title={$t('Review recipe ingredients')} description={$t('Add ingredients for {recipe} ({count} servings) to this shopping list?', { recipe: pendingRecipeDraft.recipeTitle, count: pendingRecipeDraft.servings })}><div class="space-y-3"><ul class="max-h-64 divide-y divide-line overflow-y-auto rounded-xl border border-line px-3">{#each pendingRecipeDraft.items as item}<li class="py-2 text-sm text-ink-secondary">{item.name}{#if item.quantity}<span class="ml-2 text-ink-muted">{item.quantity} {displayUnit(item.unit)}</span>{/if}</li>{/each}</ul><div class="flex justify-end gap-2"><Button variant="ghost" type="button" onclick={() => { recipeReviewOpen = false; pendingRecipeDraft = undefined; }} class="min-h-10 rounded-lg border border-line-strong px-3">{$t('Cancel')}</Button><Button variant="primary" type="button" disabled={saving} onclick={() => void addRecipeItemsToShopping()} class="min-h-10 rounded-lg px-4">{$t('Add ingredients')}</Button></div></div></Modal>{/if}
 {#if itemToRemove}<ConfirmModal bind:open={removeModalOpen} title={$t('Remove shopping item?')} message={$t('Remove this item? Its activity will remain in the list history.')} confirmLabel={$t(ACTION_LABELS.remove)} onConfirm={() => void removeItem(itemToRemove!)} />{/if}
 				</section>
 			{/if}

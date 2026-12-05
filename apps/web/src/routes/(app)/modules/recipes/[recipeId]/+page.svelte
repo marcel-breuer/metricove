@@ -27,6 +27,10 @@
 	const recipeId = $derived(Number(page.params.recipeId));
 	const access = $derived(shell.modules.find((module) => module.key === 'recipes'));
 	const canView = $derived(access?.capabilities.view ?? false);
+	const mealPlanningAccess = $derived(shell.modules.find((module) => module.key === 'meal_planning'));
+	const shoppingAccess = $derived(shell.modules.find((module) => module.key === 'shopping'));
+	const canPlanRecipe = $derived((mealPlanningAccess?.capabilities.create ?? false) && (shell.modules.find((module) => module.key === 'recipes')?.capabilities.view ?? false));
+	const canShopRecipe = $derived((shoppingAccess?.capabilities.create ?? false) && (shell.modules.find((module) => module.key === 'recipes')?.capabilities.view ?? false));
 
 	let recipe = $state<Recipe | null>(null);
 	let loading = $state(true);
@@ -35,6 +39,28 @@
 	let editorOpen = $state(false);
 	let deleteOpen = $state(false);
 	let deleting = $state(false);
+
+	function addRecipeToPlan(current: Recipe): void {
+		void goto('/modules/meal_planning', { state: { recipeToPlan: { id: current.id, servings: current.servings } } });
+	}
+
+	function addRecipeToShopping(current: Recipe): void {
+		const servings = current.servings ?? 1;
+		void goto('/modules/shopping?new=item', {
+			state: {
+				recipeShoppingDraft: {
+					recipeTitle: current.title,
+					servings,
+					items: current.ingredients.map((ingredient) => ({
+						name: ingredient.name,
+						ingredientId: ingredient.ingredient_id ?? null,
+						quantity: ingredient.quantity ?? '',
+						unit: ingredient.unit ?? ''
+					}))
+				}
+			}
+		});
+	}
 
 	$effect(() => {
 		if (!shell.loading) void loadRecipe(recipeId);
@@ -132,6 +158,8 @@
 			{/if}{/snippet}
 			{#snippet actions()}
 				{#if recipe}
+					{#if canPlanRecipe}<Button variant="ghost" type="button" onclick={() => addRecipeToPlan(recipe!)} class="min-h-10 rounded-lg border border-line-strong px-3 text-xs text-ink-secondary hover:border-accent-ink/60">{$t('Add to meal plan')}</Button>{/if}
+					{#if canShopRecipe}<Button variant="ghost" type="button" onclick={() => addRecipeToShopping(recipe!)} class="min-h-10 rounded-lg border border-line-strong px-3 text-xs text-ink-secondary hover:border-accent-ink/60">{$t('Add ingredients to shopping list')}</Button>{/if}
 					<PrimitiveButton type="button" variant="ghost" size="icon-lg" aria-label={$t(recipe.is_favorite ? 'Remove {title} from favorites' : 'Add {title} to favorites', { title: recipe.title })} aria-pressed={recipe.is_favorite} onclick={() => void toggleFavorite(recipe!)} class="{iconButton} aria-pressed:text-warning">{@render star(recipe.is_favorite)}</PrimitiveButton>
 					{#if recipe.can_edit}
 						<RowActions onEdit={() => { message = ''; editorOpen = true; }} onDelete={() => (deleteOpen = true)} />
