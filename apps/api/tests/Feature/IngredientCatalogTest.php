@@ -85,6 +85,8 @@ class IngredientCatalogTest extends TestCase
         $this->actingAs($admin, 'web')->patchJson("/api/ingredients/{$sourceId}", [
             'name' => 'Coriander leaf', 'category' => 'Herbs',
         ])->assertOk()->assertJsonPath('ingredient.category', 'Herbs');
+        $this->actingAs($admin, 'web')->getJson("/api/recipes/{$recipeId}")->assertOk()
+            ->assertJsonPath('recipe.ingredients.0.name', 'Coriander leaf');
         $this->assertDatabaseHas('shopping_items', ['ingredient_id' => $sourceId, 'name' => 'Coriander leaf']);
         $this->actingAs($admin, 'web')->deleteJson("/api/ingredients/{$sourceId}")->assertStatus(409);
         $this->actingAs($admin, 'web')->postJson("/api/ingredients/{$sourceId}/merge", ['target_id' => $targetId])
@@ -96,6 +98,90 @@ class IngredientCatalogTest extends TestCase
         $this->actingAs($admin, 'web')->deleteJson("/api/ingredients/{$targetId}")->assertStatus(409);
         $unusedId = (int) $this->actingAs($admin, 'web')->postJson('/api/ingredients', ['name' => 'Unused'])->assertCreated()->json('ingredient.id');
         $this->actingAs($admin, 'web')->deleteJson("/api/ingredients/{$unusedId}")->assertOk();
+    }
+
+    public function test_food_responses_use_the_catalog_name_for_referenced_ingredients(): void
+    {
+        [$admin] = $this->members();
+        $recipeId = (int) $this->actingAs($admin, 'web')->postJson('/api/recipes', [
+            'title' => 'Tomato salad', 'instructions' => 'Mix.', 'servings' => 2, 'visibility' => 'private',
+            'ingredients' => [['name' => 'Old tomato name', 'quantity' => '2', 'unit' => 'piece']],
+        ])->assertCreated()->json('recipe.id');
+        $listId = (int) $this->actingAs($admin, 'web')->postJson('/api/shopping/lists', ['name' => 'Shop'])
+            ->assertCreated()->json('list.id');
+        $this->actingAs($admin, 'web')->postJson("/api/shopping/lists/{$listId}/items", [
+            'name' => 'Old tomato name', 'quantity' => '1', 'unit' => 'kg',
+        ])->assertCreated();
+        $this->actingAs($admin, 'web')->postJson('/api/pantry', [
+            'name' => 'Old tomato name', 'quantity' => '3', 'unit' => 'piece', 'visibility' => 'household',
+        ])->assertCreated();
+        $ingredientId = (int) DB::table('recipe_ingredients')->where('recipe_id', $recipeId)->value('ingredient_id');
+
+        DB::table('ingredients')->where('id', $ingredientId)->update(['name' => 'Canonical tomato']);
+
+        $this->actingAs($admin, 'web')->getJson('/api/recipes')->assertOk()
+            ->assertJsonPath('recipes.0.ingredients.0.name', 'Canonical tomato');
+        $this->actingAs($admin, 'web')->getJson("/api/shopping/lists/{$listId}")->assertOk()
+            ->assertJsonPath('items.0.name', 'Canonical tomato');
+        $this->actingAs($admin, 'web')->getJson('/api/pantry')->assertOk()
+            ->assertJsonPath('items.0.name', 'Canonical tomato');
+
+        DB::table('recipe_ingredients')->where('recipe_id', $recipeId)->update(['ingredient_id' => null, 'name' => 'Legacy recipe copy']);
+        DB::table('shopping_items')->where('ingredient_id', $ingredientId)->update(['ingredient_id' => null, 'name' => 'Legacy shopping copy']);
+        DB::table('pantry_items')->where('ingredient_id', $ingredientId)->update(['ingredient_id' => null, 'name' => 'Legacy pantry copy']);
+        $this->actingAs($admin, 'web')->getJson("/api/recipes/{$recipeId}")->assertOk()
+            ->assertJsonPath('recipe.ingredients.0.name', 'Legacy recipe copy');
+        $this->actingAs($admin, 'web')->getJson("/api/shopping/lists/{$listId}")->assertOk()
+            ->assertJsonPath('items.0.name', 'Legacy shopping copy');
+        $this->actingAs($admin, 'web')->getJson('/api/pantry')->assertOk()
+            ->assertJsonPath('items.0.name', 'Legacy pantry copy');
+    }
+
+    public function test_catalog_usage_counts_distinct_recipes_and_keeps_optional_modules_isolated(): void
+    {
+        [$admin] = $this->members();
+        $recipeId = (int) $this->actingAs($admin, 'web')->postJson('/api/recipes', [
+            'title' => 'Tomato salad', 'instructions' => 'Mix.', 'servings' => 2, 'visibility' => 'household',
+            'ingredients' => [
+                ['name' => 'Tomato', 'quantity' => '2', 'unit' => 'piece'],
+                ['name' => 'Tomato', 'quantity' => '1', 'unit' => 'piece'],
+            ],
+        ])->assertCreated()->json('recipe.id');
+        $ingredientId = (int) DB::table('recipe_ingredients')->where('recipe_id', $recipeId)->value('ingredient_id');
+        $listId = (int) $this->actingAs($admin, 'web')->postJson('/api/shopping/lists', ['name' => 'Shop', 'visibility' => 'household'])
+            ->assertCreated()->json('list.id');
+        $this->actingAs($admin, 'web')->postJson("/api/shopping/lists/{$listId}/items", [
+            'name' => 'Tomato', 'quantity' => '1', 'unit' => 'kg',
+        ])->assertCreated();
+        $this->actingAs($admin, 'web')->postJson('/api/pantry', [
+            'name' => 'Tomato', 'quantity' => '1', 'unit' => 'piece', 'visibility' => 'household',
+        ])->assertCreated();
+
+        $this->actingAs($admin, 'web')->getJson('/api/ingredients')->assertOk()
+            ->assertJsonPath('ingredients.0.usage_counts.recipes', 1)
+            ->assertJsonPath('ingredients.0.usage_counts.shopping', 1)
+            ->assertJsonPath('ingredients.0.usage_counts.pantry', 1);
+
+        app(ModuleManagementService::class)->setEnabled($admin, 'recipes', false);
+        $this->actingAs($admin, 'web')->getJson('/api/ingredients')->assertOk()
+            ->assertJsonPath('ingredients.0.usage_counts.recipes', null)
+            ->assertJsonPath('ingredients.0.usage_counts.shopping', 1)
+            ->assertJsonPath('ingredients.0.usage_counts.pantry', 1);
+    }
+
+    public function test_view_only_member_cannot_rename_catalog_ingredients(): void
+    {
+        [$admin, $member] = $this->members();
+        foreach (['recipes', 'shopping', 'pantry'] as $module) {
+            ModuleUserPermission::query()->where('user_id', $member->id)->where('module_key', $module)
+                ->update(['can_create' => false, 'can_edit' => false, 'can_manage' => false]);
+        }
+        $ingredientId = (int) $this->actingAs($admin, 'web')->postJson('/api/ingredients', ['name' => 'Salt'])
+            ->assertCreated()->json('ingredient.id');
+
+        $this->actingAs($member, 'web')->patchJson("/api/ingredients/{$ingredientId}", ['name' => 'Sea salt'])
+            ->assertForbidden();
+        $this->assertDatabaseHas('ingredients', ['id' => $ingredientId, 'name' => 'Salt']);
     }
 
     public function test_members_without_food_module_permissions_cannot_access_the_catalog(): void

@@ -51,6 +51,44 @@ components:
       name: '{session cookie}'
       description: 'Encrypted Metricove browser session cookie. State-changing requests also require X-XSRF-TOKEN.'
   schemas:
+    IngredientCatalogEntry:
+      type: object
+      required:
+        - id
+        - name
+        - category
+        - usage_counts
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        category:
+          type:
+            - string
+            - 'null'
+        usage_counts:
+          type: object
+          required:
+            - recipes
+            - shopping
+            - pantry
+          properties:
+            recipes:
+              type:
+                - integer
+                - 'null'
+              description: 'Distinct visible recipes using this ingredient; null when Recipes usage cannot be viewed.'
+            shopping:
+              type:
+                - integer
+                - 'null'
+              description: 'Visible shopping items using this ingredient; null when Shopping usage cannot be viewed.'
+            pantry:
+              type:
+                - integer
+                - 'null'
+              description: 'Visible pantry items using this ingredient; null when Pantry usage cannot be viewed.'
     Error:
       type: object
       required:
@@ -930,7 +968,7 @@ paths:
     get:
       summary: 'Get ingredients'
       operationId: listAndSearchTheSharedIngredientCatalog
-      description: ''
+      description: 'Returns the shared ingredient catalog with per-module counts of records visible to the current member. A usage count is null when that module is disabled or the member cannot view it.'
       parameters:
         -
           in: query
@@ -951,6 +989,17 @@ paths:
       responses:
         200:
           description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ingredients
+                properties:
+                  ingredients:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/IngredientCatalogEntry'
         401:
           $ref: '#/components/responses/Unauthenticated'
         403:
@@ -4359,7 +4408,7 @@ paths:
     get:
       summary: 'Get recipes'
       operationId: getApiRecipes
-      description: ''
+      description: 'For linked ingredients, name is read from the current catalog entry. Legacy rows without an ingredient_id keep their saved name.'
       parameters: {}
       responses:
         200:
@@ -4484,7 +4533,7 @@ paths:
     get:
       summary: 'Get recipes'
       operationId: getApiRecipesId
-      description: ''
+      description: 'For linked ingredients, name is read from the current catalog entry. Legacy rows without an ingredient_id keep their saved name.'
       parameters: {}
       responses:
         200:
@@ -4981,7 +5030,7 @@ paths:
     get:
       summary: 'Get pantry'
       operationId: getApiPantry
-      description: ''
+      description: 'For linked ingredients, name is read from the current catalog entry. Legacy items without an ingredient_id keep their saved name.'
       parameters: {}
       responses:
         200:
@@ -5453,7 +5502,7 @@ paths:
     get:
       summary: 'Get shopping lists'
       operationId: getApiShoppingListsId
-      description: ''
+      description: 'For linked ingredients in list items, name is read from the current catalog entry. Legacy items without an ingredient_id keep their saved name.'
       parameters: {}
       responses:
         200:

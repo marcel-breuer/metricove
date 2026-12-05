@@ -35,7 +35,7 @@ class PantryService
     {
         $this->access->authorize($actor, self::MODULE, ModuleCapability::View);
         $today = CarbonImmutable::today();
-        $query = $this->visibleItems($actor, [ModuleCapability::View], PantryItem::query());
+        $query = $this->visibleItems($actor, [ModuleCapability::View], PantryItem::query())->with('ingredient');
 
         match ($expiry) {
             'expired' => $query->whereDate('best_before_on', '<', $today->toDateString()),
@@ -330,7 +330,7 @@ class PantryService
         return [
             'id' => $item->id,
             'ingredient_id' => $item->ingredient_id === null ? null : (int) $item->ingredient_id,
-            'name' => $item->name,
+            'name' => $item->ingredient_id !== null ? $item->ingredient->name : $item->name,
             'quantity' => (string) $item->quantity,
             'unit' => $item->unit,
             'location' => $item->location,

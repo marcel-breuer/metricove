@@ -151,7 +151,12 @@
 					{#each recipe.ingredients as ingredient (ingredient.id)}
 						<li class="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 py-2.5">
 							{#if ingredient.quantity && ingredient.unit}<span class="tabular-nums text-accent-ink">{formatMeasurement(ingredient.quantity, ingredient.unit)} {ingredient.unit}</span>{:else}<span class="text-xs leading-5 text-warning">{$t('Amount missing')}</span>{/if}
-							<span class="text-ink">{ingredient.name}{#if ingredient.note}<span class="text-ink-muted"> · {ingredient.note}</span>{/if}</span>
+							<span class="text-ink">
+								{ingredient.name}{#if ingredient.note}<span class="text-ink-muted"> · {ingredient.note}</span>{/if}
+								{#if recipe.can_edit && ingredient.ingredient_id}
+									<a class="ml-2 text-xs font-medium text-accent-ink underline underline-offset-2" href={`/modules/ingredients?ingredient=${ingredient.ingredient_id}`}>{$t('Edit {name} in ingredient catalog', { name: ingredient.name })}</a>
+								{/if}
+							</span>
 						</li>
 					{/each}
 					{#if recipe.ingredients.length === 0}<li class="py-2.5 text-ink-muted">{$t('No ingredients recorded.')}</li>{/if}

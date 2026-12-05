@@ -3,6 +3,7 @@ import { describe, expect, it } from 'bun:test';
 import { compile } from 'svelte/compiler';
 
 const source = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
+const recipeSource = readFileSync(new URL('../recipes/[recipeId]/+page.svelte', import.meta.url), 'utf8');
 
 describe('ingredient catalog page', () => {
 	it('uses food module visibility and capability-aware catalog actions', () => {
@@ -19,10 +20,21 @@ describe('ingredient catalog page', () => {
 		expect(source).toContain("'DELETE'");
 		expect(source).toContain('disabled={total !== 0}');
 		expect(source).toContain('confirmMergeOpen');
+		expect(source).toContain('recipeImpact(editing)');
+		expect(source).toContain('recipeImpact(mergeSource)');
+		expect(source).toContain('recipeImpact(deleting)');
+	});
+
+	it('opens central ingredient editing from recipes only when the recipe is editable', () => {
+		expect(source).toContain("page.url.searchParams.get('ingredient')");
+		expect(recipeSource).toContain('recipe.can_edit && ingredient.ingredient_id');
+		expect(recipeSource).toContain('/modules/ingredients?ingredient=${ingredient.ingredient_id}');
 	});
 
 	it('compiles without Svelte diagnostics', () => {
 		const result = compile(source, { filename: 'modules/ingredients/+page.svelte', generate: 'client' });
 		expect(result.warnings.map((warning) => warning.code)).toEqual([]);
+		const recipeResult = compile(recipeSource, { filename: 'modules/recipes/[recipeId]/+page.svelte', generate: 'client' });
+		expect(recipeResult.warnings.map((warning) => warning.code)).toEqual([]);
 	});
 });

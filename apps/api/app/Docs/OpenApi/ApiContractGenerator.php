@@ -48,6 +48,24 @@ class ApiContractGenerator extends OpenApiGenerator
             ->map(fn (string $name): array => ['name' => $name])->all();
         $error = ['type' => 'object', 'required' => ['message'], 'properties' => ['message' => ['type' => 'string']]];
         $root['components']['schemas'] = [
+            'IngredientCatalogEntry' => [
+                'type' => 'object',
+                'required' => ['id', 'name', 'category', 'usage_counts'],
+                'properties' => [
+                    'id' => ['type' => 'integer'],
+                    'name' => ['type' => 'string'],
+                    'category' => ['type' => ['string', 'null']],
+                    'usage_counts' => [
+                        'type' => 'object',
+                        'required' => ['recipes', 'shopping', 'pantry'],
+                        'properties' => [
+                            'recipes' => ['type' => ['integer', 'null'], 'description' => 'Distinct visible recipes using this ingredient; null when Recipes usage cannot be viewed.'],
+                            'shopping' => ['type' => ['integer', 'null'], 'description' => 'Visible shopping items using this ingredient; null when Shopping usage cannot be viewed.'],
+                            'pantry' => ['type' => ['integer', 'null'], 'description' => 'Visible pantry items using this ingredient; null when Pantry usage cannot be viewed.'],
+                        ],
+                    ],
+                ],
+            ],
             'Error' => $error,
             'ValidationError' => [
                 'type' => 'object', 'required' => ['message', 'errors'],
@@ -106,6 +124,35 @@ class ApiContractGenerator extends OpenApiGenerator
         }
         ksort($responses);
         $pathItem['responses'] = $responses;
+
+        if ($method === 'GET') {
+            $description = match ($endpoint->uri) {
+                'api/ingredients' => 'Returns the shared ingredient catalog with per-module counts of records visible to the current member. A usage count is null when that module is disabled or the member cannot view it.',
+                'api/recipes', 'api/recipes/{recipe}', 'api/recipes/{id}' => 'For linked ingredients, name is read from the current catalog entry. Legacy rows without an ingredient_id keep their saved name.',
+                'api/pantry' => 'For linked ingredients, name is read from the current catalog entry. Legacy items without an ingredient_id keep their saved name.',
+                'api/shopping/lists/{list}', 'api/shopping/lists/{id}' => 'For linked ingredients in list items, name is read from the current catalog entry. Legacy items without an ingredient_id keep their saved name.',
+                default => null,
+            };
+            if ($description !== null) {
+                $pathItem['description'] = $description;
+            }
+            if ($endpoint->uri === 'api/ingredients') {
+                $pathItem['responses']['200']['content'] = [
+                    'application/json' => [
+                        'schema' => [
+                            'type' => 'object',
+                            'required' => ['ingredients'],
+                            'properties' => [
+                                'ingredients' => [
+                                    'type' => 'array',
+                                    'items' => ['$ref' => '#/components/schemas/IngredientCatalogEntry'],
+                                ],
+                            ],
+                        ],
+                    ],
+                ];
+            }
+        }
 
         foreach ($middleware as $name) {
             if (preg_match('/^module\.access:([a-z_]+),([a-z]+)/', $name, $matches) === 1) {

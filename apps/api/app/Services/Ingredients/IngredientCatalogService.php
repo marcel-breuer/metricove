@@ -185,7 +185,9 @@ class IngredientCatalogService
             } else {
                 $query->where('is_private', false);
             }
-            $counts[$module] = $query->count();
+            $counts[$module] = $module === 'recipes'
+                ? $query->distinct()->count($parentId)
+                : $query->count();
         }
 
         return [
