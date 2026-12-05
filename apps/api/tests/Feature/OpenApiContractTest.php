@@ -93,4 +93,18 @@ class OpenApiContractTest extends TestCase
         $this->assertTrue($spec['paths']['/api/admin/members']['get']['x-metricove-admin-only']);
         $this->assertArrayNotHasKey('/api/mcp', $spec['paths']);
     }
+
+    public function test_today_dashboard_contract_documents_its_visible_list_filter_and_response_shape(): void
+    {
+        $operation = $this->contract()->committed()['paths']['/api/dashboard/today']['get'];
+
+        $this->assertSame('shopping_list_id', $operation['parameters'][0]['name']);
+        $this->assertSame('query', $operation['parameters'][0]['in']);
+        $this->assertSame('object', $operation['responses']['200']['content']['application/json']['schema']['type']);
+        $this->assertSame(
+            ['date', 'first_run', 'onboarding_modules', 'cards'],
+            $operation['responses']['200']['content']['application/json']['schema']['required'],
+        );
+        $this->assertArrayHasKey('422', $operation['responses']);
+    }
 }

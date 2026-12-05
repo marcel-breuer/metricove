@@ -131,6 +131,7 @@ class ApiContractGenerator extends OpenApiGenerator
                 'api/recipes', 'api/recipes/{recipe}', 'api/recipes/{id}' => 'For linked ingredients, name is read from the current catalog entry. Legacy rows without an ingredient_id keep their saved name.',
                 'api/pantry' => 'For linked ingredients, name is read from the current catalog entry. Legacy items without an ingredient_id keep their saved name.',
                 'api/shopping/lists/{list}', 'api/shopping/lists/{id}' => 'For linked ingredients in list items, name is read from the current catalog entry. Legacy items without an ingredient_id keep their saved name.',
+                'api/dashboard/today' => 'Returns cards only for enabled modules and records the member may view. The optional shopping_list_id must identify a visible shopping list.',
                 default => null,
             };
             if ($description !== null) {
@@ -151,6 +152,24 @@ class ApiContractGenerator extends OpenApiGenerator
                         ],
                     ],
                 ];
+            }
+
+            if ($endpoint->uri === 'api/dashboard/today') {
+                $pathItem['responses']['200']['content'] = ['application/json' => ['schema' => [
+                    'type' => 'object',
+                    'required' => ['date', 'first_run', 'onboarding_modules', 'cards'],
+                    'properties' => [
+                        'date' => ['type' => 'string', 'format' => 'date'],
+                        'first_run' => ['type' => 'boolean'],
+                        'onboarding_modules' => ['type' => 'array', 'items' => ['type' => 'string']],
+                        'cards' => [
+                            'type' => 'object',
+                            'description' => 'Permission-filtered cards. Available keys include due, meals, shopping, pantry, readings and analytics.',
+                            'additionalProperties' => true,
+                        ],
+                    ],
+                ]]];
+                $pathItem['responses']['422'] = ['$ref' => '#/components/responses/ValidationError'];
             }
         }
 
