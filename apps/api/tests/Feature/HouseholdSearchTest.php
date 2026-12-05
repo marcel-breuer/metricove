@@ -1,0 +1,107 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\ModuleCapability;
+use App\Models\HouseholdSettings;
+use App\Models\ModuleUserPermission;
+use App\Models\User;
+use App\Models\Vehicle;
+use App\Services\Modules\ModuleAccessService;
+use App\Services\Modules\ModuleManagementService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class HouseholdSearchTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_search_returns_titles_visible_to_the_member_without_record_content(): void
+    {
+        $admin = $this->member(true);
+        $owner = $this->member();
+        $this->grantNotes($admin);
+        $this->grantNotes($owner);
+        app(ModuleManagementService::class)->setEnabled($admin, 'notes', true);
+
+        $noteId = (int) $this->actingAs($owner, 'web')->postJson('/api/notes', [
+            'title' => 'Private weekend plan',
+            'body' => 'secret medical detail',
+        ])->assertCreated()->json('note.id');
+
+        $this->actingAs($admin, 'web')->getJson('/api/search?q=weekend')->assertOk()->assertExactJson(['results' => []]);
+        $this->actingAs($owner, 'web')->getJson('/api/search?q=weekend')->assertOk()
+            ->assertJsonCount(1, 'results')
+            ->assertJsonPath('results.0.type', 'notes')
+            ->assertJsonPath('results.0.title', 'Private weekend plan')
+            ->assertJsonPath('results.0.url', "/modules/notes/{$noteId}")
+            ->assertJsonMissingPath('results.0.id')
+            ->assertJsonMissingPath('results.0.body');
+
+        $this->actingAs($owner, 'web')->getJson('/api/search?q=medical')->assertOk()->assertExactJson(['results' => []]);
+    }
+
+    public function test_search_skips_modules_the_member_cannot_view_and_validates_the_query(): void
+    {
+        $member = $this->member();
+
+        $this->actingAs($member, 'web')->getJson('/api/search?q=tomato')->assertOk()->assertExactJson(['results' => []]);
+        $this->actingAs($member, 'web')->getJson('/api/search?q=x')->assertUnprocessable();
+        $this->actingAs($member, 'web')->getJson('/api/search?q%5B%5D=tomato')->assertUnprocessable();
+        $this->actingAs($member, 'web')->getJson('/api/search')->assertUnprocessable();
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/search?q=tomato')->assertUnauthorized();
+    }
+
+    public function test_search_respects_explicit_private_record_view_grants(): void
+    {
+        $admin = $this->member(true);
+        $owner = $this->member();
+        $viewer = $this->member();
+        app(ModuleManagementService::class)->setEnabled($admin, 'vehicles', true);
+        $this->grantModule($admin, 'vehicles', true);
+        $this->grantModule($owner, 'vehicles', true, true);
+        $this->grantModule($viewer, 'vehicles', true);
+
+        $vehicleId = (int) $this->actingAs($owner, 'web')->postJson('/api/vehicles', [
+            'name' => 'Private blue bicycle',
+            'make' => 'Metricove',
+            'model' => 'City',
+            'fuel_type' => 'other',
+            'odometer_unit' => 'km',
+            'visibility' => 'private',
+        ])->assertCreated()->json('vehicle.id');
+
+        $access = app(ModuleAccessService::class);
+        $access->grantPrivateResourceAccess($owner, Vehicle::query()->findOrFail($vehicleId), $viewer, ModuleCapability::View);
+
+        $this->actingAs($viewer, 'web')->getJson('/api/search?q=bicycle')->assertOk()
+            ->assertJsonPath('results.0.title', 'Private blue bicycle');
+        $this->actingAs($admin, 'web')->getJson('/api/search?q=bicycle')->assertOk()->assertExactJson(['results' => []]);
+    }
+
+    private function member(bool $admin = false): User
+    {
+        HouseholdSettings::query()->whereKey(1)->update(['setup_completed_at' => now()]);
+
+        return User::factory()->create([
+            'name' => fake()->name(),
+            'email' => fake()->unique()->safeEmail(),
+            'is_admin' => $admin,
+            'is_active' => true,
+        ]);
+    }
+
+    private function grantNotes(User $member): void
+    {
+        $this->grantModule($member, 'notes', true, true);
+    }
+
+    private function grantModule(User $member, string $module, bool $view, bool $manage = false): void
+    {
+        ModuleUserPermission::query()->updateOrCreate(
+            ['user_id' => $member->id, 'module_key' => $module],
+            ['can_view' => $view, 'can_create' => true, 'can_edit' => true, 'can_manage' => $manage],
+        );
+    }
+}

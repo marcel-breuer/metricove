@@ -1,8 +1,10 @@
 <script lang="ts">
+type HouseholdSearchResult = { type: string; title: string; url: string };
+
 	import { iconButton } from '#lib/ui/styles';
 	import { page } from '$app/state';
 	import { afterNavigate, goto } from '$app/navigation';
-	import { onMount, setContext } from 'svelte';
+	import { onDestroy, onMount, setContext } from 'svelte';
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import Menu from '@lucide/svelte/icons/menu';
 	import X from '@lucide/svelte/icons/x';
@@ -10,6 +12,8 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import type { LayoutProps } from './$types';
 	import { csrfToken, type ApiResponse, type AuthUser } from '#lib/auth';
+	import { apiRequest } from '#lib/api-client';
+	import * as Command from '#lib/components/ui/command/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import * as Collapsible from '#lib/components/ui/collapsible/index.js';
 	import * as Sheet from '#lib/components/ui/sheet/index.js';
@@ -23,7 +27,7 @@
 		type AppShellContext,
 		type AvailableModule
 	} from '#lib/app-shell';
-	import { buildNavigationGroups, buildQuickCreateGroups, navigationAreaForModule, navigationOpenState, quickCreateHref, shouldOpenQuickCreate, type NavigationLink } from '#lib/navigation';
+	import { buildNavigationGroups, buildQuickCreateGroups, isCommandShortcut, navigationAreaForModule, navigationOpenState, quickCreateHref, shouldOpenQuickCreate, type NavigationLink } from '#lib/navigation';
 
 	let { children }: LayoutProps = $props();
 
@@ -34,11 +38,19 @@
 	let shellError = $state('');
 	let signOutError = $state('');
 	let drawerOpen = $state(false);
-	let assistantSearch = $state('');
+	let searchOpen = $state(false);
+	let searchQuery = $state('');
+	let commandValue = $state('');
+	let searchResults = $state<HouseholdSearchResult[]>([]);
+	let searchBusy = $state(false);
+	let searchError = $state('');
+	let searchTimer: ReturnType<typeof setTimeout> | undefined;
+	let searchRequest = 0;
 	let assistantAvailable = $state(false);
 	let navigationOpen = $state<Record<string, boolean>>({});
 	let createMenuOpen = $state(false);
 	const accountItemClass = 'min-h-11 cursor-pointer rounded-[10px] px-3 text-ink-secondary focus:bg-surface-subtle focus:text-ink';
+	const searchTypeLabels: Record<string, string> = { tasks: 'Tasks', notes: 'Notes', recipes: 'Recipes', vehicles: 'Vehicles', utilities: 'Utilities', tracking: 'Tracking', shopping: 'Shopping', pantry: 'Pantry' };
 
 	const shellContext: AppShellContext = {
 		get currentUser() {
@@ -74,6 +86,9 @@
 		}
 		desktop.addEventListener('change', closeDrawerOnDesktop);
 		return () => desktop.removeEventListener('change', closeDrawerOnDesktop);
+	});
+	onDestroy(() => {
+		if (searchTimer) clearTimeout(searchTimer);
 	});
 	afterNavigate(() => {
 		drawerOpen = false;
@@ -211,15 +226,61 @@
 		}
 	}
 
-	function submitAssistantSearch(event: SubmitEvent): void {
-		event.preventDefault();
-		const question = assistantSearch.trim();
-		assistantSearch = '';
+	function updateSearch(query: string): void {
+		searchQuery = query;
+		searchError = '';
+		if (searchTimer) clearTimeout(searchTimer);
+		const request = ++searchRequest;
+		if (query.trim().length < 2) {
+			searchResults = [];
+			searchBusy = false;
+			return;
+		}
+		searchBusy = true;
+		searchTimer = setTimeout(() => {
+			void apiRequest<{ results: HouseholdSearchResult[] }>(`/api/search?q=${encodeURIComponent(query.trim())}`)
+				.then((response) => {
+					if (request === searchRequest) searchResults = response.results;
+				})
+				.catch(() => {
+					if (request === searchRequest) searchError = 'Search is unavailable. Try again.';
+				})
+				.finally(() => {
+					if (request === searchRequest) searchBusy = false;
+				});
+		}, 180);
+	}
+
+	function openSearchResult(url: string): void {
+		if (searchTimer) clearTimeout(searchTimer);
+		searchRequest++;
+		searchBusy = false;
+		searchOpen = false;
+		searchQuery = '';
+		searchResults = [];
+		searchError = '';
+		drawerOpen = false;
+		void goto(url);
+	}
+
+	function openCommandPalette(): void {
+		drawerOpen = false;
+		searchOpen = true;
+	}
+
+	function askAssistant(): void {
+		const question = searchQuery.trim();
+		if (!question) return;
+		if (searchTimer) clearTimeout(searchTimer);
+		searchRequest++;
+		searchBusy = false;
+		searchOpen = false;
+		searchQuery = '';
+		searchResults = [];
+		searchError = '';
 		drawerOpen = false;
 		void goto('/assistant', {
-			state: question
-				? { assistantQuestion: question, assistantSearchRequestId: crypto.randomUUID() }
-				: {}
+			state: { assistantQuestion: question, assistantSearchRequestId: crypto.randomUUID() }
 		});
 	}
 
@@ -231,10 +292,9 @@
 			createMenuOpen = true;
 			return;
 		}
-		if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+		if (isCommandShortcut(event)) {
 			event.preventDefault();
-			drawerOpen = false;
-			void goto('/assistant');
+			openCommandPalette();
 		}
 	}
 
@@ -391,36 +451,20 @@
 						</DropdownMenu.Content>
 					</DropdownMenu.Root>
 				{/if}
-				<form
-					role="search"
-					onsubmit={submitAssistantSearch}
-					class="flex w-full min-w-0 items-center gap-2 rounded-xl border border-control-line bg-control py-1 pr-1 pl-3 focus-within:border-accent-ink sm:mx-auto sm:w-auto sm:max-w-2xl sm:flex-1"
+				<button
+					type="button"
+					onclick={openCommandPalette}
+					aria-label={$t('Search pages, records and actions')}
+					aria-keyshortcuts="Meta+K Control+K"
+					class="flex w-full min-w-0 items-center gap-2 rounded-xl border border-control-line bg-control py-1 pr-1 pl-3 focus-within:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink sm:mx-auto sm:w-auto sm:max-w-2xl sm:flex-1"
 				>
-					<label for="header-assistant-search" class="sr-only">{$t('Search your household with AI')}</label>
 					<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5 shrink-0 text-ink-muted">
 						<circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.7" />
 						<path d="m16 16 4.2 4.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
 					</svg>
-					<input
-						id="header-assistant-search"
-						type="search"
-						bind:value={assistantSearch}
-						maxlength="4000"
-						disabled={loading || currentUser === null}
-						aria-keyshortcuts="Meta+K Control+K"
-						placeholder={$t('Search your household with AI…')}
-						class="min-h-9 min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-subtle disabled:cursor-not-allowed max-sm:text-base"
-					/>
-					<kbd aria-hidden="true" class="hidden shrink-0 rounded border border-line px-1.5 py-0.5 text-[0.6875rem] text-ink-muted md:inline">⌘ K</kbd>
-					<button
-						type="submit"
-						disabled={loading || currentUser === null}
-						class="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-on-accent transition-[filter] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink disabled:cursor-not-allowed disabled:opacity-50"
-						aria-label={$t('Search with AI')}
-					>
-						<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4"><path d="m5 12 14 0m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
-					</button>
-				</form>
+					<span class="min-h-9 min-w-0 flex-1 content-center text-left text-sm text-ink-subtle">{$t('Search pages, records and actions')}</span>
+					<kbd aria-hidden="true" class="hidden shrink-0 rounded border border-line px-1.5 py-0.5 text-[0.6875rem] text-ink-muted md:inline">⌘ K / Ctrl K</kbd>
+				</button>
 			</div>
 		</header>
 
@@ -433,6 +477,54 @@
 				</div>
 			{/if}
 			{#if signOutError && !drawerOpen}<Notice tone="error" message={signOutError} class="mb-6" />{/if}
+			<Command.Dialog
+				bind:open={searchOpen}
+				bind:value={commandValue}
+				title={$t('Search your household')}
+				description={$t('Find pages, actions and records you can access.')}
+				class="w-[min(42rem,calc(100vw-2rem))] border border-line bg-surface text-ink shadow-xl"
+			>
+				<Command.Input bind:value={searchQuery} oninput={(event) => updateSearch(event.currentTarget.value)} aria-label={$t('Search pages, records and actions')} placeholder={$t('Search pages, records and actions')} class="h-12 px-3 text-base" />
+				<Command.List class="max-h-[min(60dvh,28rem)] p-2">
+					{#if searchBusy}<Command.Loading class="px-3 py-2 text-sm text-ink-muted">{$t('Searching')}</Command.Loading>{/if}
+					{#if searchError}<p role="alert" class="px-3 py-2 text-sm text-danger">{$t(searchError)}</p>{/if}
+					{#if !searchBusy}<Command.Empty class="px-3 py-6 text-center text-sm text-ink-muted">{$t('No results found')}</Command.Empty>{/if}
+					{#each navigationGroups as group (group.id)}
+						<Command.Group heading={$t(group.label)}>
+							{#each group.links as link (link.href)}
+								<Command.Item value={$t(link.label)} onSelect={() => openSearchResult(link.href)} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
+									<ModuleIcon name={link.icon} class="size-4" /><span>{$t(link.label)}</span>
+								</Command.Item>
+							{/each}
+						</Command.Group>
+					{/each}
+					{#each quickCreateGroups as group (group.id)}
+						<Command.Group heading={$t(group.label)}>
+							{#each group.actions as action (action.id)}
+								<Command.Item value={$t(action.label)} onSelect={() => openSearchResult(quickCreateHref(action, pathname))} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
+									<ModuleIcon name={action.icon} class="size-4" /><span>{$t(action.label)}</span><Command.Shortcut>{$t('New')}</Command.Shortcut>
+								</Command.Item>
+							{/each}
+						</Command.Group>
+					{/each}
+					{#if searchResults.length > 0}
+						<Command.Group heading={$t('Records')}>
+							{#each searchResults as result (`${result.type}-${result.title}-${result.url}`)}
+								<Command.Item value={`${$t(searchTypeLabels[result.type] ?? 'Records')} ${result.title}`} onSelect={() => openSearchResult(result.url)} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
+									<ModuleIcon name={result.type} class="size-4" /><span class="min-w-0 flex-1 truncate">{result.title}</span><span class="text-xs text-ink-muted">{$t(searchTypeLabels[result.type] ?? 'Records')}</span>
+								</Command.Item>
+							{/each}
+						</Command.Group>
+					{/if}
+					{#if assistantAvailable && searchQuery.trim().length > 0}
+						<Command.Group heading={$t('Assistant')}>
+							<Command.Item value={`${$t('Ask assistant')} ${searchQuery}`} onSelect={askAssistant} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
+								<ModuleIcon name="assistant" class="size-4" /><span>{$t('Ask assistant')}</span><Command.Shortcut>↵</Command.Shortcut>
+							</Command.Item>
+						</Command.Group>
+					{/if}
+				</Command.List>
+			</Command.Dialog>
 			{#if loading}
 				<p role="status" class="text-sm text-ink-muted">{$t('Loading account')}…</p>
 			{:else if !shellError && currentUser}

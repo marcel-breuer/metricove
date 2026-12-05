@@ -32,6 +32,8 @@ tags:
   -
     name: Reminders
   -
+    name: Search
+  -
     name: 'Setup and invitations'
   -
     name: Shopping
@@ -388,6 +390,67 @@ paths:
                 - name
                 - password
       security: {}
+  /api/search:
+    get:
+      summary: 'Search visible household records'
+      operationId: searchVisibleHouseholdRecordsByTitleResultsNeverIncludeRecordContent
+      description: 'Searches record titles across modules the member may view. Private records are filtered by resource-level permissions; only type, title and URL are returned.'
+      parameters:
+        -
+          in: query
+          name: q
+          description: 'Search phrase, at least two characters and at most 100.'
+          required: true
+          schema:
+            type: string
+            description: 'Search phrase, at least two characters and at most 100.'
+            minLength: 2
+            maxLength: 100
+      responses:
+        200:
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - results
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - type
+                        - title
+                        - url
+                      properties:
+                        type:
+                          type: string
+                          enum:
+                            - tasks
+                            - notes
+                            - recipes
+                            - vehicles
+                            - utilities
+                            - tracking
+                            - shopping
+                            - pantry
+                        title:
+                          type: string
+                        url:
+                          type: string
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - Search
+      security:
+        -
+          sessionCookie: {}
   /api/dashboard/today:
     get:
       summary: 'Get dashboard today'

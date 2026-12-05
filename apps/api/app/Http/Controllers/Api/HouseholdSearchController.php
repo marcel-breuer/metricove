@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Services\Search\HouseholdSearchService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class HouseholdSearchController extends Controller
+{
+    /**
+     * Search visible household records by title. Results never include record content.
+     *
+     * @queryParam q string required Search phrase, at least two characters and at most 100. Example: tomato
+     */
+    public function __invoke(Request $request, HouseholdSearchService $search): JsonResponse
+    {
+        $input = $request->query('q');
+        $query = is_string($input) ? trim($input) : $input;
+        $validated = validator(['q' => $query], ['q' => ['required', 'string', 'min:2', 'max:100']])->validate();
+        $actor = $request->user('web');
+        abort_unless($actor instanceof User && $actor->is_active, 401);
+
+        return response()->json(['results' => $search->search($actor, $validated['q'])]);
+    }
+}

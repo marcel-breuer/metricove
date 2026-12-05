@@ -107,4 +107,14 @@ class OpenApiContractTest extends TestCase
         );
         $this->assertArrayHasKey('422', $operation['responses']);
     }
+
+    public function test_household_search_contract_limits_query_and_returns_only_record_references(): void
+    {
+        $operation = $this->contract()->committed()['paths']['/api/search']['get'];
+
+        $this->assertSame(2, $operation['parameters'][0]['schema']['minLength']);
+        $this->assertSame(100, $operation['parameters'][0]['schema']['maxLength']);
+        $this->assertSame(['type', 'title', 'url'], $operation['responses']['200']['content']['application/json']['schema']['properties']['results']['items']['required']);
+        $this->assertArrayHasKey('422', $operation['responses']);
+    }
 }
