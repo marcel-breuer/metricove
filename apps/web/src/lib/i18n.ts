@@ -1094,6 +1094,7 @@ Object.assign(routeGerman, {
 	'Preparing scan locally…': 'Scan wird lokal vorbereitet…',
 	'Finance category': 'Finanzkategorie',
 	'Vehicle': 'Fahrzeug',
+	'More': 'Mehr',
 	'Search': 'Suchen',
 	'Receipt targets could not be loaded.': 'Mögliche Belegeinträge konnten nicht geladen werden.',
 	'The photos could not be combined into a receipt.': 'Die Fotos konnten nicht zu einem Beleg zusammengefügt werden.',

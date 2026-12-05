@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { AvailableModule } from './app-shell';
 import { hasGermanTranslation } from './i18n';
-import { buildNavigationGroups, buildQuickCreateGroups, clearQuickCreateFromUrl, groupModulesByNavigationArea, isCommandShortcut, navigationAreaForModule, navigationOpenState, navigationRegistry, quickCreateHref, quickCreateRegistry, shouldOpenQuickCreate } from './navigation';
+import { buildMobileTabLinks, buildNavigationGroups, buildQuickCreateGroups, clearQuickCreateFromUrl, groupModulesByNavigationArea, isCommandShortcut, navigationAreaForModule, navigationOpenState, navigationRegistry, quickCreateHref, quickCreateRegistry, shouldOpenQuickCreate } from './navigation';
 
 const available = (key: string, view = true): AvailableModule => ({
 	key,
@@ -11,6 +11,15 @@ const available = (key: string, view = true): AvailableModule => ({
 });
 
 describe('navigation registry', () => {
+	it('builds mobile tabs from visible modules, preferring Shopping and Tasks then registry order', () => {
+		expect(buildMobileTabLinks([available('recipes'), available('shopping'), available('tasks')]).map((link) => link.href))
+			.toEqual(['/', '/modules/shopping', '/modules/tasks']);
+		expect(buildMobileTabLinks([available('meal_planning'), available('recipes')]).map((link) => link.href))
+			.toEqual(['/', '/modules/meal_planning', '/modules/recipes']);
+		expect(buildMobileTabLinks([available('shopping', false), available('vehicles')]).map((link) => link.href))
+			.toEqual(['/', '/modules/vehicles']);
+	});
+
 	it('recognizes the command palette shortcut on macOS and other keyboards', () => {
 		expect(isCommandShortcut({ key: 'k', metaKey: true, ctrlKey: false })).toBe(true);
 		expect(isCommandShortcut({ key: 'K', metaKey: false, ctrlKey: true })).toBe(true);
