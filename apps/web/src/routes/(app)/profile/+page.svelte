@@ -25,12 +25,13 @@
 	import { getContext } from 'svelte';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import { Tabs } from 'bits-ui';
+	import { PROFILE_TABS, profileTabUrl, selectedProfileTab, type ProfileTab } from './profile-tabs';
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 
 	let user: AuthUser | null = $state(null);
 	let name = $state('');
 	let email = $state('');
-	let profileTab = $state('account');
+	let profileTab = $state<ProfileTab>('account');
 	let loading = $state(true);
 	let busy = $state(false);
 	let message = $state('');
@@ -61,8 +62,7 @@
 	let pendingActionCount = $derived(mcpActions.filter((action) => action.state === 'pending').length);
 
 	onMount(() => {
-		const requestedTab = page.url.searchParams.get('tab');
-		profileTab = ['account', 'region', 'security', 'integrations'].includes(requestedTab ?? '') ? requestedTab! : 'account';
+		profileTab = selectedProfileTab(page.url);
 		void loadProfile();
 		void loadMcpAccess();
 	});
@@ -195,8 +195,9 @@
 	}
 
 	function selectProfileTab(value: string): void {
-		profileTab = value;
-		void goto(`${page.url.pathname}?tab=${value}`, { replace: true, reset: false });
+		if (!PROFILE_TABS.includes(value as ProfileTab)) return;
+		profileTab = value as ProfileTab;
+		void goto(profileTabUrl(page.url, profileTab), { replace: true, reset: false });
 	}
 
 	async function changePassword(event: SubmitEvent): Promise<void> {
