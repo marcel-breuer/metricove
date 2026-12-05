@@ -21,7 +21,7 @@
 	import { defaultCurrency, formatDate, numberLocale, t } from '#lib/i18n';
 	import { canonicalizeDecimalInput, formatCurrency, formatDecimalInput } from '#lib/number-format';
 	import { calculateFuelTotal, calculateMissingFuelValue, currencyAmountsDiffer, type FuelCalculationField } from '#lib/vehicle-fuel';
-	import { createReceiptPdf, receiptFileSizeLimit, receiptPageLimit } from '#lib/receipt-files';
+	import { createReceiptPdf, receiptFileSizeLimit, receiptPageLimit, receiptUploadKind } from '#lib/receipt-files';
 	import { vehicleCostCategories } from '#lib/vehicles';
 	import type { ReceiptDocument, ReceiptDuplicateMatch, ReceiptFieldStatus, ReceiptOptions, ReceiptPagination, ReceiptPreview, ReceiptResponse, ReceiptSuggestions } from '#lib/receipts';
 
@@ -54,9 +54,8 @@
 	let categoryFilter = $state('');
 	let sharingStatusFilter = $state('');
 	let selectedFile = $state<File | null>(null);
-	let pdfInput = $state<HTMLInputElement | null>(null);
-	let cameraInput = $state<HTMLInputElement | null>(null);
-	let photosInput = $state<HTMLInputElement | null>(null);
+	let uploadInput = $state<HTMLInputElement | null>(null);
+	let uploadDragging = $state(false);
 	let photoPages = $state<File[]>([]);
 	let preparingScan = $state(false);
 	let filePreviewUrl = $state('');
@@ -108,6 +107,9 @@
 		...(options.vehicles_available ? [{ value: 'vehicle' as const, label: 'Vehicle cost' }] : [])
 	]);
 	const hasReceiptFilters = $derived(Boolean(receiptSearch.trim() || dateFrom || dateTo || minAmount || maxAmount || currencyFilter || targetFilter || categoryFilter || sharingStatusFilter));
+	const monthStart = $derived(`${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-01`);
+	const monthEnd = $derived(`${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate()).padStart(2, '0')}`);
+	const quickFilter = $derived(dateFrom === monthStart && dateTo === monthEnd ? 'month' : targetFilter === 'vehicle' ? 'linked' : targetFilter === 'archive' ? 'unlinked' : '');
 	const showFuelFields = true;
 	const canConfirm = $derived(!confirming && !preparingScan && reviewRequired.every((field) => reviewedFields.includes(field)) && (duplicateMatches.length === 0 || duplicateAcknowledged));
 	const fuelCalculatedTotal = $derived.by(() => {
@@ -252,6 +254,20 @@
 		void loadReceipts();
 	}
 
+	function applyQuickFilter(filter: 'month' | 'linked' | 'unlinked'): void {
+		receiptSearch = '';
+		dateFrom = filter === 'month' ? monthStart : '';
+		dateTo = filter === 'month' ? monthEnd : '';
+		minAmount = '';
+		maxAmount = '';
+		currencyFilter = '';
+		targetFilter = filter === 'linked' ? 'vehicle' : filter === 'unlinked' ? 'archive' : '';
+		categoryFilter = '';
+		sharingStatusFilter = '';
+		receiptPage = 1;
+		void loadReceipts();
+	}
+
 	function changeReceiptPage(page: number): void {
 		if (page < 1 || page > pagination.last_page || page === receiptPage) return;
 		receiptPage = page;
@@ -383,25 +399,42 @@
 		}
 	}
 
-	function choosePdf(event: Event): void {
-		const input = event.currentTarget as HTMLInputElement;
-		const file = input.files?.[0] ?? null;
-		if (!file) return;
-		photoPages = [];
-		if (photosInput) photosInput.value = '';
-		if (cameraInput) cameraInput.value = '';
-		if (file && file.size > receiptFileSizeLimit) {
-			setSelectedFile(null);
-			error = 'The invoice must be 10 MB or smaller.';
+	function chooseUpload(files: File[]): void {
+		if (files.length === 0) return;
+		clearMessages();
+		if (uploadInput) uploadInput.value = '';
+		const kind = receiptUploadKind(files);
+		if (kind === 'pdf') {
+			photoPages = [];
+			const file = files[0];
+			if (file.size > receiptFileSizeLimit) {
+				setSelectedFile(null);
+				error = 'The invoice must be 10 MB or smaller.';
+				return;
+			}
+			setSelectedFile(file);
 			return;
 		}
-		setSelectedFile(file);
+		if (kind === 'photos') {
+			void addPhotoPages(files);
+			return;
+		}
+		photoPages = [];
+		setSelectedFile(null);
+		error = get(t)('Choose a PDF, JPEG, PNG or HEIC file.');
 	}
 
-	async function addPhotoPages(event: Event): Promise<void> {
-		const input = event.currentTarget as HTMLInputElement;
-		const added = Array.from(input.files ?? []);
-		input.value = '';
+	function chooseUploadFromInput(event: Event): void {
+		chooseUpload(Array.from((event.currentTarget as HTMLInputElement).files ?? []));
+	}
+
+	function dropUpload(event: DragEvent): void {
+		event.preventDefault();
+		uploadDragging = false;
+		chooseUpload(Array.from(event.dataTransfer?.files ?? []));
+	}
+
+	async function addPhotoPages(added: File[]): Promise<void> {
 		if (added.length === 0) return;
 		if (photoPages.length + added.length > receiptPageLimit) {
 			clearMessages();
@@ -409,7 +442,6 @@
 			return;
 		}
 		photoPages = [...photoPages, ...added];
-		if (pdfInput) pdfInput.value = '';
 		await rebuildPhotoPdf();
 	}
 
@@ -533,9 +565,7 @@
 			duplicateAcknowledged = false;
 			if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl);
 			filePreviewUrl = '';
-			if (pdfInput) pdfInput.value = '';
-			if (cameraInput) cameraInput.value = '';
-			if (photosInput) photosInput.value = '';
+			if (uploadInput) uploadInput.value = '';
 			idempotencyKey = '';
 			await loadReceipts();
 		} catch (cause) {
@@ -627,18 +657,19 @@
 				<p class="mt-1 text-sm leading-6 text-ink-muted">{$t('Local OCR suggests invoice fields. Nothing is saved until you confirm the preview.')}</p>
 			</div>
 			<form class="space-y-5" onsubmit={previewFile}>
-				<div class="grid gap-3 sm:grid-cols-3">
-					<Label variant="field" class="block text-sm font-medium text-ink-secondary">{$t('Choose a PDF')}
-						<Input variant="file" bind:ref={pdfInput} type="file" accept="application/pdf,.pdf" onchange={choosePdf} class="mt-2" />
-					</Label>
-					<Label variant="field" class="block text-sm font-medium text-ink-secondary">{$t('Take a photo page')}
-						<Input variant="file" bind:ref={cameraInput} type="file" accept="image/jpeg,image/png,image/heic,image/heif,.jpg,.jpeg,.png,.heic,.heif" capture="environment" onchange={addPhotoPages} class="mt-2" />
-					</Label>
-					<Label variant="field" class="block text-sm font-medium text-ink-secondary">{$t('Add photo pages')}
-						<Input variant="file" bind:ref={photosInput} type="file" accept="image/jpeg,image/png,image/heic,image/heif,.jpg,.jpeg,.png,.heic,.heif" multiple onchange={addPhotoPages} class="mt-2" />
-					</Label>
-				</div>
-				<p class="mt-2 text-xs leading-5 text-ink-subtle">{$t('PDF up to 10 MB and 5 pages. Add up to 5 JPEG, PNG or iPhone HEIC photo pages; they are converted and combined on this device.')}</p>
+					<div
+						role="region"
+						aria-label={$t('Drop a PDF or photos here')}
+						class="rounded-xl border border-dashed p-5 text-center transition-colors {uploadDragging ? 'border-accent bg-accent/5' : 'border-line-strong'}"
+						ondragover={(event) => { event.preventDefault(); uploadDragging = true; }}
+						ondragleave={() => (uploadDragging = false)}
+						ondrop={dropUpload}
+					>
+						<p class="text-sm font-medium text-ink-secondary">{$t('Drop a PDF or photos here')}</p>
+						<Button type="button" variant="secondary" class="mt-3" aria-controls="receipt-file-upload" aria-describedby="receipt-upload-help" onclick={() => uploadInput?.click()}>{$t('Choose files or take a photo')}</Button>
+						<input id="receipt-file-upload" bind:this={uploadInput} type="file" accept="application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.heic,.heif" multiple capture="environment" onchange={chooseUploadFromInput} class="sr-only" tabindex="-1" aria-hidden="true" />
+					</div>
+					<p id="receipt-upload-help" class="text-xs leading-5 text-ink-subtle">{$t('PDF up to 10 MB and 5 pages. Add up to 5 JPEG, PNG or iPhone HEIC photo pages; they are converted and combined on this device.')}</p>
 				{#if photoPages.length > 0}
 					<Card variant="inset" class="gap-0 p-3">
 						<p class="text-sm font-medium text-ink-secondary">{$t('Scan pages')} ({photoPages.length}/{receiptPageLimit})</p>
@@ -797,11 +828,21 @@
 				{#if loading}<span class="text-sm text-ink-muted">{$t('Loading…')}</span>{/if}
 			</div>
 			{#if receiptError}<Alert variant="error" role="alert" class="mt-4 border-danger/30 bg-danger/10 p-4">{receiptError}</Alert>{/if}
-			<Disclosure summary="Filter receipts" hint={$t('Receipts found') + ': ' + pagination.total} class="mt-5">
+				{#if pagination.total > 0 || hasReceiptFilters}
+					<div class="mt-5 space-y-3">
+						<form class="flex flex-wrap items-end gap-2" onsubmit={applyReceiptFilters} aria-label={$t('Search receipts')}>
+							<Label variant="field" class="block min-w-48 flex-1">{$t('Search merchant or invoice number')}
+								<Input variant="glass" bind:value={receiptSearch} type="search" maxlength={100} class="mt-2 text-sm max-sm:text-base" />
+							</Label>
+							<Button type="submit" size="small" disabled={loading}>{$t('Search')}</Button>
+						</form>
+						<div class="flex flex-wrap items-center gap-2" role="group" aria-label={$t('Quick filters')}>
+							<Button type="button" size="small" variant={quickFilter === 'month' ? 'primary' : 'secondary'} aria-pressed={quickFilter === 'month'} onclick={() => applyQuickFilter('month')}>{$t('This month')}</Button>
+							<Button type="button" size="small" variant={quickFilter === 'linked' ? 'primary' : 'secondary'} aria-pressed={quickFilter === 'linked'} onclick={() => applyQuickFilter('linked')}>{$t('Linked')}</Button>
+							<Button type="button" size="small" variant={quickFilter === 'unlinked' ? 'primary' : 'secondary'} aria-pressed={quickFilter === 'unlinked'} onclick={() => applyQuickFilter('unlinked')}>{$t('Unlinked')}</Button>
+						</div>
+						<Disclosure summary="More filters" hint={$t('Receipts found') + ': ' + pagination.total} defaultOpen={false}>
 			<form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onsubmit={applyReceiptFilters} aria-label={$t('Filter receipts')}>
-				<Label variant="field" class="block gap-0 sm:col-span-2">{$t('Search merchant or invoice number')}
-					<Input variant="glass" bind:value={receiptSearch} type="search" maxlength={100} class="mt-2 text-sm max-sm:text-base" />
-				</Label>
 				<Label variant="field" class="block gap-0">{$t('Invoice date from')}
 					<Input variant="glass" bind:value={dateFrom} type="date" class="mt-2 text-sm max-sm:text-base" />
 				</Label>
@@ -847,8 +888,10 @@
 					<Button type="button" variant="secondary" size="small" onclick={clearReceiptFilters} disabled={loading}>{$t('Clear filters')}</Button>
 					<span class="ml-auto text-sm text-ink-muted">{$t('Receipts found')}: {pagination.total}</span>
 				</div>
-			</form>
-			</Disclosure>
+				</form>
+						</Disclosure>
+					</div>
+				{/if}
 			<ol class="mt-4 space-y-3">
 				{#each receipts as receipt (receipt.id)}
 					<Card as="li" variant="inset" class="p-4">
