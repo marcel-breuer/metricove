@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateAiProviderSettingsRequest;
+use App\Http\Requests\UpdateMeasurementUnitsRequest;
 use App\Http\Requests\UpdateNetworkAccessSettingsRequest;
 use App\Models\User;
 use App\Services\AI\AiProviderConfiguration;
 use App\Services\NetworkAccess\ClientIpResolver;
 use App\Services\NetworkAccess\NetworkAccessConfiguration;
+use App\Services\Settings\MeasurementUnitSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -18,11 +20,28 @@ class AdminSettingsController extends Controller
         Request $request,
         AiProviderConfiguration $configuration,
         NetworkAccessConfiguration $networkAccess,
+        MeasurementUnitSettings $measurementUnits,
         ClientIpResolver $clientIpResolver,
     ): JsonResponse {
         return response()->json([
             'ai' => $configuration->forAdmin(),
             'network_access' => $networkAccess->forAdmin($clientIpResolver->resolve($request)),
+            'measurement_units' => $measurementUnits->forAdmin(),
+        ]);
+    }
+
+    public function updateMeasurementUnits(UpdateMeasurementUnitsRequest $request, MeasurementUnitSettings $configuration): JsonResponse
+    {
+        $actor = $request->user('web');
+        abort_unless($actor instanceof User, 401);
+
+        /** @var array{units: list<string>|null} $validated */
+        $validated = $request->validated();
+        $configuration->update($actor, $validated['units']);
+
+        return response()->json([
+            'message' => 'Measurement units saved.',
+            'measurement_units' => $configuration->forAdmin(),
         ]);
     }
 

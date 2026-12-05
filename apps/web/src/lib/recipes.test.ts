@@ -65,9 +65,27 @@ describe('recipe drafts', () => {
 
 describe('parseImportedIngredient', () => {
 	it('splits quantities, fractions and known units', () => {
-		expect(parseImportedIngredient('1 1/2 cups flour')).toEqual({ name: 'flour', ingredientId: null, quantity: '1.5', unit: 'cups', note: '' });
+		expect(parseImportedIngredient('1 1/2 cups flour')).toEqual({ name: 'flour', ingredientId: null, quantity: '1.5', unit: 'cup', note: '' });
 		expect(parseImportedIngredient('½ tsp salt')).toEqual({ name: 'salt', ingredientId: null, quantity: '0.5', unit: 'tsp', note: '' });
 		expect(parseImportedIngredient('200,5 g butter')).toEqual({ name: 'butter', ingredientId: null, quantity: '200.5', unit: 'g', note: '' });
+		expect(parseImportedIngredient('2 TL Salz', 'de')).toEqual({ name: 'Salz', ingredientId: null, quantity: '2', unit: 'tsp', note: '' });
+		expect(parseImportedIngredient('1 Prise Salz', 'de')).toEqual({ name: 'Salz', ingredientId: null, quantity: '1', unit: '', note: 'Einheit prüfen: Prise' });
+	});
+
+	it('consumes dotted and German plural unit spellings and recognizes configured custom units', () => {
+		const units = ['pf', 'fl_oz', 'piece', 'cup', 'pinch', 'lb'];
+		expect(parseImportedIngredient('2 Pf. Mehl', 'de', units)).toMatchObject({ name: 'Mehl', quantity: '2', unit: 'pf', note: '' });
+		expect(parseImportedIngredient('2 lb flour', 'en', units)).toMatchObject({ name: 'flour', quantity: '2', unit: 'lb', note: '' });
+		expect(parseImportedIngredient('1 fl. oz. Rum', 'en', units)).toMatchObject({ name: 'Rum', quantity: '1', unit: 'fl_oz', note: '' });
+		expect(parseImportedIngredient('1 fl oz rum', 'en', units)).toMatchObject({ name: 'rum', quantity: '1', unit: 'fl_oz', note: '' });
+		expect(parseImportedIngredient('3 Stk. Eier', 'de', units)).toMatchObject({ name: 'Eier', quantity: '3', unit: 'piece', note: '' });
+		expect(parseImportedIngredient('3 pcs eggs', 'en', units)).toMatchObject({ name: 'eggs', quantity: '3', unit: 'piece', note: '' });
+		expect(parseImportedIngredient('2 Tassen Mehl', 'de', units)).toMatchObject({ name: 'Mehl', quantity: '2', unit: 'cup', note: '' });
+		expect(parseImportedIngredient('2 cups flour', 'en', units)).toMatchObject({ name: 'flour', quantity: '2', unit: 'cup', note: '' });
+		expect(parseImportedIngredient('1 Prise Salz', 'de', units)).toMatchObject({ name: 'Salz', quantity: '1', unit: 'pinch', note: '' });
+		expect(parseImportedIngredient('1 pinch salt', 'en', units)).toMatchObject({ name: 'salt', quantity: '1', unit: 'pinch', note: '' });
+		expect(parseImportedIngredient('1 Prise Salz', 'de', ['g'])).toMatchObject({ name: 'Salz', quantity: '1', unit: '', note: 'Einheit prüfen: Prise' });
+		expect(parseImportedIngredient('1 handful flour', 'en', ['g'])).toMatchObject({ name: 'handful flour', quantity: '1', unit: '', note: '' });
 	});
 
 	it('keeps unparseable lines as the ingredient name', () => {

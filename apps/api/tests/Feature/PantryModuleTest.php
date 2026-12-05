@@ -84,6 +84,20 @@ class PantryModuleTest extends TestCase
             ->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.expiry_status', 'today');
     }
 
+    public function test_custom_units_up_to_forty_characters_are_preserved_on_items_and_movements(): void
+    {
+        $admin = $this->member(true);
+        $owner = $this->member();
+        $this->grant($admin, ['view' => true, 'manage' => true]);
+        $this->grant($owner, ['view' => true, 'create' => true, 'edit' => true]);
+        $this->enable($admin, true);
+        foreach ([str_repeat('u', 33), str_repeat('v', 40)] as $unit) {
+            $created = $this->item($owner, 'Long unit item', '1', $unit)->assertCreated()->assertJsonPath('item.unit', $unit);
+            $this->assertDatabaseHas('pantry_items', ['id' => $created->json('item.id'), 'unit' => $unit]);
+            $this->assertDatabaseHas('pantry_stock_movements', ['pantry_item_id' => $created->json('item.id'), 'unit' => $unit]);
+        }
+    }
+
     public function test_editable_pantry_item_can_be_deleted_with_its_stock_history_and_resource_grants(): void
     {
         $owner = $this->member(true);

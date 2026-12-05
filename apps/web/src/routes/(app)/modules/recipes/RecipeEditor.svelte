@@ -11,9 +11,9 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
-	import { numberLocale, t } from '#lib/i18n';
+	import { numberLocale, t, uiLanguage } from '#lib/i18n';
 	import { canonicalizeDecimalInput } from '#lib/number-format';
-	import { MEASUREMENT_UNITS, measurementUnitOptions } from '#lib/measurement-units';
+	import { groupedMeasurementUnitOptions, MEASUREMENT_UNITS, unitLabel } from '#lib/measurement-units';
 	import { emptyRecipeDraft, emptyRecipeIngredient, moveRecipeIngredient, recipeDraftFrom, type Recipe, type RecipeDraft, type RecipeResponse, type RecipeVisibility } from '#lib/recipes';
 	import { recipeRequest } from '#lib/api-client';
 
@@ -252,13 +252,15 @@
 								<Label variant="field" for="{formId}-ingredient-unit-{index}" class={index > 0 ? 'sm:sr-only' : ''}>{$t('Unit')}</Label>
 								<NativeSelect.Root variant="glass" id="{formId}-ingredient-unit-{index}" bind:value={ingredient.unit}>
 									<NativeSelect.Option value="">{$t('Optional')}</NativeSelect.Option>
-									{#each measurementUnitOptions(ingredient.unit, unitOptions) as unit (unit)}<NativeSelect.Option value={unit}>{$t(unit)}</NativeSelect.Option>{/each}
+									{@const unitGroups = groupedMeasurementUnitOptions(ingredient.unit, unitOptions, $uiLanguage)}
+									{#each unitGroups.common as unit (unit)}<NativeSelect.Option value={unit}>{unitLabel(unit, $uiLanguage)}</NativeSelect.Option>{/each}
+									{#if unitGroups.other.length > 0}<NativeSelect.OptGroup label={$t('Other units')}>{#each unitGroups.other as unit (unit)}<NativeSelect.Option value={unit}>{unitLabel(unit, $uiLanguage)}</NativeSelect.Option>{/each}</NativeSelect.OptGroup>{/if}
 								</NativeSelect.Root>
 							</div>
 						</div>
 						<Label variant="field" class="order-4 col-span-2 text-xs text-ink-muted sm:col-span-1">
 							<span class={index > 0 ? 'sm:sr-only' : ''}>{$t('Note')} <span class="text-ink-subtle">{$t('optional')}</span></span>
-							<Input variant="glass" bind:value={ingredient.note} maxlength={160} placeholder={$t('finely grated')} />
+							<Input variant="glass" bind:value={ingredient.note} maxlength={255} placeholder={$t('finely grated')} />
 						</Label>
 					</li>
 				{/each}

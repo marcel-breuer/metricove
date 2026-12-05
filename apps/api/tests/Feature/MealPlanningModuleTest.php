@@ -187,7 +187,7 @@ class MealPlanningModuleTest extends TestCase
     {
         return [
             'title' => 'Private recipe: saffron pear', 'instructions' => 'Prepared privately.', 'servings' => 2,
-            'ingredients' => [['name' => 'Pear', 'quantity' => '1', 'unit' => 'piece']],
+            'ingredients' => [['name' => 'Pear', 'quantity' => '1', 'unit' => 'g']],
         ];
     }
 

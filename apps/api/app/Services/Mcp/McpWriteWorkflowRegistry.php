@@ -32,6 +32,8 @@ use App\Services\Pantry\PantryQuantity;
 use App\Services\Pantry\PantryService;
 use App\Services\Recipes\RecipeQuantity;
 use App\Services\Recipes\RecipeService;
+use App\Services\Settings\MeasurementUnitLabelMapper;
+use App\Services\Settings\MeasurementUnitSettings;
 use App\Services\Shopping\ShoppingService;
 use App\Services\Tasks\HouseholdTaskService;
 use App\Services\Tracking\TrackerEntryService;
@@ -138,11 +140,11 @@ class McpWriteWorkflowRegistry
                     'preparation_minutes' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 1440], 'visibility' => ['type' => 'string', 'enum' => ['private', 'household']],
                     'ingredients' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 100, 'items' => ['type' => 'object', 'properties' => [
                         'name' => ['type' => 'string', 'maxLength' => 180], 'ingredient_id' => ['type' => 'integer', 'minimum' => 1], 'quantity' => ['type' => 'string', 'maxLength' => 32],
-                        'unit' => ['type' => 'string', 'maxLength' => 40], 'note' => ['type' => 'string', 'maxLength' => 160],
+                        'unit' => ['type' => 'string', 'maxLength' => 40], 'note' => ['type' => 'string', 'maxLength' => 255],
                     ], 'required' => ['name', 'quantity', 'unit'], 'additionalProperties' => false]],
                 ], 'required' => ['title', 'instructions', 'servings', 'visibility', 'ingredients'], 'additionalProperties' => false],
-                'rules' => ['title' => ['required', 'string', 'max:180'], 'category' => ['nullable', 'string', 'max:80'], 'instructions' => ['required', 'string', 'max:20000'], 'servings' => ['required', 'integer', 'between:1,1000'], 'preparation_minutes' => ['nullable', 'integer', 'between:1,1440'], 'visibility' => ['required', 'in:private,household'], 'ingredients' => ['required', 'array', 'min:1', 'max:100'], 'ingredients.*' => ['required', 'array:name,ingredient_id,quantity,unit,note'], 'ingredients.*.name' => ['required', 'string', 'max:180'], 'ingredients.*.ingredient_id' => ['sometimes', 'integer', 'exists:ingredients,id'], 'ingredients.*.quantity' => ['required', 'string', 'max:32'], 'ingredients.*.unit' => ['required', 'string', 'max:40'], 'ingredients.*.note' => ['nullable', 'string', 'max:160']],
-                'execute' => fn (User $actor, array $data): array => $this->container->make(RecipeService::class)->create($actor, $data),
+                'rules' => ['title' => ['required', 'string', 'max:180'], 'category' => ['nullable', 'string', 'max:80'], 'instructions' => ['required', 'string', 'max:20000'], 'servings' => ['required', 'integer', 'between:1,1000'], 'preparation_minutes' => ['nullable', 'integer', 'between:1,1440'], 'visibility' => ['required', 'in:private,household'], 'ingredients' => ['required', 'array', 'min:1', 'max:100'], 'ingredients.*' => ['required', 'array:name,ingredient_id,quantity,unit,note'], 'ingredients.*.name' => ['required', 'string', 'max:180'], 'ingredients.*.ingredient_id' => ['sometimes', 'integer', 'exists:ingredients,id'], 'ingredients.*.quantity' => ['required', 'string', 'max:32'], 'ingredients.*.unit' => ['required', 'string', 'max:40'], 'ingredients.*.note' => ['nullable', 'string', 'max:255']],
+                'execute' => fn (User $actor, array $data): array => $this->container->make(RecipeService::class)->create($actor, $this->mapRecipeUnits($actor, $data)),
             ],
             'favorite_recipe' => [
                 'module' => 'recipes', 'capability' => 'edit', 'title' => 'Favorite a recipe', 'description' => 'Prepare a personal recipe favorite for member approval.',
@@ -190,10 +192,10 @@ class McpWriteWorkflowRegistry
                 'description' => 'Prepare a pantry item for member approval.',
                 'schema' => ['type' => 'object', 'properties' => [
                     'name' => ['type' => 'string', 'maxLength' => 180], 'quantity' => ['type' => 'string', 'pattern' => '^(0|[1-9][0-9]{0,10})(\\.[0-9]{1,3})?$'],
-                    'unit' => ['type' => 'string', 'maxLength' => 32], 'location' => ['type' => 'string', 'maxLength' => 120],
+                    'unit' => ['type' => 'string', 'maxLength' => 40], 'location' => ['type' => 'string', 'maxLength' => 120],
                     'best_before_on' => ['type' => 'string', 'format' => 'date'], 'ingredient_id' => ['type' => 'integer', 'minimum' => 1], 'visibility' => ['type' => 'string', 'enum' => ['private', 'household']],
                 ], 'required' => ['name', 'quantity', 'unit', 'visibility'], 'additionalProperties' => false],
-                'rules' => ['name' => ['required', 'string', 'max:180'], 'ingredient_id' => ['sometimes', 'integer', 'exists:ingredients,id'], 'quantity' => ['required', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,3})?\\z/'], 'unit' => ['required', 'string', 'max:32'], 'location' => ['nullable', 'string', 'max:120'], 'best_before_on' => ['nullable', 'date_format:Y-m-d'], 'visibility' => ['required', 'in:private,household']],
+                'rules' => ['name' => ['required', 'string', 'max:180'], 'ingredient_id' => ['sometimes', 'integer', 'exists:ingredients,id'], 'quantity' => ['required', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,3})?\\z/'], 'unit' => ['required', 'string', 'max:40'], 'location' => ['nullable', 'string', 'max:120'], 'best_before_on' => ['nullable', 'date_format:Y-m-d'], 'visibility' => ['required', 'in:private,household']],
                 'execute' => fn (User $actor, array $data): array => $this->container->make(PantryService::class)->create($actor, $data),
             ],
             'update_pantry_item' => [
@@ -335,13 +337,13 @@ class McpWriteWorkflowRegistry
             ],
             'update_recipe' => [
                 'module' => 'recipes', 'capability' => 'edit', 'title' => 'Update a recipe', 'description' => 'Prepare recipe details and ingredients for member approval.',
-                'schema' => ['type' => 'object', 'properties' => ['recipe_id' => ['type' => 'integer', 'minimum' => 1], 'title' => ['type' => 'string', 'maxLength' => 180], 'category' => ['type' => 'string', 'maxLength' => 80], 'instructions' => ['type' => 'string', 'maxLength' => 20000], 'servings' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 1000], 'preparation_minutes' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 1440], 'ingredients' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 100, 'items' => ['type' => 'object', 'properties' => ['name' => ['type' => 'string', 'maxLength' => 180], 'ingredient_id' => ['type' => 'integer', 'minimum' => 1], 'quantity' => ['type' => 'string', 'maxLength' => 32], 'unit' => ['type' => 'string', 'maxLength' => 40], 'note' => ['type' => 'string', 'maxLength' => 160]], 'required' => ['name', 'quantity', 'unit'], 'additionalProperties' => false]]], 'required' => ['recipe_id'], 'additionalProperties' => false],
-                'rules' => ['recipe_id' => ['required', 'integer', 'min:1'], 'title' => ['sometimes', 'required', 'string', 'max:180'], 'category' => ['sometimes', 'nullable', 'string', 'max:80'], 'instructions' => ['sometimes', 'required', 'string', 'max:20000'], 'servings' => ['sometimes', 'required', 'integer', 'between:1,1000'], 'preparation_minutes' => ['sometimes', 'nullable', 'integer', 'between:1,1440'], 'ingredients' => ['sometimes', 'required', 'array', 'min:1', 'max:100'], 'ingredients.*' => ['required', 'array:name,ingredient_id,quantity,unit,note'], 'ingredients.*.name' => ['required', 'string', 'max:180'], 'ingredients.*.ingredient_id' => ['sometimes', 'integer', 'exists:ingredients,id'], 'ingredients.*.quantity' => ['required', 'string', 'max:32'], 'ingredients.*.unit' => ['required', 'string', 'max:40'], 'ingredients.*.note' => ['nullable', 'string', 'max:160']],
+                'schema' => ['type' => 'object', 'properties' => ['recipe_id' => ['type' => 'integer', 'minimum' => 1], 'title' => ['type' => 'string', 'maxLength' => 180], 'category' => ['type' => 'string', 'maxLength' => 80], 'instructions' => ['type' => 'string', 'maxLength' => 20000], 'servings' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 1000], 'preparation_minutes' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 1440], 'ingredients' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 100, 'items' => ['type' => 'object', 'properties' => ['name' => ['type' => 'string', 'maxLength' => 180], 'ingredient_id' => ['type' => 'integer', 'minimum' => 1], 'quantity' => ['type' => 'string', 'maxLength' => 32], 'unit' => ['type' => 'string', 'maxLength' => 40], 'note' => ['type' => 'string', 'maxLength' => 255]], 'required' => ['name', 'quantity', 'unit'], 'additionalProperties' => false]]], 'required' => ['recipe_id'], 'additionalProperties' => false],
+                'rules' => ['recipe_id' => ['required', 'integer', 'min:1'], 'title' => ['sometimes', 'required', 'string', 'max:180'], 'category' => ['sometimes', 'nullable', 'string', 'max:80'], 'instructions' => ['sometimes', 'required', 'string', 'max:20000'], 'servings' => ['sometimes', 'required', 'integer', 'between:1,1000'], 'preparation_minutes' => ['sometimes', 'nullable', 'integer', 'between:1,1440'], 'ingredients' => ['sometimes', 'required', 'array', 'min:1', 'max:100'], 'ingredients.*' => ['required', 'array:name,ingredient_id,quantity,unit,note'], 'ingredients.*.name' => ['required', 'string', 'max:180'], 'ingredients.*.ingredient_id' => ['sometimes', 'integer', 'exists:ingredients,id'], 'ingredients.*.quantity' => ['required', 'string', 'max:32'], 'ingredients.*.unit' => ['required', 'string', 'max:40'], 'ingredients.*.note' => ['nullable', 'string', 'max:255']],
                 'execute' => function (User $actor, array $data): array {
                     $id = (int) $data['recipe_id'];
                     unset($data['recipe_id']);
 
-                    return $this->container->make(RecipeService::class)->update($actor, $id, $data);
+                    return $this->container->make(RecipeService::class)->update($actor, $id, $this->mapRecipeUnits($actor, $data));
                 },
             ],
             'delete_recipe' => [
@@ -377,8 +379,8 @@ class McpWriteWorkflowRegistry
             ],
             'create_shopping_item' => [
                 'module' => 'shopping', 'capability' => 'create', 'title' => 'Add a shopping item', 'description' => 'Prepare a shopping list item for member approval.',
-                'schema' => ['type' => 'object', 'properties' => ['list_id' => ['type' => 'integer', 'minimum' => 1], 'name' => ['type' => 'string', 'maxLength' => 180], 'ingredient_id' => ['type' => 'integer', 'minimum' => 1], 'quantity' => ['type' => 'string', 'maxLength' => 24], 'unit' => ['type' => 'string', 'maxLength' => 32]], 'required' => ['list_id', 'name'], 'additionalProperties' => false],
-                'rules' => ['list_id' => ['required', 'integer', 'min:1'], 'name' => ['required', 'string', 'max:180'], 'ingredient_id' => ['sometimes', 'integer', 'exists:ingredients,id'], 'quantity' => ['nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,3})?\\z/'], 'unit' => ['nullable', 'string', 'max:32']],
+                'schema' => ['type' => 'object', 'properties' => ['list_id' => ['type' => 'integer', 'minimum' => 1], 'name' => ['type' => 'string', 'maxLength' => 180], 'ingredient_id' => ['type' => 'integer', 'minimum' => 1], 'quantity' => ['type' => 'string', 'maxLength' => 24], 'unit' => ['type' => 'string', 'maxLength' => 40]], 'required' => ['list_id', 'name'], 'additionalProperties' => false],
+                'rules' => ['list_id' => ['required', 'integer', 'min:1'], 'name' => ['required', 'string', 'max:180'], 'ingredient_id' => ['sometimes', 'integer', 'exists:ingredients,id'], 'quantity' => ['nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,3})?\\z/'], 'unit' => ['nullable', 'string', 'max:40']],
                 'execute' => function (User $actor, array $data): array {
                     $id = (int) $data['list_id'];
                     unset($data['list_id']);
@@ -388,8 +390,8 @@ class McpWriteWorkflowRegistry
             ],
             'update_shopping_item' => [
                 'module' => 'shopping', 'capability' => 'edit', 'title' => 'Update a shopping item', 'description' => 'Prepare a version-checked shopping item update for member approval.',
-                'schema' => ['type' => 'object', 'properties' => ['item_id' => ['type' => 'integer', 'minimum' => 1], 'expected_version' => ['type' => 'integer', 'minimum' => 1], 'name' => ['type' => 'string', 'maxLength' => 180], 'ingredient_id' => ['type' => 'integer', 'minimum' => 1], 'quantity' => ['type' => 'string', 'maxLength' => 24], 'unit' => ['type' => 'string', 'maxLength' => 32], 'sort_order' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 2147483647]], 'required' => ['item_id', 'expected_version'], 'additionalProperties' => false],
-                'rules' => ['item_id' => ['required', 'integer', 'min:1'], 'expected_version' => ['required', 'integer', 'min:1'], 'name' => ['sometimes', 'required', 'string', 'max:180'], 'ingredient_id' => ['sometimes', 'integer', 'exists:ingredients,id'], 'quantity' => ['sometimes', 'nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,3})?\\z/'], 'unit' => ['sometimes', 'nullable', 'string', 'max:32'], 'sort_order' => ['sometimes', 'integer', 'min:0', 'max:2147483647']],
+                'schema' => ['type' => 'object', 'properties' => ['item_id' => ['type' => 'integer', 'minimum' => 1], 'expected_version' => ['type' => 'integer', 'minimum' => 1], 'name' => ['type' => 'string', 'maxLength' => 180], 'ingredient_id' => ['type' => 'integer', 'minimum' => 1], 'quantity' => ['type' => 'string', 'maxLength' => 24], 'unit' => ['type' => 'string', 'maxLength' => 40], 'sort_order' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 2147483647]], 'required' => ['item_id', 'expected_version'], 'additionalProperties' => false],
+                'rules' => ['item_id' => ['required', 'integer', 'min:1'], 'expected_version' => ['required', 'integer', 'min:1'], 'name' => ['sometimes', 'required', 'string', 'max:180'], 'ingredient_id' => ['sometimes', 'integer', 'exists:ingredients,id'], 'quantity' => ['sometimes', 'nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,3})?\\z/'], 'unit' => ['sometimes', 'nullable', 'string', 'max:40'], 'sort_order' => ['sometimes', 'integer', 'min:0', 'max:2147483647']],
                 'execute' => function (User $actor, array $data): array {
                     $id = (int) $data['item_id'];
                     unset($data['item_id']);
@@ -778,6 +780,34 @@ class McpWriteWorkflowRegistry
         }
 
         return $validated;
+    }
+
+    /** @param array<string, mixed> $arguments */
+    public function assertRecipeUnitNotesFit(User $actor, string $workflowName, array $arguments): void
+    {
+        if (in_array($workflowName, ['create_recipe', 'update_recipe'], true)) {
+            $this->mapRecipeUnits($actor, $arguments);
+        }
+    }
+
+    /** @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    private function mapRecipeUnits(User $actor, array $data): array
+    {
+        $units = $this->container->make(MeasurementUnitSettings::class)->current();
+        foreach ($data['ingredients'] ?? [] as $index => $ingredient) {
+            $mapped = $this->container->make(MeasurementUnitLabelMapper::class)->map(
+                $ingredient['unit'] ?? null,
+                $ingredient['note'] ?? null,
+                $actor->language,
+                $units,
+            );
+            $data['ingredients'][$index]['unit'] = $mapped['unit'];
+            $data['ingredients'][$index]['note'] = $mapped['note'];
+        }
+
+        return $data;
     }
 
     /** @param array<string, mixed> $arguments

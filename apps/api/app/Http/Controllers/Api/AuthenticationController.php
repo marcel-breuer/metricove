@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\LoginRequest;
 use App\Models\User;
+use App\Services\Settings\MeasurementUnitSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -12,7 +13,8 @@ use Illuminate\Support\Facades\Hash;
 
 class AuthenticationController extends Controller
 {
-    public function session(Request $request): JsonResponse
+    /** @response array{user: array<string, mixed>|null, household: array{measurement_units: list<string>}|null} */
+    public function session(Request $request, MeasurementUnitSettings $measurementUnits): JsonResponse
     {
         $user = Auth::guard('web')->user();
 
@@ -25,6 +27,7 @@ class AuthenticationController extends Controller
 
         return response()->json([
             'user' => $user instanceof User ? $this->publicUser($user) : null,
+            'household' => $user instanceof User ? ['measurement_units' => $measurementUnits->current()] : null,
         ]);
     }
 
@@ -70,7 +73,6 @@ class AuthenticationController extends Controller
             'number_locale' => $user->number_locale,
             'default_currency' => $user->default_currency,
             'currency_display' => $user->currency_display,
-            'recipe_units' => $user->recipeUnits(),
         ];
     }
 }

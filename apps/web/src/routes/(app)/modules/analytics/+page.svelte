@@ -9,7 +9,7 @@
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
-	import { formatDate, t } from '#lib/i18n';
+	import { formatDate, t, uiLanguage } from '#lib/i18n';
 	import { goto } from '$app/navigation';
 	import { getContext } from 'svelte';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';

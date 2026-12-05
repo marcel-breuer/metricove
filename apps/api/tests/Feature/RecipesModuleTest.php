@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\ModuleCapability;
 use App\Models\HouseholdSettings;
+use App\Models\MeasurementUnit;
 use App\Models\ModuleUserPermission;
 use App\Models\Recipe;
 use App\Models\User;
@@ -18,6 +19,47 @@ use Tests\TestCase;
 class RecipesModuleTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_custom_measurement_unit_keys_up_to_forty_characters_work_for_recipe_create_and_update(): void
+    {
+        $admin = $this->member('Recipe Admin', true);
+        $this->grant($admin, ['view' => true, 'create' => true, 'edit' => true, 'manage' => true]);
+        $this->enableRecipes($admin);
+        $units = [str_repeat('u', 33), str_repeat('v', 40)];
+        foreach ($units as $position => $unit) {
+            MeasurementUnit::query()->create(['key' => $unit, 'position' => 14 + $position]);
+        }
+
+        $recipe = $this->actingAs($admin, 'web')->postJson('/api/recipes', array_merge($this->payload(), [
+            'ingredients' => [['name' => '33 character unit', 'quantity' => '1', 'unit' => $units[0]], ['name' => '40 character unit', 'quantity' => '2', 'unit' => $units[1]]],
+        ]))->assertCreated()->assertJsonPath('recipe.ingredients.0.unit', $units[0])->assertJsonPath('recipe.ingredients.1.unit', $units[1]);
+        $recipeId = (int) $recipe->json('recipe.id');
+
+        $this->actingAs($admin, 'web')->patchJson("/api/recipes/{$recipeId}", [
+            'ingredients' => [['name' => '33 character unit', 'quantity' => '3', 'unit' => $units[0]], ['name' => '40 character unit', 'quantity' => '4', 'unit' => $units[1]]],
+        ])->assertOk()->assertJsonPath('recipe.ingredients.0.unit', $units[0])->assertJsonPath('recipe.ingredients.1.unit', $units[1]);
+        foreach ($units as $index => $unit) {
+            $this->assertDatabaseHas('recipe_ingredients', ['recipe_id' => $recipeId, 'unit' => $unit, 'quantity' => ($index + 3).'.0000']);
+        }
+    }
+
+    public function test_recipe_notes_accept_review_annotations_without_truncation(): void
+    {
+        $admin = $this->member('Recipe Notes Admin', true);
+        $this->grant($admin, ['view' => true, 'create' => true, 'edit' => true, 'manage' => true]);
+        $this->enableRecipes($admin);
+        $note = str_repeat('n', 220);
+
+        $created = $this->actingAs($admin, 'web')->postJson('/api/recipes', array_merge($this->payload(), [
+            'ingredients' => [['name' => 'Salt', 'quantity' => '1', 'unit' => 'g', 'note' => $note]],
+        ]))->assertCreated()->assertJsonPath('recipe.ingredients.0.note', $note);
+        $recipeId = (int) $created->json('recipe.id');
+
+        $this->actingAs($admin, 'web')->patchJson("/api/recipes/{$recipeId}", [
+            'ingredients' => [['name' => 'Salt', 'quantity' => '2', 'unit' => 'g', 'note' => $note]],
+        ])->assertOk()->assertJsonPath('recipe.ingredients.0.note', $note);
+        $this->assertDatabaseHas('recipe_ingredients', ['recipe_id' => $recipeId, 'note' => $note]);
+    }
 
     public function test_private_recipes_support_crud_ordered_quantities_and_member_favorites(): void
     {
@@ -43,7 +85,7 @@ class RecipesModuleTest extends TestCase
             'title' => 'Lemon and herb pasta', 'servings' => 2,
             'ingredients' => [
                 ['name' => 'Pasta', 'quantity' => '125', 'unit' => 'g'],
-                ['name' => 'Lemon', 'quantity' => '0.5', 'unit' => 'piece', 'note' => 'zested'],
+                ['name' => 'Lemon', 'quantity' => '0.5', 'unit' => 'g', 'note' => 'zested'],
             ],
         ])->assertOk()
             ->assertJsonPath('recipe.title', 'Lemon and herb pasta')

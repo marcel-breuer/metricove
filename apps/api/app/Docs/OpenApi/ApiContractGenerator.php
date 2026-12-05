@@ -154,6 +154,55 @@ class ApiContractGenerator extends OpenApiGenerator
             }
         }
 
+        if ($endpoint->uri === 'api/auth/session' && $method === 'GET') {
+            $pathItem['responses']['200']['content'] = ['application/json' => ['schema' => [
+                'type' => 'object',
+                'properties' => [
+                    'user' => ['oneOf' => [['type' => 'object'], ['type' => 'null']]],
+                    'household' => ['oneOf' => [[
+                        'type' => 'object',
+                        'properties' => ['measurement_units' => ['type' => 'array', 'description' => 'Ordered household unit keys. Defaults: g, kg, pf, dag, ml, cl, dl, l, tsp, tbsp, cup, oz, fl_oz, lb.', 'items' => ['type' => 'string'], 'example' => ['g', 'kg', 'pf', 'dag', 'ml', 'cl', 'dl', 'l', 'tsp', 'tbsp', 'cup', 'oz', 'fl_oz', 'lb']]],
+                    ], ['type' => 'null']]],
+                ],
+            ]]];
+        }
+
+        if ($endpoint->uri === 'api/admin/settings' && $method === 'GET') {
+            $pathItem['responses']['200']['content'] = ['application/json' => ['schema' => [
+                'type' => 'object',
+                'properties' => ['measurement_units' => [
+                    'type' => 'object',
+                    'required' => ['units', 'in_use_counts', 'is_default'],
+                    'properties' => [
+                        'units' => ['type' => 'array', 'description' => 'Ordered canonical unit keys. The usage counts are returned separately in in_use_counts. Defaults: g, kg, pf, dag, ml, cl, dl, l, tsp, tbsp, cup, oz, fl_oz, lb.', 'items' => ['type' => 'string'], 'example' => ['g', 'kg', 'pf', 'dag', 'ml', 'cl', 'dl', 'l', 'tsp', 'tbsp', 'cup', 'oz', 'fl_oz', 'lb']],
+                        'in_use_counts' => ['type' => 'object', 'additionalProperties' => ['type' => 'integer']],
+                        'is_default' => ['type' => 'boolean'],
+                    ],
+                ]],
+            ]]];
+        }
+
+        if ($endpoint->uri === 'api/admin/settings/measurement-units' && $method === 'PATCH') {
+            $units = ['oneOf' => [
+                ['type' => 'array', 'minItems' => 1, 'maxItems' => 80, 'items' => ['type' => 'string', 'maxLength' => 40]],
+                ['type' => 'null'],
+            ], 'description' => 'Ordered unit keys; null resets the list to defaults. Keys are unique case-insensitively.'];
+            $pathItem['requestBody'] = ['required' => true, 'content' => ['application/json' => ['schema' => [
+                'type' => 'object', 'required' => ['units'], 'properties' => ['units' => $units],
+            ]]]];
+            $pathItem['responses']['200']['content'] = ['application/json' => ['schema' => [
+                'type' => 'object', 'required' => ['message', 'measurement_units'], 'properties' => [
+                    'message' => ['type' => 'string', 'example' => 'Measurement units saved.'],
+                    'measurement_units' => ['type' => 'object', 'required' => ['units', 'in_use_counts', 'is_default'], 'properties' => [
+                        'units' => ['type' => 'array', 'items' => ['type' => 'string']],
+                        'in_use_counts' => ['type' => 'object', 'additionalProperties' => ['type' => 'integer']],
+                        'is_default' => ['type' => 'boolean'],
+                    ]],
+                ],
+            ]]];
+
+        }
+
         foreach ($middleware as $name) {
             if (preg_match('/^module\.access:([a-z_]+),([a-z]+)/', $name, $matches) === 1) {
                 $pathItem['x-metricove-module'] = ['key' => $matches[1], 'capability' => $matches[2]];

@@ -10,7 +10,8 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
-	import { t } from '#lib/i18n';
+	import { t, uiLanguage } from '#lib/i18n';
+	import { unitLabel } from '#lib/measurement-units';
 	import { formatMeasurement } from '#lib/number-format';
 	import type { Recipe, RecipeResponse } from '#lib/recipes';
 	import Badge from '#lib/ui/Badge.svelte';
@@ -150,7 +151,7 @@
 				<ul class="mt-3 divide-y divide-line text-sm">
 					{#each recipe.ingredients as ingredient (ingredient.id)}
 						<li class="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 py-2.5">
-							{#if ingredient.quantity && ingredient.unit}<span class="tabular-nums text-accent-ink">{formatMeasurement(ingredient.quantity, ingredient.unit)} {ingredient.unit}</span>{:else}<span class="text-xs leading-5 text-warning">{$t('Amount missing')}</span>{/if}
+							{#if ingredient.quantity}<span class="tabular-nums text-accent-ink">{formatMeasurement(ingredient.quantity, ingredient.unit ?? '')}{ingredient.unit ? ` ${unitLabel(ingredient.unit, $uiLanguage)}` : ''}</span>{/if}{#if !ingredient.quantity}<span class="text-xs leading-5 text-warning">{$t('Amount missing')}</span>{:else if !ingredient.unit}<span class="text-xs leading-5 text-warning">{$t('Unit missing')}</span>{/if}
 							<span class="text-ink">
 								{ingredient.name}{#if ingredient.note}<span class="text-ink-muted"> · {ingredient.note}</span>{/if}
 								{#if recipe.can_edit && ingredient.ingredient_id}
@@ -169,7 +170,7 @@
 		</div>
 
 		{#if recipe.can_edit}
-			<RecipeEditor bind:open={editorOpen} {recipe} visibilityOptions={[recipe.visibility]} onSaved={(saved) => recipeSaved(saved)} />
+			<RecipeEditor bind:open={editorOpen} {recipe} unitOptions={shell.measurementUnits} visibilityOptions={[recipe.visibility]} onSaved={(saved) => recipeSaved(saved)} />
 			<ConfirmModal bind:open={deleteOpen} title={$t('Delete recipe?')} message={$t('Delete this recipe?')} busy={deleting} onConfirm={() => void deleteRecipe(recipe!)} />
 		{/if}
 	{/if}

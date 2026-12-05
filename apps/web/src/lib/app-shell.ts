@@ -1,4 +1,5 @@
 import type { AuthUser } from '#lib/auth';
+import { MEASUREMENT_UNITS } from '#lib/measurement-units';
 
 export type ModuleCapability = 'view' | 'create' | 'edit' | 'manage';
 
@@ -11,6 +12,7 @@ export type AvailableModule = {
 
 export type AppShellContext = {
 	get currentUser(): AuthUser | null;
+	get measurementUnits(): string[];
 	get modules(): AvailableModule[];
 	get loading(): boolean;
 	refresh(): Promise<void>;

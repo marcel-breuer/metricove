@@ -35,8 +35,8 @@ class ShoppingQuantity
             throw ValidationException::withMessages(['quantity' => 'Quantity must be greater than zero.']);
         }
 
-        if (! is_string($unit) || trim($unit) === '' || mb_strlen(trim($unit)) > 32) {
-            throw ValidationException::withMessages(['unit' => 'Enter a unit of up to 32 characters.']);
+        if (! is_string($unit) || trim($unit) === '' || mb_strlen(trim($unit)) > 40) {
+            throw ValidationException::withMessages(['unit' => 'Enter a unit of up to 40 characters.']);
         }
 
         return [

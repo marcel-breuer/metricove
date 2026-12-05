@@ -11,7 +11,7 @@
 	import Notice from '#lib/ui/Notice.svelte';
 	import Badge from '#lib/ui/Badge.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
-	import { t, visibilityLabel } from '#lib/i18n';
+	import { t, uiLanguage, visibilityLabel } from '#lib/i18n';
 	import { goto } from '$app/navigation';
 	import { getContext } from 'svelte';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
@@ -23,7 +23,7 @@
 	import { tick } from 'svelte';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import UsersRound from '@lucide/svelte/icons/users-round';
-	import { MEASUREMENT_UNITS, isStandardMeasurementUnit, measurementPairError, measurementUnitOptions } from '#lib/measurement-units';
+	import { groupedMeasurementUnitOptions, measurementPairError, unitLabel } from '#lib/measurement-units';
 	import type {
 		MealSuggestionPreview,
 		MealSuggestionsResponse,
@@ -39,7 +39,7 @@
 	const canCreate = $derived(access?.capabilities.create ?? false);
 	const canManageShared = $derived(shell.currentUser?.is_admin === true && (access?.capabilities.manage ?? false));
 	const canCreateList = $derived(canCreate || canManageShared);
-	const unitOptions = $derived(shell.currentUser?.recipe_units ?? MEASUREMENT_UNITS);
+	const unitOptions = $derived(shell.measurementUnits);
 
 	let lists = $state<ShoppingList[]>([]);
 	let activeListId = $state<number | null>(null);
@@ -481,9 +481,7 @@
 		return formatLocaleDate(value, { dateStyle: 'medium', timeStyle: 'short' });
 	}
 
-	function displayUnit(unit: string): string {
-		return isStandardMeasurementUnit(unit) || unit === 'pcs' ? $t(unit) : unit;
-	}
+	function displayUnit(unit: string): string { return unitLabel(unit, $uiLanguage); }
 
 	function listSummary(list: ShoppingList): string {
 		return list.item_count === 0
@@ -589,7 +587,9 @@
 							<label class="text-xs font-medium text-ink-muted">{$t("Unit")}
 								<NativeSelect.Root variant="glass" bind:value={quickUnit} aria-invalid={quickPairError === 'unit'} aria-describedby={quickPairError === 'unit' ? 'shopping-quick-unit-error' : undefined} class="mt-1.5 w-full">
 									<NativeSelect.Option value="">{$t('No unit')}</NativeSelect.Option>
-									{#each measurementUnitOptions(quickUnit, unitOptions) as option (option)}<NativeSelect.Option value={option}>{$t(option)}</NativeSelect.Option>{/each}
+									{@const unitGroups = groupedMeasurementUnitOptions(quickUnit, unitOptions, $uiLanguage)}
+									{#each unitGroups.common as option (option)}<NativeSelect.Option value={option}>{unitLabel(option, $uiLanguage)}</NativeSelect.Option>{/each}
+									{#if unitGroups.other.length > 0}<NativeSelect.OptGroup label={$t('Other units')}>{#each unitGroups.other as option (option)}<NativeSelect.Option value={option}>{unitLabel(option, $uiLanguage)}</NativeSelect.Option>{/each}</NativeSelect.OptGroup>{/if}
 								</NativeSelect.Root>
 								{#if quickPairError === 'unit'}<span id="shopping-quick-unit-error" class="mt-1 block text-xs text-danger">{$t('Enter both a quantity and its unit, or leave both empty.')}</span>{/if}
 							</label>
@@ -685,7 +685,7 @@
 										<Checkbox checked={item.is_checked} disabled={!item.can_edit} aria-label={$t(item.is_checked ? 'Restore {item} to the list' : 'Check off {item}', { item: item.name })} onCheckedChange={(checked) => void setChecked(item, checked === true)} class="mt-1 size-5 shrink-0 rounded border-line-strong bg-page text-accent-ink focus:ring-2 focus:ring-accent-ink/40 disabled:opacity-50 sm:mt-0" />
 										<div class="min-w-0 flex-1">
 											<p class="break-words text-sm font-medium {item.is_checked ? 'text-ink-subtle line-through' : 'text-ink'}">{item.name}</p>
-											<p class="mt-1 text-xs text-ink-subtle">{#if item.quantity}{formatMeasurement(item.quantity, item.unit)} {item.unit}{:else}{$t("Quantity not set")}{/if}{#if item.is_checked && item.checked_at}<span> {$t("· Checked")} {formatDate(item.checked_at)}</span>{/if}{#if item.pantry_received}<span> · {$t('Added to your private pantry')}</span>{/if}</p>
+							<p class="mt-1 text-xs text-ink-subtle">{#if item.quantity}{formatMeasurement(item.quantity, item.unit)} {displayUnit(item.unit ?? '')}{:else}{$t("Quantity not set")}{/if}{#if item.is_checked && item.checked_at}<span> {$t("· Checked")} {formatDate(item.checked_at)}</span>{/if}{#if item.pantry_received}<span> · {$t('Added to your private pantry')}</span>{/if}</p>
 										</div>
 										{#if item.can_edit}
 											<div class="flex shrink-0 flex-wrap items-center justify-end gap-1">
@@ -713,7 +713,9 @@
 												<label class="text-xs font-medium text-ink-muted">{$t("Unit")}
 													<NativeSelect.Root variant="glass" bind:value={editUnit} aria-invalid={editPairError === 'unit'} aria-describedby={editPairError === 'unit' ? 'shopping-edit-unit-error' : undefined} class="mt-1">
 														<NativeSelect.Option value="">{$t('No unit')}</NativeSelect.Option>
-														{#each measurementUnitOptions(editUnit, unitOptions) as option (option)}<NativeSelect.Option value={option}>{$t(option)}</NativeSelect.Option>{/each}
+														{@const unitGroups = groupedMeasurementUnitOptions(editUnit, unitOptions, $uiLanguage)}
+														{#each unitGroups.common as option (option)}<NativeSelect.Option value={option}>{unitLabel(option, $uiLanguage)}</NativeSelect.Option>{/each}
+														{#if unitGroups.other.length > 0}<NativeSelect.OptGroup label={$t('Other units')}>{#each unitGroups.other as option (option)}<NativeSelect.Option value={option}>{unitLabel(option, $uiLanguage)}</NativeSelect.Option>{/each}</NativeSelect.OptGroup>{/if}
 													</NativeSelect.Root>
 													{#if editPairError === 'unit'}<span id="shopping-edit-unit-error" class="mt-1 block text-xs text-danger">{$t('Enter both a quantity and its unit, or leave both empty.')}</span>{/if}
 												</label>

@@ -13,21 +13,20 @@
 	import Button from '#lib/ui/Button.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import { tick } from 'svelte';
-	import { t } from '#lib/i18n';
+	import { t, uiLanguage } from '#lib/i18n';
 	import { getContext } from 'svelte';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import Modal from '#lib/ui/Modal.svelte';
 	import { emptyRecipeIngredient, parseImportedIngredient, type Recipe, type RecipeDraft, type RecipeResponse, type RecipeVisibility } from '#lib/recipes';
 	import RecipeEditor from './RecipeEditor.svelte';
 	import { recipeRequest as api } from '#lib/api-client';
-	import { MEASUREMENT_UNITS } from '#lib/measurement-units';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	const access = $derived(shell.modules.find((module) => module.key === 'recipes'));
 	const canView = $derived(access?.capabilities.view ?? false);
 	const canCreate = $derived(access?.capabilities.create ?? false);
 	const canManageShared = $derived(shell.currentUser?.is_admin === true && (access?.capabilities.manage ?? false));
-	const recipeUnitOptions = $derived(shell.currentUser?.recipe_units ?? [...MEASUREMENT_UNITS]);
+	const recipeUnitOptions = $derived(shell.measurementUnits);
 	const canAddRecipe = $derived(canCreate || canManageShared);
 
 	let recipes = $state<Recipe[]>([]);
@@ -88,7 +87,7 @@
 		else if (importFile) body.set('file', importFile);
 		try {
 			const preview = await api<{ recipe: { title: string; category: string; servings: number; preparation_minutes: number | null; ingredients: string[]; instructions: string[] }; warnings: string[] }>('/api/recipes/import-preview', 'POST', body);
-			const parsedIngredients = preview.recipe.ingredients.slice(0, 100).map(parseImportedIngredient);
+			const parsedIngredients = preview.recipe.ingredients.slice(0, 100).map((ingredient) => parseImportedIngredient(ingredient, $uiLanguage, shell.measurementUnits));
 			editorDraft = {
 				title: preview.recipe.title,
 				category: preview.recipe.category,

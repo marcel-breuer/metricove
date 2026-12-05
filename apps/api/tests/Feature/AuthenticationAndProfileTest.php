@@ -179,13 +179,12 @@ class AuthenticationAndProfileTest extends TestCase
             ->assertJsonPath('user.name', 'Updated Name')
             ->assertJsonPath('user.email', 'updated@example.test')
             ->assertJsonPath('user.is_admin', true)
-            ->assertJsonPath('user.recipe_units.0', 'piece');
+            ->assertJsonMissingPath('user.recipe_units');
 
         $this->actingAs($user, 'web')->patchJson('/api/profile', [
             'name' => 'Updated Name',
             'email' => 'updated@example.test',
-            'recipe_units' => ['piece', 'ml', 'splash'],
-        ])->assertOk()->assertJsonPath('user.recipe_units', ['piece', 'ml', 'splash']);
+        ])->assertOk()->assertJsonMissingPath('user.recipe_units');
 
         $user->refresh();
         $this->assertTrue($user->is_admin);

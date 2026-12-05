@@ -17,7 +17,7 @@
 	import * as Collapsible from '#lib/components/ui/collapsible/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { ChevronRight } from '@lucide/svelte';
-	import { t } from '#lib/i18n';
+	import { t, uiLanguage } from '#lib/i18n';
 	import { formatDate as formatLocaleDate, formatDateTime, numberLocale } from '#lib/i18n';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -554,7 +554,7 @@
 								{:else}
 									<label class="block text-sm font-medium text-ink-secondary">{field.label}{$t(field.required ? ' · required' : '')}
 										{#if field.type === 'number'}
-										<span class="ml-1 text-xs font-normal text-ink-muted">{field.unit}{field.minimum !== null || field.maximum !== null ? ' · ' + (field.minimum === null ? '−∞' : formatMeasurement(field.minimum, field.unit)) + ' ' + $t('to') + ' ' + (field.maximum === null ? '∞' : formatMeasurement(field.maximum, field.unit)) : ''}</span>
+										<span class="ml-1 text-xs font-normal text-ink-muted">{field.unit ?? ''}{field.minimum !== null || field.maximum !== null ? ' · ' + (field.minimum === null ? '−∞' : formatMeasurement(field.minimum, field.unit)) + ' ' + $t('to') + ' ' + (field.maximum === null ? '∞' : formatMeasurement(field.maximum, field.unit)) : ''}</span>
 											<Input variant="glass" bind:value={entryValues[field.key]} type="text" inputmode="decimal" required={field.required} class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("Enter a decimal value")} />
 										{:else if field.type === 'date'}
 											<Input variant="glass" bind:value={entryValues[field.key]} type="date" required={field.required} class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
@@ -587,14 +587,14 @@
 					{#each numericColumns as field (field.key)}
 						{@const series = numericSeries(field)}
 						<Card as="article" variant="glass" class="p-4 sm:p-5">
-							<div class="flex items-start justify-between gap-3"><div><h3 class="font-semibold text-ink">{field.label}</h3><p class="mt-1 text-xs text-ink-muted">{series.length} {$t("saved values ·")} {field.unit ?? 'unit not set'}</p></div><Badge class="border-line-strong px-2.5 py-1 text-ink-muted font-normal leading-4 whitespace-normal">{field.unit ?? '—'}</Badge></div>
+							<div class="flex items-start justify-between gap-3"><div><h3 class="font-semibold text-ink">{field.label}</h3><p class="mt-1 text-xs text-ink-muted">{series.length} {$t("saved values ·")} {field.unit ? field.unit : 'unit not set'}</p></div><Badge class="border-line-strong px-2.5 py-1 text-ink-muted font-normal leading-4 whitespace-normal">{field.unit ? field.unit : '—'}</Badge></div>
 							{#if series.length > 0}
 								<Card as="div" variant="inset" class="mt-4 overflow-hidden p-2" role="img" aria-label={field.label + ' measurement history'}>
 									<svg viewBox="0 0 1000 200" preserveAspectRatio="none" class="h-40 w-full">
 										<path d="M0 30H1000M0 105H1000M0 180H1000" stroke="#1e293b" stroke-width="2" />
 										{#if series.length > 1}<polyline points={chartPoints(field)} fill="none" stroke="#67e8f9" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />{/if}
 										{#each series as point (point.at + point.x)}
-											<circle use:chartTip={`${formatDate(point.at)} · ${point.displayedValue} ${field.unit ?? ''}`} cx={point.x} cy={point.y} r="12" fill="#67e8f9" stroke="#0f172a" stroke-width="4" vector-effect="non-scaling-stroke"></circle>
+											<circle use:chartTip={`${formatDate(point.at)} · ${point.displayedValue} ${field.unit ? field.unit : ''}`} cx={point.x} cy={point.y} r="12" fill="#67e8f9" stroke="#0f172a" stroke-width="4" vector-effect="non-scaling-stroke"></circle>
 										{/each}
 									</svg>
 								</Card>

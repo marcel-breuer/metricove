@@ -27,7 +27,7 @@ class UpdateShoppingItemRequest extends FormRequest
             'name' => ['sometimes', 'required', 'string', 'max:180'],
             'ingredient_id' => ['sometimes', 'nullable', 'integer', 'exists:ingredients,id'],
             'quantity' => ['sometimes', 'nullable', 'string', 'regex:/\A(?:0|[1-9]\d{0,10})(?:\.\d{1,3})?\z/'],
-            'unit' => ['sometimes', 'nullable', 'string', 'max:32'],
+            'unit' => ['sometimes', 'nullable', 'string', 'max:40'],
             'sort_order' => ['sometimes', 'integer', 'min:0', 'max:2147483647'],
         ];
     }

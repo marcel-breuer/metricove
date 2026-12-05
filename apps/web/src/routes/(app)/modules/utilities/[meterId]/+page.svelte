@@ -11,7 +11,7 @@
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import BackLink from '#lib/ui/BackLink.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
-	import { t, visibilityLabel } from '#lib/i18n';
+	import { t, uiLanguage, visibilityLabel } from '#lib/i18n';
 	import { formatDate, formatDateTime, numberLocale } from '#lib/i18n';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';

@@ -8,26 +8,29 @@
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import Badge from '#lib/ui/Badge.svelte';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { csrfToken, firstError, type ApiResponse, type AuthUser } from '#lib/auth';
 	import { formatMeasurement } from '#lib/number-format';
-	import { MEASUREMENT_UNITS } from '#lib/measurement-units';
+	import { unitLabel } from '#lib/measurement-units';
 	import Button from '#lib/ui/Button.svelte';
 	import IconChoiceGroup from '#lib/ui/IconChoiceGroup.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
-	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
 	import ThemePicker from '#lib/ui/ThemePicker.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import { currencyDisplay, defaultCurrency, formatDate, formatDateTime, numberLocale, setUserPreferences, t, uiLanguage } from '#lib/i18n';
+	import { getContext } from 'svelte';
+	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
+	import { Tabs } from 'bits-ui';
+	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 
 	let user: AuthUser | null = $state(null);
 	let name = $state('');
 	let email = $state('');
-	let recipeUnits = $state<string[]>([...MEASUREMENT_UNITS]);
-	let newRecipeUnit = $state('');
+	let profileTab = $state('account');
 	let loading = $state(true);
 	let busy = $state(false);
 	let message = $state('');
@@ -55,8 +58,11 @@
 	let mcpCreateOpen = $state(false);
 	let mcpRevokeOpen = $state(false);
 	let tokenToRevoke = $state<McpToken | null>(null);
+	let pendingActionCount = $derived(mcpActions.filter((action) => action.state === 'pending').length);
 
 	onMount(() => {
+		const requestedTab = page.url.searchParams.get('tab');
+		profileTab = ['account', 'region', 'security', 'integrations'].includes(requestedTab ?? '') ? requestedTab! : 'account';
 		void loadProfile();
 		void loadMcpAccess();
 	});
@@ -126,7 +132,6 @@
 			user = result.user;
 			name = result.user.name;
 			email = result.user.email;
-			recipeUnits = [...result.user.recipe_units];
 			setUserPreferences(result.user);
 		} catch {
 			error = 'Profile is unavailable. Check your connection and try again.';
@@ -162,8 +167,7 @@
 				},
 				body: JSON.stringify({
 					name, email, language: $uiLanguage, number_locale: $numberLocale,
-					default_currency: $defaultCurrency, currency_display: $currencyDisplay,
-					recipe_units: recipeUnits
+					default_currency: $defaultCurrency, currency_display: $currencyDisplay
 				})
 			});
 			const result = (await response.json()) as ApiResponse;
@@ -181,6 +185,7 @@
 			name = result.user.name;
 			email = result.user.email;
 			setUserPreferences(result.user);
+			await shell.refresh();
 			message = 'Your profile has been updated.';
 		} catch {
 			error = 'Profile could not be saved. Check your connection and try again.';
@@ -189,16 +194,9 @@
 		}
 	}
 
-	function addRecipeUnit(): void {
-		const value = newRecipeUnit.trim();
-		if (!value || value.length > 40 || recipeUnits.some((unit) => unit.toLocaleLowerCase() === value.toLocaleLowerCase())) return;
-		recipeUnits = [...recipeUnits, value];
-		newRecipeUnit = '';
-	}
-
-	function removeRecipeUnit(value: string): void {
-		if (recipeUnits.length <= 1) return;
-		recipeUnits = recipeUnits.filter((unit) => unit !== value);
+	function selectProfileTab(value: string): void {
+		profileTab = value;
+		void goto(`${page.url.pathname}?tab=${value}`, { replace: true, reset: false });
 	}
 
 	async function changePassword(event: SubmitEvent): Promise<void> {
@@ -349,76 +347,48 @@
 
 <section class="mx-auto w-full max-w-screen-xl">
 	<div class="mx-auto max-w-5xl">
-		<PageHeading eyebrow="Account settings" title="Your Metricove profile" description="Update the name and email address used for this household account.">
-			{#snippet actions()}{#if user?.is_admin}<Badge tone="accent">{$t('Household administrator')}</Badge>{/if}{/snippet}
-		</PageHeading>
-
-		<Panel padding="large" class="mt-8 sm:p-8">
-			{#if loading}
-				<Alert variant="plain" role="status" class="text-sm text-ink-secondary">{$t('Loading your profile…')}</Alert>
-			{:else if user}
-				<h2 class="text-xl font-semibold">{$t('Profile details')}</h2>
+		<div class="flex flex-wrap items-center gap-3"><h1 class="text-2xl font-semibold tracking-tight">{$t('Profile & account')}</h1>{#if user?.is_admin}<Badge tone="accent">{$t('Administrator')}</Badge>{/if}</div>
+		<Tabs.Root value={profileTab} onValueChange={selectProfileTab} class="mt-6">
+			<Tabs.List class="flex gap-1 overflow-x-auto border-b border-line" aria-label={$t('Profile & account')}>
+				<Tabs.Trigger value="account" class="min-h-11 shrink-0 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Account')}</Tabs.Trigger>
+				<Tabs.Trigger value="region" class="min-h-11 shrink-0 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Appearance & region')}</Tabs.Trigger>
+				<Tabs.Trigger value="security" class="min-h-11 shrink-0 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Security')}</Tabs.Trigger>
+				<Tabs.Trigger value="integrations" class="flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Integrations')}{#if pendingActionCount > 0}<Badge tone="accent">{pendingActionCount}</Badge>{/if}</Tabs.Trigger>
+			</Tabs.List>
+		{#if loading}
+			<Panel padding="large" class="mt-5"><Alert variant="plain" role="status" class="text-sm text-ink-secondary">{$t('Loading your profile…')}</Alert></Panel>
+		{:else if user}
+		{#if profileTab === 'account'}
+			<Tabs.Content value="account" tabindex={0}>
+			<Panel padding="large" class="mt-5 sm:p-8">
+				<h2 class="text-xl font-semibold">{$t('Account')}</h2>
 				<form class="mt-6 space-y-5" onsubmit={saveProfile}>
-					<div class="grid gap-5 sm:grid-cols-2">
-						<TextField id="name" name="name" label={$t('Your name')} autocomplete="name" bind:value={name} required maxlength={255} />
-						<TextField id="email" name="email" label={$t('Email address')} type="email" autocomplete="email" bind:value={email} required maxlength={255} />
-						<IconChoiceGroup id="language" label="Language" value={$uiLanguage} options={languageOptions} onchange={(value) => changeLanguage(value as 'en' | 'de')} />
-						<ThemePicker />
-					</div>
-					<div class="grid gap-5 sm:grid-cols-3">
-					<div class="grid gap-2">
-						<label class="text-sm font-[550] text-ink-secondary" for="number-locale">{$t('Number and date format')}</label>
-						<NativeSelect.Root variant="glass" id="number-locale" class="w-full" bind:value={$numberLocale}>
-							<NativeSelect.Option value="de-DE">{$t('German (Germany)')} · 1.234,56</NativeSelect.Option><NativeSelect.Option value="en-US">{$t('English (United States)')} · 1,234.56</NativeSelect.Option><NativeSelect.Option value="en-GB">{$t('English (United Kingdom)')} · 1,234.56</NativeSelect.Option>
-						</NativeSelect.Root>
-					</div>
-					<div class="grid gap-2">
-						<label class="text-sm font-[550] text-ink-secondary" for="default-currency">{$t('Currency')}</label>
-						<NativeSelect.Root variant="glass" id="default-currency" class="w-full" bind:value={$defaultCurrency}>
-							<NativeSelect.Option value="EUR">{$t("EUR")}</NativeSelect.Option><NativeSelect.Option value="USD">{$t("USD")}</NativeSelect.Option><NativeSelect.Option value="GBP">{$t("GBP")}</NativeSelect.Option><NativeSelect.Option value="CHF">{$t("CHF")}</NativeSelect.Option>
-						</NativeSelect.Root>
-					</div>
-					<div class="grid gap-2">
-						<label class="text-sm font-[550] text-ink-secondary" for="currency-display">{$t('Currency display')}</label>
-						<NativeSelect.Root variant="glass" id="currency-display" class="w-full" bind:value={$currencyDisplay}>
-							<NativeSelect.Option value="code">{$t('Currency code (EUR)')}</NativeSelect.Option><NativeSelect.Option value="symbol">{$t('Currency symbol (€)')}</NativeSelect.Option>
-						</NativeSelect.Root>
-					</div>
-					</div>
-						<Card as="section" variant="inset" class="space-y-3 p-4" aria-labelledby="recipe-units-heading">
-							<div>
-								<h3 id="recipe-units-heading" class="text-sm font-semibold text-ink">{$t('Recipe units')}</h3>
-								<p class="mt-1 text-xs leading-5 text-ink-muted">{$t('Choose the units available in your recipe ingredient dropdowns. These settings belong to your account.')}</p>
-							</div>
-							<ul class="flex flex-wrap gap-2">
-								{#each recipeUnits as unit (unit)}
-									<li>
-										<Badge class="inline-flex min-h-9 items-center gap-2 rounded-lg border-line-strong bg-page px-3 text-sm text-ink">
-											{$t(unit)}
-										<Button variant="ghost" size="small" type="button" aria-label={$t('Remove recipe unit {unit}', { unit: $t(unit) })} onclick={() => removeRecipeUnit(unit)} disabled={recipeUnits.length <= 1} class="h-auto min-h-0 px-0 py-0 font-medium text-ink-muted hover:text-danger disabled:opacity-40">×</Button>
-										</Badge>
-									</li>
-								{/each}
-							</ul>
-							<div class="flex flex-col gap-2 sm:flex-row">
-								<label class="sr-only" for="new-recipe-unit">{$t('Add a custom recipe unit')}</label>
-								<Input variant="glass" id="new-recipe-unit" bind:value={newRecipeUnit} maxlength={40} placeholder={$t('For example, clove')} class="min-h-11 min-w-0 flex-1 rounded-[10px] border-line-strong bg-page px-3 text-sm focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20" />
-								<Button size="small" variant="secondary" type="button" disabled={!newRecipeUnit.trim() || recipeUnits.length >= 80} onclick={addRecipeUnit}>{$t(ACTION_LABELS.add)}</Button>
-							</div>
-						</Card>
-						{#if message}<Notice tone="success" message={$t(message)} />{/if}
-						{#if error}<Notice tone="error" message={$t(error)} />{/if}
-						<Button size="medium" variant="primary" type="submit" fullWidth disabled={busy}>
-							{busy ? $t('Saving…') : $t(ACTION_LABELS.save)}
-						</Button>
+					<div class="grid gap-5 sm:grid-cols-2"><TextField id="name" name="name" label={$t('Your name')} autocomplete="name" bind:value={name} required maxlength={255} /><TextField id="email" name="email" label={$t('Email address')} type="email" autocomplete="email" bind:value={email} required maxlength={255} /></div>
+					{#if user.is_admin}<p class="text-sm text-ink-muted">{$t('Manage household preferences in')} <a href="/admin/settings" class="font-medium text-accent-ink underline underline-offset-4">{$t('Household settings')}</a>.</p>{/if}
+					{#if message}<Notice tone="success" message={$t(message)} />{/if}{#if error}<Notice tone="error" message={$t(error)} />{/if}
+					<Button size="medium" variant="primary" type="submit" disabled={busy}>{busy ? $t('Saving…') : $t(ACTION_LABELS.save)}</Button>
 				</form>
-			{:else}
-				<Alert variant="plain" role="alert" class="text-sm text-danger">{$t(error || 'Profile is unavailable.')}</Alert>
-				<a href="/login" class="mt-5 inline-flex text-sm font-semibold text-accent-ink">{$t('Sign in')}</a>
-			{/if}
-		</Panel>
-
-		<Panel padding="large" class="mt-8 sm:p-8">
+			</Panel>
+			</Tabs.Content>
+		{:else if profileTab === 'region'}
+			<Tabs.Content value="region" tabindex={0}>
+			<Panel padding="large" class="mt-5 sm:p-8">
+				<h2 class="text-xl font-semibold">{$t('Appearance & region')}</h2>
+				<form class="mt-6 space-y-5" onsubmit={saveProfile}>
+					<div class="grid gap-5 sm:grid-cols-2"><IconChoiceGroup id="language" label="Language" value={$uiLanguage} options={languageOptions} onchange={(value) => changeLanguage(value as 'en' | 'de')} /><ThemePicker /></div>
+					<div class="grid gap-5 sm:grid-cols-3">
+						<div class="grid gap-2"><label class="text-sm font-[550] text-ink-secondary" for="number-locale">{$t('Number and date format')}</label><NativeSelect.Root variant="glass" id="number-locale" class="w-full" bind:value={$numberLocale}><NativeSelect.Option value="de-DE">{$t('German (Germany)')} · 1.234,56</NativeSelect.Option><NativeSelect.Option value="en-US">{$t('English (United States)')} · 1,234.56</NativeSelect.Option><NativeSelect.Option value="en-GB">{$t('English (United Kingdom)')} · 1,234.56</NativeSelect.Option></NativeSelect.Root></div>
+						<div class="grid gap-2"><label class="text-sm font-[550] text-ink-secondary" for="default-currency">{$t('Currency')}</label><NativeSelect.Root variant="glass" id="default-currency" class="w-full" bind:value={$defaultCurrency}><NativeSelect.Option value="EUR">EUR</NativeSelect.Option><NativeSelect.Option value="USD">USD</NativeSelect.Option><NativeSelect.Option value="GBP">GBP</NativeSelect.Option><NativeSelect.Option value="CHF">CHF</NativeSelect.Option></NativeSelect.Root></div>
+						<div class="grid gap-2"><label class="text-sm font-[550] text-ink-secondary" for="currency-display">{$t('Currency display')}</label><NativeSelect.Root variant="glass" id="currency-display" class="w-full" bind:value={$currencyDisplay}><NativeSelect.Option value="code">{$t('Currency code (EUR)')}</NativeSelect.Option><NativeSelect.Option value="symbol">{$t('Currency symbol (€)')}</NativeSelect.Option></NativeSelect.Root></div>
+					</div>
+					{#if message}<Notice tone="success" message={$t(message)} />{/if}{#if error}<Notice tone="error" message={$t(error)} />{/if}
+					<Button size="medium" variant="primary" type="submit" disabled={busy}>{busy ? $t('Saving…') : $t(ACTION_LABELS.save)}</Button>
+				</form>
+			</Panel>
+			</Tabs.Content>
+		{:else if profileTab === 'security'}
+			<Tabs.Content value="security" tabindex={0}>
+			<Panel padding="large" class="mt-5 sm:p-8">
 				<h2 class="text-xl font-semibold">{$t('Change password')}</h2>
 				<p class="mt-2 text-sm leading-6 text-ink-muted">{$t('Confirm your current password and choose a new password with at least 12 characters.')}</p>
 				{#if passwordMessage}<Notice class="mt-5" tone="success" message={passwordMessage} />{/if}
@@ -439,13 +409,15 @@
 					<Button type="submit" disabled={passwordBusy}>{passwordBusy ? $t('Changing…') : $t('Change password')}</Button>
 				</form>
 			</Panel>
-
+			</Tabs.Content>
+		{:else if profileTab === 'integrations'}
+			<Tabs.Content value="integrations" tabindex={0}>
 		<section class="mt-8 mb-12 grid gap-8 lg:grid-cols-2">
 			<Card variant="glass" class="p-6 sm:p-8">
 				<p class="text-sm font-medium text-ink-muted">{$t('External access')}</p>
 				<h2 class="mt-2 text-2xl font-semibold">{$t('MCP access tokens')}</h2>
 				<p class="mt-3 text-sm leading-6 text-ink-secondary">{$t('Use this endpoint with a Metricove bearer token. Tokens are shown once, can expire within one year or never expire, and can be revoked here. MCP uses Metricove-managed tokens; OAuth authorization-server discovery is not provided.')}</p>
-				<a href="/mcp-docs" class="mt-3 inline-flex text-sm font-semibold text-accent-ink underline decoration-accent-ink/40 underline-offset-4">{$t('Read the MCP documentation')}</a>
+				<a href="/mcp-docs" class="mt-3 inline-flex text-sm font-semibold text-accent-ink underline decoration-accent-ink/40 underline-offset-4">{$t('MCP documentation')}</a>
 				{#if mcpEndpoint}
 					<p class="mt-3 break-all rounded-lg bg-page px-3 py-2 font-mono text-xs text-accent-ink">{mcpEndpoint}</p>
 				{/if}
@@ -515,7 +487,7 @@
 					{#each mcpActions as action}
 						<Card as="article" variant="inset" class="p-4">
 							<div class="flex items-start justify-between gap-3"><h3 class="font-semibold text-ink">{action.meter ?? $t(action.action)}</h3><Badge class="border-accent-ink/20 bg-accent/10 px-2.5 py-1 text-accent-ink font-normal leading-4 whitespace-normal">{action.state}</Badge></div>
-							{#if action.meter}<dl class="mt-4 grid grid-cols-2 gap-3 text-sm"><div><dt class="text-ink-subtle">{$t('Date')}</dt><dd class="mt-1 text-ink-secondary">{formatDate(action.reading_date ?? '')}</dd></div><div><dt class="text-ink-subtle">{$t('Reading')}</dt><dd class="mt-1 text-ink-secondary">{formatMeasurement(action.value ?? '', action.unit ?? '')} {action.unit}</dd></div>{#if action.note}<div class="col-span-2"><dt class="text-ink-subtle">{$t('Note')}</dt><dd class="mt-1 whitespace-pre-wrap text-ink-secondary">{action.note}</dd></div>{/if}</dl>{:else}<dl class="mt-4 space-y-2 text-sm">{#each Object.entries(action.details ?? {}) as [key, value]}<div class="grid grid-cols-[minmax(0,8rem)_1fr] gap-3"><dt class="break-words text-ink-subtle">{approvalFieldLabel(key)}</dt><dd class="break-words text-ink-secondary">{typeof value === 'string' ? value : JSON.stringify(value)}</dd></div>{/each}</dl>{/if}
+							{#if action.meter}<dl class="mt-4 grid grid-cols-2 gap-3 text-sm"><div><dt class="text-ink-subtle">{$t('Date')}</dt><dd class="mt-1 text-ink-secondary">{formatDate(action.reading_date ?? '')}</dd></div><div><dt class="text-ink-subtle">{$t('Reading')}</dt><dd class="mt-1 text-ink-secondary">{formatMeasurement(action.value ?? '', action.unit ?? '')} {unitLabel(action.unit ?? '', $uiLanguage)}</dd></div>{#if action.note}<div class="col-span-2"><dt class="text-ink-subtle">{$t('Note')}</dt><dd class="mt-1 whitespace-pre-wrap text-ink-secondary">{action.note}</dd></div>{/if}</dl>{:else}<dl class="mt-4 space-y-2 text-sm">{#each Object.entries(action.details ?? {}) as [key, value]}<div class="grid grid-cols-[minmax(0,8rem)_1fr] gap-3"><dt class="break-words text-ink-subtle">{approvalFieldLabel(key)}</dt><dd class="break-words text-ink-secondary">{typeof value === 'string' ? value : JSON.stringify(value)}</dd></div>{/each}</dl>{/if}
 							<dl class="mt-4 grid grid-cols-2 gap-3 text-sm"><div class="col-span-2"><dt class="text-ink-subtle">{$t('Requested by')}</dt><dd class="mt-1 text-ink-secondary">{action.token_name}</dd></div><div class="col-span-2"><dt class="text-ink-subtle">{$t('Expires')}</dt><dd class="mt-1 text-ink-secondary">{formatDateTime(action.expires_at)}</dd></div></dl>
 							{#if action.state === 'pending'}<div class="mt-5 flex flex-wrap gap-3"><Button type="button" onclick={() => decideMcpAction(action.id, 'approve')} class="rounded-lg px-4 py-2.5">{$t('Approve')}</Button><Button type="button" variant="ghost" onclick={() => decideMcpAction(action.id, 'reject')} class="rounded-lg border border-line-strong px-4 py-2.5 text-ink-secondary hover:bg-surface-subtle">{$t('Reject')}</Button></div>{:else}<p class="mt-4 text-sm text-positive">{$t('Approved. The connected MCP client can complete this action until it expires.')}</p><Button type="button" variant="ghost" onclick={() => decideMcpAction(action.id, 'reject')} class="mt-3 rounded-lg border border-line-strong px-4 py-2.5 text-ink-secondary hover:bg-surface-subtle">{$t('Cancel approval')}</Button>{/if}
 						</Card>
@@ -523,5 +495,11 @@
 				</div>
 			</Card>
 		</section>
+			</Tabs.Content>
+		{/if}
+		{:else}
+			<Panel padding="large" class="mt-5"><Alert variant="plain" role="alert" class="text-sm text-danger">{$t(error || 'Profile is unavailable.')}</Alert><a href="/login" class="mt-5 inline-flex text-sm font-semibold text-accent-ink">{$t('Sign in')}</a></Panel>
+		{/if}
+		</Tabs.Root>
 	</div>
 </section>

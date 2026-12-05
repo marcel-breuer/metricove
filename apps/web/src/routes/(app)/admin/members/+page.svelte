@@ -5,7 +5,6 @@
 	import Badge from '#lib/ui/Badge.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
-	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import { t } from '#lib/i18n';
 	import { formatDateTime } from '#lib/i18n';
 	import { goto } from '$app/navigation';
@@ -208,7 +207,8 @@
 
 <section class="mx-auto w-full max-w-screen-xl">
 	<div class="mx-auto max-w-5xl">
-		<PageHeading eyebrow="Household access" title="Manage members" description="Grant administrator access, suspend accounts or remove members. At least one active administrator must remain." />
+		<h2 class="text-xl font-semibold">{$t('Members')}</h2>
+		<p class="mt-1 text-sm text-ink-muted">{$t('Grant administrator access, suspend accounts or remove members. At least one active administrator must remain.')}</p>
 
 		{#if message}
 			<Notice tone="success" message={message} class="mt-8" />

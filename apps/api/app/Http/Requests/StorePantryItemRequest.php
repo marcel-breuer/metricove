@@ -30,7 +30,7 @@ class StorePantryItemRequest extends FormRequest
             'name' => ['required', 'string', 'max:180'],
             'ingredient_id' => ['sometimes', 'nullable', 'integer', 'exists:ingredients,id'],
             'quantity' => ['required', 'string', 'regex:/\A(?:0|[1-9]\d{0,10})(?:\.\d{1,3})?\z/'],
-            'unit' => ['required', 'string', 'max:32'],
+            'unit' => ['required', 'string', 'max:40'],
             'location' => ['nullable', 'string', 'max:120'],
             'best_before_on' => ['nullable', 'date_format:Y-m-d'],
             'visibility' => ['required', 'in:private,household'],
