@@ -228,16 +228,42 @@ class VehicleService
             }
 
             $value = $point['value'];
-            $readingDate = $point['date'];
+            $readingDate = CarbonImmutable::parse($point['date']);
 
-            if ($previous !== null && $readingDate >= $start && $readingDate <= $end) {
-                $monthKey = CarbonImmutable::parse($readingDate)->format('Y-m');
-                $distance = BigDecimal::of($value)->minus($previous)->toScale(3);
-                $monthlyTotals[$monthKey] = BigDecimal::of($monthlyTotals[$monthKey])->plus($distance)->toScale(3)->__toString();
+            if ($previous !== null && $point['date'] >= $start && $point['date'] <= $end) {
+                $previousDate = CarbonImmutable::parse($previous['date']);
+                $distance = BigDecimal::of($value)->minus($previous['value'])->toScale(3);
+                $elapsedDays = (int) $previousDate->diffInDays($readingDate);
+
+                if ($elapsedDays === 0) {
+                    $monthKey = $readingDate->format('Y-m');
+                    $monthlyTotals[$monthKey] = BigDecimal::of($monthlyTotals[$monthKey])->plus($distance)->toScale(3)->__toString();
+                } else {
+                    $intervalStart = $previousDate->addDay();
+                    if ($intervalStart < $firstMonth) {
+                        $intervalStart = $firstMonth;
+                    }
+                    $coveredDays = (int) $intervalStart->diffInDays($readingDate) + 1;
+                    $visibleDistance = $distance->multipliedBy($coveredDays)->dividedBy($elapsedDays, 3, RoundingMode::HalfUp);
+                    $remainingDistance = $visibleDistance;
+
+                    for ($month = $intervalStart->startOfMonth(); $month <= $readingDate; $month = $month->addMonth()) {
+                        $segmentStart = $month < $intervalStart ? $intervalStart : $month;
+                        $monthEnd = $month->endOfMonth();
+                        $segmentEnd = $monthEnd < $readingDate ? $monthEnd : $readingDate;
+                        $segmentDays = (int) $segmentStart->diffInDays($segmentEnd) + 1;
+                        $segmentDistance = $segmentEnd->isSameDay($readingDate)
+                            ? $remainingDistance
+                            : $visibleDistance->multipliedBy($segmentDays)->dividedBy($coveredDays, 3, RoundingMode::HalfUp);
+                        $monthKey = $month->format('Y-m');
+                        $monthlyTotals[$monthKey] = BigDecimal::of($monthlyTotals[$monthKey])->plus($segmentDistance)->toScale(3)->__toString();
+                        $remainingDistance = $remainingDistance->minus($segmentDistance);
+                    }
+                }
                 $hasData = true;
             }
 
-            $previous = $value;
+            $previous = ['date' => $point['date'], 'value' => $value];
         }
 
         $months = [];
