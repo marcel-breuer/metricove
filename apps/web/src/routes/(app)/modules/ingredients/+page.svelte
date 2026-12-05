@@ -7,6 +7,7 @@
 	import { APP_SHELL_CONTEXT } from '#lib/app-shell';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
+	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import Button from '#lib/ui/Button.svelte';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
@@ -15,7 +16,7 @@
 	import { t } from '#lib/i18n';
 	import type { CatalogIngredient } from '#lib/ingredients';
 
-	type IngredientResponse = { ingredients?: CatalogIngredient[]; categories?: string[]; ingredient?: CatalogIngredient; message?: string };
+	type IngredientResponse = { ingredients?: CatalogIngredient[]; ingredient?: CatalogIngredient; message?: string };
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	const foodModules = $derived(shell.modules.filter((module) => ['recipes', 'shopping', 'pantry'].includes(module.key)));
 	const canView = $derived(foodModules.some((module) => module.capabilities.view));
@@ -23,9 +24,9 @@
 	const canManage = $derived(foodModules.some((module) => module.capabilities.manage));
 
 	let ingredients = $state<CatalogIngredient[]>([]);
-	let categories = $state<string[]>([]);
 	let search = $state('');
-	let category = $state('');
+	let usage = $state('all');
+	let sort = $state('asc');
 	let loading = $state(true);
 	let saving = $state(false);
 	let error = $state('');
@@ -79,11 +80,11 @@
 		try {
 			const params = new URLSearchParams({ limit: '100' });
 			if (query) params.set('q', query);
-			if (category) params.set('category', category);
+			if (usage !== 'all') params.set('usage', usage);
+			params.set('sort', sort);
 			const result = await apiRequest<IngredientResponse>(`/api/ingredients?${params}`);
 			if (version !== requestVersion) return [];
 			ingredients = result.ingredients ?? [];
-			categories = result.categories ?? [];
 			return ingredients;
 		} catch (cause) {
 			if (version === requestVersion) error = cause instanceof Error ? cause.message : $t('The ingredient catalog could not be loaded.');
@@ -243,13 +244,23 @@
 			{$t('Search ingredients')}
 			<Input id="ingredient-catalog-search" variant="glass" bind:value={search} oninput={searchChanged} maxlength={180} placeholder={$t('Search ingredients')} />
 		</label>
-		<label class="grid gap-2 text-sm font-medium text-ink-secondary sm:max-w-xs" for="ingredient-catalog-category">
-			{$t('Category')}
-			<select id="ingredient-catalog-category" class="min-h-11 rounded-[10px] border border-control-line bg-control px-3 py-2 text-base text-ink focus:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink" bind:value={category} onchange={() => void loadIngredients()}>
-				<option value="">{$t('All categories')}</option>
-				{#each categories as option (option)}<option value={option}>{option}</option>{/each}
-			</select>
-		</label>
+		<div class="grid gap-4 sm:grid-cols-2">
+			<label class="grid gap-2 text-sm font-medium text-ink-secondary" for="ingredient-catalog-usage">
+				{$t('Usage')}
+				<NativeSelect.Root id="ingredient-catalog-usage" variant="glass" bind:value={usage} onchange={() => void loadIngredients()}>
+					<NativeSelect.Option value="all">{$t('All ingredients')}</NativeSelect.Option>
+					<NativeSelect.Option value="used">{$t('With visible references')}</NativeSelect.Option>
+					<NativeSelect.Option value="unused">{$t('Without visible references')}</NativeSelect.Option>
+				</NativeSelect.Root>
+			</label>
+			<label class="grid gap-2 text-sm font-medium text-ink-secondary" for="ingredient-catalog-sort">
+				{$t('Sort by name')}
+				<NativeSelect.Root id="ingredient-catalog-sort" variant="glass" bind:value={sort} onchange={() => void loadIngredients()}>
+					<NativeSelect.Option value="asc">{$t('Name A–Z')}</NativeSelect.Option>
+					<NativeSelect.Option value="desc">{$t('Name Z–A')}</NativeSelect.Option>
+				</NativeSelect.Root>
+			</label>
+		</div>
 		<Card variant="glass" class="overflow-hidden">
 			{#if loading}
 				<p role="status" class="p-6 text-sm text-ink-muted">{$t('Loading ingredients…')}</p>

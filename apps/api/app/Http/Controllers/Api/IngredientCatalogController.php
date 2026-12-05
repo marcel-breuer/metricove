@@ -15,7 +15,8 @@ class IngredientCatalogController extends Controller
      * List and search the shared ingredient catalog.
      *
      * @queryParam q string Search by ingredient name. Example: tomato
-     * @queryParam category string Filter by category. Example: Vegetables
+     * @queryParam usage string Filter by visible usage: used or unused. Example: used
+     * @queryParam sort string Sort by ingredient name, asc or desc. Example: desc
      * @queryParam limit integer Maximum results from 1 to 100. Example: 50
      */
     public function index(Request $request, IngredientCatalogService $catalog): JsonResponse
@@ -24,9 +25,13 @@ class IngredientCatalogController extends Controller
         if ($query !== null && (! is_string($query) || mb_strlen($query) > 180)) {
             throw ValidationException::withMessages(['q' => 'The search query must be a string of at most 180 characters.']);
         }
-        $category = $request->query('category');
-        if ($category !== null && (! is_string($category) || mb_strlen($category) > 80)) {
-            throw ValidationException::withMessages(['category' => 'The category must be a string of at most 80 characters.']);
+        $usage = $request->query('usage');
+        if ($usage !== null && (! is_string($usage) || ! in_array($usage, ['used', 'unused'], true))) {
+            throw ValidationException::withMessages(['usage' => 'The usage filter must be used or unused.']);
+        }
+        $sort = $request->query('sort', 'asc');
+        if (! is_string($sort) || ! in_array($sort, ['asc', 'desc'], true)) {
+            throw ValidationException::withMessages(['sort' => 'The sort order must be asc or desc.']);
         }
         $limit = filter_var($request->query('limit', 50), FILTER_VALIDATE_INT);
         if ($limit === false || $limit < 1 || $limit > 100) {
@@ -36,8 +41,7 @@ class IngredientCatalogController extends Controller
         $actor = $this->actor($request);
 
         return response()->json([
-            'ingredients' => $catalog->index($actor, $query, $limit, $category),
-            'categories' => $catalog->categories($actor),
+            'ingredients' => $catalog->index($actor, $query, $limit, $usage, $sort),
         ]);
     }
 

@@ -63,7 +63,7 @@ class IngredientCatalogTest extends TestCase
             ->assertJsonMissingPath('ingredients.0.owner_user_id');
     }
 
-    public function test_catalog_filters_by_category_before_limit_and_lists_all_categories(): void
+    public function test_catalog_filters_by_visible_usage_before_limit_and_sorts_in_both_directions(): void
     {
         [$admin] = $this->members();
 
@@ -72,21 +72,30 @@ class IngredientCatalogTest extends TestCase
             Ingredient::query()->create([
                 'name' => $name,
                 'normalized_name' => IngredientCatalogService::normalize($name),
-                'category' => 'Other',
                 'created_by_user_id' => $admin->id,
             ]);
         }
-        Ingredient::query()->create([
-            'name' => 'Zaatar',
-            'normalized_name' => IngredientCatalogService::normalize('Zaatar'),
-            'category' => 'Herbs',
-            'created_by_user_id' => $admin->id,
-        ]);
+        $listId = (int) $this->actingAs($admin, 'web')->postJson('/api/shopping/lists', ['name' => 'Visible use', 'visibility' => 'household'])
+            ->assertCreated()->json('list.id');
+        $usedId = (int) $this->actingAs($admin, 'web')->postJson("/api/shopping/lists/{$listId}/items", [
+            'name' => 'Zaatar', 'quantity' => '1', 'unit' => 'g',
+        ])->assertCreated()->json('item.ingredient_id');
 
-        $this->actingAs($admin, 'web')->getJson('/api/ingredients?q=zaa&category=Herbs&limit=1')
-            ->assertOk()
-            ->assertJsonPath('ingredients.0.name', 'Zaatar')
-            ->assertJsonPath('categories', ['Herbs', 'Other']);
+        $this->actingAs($admin, 'web')->getJson('/api/ingredients?usage=used&limit=1')
+            ->assertOk()->assertJsonCount(1, 'ingredients')->assertJsonPath('ingredients.0.id', $usedId);
+        $this->actingAs($admin, 'web')->getJson('/api/ingredients?q=ingredient&usage=unused&sort=asc&limit=1')
+            ->assertOk()->assertJsonPath('ingredients.0.name', 'Ingredient 001');
+        $this->actingAs($admin, 'web')->getJson('/api/ingredients?q=ingredient&usage=unused&sort=desc&limit=1')
+            ->assertOk()->assertJsonPath('ingredients.0.name', 'Ingredient 101');
+        $privateList = (int) $this->actingAs($admin, 'web')->postJson('/api/shopping/lists', ['name' => 'Private use'])
+            ->assertCreated()->json('list.id');
+        $this->actingAs($admin, 'web')->postJson("/api/shopping/lists/{$privateList}/items", [
+            'name' => 'Hidden reference', 'quantity' => '1', 'unit' => 'g',
+        ])->assertCreated();
+        $this->actingAs($admin, 'web')->getJson('/api/ingredients?q=Hidden&usage=used')
+            ->assertOk()->assertJsonCount(0, 'ingredients');
+        $this->actingAs($admin, 'web')->getJson('/api/ingredients?usage=unknown')
+            ->assertUnprocessable()->assertJsonValidationErrors('usage');
     }
 
     public function test_catalog_rename_collision_merge_and_referenced_delete_are_safe(): void
