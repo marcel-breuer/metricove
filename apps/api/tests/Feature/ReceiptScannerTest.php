@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\FinanceCategory;
+use App\Models\FinancialTransaction;
 use App\Models\HouseholdSettings;
 use App\Models\ModuleUserPermission;
 use App\Models\ReceiptDocument;
@@ -210,6 +212,111 @@ class ReceiptScannerTest extends TestCase
         $this->actingAs($viewer, 'web')->getJson('/api/receipts')
             ->assertOk()->assertJsonCount(0, 'receipts');
         $this->actingAs($viewer, 'web')->get('/api/receipts/'.$receiptId.'/file')->assertNotFound();
+    }
+
+    public function test_receipt_owner_can_review_linked_expense_without_sharing_private_finance_data(): void
+    {
+        Storage::fake('local');
+        $owner = $this->admin();
+        $viewer = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $this->enable($owner, ['receipts']);
+        ModuleUserPermission::query()->updateOrCreate(
+            ['user_id' => $viewer->id, 'module_key' => 'receipts'],
+            ['can_view' => true, 'can_create' => false, 'can_edit' => false, 'can_manage' => false],
+        );
+
+        $category = FinanceCategory::query()->create([
+            'owner_user_id' => $owner->id,
+            'created_by_user_id' => $owner->id,
+            'is_private' => true,
+            'type' => 'expense',
+            'name' => 'Household supplies',
+        ]);
+        $transaction = FinancialTransaction::query()->create([
+            'finance_category_id' => $category->id,
+            'owner_user_id' => $owner->id,
+            'created_by_user_id' => $owner->id,
+            'is_private' => true,
+            'type' => 'expense',
+            'description' => 'Cleaning supplies',
+            'payee' => 'Shop',
+            'amount' => '31.99',
+            'currency' => 'EUR',
+            'occurred_on' => '2026-10-28',
+        ]);
+        $receiptId = $this->createArchiveReceipt($owner, 'linked-expense.pdf', [
+            'merchant' => 'Shop',
+            'invoice_number' => 'SH-3001',
+            'invoice_date' => '2026-10-28',
+            'amount' => '31.99',
+            'currency' => 'EUR',
+        ]);
+        ReceiptDocument::query()->whereKey($receiptId)->update(['financial_transaction_id' => $transaction->id]);
+
+        $this->actingAs($owner, 'web')->getJson('/api/receipts')
+            ->assertOk()
+            ->assertJsonPath('receipts.0.linked_expense.amount', '31.99')
+            ->assertJsonPath('receipts.0.linked_expense.currency', 'EUR')
+            ->assertJsonPath('receipts.0.linked_expense.date', '2026-10-28')
+            ->assertJsonPath('receipts.0.linked_expense.category', 'Household supplies');
+        $this->actingAs($owner, 'web')->getJson('/api/receipts/options')
+            ->assertOk()->assertJsonPath('finance_available', false)->assertJsonPath('vehicles_available', false);
+
+        $this->actingAs($owner, 'web')->patchJson('/api/receipts/'.$receiptId.'/sharing', [
+            'shared_with_household' => true,
+        ])->assertOk();
+        $this->actingAs($viewer, 'web')->getJson('/api/receipts')
+            ->assertOk()
+            ->assertJsonPath('receipts.0.linked_expense', null)
+            ->assertJsonPath('receipts.0.target_type', null)
+            ->assertJsonPath('receipts.0.target_record_id', null);
+    }
+
+    public function test_receipt_owner_does_not_get_private_expense_details_owned_by_another_member(): void
+    {
+        Storage::fake('local');
+        $admin = $this->admin();
+        $this->enable($admin, ['receipts']);
+        $owner = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        ModuleUserPermission::query()->updateOrCreate(
+            ['user_id' => $owner->id, 'module_key' => 'receipts'],
+            ['can_view' => true, 'can_create' => false, 'can_edit' => false, 'can_manage' => false],
+        );
+        $transactionOwner = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $category = FinanceCategory::query()->create([
+            'owner_user_id' => $transactionOwner->id,
+            'created_by_user_id' => $transactionOwner->id,
+            'is_private' => true,
+            'type' => 'expense',
+            'name' => 'Private category',
+        ]);
+        $transaction = FinancialTransaction::query()->create([
+            'finance_category_id' => $category->id,
+            'owner_user_id' => $transactionOwner->id,
+            'created_by_user_id' => $transactionOwner->id,
+            'is_private' => true,
+            'type' => 'expense',
+            'description' => 'Private purchase',
+            'payee' => 'Shop',
+            'amount' => '99.00',
+            'currency' => 'EUR',
+            'occurred_on' => '2026-10-28',
+        ]);
+        $receiptId = $this->createArchiveReceipt($owner, 'shared-private-expense.pdf', [
+            'merchant' => 'Shop',
+            'invoice_number' => 'SH-3002',
+            'invoice_date' => '2026-10-28',
+            'amount' => '99.00',
+            'currency' => 'EUR',
+        ]);
+        ReceiptDocument::query()->whereKey($receiptId)->update(['financial_transaction_id' => $transaction->id]);
+
+        $this->actingAs($owner, 'web')->getJson('/api/receipts')
+            ->assertOk()
+            ->assertJsonPath('receipts.0.linked_expense', null)
+            ->assertJsonPath('receipts.0.target_type', null)
+            ->assertJsonPath('receipts.0.target_record_id', null)
+            ->assertJsonPath('receipts.0.target_category', null);
     }
 
     public function test_receipt_archive_searches_and_filters_visible_rows_by_date_amount_and_currency(): void

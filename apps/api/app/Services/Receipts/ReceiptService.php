@@ -903,6 +903,7 @@ class ReceiptService
             'target_record_id' => $target['id'] ?? null,
             'target_category' => $target['category'] ?? null,
             'target_linked' => $target !== null || ($receipt->ownerUserId() === $actor->id && ($receipt->financial_transaction_id !== null || $receipt->vehicle_cost_id !== null)),
+            'linked_expense' => $this->receiptOwnerExpense($receipt, $actor),
             'merchant' => $receipt->merchant,
             'description' => $receipt->description,
             'invoice_number' => $receipt->invoice_number,
@@ -922,16 +923,55 @@ class ReceiptService
         ];
     }
 
+    /** @return array{amount: string, currency: string, date: string, category: ?string}|null */
+    private function receiptOwnerExpense(ReceiptDocument $receipt, User $actor): ?array
+    {
+        if ($receipt->ownerUserId() !== $actor->id || $receipt->financial_transaction_id === null) {
+            return null;
+        }
+
+        $transaction = FinancialTransaction::query()
+            ->with('category')
+            ->whereKey($receipt->financial_transaction_id)
+            ->where('type', 'expense')
+            ->where(fn (Builder $query): Builder => $query->where('owner_user_id', $actor->id)->orWhere('is_private', false))
+            ->first();
+        if (! $transaction instanceof FinancialTransaction) {
+            return null;
+        }
+
+        $category = $transaction->category;
+        $categoryName = $category instanceof FinanceCategory
+            && ((int) $category->owner_user_id === $actor->id || ! $category->isPrivate())
+            ? $category->name
+            : null;
+
+        return [
+            'amount' => (string) $transaction->amount,
+            'currency' => $transaction->currency,
+            'date' => Carbon::parse($transaction->getRawOriginal('occurred_on'))->format('Y-m-d'),
+            'category' => $categoryName,
+        ];
+    }
+
     /** @return array{type: string, id: int, category: ?string}|null */
     private function visibleTargetReference(ReceiptDocument $receipt, User $actor): ?array
     {
         if ($receipt->ownerUserId() === $actor->id) {
             if ($receipt->financial_transaction_id !== null) {
-                $transaction = FinancialTransaction::query()->find($receipt->financial_transaction_id);
+                $transaction = FinancialTransaction::query()->with('category')->find($receipt->financial_transaction_id);
+                if (! $transaction instanceof FinancialTransaction
+                    || ($transaction->ownerUserId() !== $actor->id && $transaction->isPrivate())) {
+                    return null;
+                }
 
-                return $transaction instanceof FinancialTransaction
-                    ? ['type' => 'finance', 'id' => (int) $transaction->id, 'category' => 'finance:'.(int) $transaction->finance_category_id]
+                $category = $transaction->category;
+                $categoryValue = $category instanceof FinanceCategory
+                    && ($category->ownerUserId() === $actor->id || ! $category->isPrivate())
+                    ? 'finance:'.(int) $category->id
                     : null;
+
+                return ['type' => 'finance', 'id' => (int) $transaction->id, 'category' => $categoryValue];
             }
             if ($receipt->vehicle_cost_id !== null) {
                 $cost = VehicleCost::query()->find($receipt->vehicle_cost_id);

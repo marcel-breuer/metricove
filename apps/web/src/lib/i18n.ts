@@ -1094,6 +1094,7 @@ Object.assign(routeGerman, {
 	'Remove page': 'Seite entfernen',
 	'Preparing scan locally…': 'Scan wird lokal vorbereitet…',
 	'Finance category': 'Finanzkategorie',
+	'Linked expense': 'Verknüpfte Ausgabe',
 	'Vehicle': 'Fahrzeug',
 	'More': 'Mehr',
 	'Search': 'Suchen',
