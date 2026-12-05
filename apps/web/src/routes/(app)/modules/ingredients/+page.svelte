@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { onDestroy, getContext } from 'svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { apiRequest } from '#lib/api-client';
@@ -43,10 +44,20 @@
 	let confirmMergeOpen = $state(false);
 	let deleting = $state<CatalogIngredient | null>(null);
 	let confirmDeleteOpen = $state(false);
+	let handledEditId: number | null = null;
 
 	$effect(() => {
 		if (!shell.loading && canView) void loadIngredients();
 		else if (!shell.loading) loading = false;
+	});
+
+	$effect(() => {
+		const requestedId = Number(page.url.searchParams.get('ingredient'));
+		const ingredient = ingredients.find((item) => item.id === requestedId);
+		if (!loading && canEdit && requestedId > 0 && requestedId !== handledEditId && ingredient) {
+			handledEditId = requestedId;
+			openEdit(ingredient);
+		}
 	});
 
 	onDestroy(() => {
@@ -203,6 +214,13 @@
 		] as const;
 		return parts.filter(([, count]) => count !== null && count !== undefined).map(([label, count]) => `${$t(label)}: ${count}`).join(' · ');
 	}
+
+	function recipeImpact(ingredient: CatalogIngredient): string {
+		const count = ingredient.usage_counts?.recipes;
+		return count === null || count === undefined
+			? $t('This change may affect recipes you cannot view.')
+			: $t('This change affects {count} recipes.', { count });
+	}
 </script>
 
 <svelte:head>
@@ -254,6 +272,7 @@
 
 {#if editing}
 	<Modal bind:open={editOpen} title={$t('Rename ingredient')} description={editing.name}>
+		<Notice tone="warning" message={recipeImpact(editing)} class="mb-4" />
 		<form id="ingredient-rename-form" onsubmit={saveEdit} class="grid gap-4 sm:grid-cols-2">
 			<label class="grid gap-2 text-sm font-medium text-ink-secondary" for="ingredient-name">{$t('Ingredient name')}<Input id="ingredient-name" variant="glass" bind:value={editName} required maxlength={180} /></label>
 			<label class="grid gap-2 text-sm font-medium text-ink-secondary" for="ingredient-category">{$t('Category')} <span class="font-normal text-ink-muted">{$t('optional')}</span><Input id="ingredient-category" variant="glass" bind:value={editCategory} maxlength={80} /></label>
@@ -288,9 +307,9 @@
 			<Button variant="danger" type="button" disabled={saving || mergeTargetId === null} onclick={() => (confirmMergeOpen = true)}>{$t('Review merge')}</Button>
 		{/snippet}
 	</Modal>
-	<ConfirmModal bind:open={confirmMergeOpen} title={$t('Merge ingredients?')} message={$t('All recipe, shopping and pantry references will use the selected ingredient name. This cannot be undone.')} confirmLabel={ACTION_LABELS.merge} busy={saving} onConfirm={mergeIngredients} />
+	<ConfirmModal bind:open={confirmMergeOpen} title={$t('Merge ingredients?')} message={`${recipeImpact(mergeSource)} ${$t('All recipe, shopping and pantry references will use the selected ingredient name. This cannot be undone.')}`} confirmLabel={ACTION_LABELS.merge} busy={saving} onConfirm={mergeIngredients} />
 {/if}
 
 {#if deleting}
-	<ConfirmModal bind:open={confirmDeleteOpen} title={$t('Delete ingredient?')} message={$t('Delete {name} from the catalog?', { name: deleting.name })} confirmLabel={ACTION_LABELS.delete} busy={saving} onConfirm={deleteIngredient} />
+	<ConfirmModal bind:open={confirmDeleteOpen} title={$t('Delete ingredient?')} message={`${recipeImpact(deleting)} ${$t('Delete {name} from the catalog?', { name: deleting.name })}`} confirmLabel={ACTION_LABELS.delete} busy={saving} onConfirm={deleteIngredient} />
 {/if}

@@ -33,7 +33,7 @@ class RecipeService
     {
         $this->access->authorize($actor, self::MODULE, ModuleCapability::View);
         $recipes = $this->visibleRecipes($actor, [ModuleCapability::View], Recipe::query())
-            ->with('ingredients')
+            ->with('ingredients.ingredient')
             ->orderBy('title')->orderBy('id')->limit(200)->get();
         $favoriteIds = $recipes->isEmpty() ? [] : DB::table('recipe_favorites')
             ->where('user_id', $actor->id)->whereIn('recipe_id', $recipes->modelKeys())
@@ -51,7 +51,7 @@ class RecipeService
     /** @return array<string, mixed> */
     public function show(User $actor, int $recipeId): array
     {
-        $recipe = $this->findVisible($actor, $recipeId, ModuleCapability::View)->load('ingredients');
+        $recipe = $this->findVisible($actor, $recipeId, ModuleCapability::View)->load('ingredients.ingredient');
 
         return $this->present($actor, $recipe, $recipe->favoritedBy()->whereKey($actor->id)->exists());
     }
@@ -95,7 +95,7 @@ class RecipeService
                 $this->replaceIngredients($recipe, $data['ingredients'], $actor);
                 $this->refreshReviewStatus($recipe);
 
-                return $recipe->load('ingredients');
+                return $recipe->load('ingredients.ingredient');
             }, 3);
         } catch (Throwable $exception) {
             if ($photoPath !== null) {
@@ -162,7 +162,7 @@ class RecipeService
                 }
                 $this->refreshReviewStatus($recipe);
 
-                return [$recipe->fresh()->load('ingredients'), $oldPath];
+                return [$recipe->fresh()->load('ingredients.ingredient'), $oldPath];
             }, 3);
         } catch (Throwable $exception) {
             if ($newPhotoPath !== null) {
@@ -335,7 +335,7 @@ class RecipeService
     private function present(User $actor, Recipe $recipe, bool $isFavorite, ?bool $canManageHouseholdRecipes = null): array
     {
         if (! $recipe->relationLoaded('ingredients')) {
-            $recipe->load('ingredients');
+            $recipe->load('ingredients.ingredient');
         }
         /** @var Collection<int, RecipeIngredient> $ingredients */
         $ingredients = $recipe->ingredients;
@@ -362,7 +362,7 @@ class RecipeService
                 'id' => (int) $ingredient->id,
                 'ingredient_id' => $ingredient->ingredient_id === null ? null : (int) $ingredient->ingredient_id,
                 'position' => (int) $ingredient->position,
-                'name' => $ingredient->name,
+                'name' => $ingredient->ingredient_id !== null ? $ingredient->ingredient->name : $ingredient->name,
                 'quantity' => $ingredient->quantity === null ? null : (string) $ingredient->quantity,
                 'unit' => $ingredient->unit,
                 'note' => $ingredient->note,
