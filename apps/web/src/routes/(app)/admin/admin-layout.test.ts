@@ -22,6 +22,8 @@ test('admin navigation has one admin-only Settings entry and tab links follow ro
 	expect(settings).toContain('aria-label={$t(\'In use by {count} recipe ingredients\'');
 
 	const modules = await readFile(new URL('./modules/+page.svelte', import.meta.url), 'utf8');
+	expect(modules).toContain('groupModulesByNavigationArea(modules)');
+	expect(modules).toContain("$t('Danger zone')");
 	expect(modules).toContain("$t('Enable all modules')");
 	expect(modules).toContain("confirmLabel={$t('Disable all')}");
 });

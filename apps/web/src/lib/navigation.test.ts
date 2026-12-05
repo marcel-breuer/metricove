@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { AvailableModule } from './app-shell';
 import { hasGermanTranslation } from './i18n';
-import { buildNavigationGroups, navigationOpenState, navigationRegistry } from './navigation';
+import { buildNavigationGroups, groupModulesByNavigationArea, navigationOpenState, navigationRegistry } from './navigation';
 
 const available = (key: string, view = true): AvailableModule => ({
 	key,
@@ -43,6 +43,25 @@ describe('navigation registry', () => {
 		expect(links.map((link) => link.href)).toContain('/assistant');
 		expect(links.map((link) => link.href)).toContain('/admin/settings');
 		expect(links.map((link) => link.href)).toContain('/profile');
+	});
+});
+
+describe('admin module groups', () => {
+	it('uses navigation life areas and retains modules without a navigation entry', () => {
+		const groups = groupModulesByNavigationArea([
+			available('tasks'), available('shopping'), available('vehicles'), available('analytics'), available('core'), available('finance')
+		]);
+
+		expect(groups.map(({ id, modules }) => [id, modules.map((module) => module.key)])).toEqual([
+			['household', ['tasks']],
+			['kitchen', ['shopping']],
+			['home-mobility', ['vehicles']],
+			['data', ['analytics']],
+			['other', ['core', 'finance']]
+		]);
+		expect(hasGermanTranslation(groups.at(-1)!.label)).toBe(true);
+		expect(groups.flatMap((group) => group.modules).map((module) => module.key).sort())
+			.toEqual(['analytics', 'core', 'finance', 'shopping', 'tasks', 'vehicles']);
 	});
 });
 

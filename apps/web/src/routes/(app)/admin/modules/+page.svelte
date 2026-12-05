@@ -11,6 +11,7 @@
 	import Switch from '#lib/ui/Switch.svelte';
 	import { getContext } from 'svelte';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
+	import { groupModulesByNavigationArea } from '#lib/navigation';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
@@ -36,6 +37,7 @@
 	};
 
 	let modules = $state<ModuleEntry[]>([]);
+	const moduleGroups = $derived(groupModulesByNavigationArea(modules));
 	let loading = $state(true);
 	let busyKey = $state('');
 	let message = $state('');
@@ -228,9 +230,12 @@
 			{:else if modules.length === 0}
 				<Card as="p" variant="glass" class="mt-6 rounded-xl p-5 text-sm text-ink-muted">{$t("No modules are registered.")}</Card>
 			{:else}
-					<Panel padding="none" class="mt-5 overflow-hidden">
+				{#each moduleGroups as group (group.id)}
+				<section class="mt-6" aria-labelledby={`module-group-${group.id}-heading`}>
+					<h4 id={`module-group-${group.id}-heading`} class="text-sm font-semibold text-ink-secondary">{$t(group.label)}</h4>
+					<Panel padding="none" class="mt-3 overflow-hidden">
 					<ul class="divide-y divide-line px-4 sm:px-6">
-					{#each modules as module (module.key)}
+					{#each group.modules as module (module.key)}
 							<li class="grid gap-4 py-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-8">
 								<div class="min-w-0">
 									<div class="flex flex-wrap items-center gap-3">
@@ -239,32 +244,34 @@
 									<p class="mt-1.5 text-sm leading-6 text-ink-muted">{$t(module.description)}</p>
 								{#if requiredModuleLabels(module).length > 0}
 									<p class="mt-2 text-xs text-ink-subtle">{$t("Requires:")} {requiredModuleLabels(module).join(', ')}</p>
-							{/if}
-							{#if module.missing_dependencies.length > 0}
+								{/if}
+								{#if module.missing_dependencies.length > 0}
 									<p class="mt-2 text-xs text-warning">{$t("Enable first:")} {module.missing_dependencies.map((key) => modules.find((entry) => entry.key === key)?.label ?? key).join(', ')}</p>
-							{/if}
-							{#if module.active_dependents.length > 0}
+								{/if}
+								{#if module.active_dependents.length > 0}
 									<p class="mt-2 text-xs text-warning">{$t("Used by enabled modules:")} {module.active_dependents.map((key) => modules.find((entry) => entry.key === key)?.label ?? key).join(', ')}</p>
-							{/if}
+								{/if}
 								</div>
 
 								<div class="flex items-center justify-between gap-3 sm:justify-end">
 								{#if module.always_enabled}
-										<span class="text-sm font-medium text-accent-ink">{$t("Always on")}</span>
+									<span class="text-sm font-medium text-accent-ink">{$t("Always on")}</span>
 								{:else}
 									<Switch
-										checked={module.enabled}
-										label={$t("{module} module", { module: $t(module.label) })}
-										disabled={busyKey !== '' || (module.enabled ? !module.can_disable : !module.can_enable)}
-										pending={busyKey === module.key}
-										onchange={() => void setEnabled(module)}
-									/>
+									checked={module.enabled}
+									label={$t("{module} module", { module: $t(module.label) })}
+									disabled={busyKey !== '' || (module.enabled ? !module.can_disable : !module.can_enable)}
+									pending={busyKey === module.key}
+									onchange={() => void setEnabled(module)}
+								/>
 								{/if}
 							</div>
-						</li>
+							</li>
 					{/each}
 				</ul>
 					</Panel>
+				</section>
+				{/each}
 			{/if}
 		</section>
 		<section class="mt-10" aria-labelledby="danger-zone-heading">
