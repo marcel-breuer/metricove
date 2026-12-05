@@ -78,7 +78,8 @@
 	let editQuantity = $state('');
 	let editUnit = $state('');
 	let editPairSubmitted = $state(false);
-	let suggestionWeekStart = $state(mondayDate());
+	const requestedWeekStart = page.url.searchParams.get('week_start');
+	let suggestionWeekStart = $state(requestedWeekStart && /^\d{4}-\d{2}-\d{2}$/.test(requestedWeekStart) ? requestedWeekStart : mondayDate());
 	let suggestionPreview = $state<MealSuggestionPreview | null>(null);
 	let selectedSuggestionIds = $state<string[]>([]);
 	let suggestionQuantities = $state<Record<string, string>>({});
