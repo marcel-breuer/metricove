@@ -40,7 +40,7 @@ const german: Record<string, string> = {
 	'A previous full refueling is needed to calculate consumption.': 'Für die Berechnung ist eine vorherige Volltankung erforderlich.',
 	'Add odometer readings to both full refuelings to calculate consumption.': 'Ergänze Kilometerstände für beide Volltankungen, um den Verbrauch zu berechnen.',
 	'Consumption cannot be calculated because the odometer values are not comparable.': 'Der Verbrauch kann nicht berechnet werden, da die Kilometerstände nicht vergleichbar sind.',
-	'Overview': 'Übersicht', 'Profile': 'Profil', 'Members': 'Mitglieder', 'Module rights': 'Modulrechte',
+	'Overview': 'Übersicht', 'Profile': 'Profil', 'Members': 'Mitglieder', 'Module rights': 'Modulrechte', 'Other modules': 'Weitere Module',
 	'Full access': 'Voller Zugriff', 'Can edit': 'Kann bearbeiten', 'Can add': 'Kann hinzufügen', 'Read only': 'Nur Lesen',
 	'Today': 'Heute', 'Kitchen': 'Küche', 'Home & mobility': 'Wohnen & Mobilität', 'Data': 'Daten',
 	'Modules': 'Module', 'General settings': 'Allgemeine Einstellungen', 'Invitations': 'Einladungen',

@@ -17,6 +17,12 @@ export type NavigationGroup = {
 	links: NavigationLink[];
 };
 
+export type AdminModuleGroup<T> = {
+	id: string;
+	label: string;
+	modules: T[];
+};
+
 export const navigationRegistry: NavigationGroup[] = [
 	{
 		id: 'today', label: 'Today', region: 'main', links: [
@@ -60,6 +66,22 @@ export const navigationRegistry: NavigationGroup[] = [
 		]
 	}
 ];
+
+export function groupModulesByNavigationArea<T extends { key: string }>(modules: T[]): AdminModuleGroup<T>[] {
+	const groups = navigationRegistry
+		.filter((group) => group.region === 'main')
+		.map((group) => ({
+			id: group.id,
+			label: group.label,
+			modules: modules.filter((module) => group.links.some((link) => link.moduleKey === module.key))
+		}))
+		.filter((group) => group.modules.length > 0);
+	const groupedKeys = new Set(groups.flatMap((group) => group.modules.map((module) => module.key)));
+	const otherModules = modules.filter((module) => !groupedKeys.has(module.key));
+
+	if (otherModules.length > 0) groups.push({ id: 'other', label: 'Other modules', modules: otherModules });
+	return groups;
+}
 
 export function buildNavigationGroups(
 	modules: AvailableModule[],
