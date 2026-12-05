@@ -38,6 +38,10 @@ export type QuickCreateAction = {
 
 export type QuickCreateGroup = Pick<NavigationGroup, 'id' | 'label'> & { actions: QuickCreateAction[] };
 
+export function isCommandShortcut(event: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey'>): boolean {
+	return (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k';
+}
+
 export const quickCreateRegistry: QuickCreateAction[] = [
 	{ id: 'task', label: 'Task', icon: 'tasks', groupId: 'household', moduleKey: 'tasks', href: '/modules/tasks?new=task', adminManage: true },
 	{ id: 'note', label: 'Note', icon: 'notes', groupId: 'household', moduleKey: 'notes', href: '/modules/notes?new=note' },

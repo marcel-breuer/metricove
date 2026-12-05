@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\AssistantController;
 use App\Http\Controllers\Api\AuthenticationController;
 use App\Http\Controllers\Api\HealthController;
+use App\Http\Controllers\Api\HouseholdSearchController;
 use App\Http\Controllers\Api\HouseholdTaskController;
 use App\Http\Controllers\Api\IngredientCatalogController;
 use App\Http\Controllers\Api\InitialSetupController;
@@ -59,6 +60,7 @@ Route::middleware('web')->group(function (): void {
         ->name('invitations.claim');
 
     Route::middleware(['auth:web', 'active-member'])->group(function (): void {
+        Route::get('/search', HouseholdSearchController::class)->name('search.index');
         Route::get('/dashboard/today', TodayDashboardController::class)->name('dashboard.today');
         Route::get('/reminders', [ReminderController::class, 'index'])->name('reminders.index');
         Route::get('/reminders/preferences', [ReminderController::class, 'preferences'])->name('reminders.preferences');

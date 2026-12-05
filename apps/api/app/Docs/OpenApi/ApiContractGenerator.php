@@ -28,6 +28,7 @@ class ApiContractGenerator extends OpenApiGenerator
         'receipts' => 'Receipts',
         'recipes' => 'Recipes',
         'reminders' => 'Reminders',
+        'search' => 'Search',
         'setup' => 'Setup and invitations',
         'shopping' => 'Shopping',
         'tasks' => 'Tasks',
@@ -98,6 +99,9 @@ class ApiContractGenerator extends OpenApiGenerator
 
         $pathItem['tags'] = [self::TAGS[$segments[1] ?? ''] ?? 'Core'];
         $pathItem['summary'] = (self::VERBS[$method] ?? $method).' '.Str::of(implode(' ', $static))->replace(['-', '.'], ' ')->lower();
+        if ($endpoint->uri === 'api/search') {
+            $pathItem['summary'] = 'Search visible household records';
+        }
         $pathItem['parameters'] = array_values(array_filter(
             $pathItem['parameters'] ?? [],
             fn (array $parameter): bool => ! (($parameter['in'] ?? null) === 'header' && ($parameter['name'] ?? null) === 'Cookie'),
@@ -180,6 +184,33 @@ class ApiContractGenerator extends OpenApiGenerator
                     ],
                 ]]];
                 $pathItem['responses']['422'] = ['$ref' => '#/components/responses/ValidationError'];
+            }
+
+            if ($endpoint->uri === 'api/search') {
+                $pathItem['description'] = 'Searches record titles across modules the member may view. Private records are filtered by resource-level permissions; only type, title and URL are returned.';
+                $pathItem['parameters'] = array_map(static function (array $parameter): array {
+                    if (($parameter['name'] ?? null) !== 'q') {
+                        return $parameter;
+                    }
+
+                    $parameter['schema']['minLength'] = 2;
+                    $parameter['schema']['maxLength'] = 100;
+
+                    return $parameter;
+                }, $pathItem['parameters']);
+                $pathItem['responses']['422'] = ['$ref' => '#/components/responses/ValidationError'];
+                $pathItem['responses']['200']['content'] = ['application/json' => ['schema' => [
+                    'type' => 'object',
+                    'required' => ['results'],
+                    'properties' => ['results' => [
+                        'type' => 'array',
+                        'items' => ['type' => 'object', 'required' => ['type', 'title', 'url'], 'properties' => [
+                            'type' => ['type' => 'string', 'enum' => ['tasks', 'notes', 'recipes', 'vehicles', 'utilities', 'tracking', 'shopping', 'pantry']],
+                            'title' => ['type' => 'string'],
+                            'url' => ['type' => 'string'],
+                        ]],
+                    ]],
+                ]]];
             }
         }
 
