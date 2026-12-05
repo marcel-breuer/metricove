@@ -74,23 +74,41 @@ class IngredientCatalogService
     }
 
     /** @return list<array<string, mixed>> */
-    public function index(User $actor, ?string $query, int $limit, ?string $category = null): array
+    public function index(User $actor, ?string $query, int $limit, ?string $usage = null, string $sort = 'asc'): array
     {
         $this->authorizeAny($actor, ModuleCapability::View);
         $ingredients = Ingredient::query()
             ->when($query !== null && trim($query) !== '', fn (Builder $builder) => $builder->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower(trim($query)).'%']))
-            ->when($category !== null && $category !== '', fn (Builder $builder) => $builder->where('category', $category))
-            ->orderBy('normalized_name')->limit($limit)->get();
+            ->when($usage !== null, function (Builder $builder) use ($actor, $usage): void {
+                $builder->where(function (Builder $references) use ($actor, $usage): void {
+                    $tables = [];
+                    if ($this->can($actor, 'recipes', ModuleCapability::View)) {
+                        $tables['recipes'] = fn () => DB::table('recipe_ingredients')
+                            ->whereColumn('recipe_ingredients.ingredient_id', 'ingredients.id')
+                            ->whereIn('recipe_id', DB::table('recipes')->select('id')->where('is_private', false));
+                    }
+                    if ($this->can($actor, 'shopping', ModuleCapability::View)) {
+                        $tables['shopping'] = fn () => DB::table('shopping_items')
+                            ->whereColumn('shopping_items.ingredient_id', 'ingredients.id')
+                            ->whereIn('shopping_list_id', DB::table('shopping_lists')->select('id')->where('is_private', false));
+                    }
+                    if ($this->can($actor, 'pantry', ModuleCapability::View)) {
+                        $tables['pantry'] = fn () => DB::table('pantry_items')
+                            ->whereColumn('pantry_items.ingredient_id', 'ingredients.id')->where('is_private', false);
+                    }
+
+                    foreach ($tables as $table => $referencesForTable) {
+                        if ($usage === 'used') {
+                            $references->orWhereExists($referencesForTable());
+                        } else {
+                            $references->whereNotExists($referencesForTable());
+                        }
+                    }
+                });
+            })
+            ->orderBy('normalized_name', $sort)->orderBy('id')->limit($limit)->get();
 
         return $ingredients->map(fn (Ingredient $ingredient): array => $this->present($actor, $ingredient))->all();
-    }
-
-    /** @return list<string> */
-    public function categories(User $actor): array
-    {
-        $this->authorizeAny($actor, ModuleCapability::View);
-
-        return Ingredient::query()->whereNotNull('category')->distinct()->orderBy('category')->pluck('category')->all();
     }
 
     public function update(User $actor, int $id, array $data): Ingredient

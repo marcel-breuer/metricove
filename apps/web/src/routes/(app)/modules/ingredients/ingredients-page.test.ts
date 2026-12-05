@@ -29,10 +29,13 @@ describe('ingredient catalog page', () => {
 		expect(source).toContain("page.url.searchParams.get('ingredient')");
 	});
 
-	it('combines name search with a category filter and offers every catalog category', () => {
-		expect(source).toContain("params.set('category', category)");
-		expect(source).toContain("result.categories ?? []");
-		expect(source).toContain("$t('All categories')");
+	it('combines name search and usage filtering, and offers both name sort orders', () => {
+		expect(source).toContain("params.set('usage', usage)");
+		expect(source).toContain("params.set('sort', sort)");
+		expect(source).toContain("$t('With visible references')");
+		expect(source).toContain("$t('Without visible references')");
+		expect(source).toContain("$t('Name A–Z')");
+		expect(source).toContain("$t('Name Z–A')");
 	});
 
 	it('compiles without Svelte diagnostics', () => {
