@@ -611,7 +611,11 @@
 {/snippet}
 
 <section class="mx-auto max-w-6xl space-y-6">
-	<PageHeading eyebrow="Private documents" title="Receipts" description="Upload a receipt or invoice, review the extracted details, then archive it or create a matching entry." />
+	<PageHeading area="Home & mobility" title="Receipts" description="Upload a receipt or invoice, review the extracted details, then archive it or create a matching entry.">
+		{#snippet actions()}
+			{#if canCreate}<Button href="#receipt-upload" size="medium" variant="primary">{$t('Scan a new receipt')}</Button>{/if}
+		{/snippet}
+	</PageHeading>
 
 	{#if error}<Alert variant="error" role="alert" class="border-danger/30 bg-danger/10 p-4">{error}</Alert>{/if}
 	{#if statusMessage}<Alert variant="success" role="status" class="bg-positive/10 p-4">{statusMessage}</Alert>{/if}
@@ -779,7 +783,7 @@
 	{:else}
 		<Card as="section" variant="warning" class="p-5" aria-labelledby="receipt-access-heading">
 			<h2 id="receipt-access-heading" class="font-semibold text-warning">{$t('Receipt creation access is required.')}</h2>
-			<p class="mt-2 text-sm leading-6 text-warning/75">{$t('Ask a household administrator to enable Receipts and grant your account Create access.')}</p>
+			<p class="mt-2 text-sm leading-6 text-warning/75">{$t('Ask a household administrator to enable Receipts and give your account permission to create receipts.')}</p>
 		</Card>
 	{/if}
 

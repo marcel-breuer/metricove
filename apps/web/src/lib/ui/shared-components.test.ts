@@ -75,6 +75,20 @@ describe('shared UI components', () => {
 		const { body } = render(PageHeading, { props: { eyebrow: 'Household access', title: 'Manage members' } });
 		expect(body).toContain('>Mitglieder verwalten</h1>');
 	});
+
+	it('renders module area, plain title, record details and actions in the shared heading', () => {
+		setUserPreferences({ language: 'de' });
+		const { body } = render(PageHeading, { props: {
+			area: 'Home & mobility', title: 'Vehicles',
+			details: text('<p>Private</p>'), actions: text('<button>Bearbeiten</button>')
+		} });
+		expect(body).toContain('Wohnen &amp; Mobilität');
+		expect(body).toContain('>Fahrzeuge</h1>');
+		expect(body).toContain('<p>Private</p>');
+		expect(body.indexOf('<button>Bearbeiten</button>')).toBeGreaterThan(body.indexOf('Fahrzeuge'));
+		expect(render(PageHeading, { props: { area: 'Household', title: 'Fahrzeuge', translateTitle: false } }).body)
+			.toContain('>Fahrzeuge</h1>');
+	});
 	it('keeps record content literal and renders optional actions after the heading', () => {
 		setUserPreferences({ language: 'de' });
 		const children = text('Overview');

@@ -373,7 +373,13 @@
 <svelte:window onfocus={updateFilters} />
 
 <div class="space-y-6">
-	<PageHeading eyebrow={$t('Household')} title={$t('Tasks')} description={$t('Assign household work, set a due date and keep recurring chores moving.')} />
+	<PageHeading area="Household" title="Tasks" description={$t('Assign household work, set a due date and keep recurring chores moving.')}>
+		{#snippet actions()}
+			{#if canCreate || canCreateShared || editing}
+				<Button size="medium" variant="primary" onclick={() => { resetForm(); formOpen = true; }}>{$t(ACTION_LABELS.create)}</Button>
+			{/if}
+		{/snippet}
+	</PageHeading>
 
 	{#if error}<Notice tone="error" message={$t(error)} />{/if}
 	{#if message}<Notice tone="success" message={$t(message)} />{/if}
@@ -381,11 +387,10 @@
 	{#if !shell.loading && !canView}
 		<Panel>
 			<h2 class="text-lg font-semibold text-ink">{$t('Tasks are not available')}</h2>
-			<p class="mt-2 text-sm leading-6 text-ink-muted">{$t('Ask a household administrator to enable Tasks and grant your account View access.')}</p>
+			<p class="mt-2 text-sm leading-6 text-ink-muted">{$t('Ask a household administrator to enable Tasks and give your account read-only permission.')}</p>
 		</Panel>
 	{:else}
 		{#if canCreate || canCreateShared || editing}
-			<div class="flex justify-end"><Button size="medium" variant="primary" onclick={() => { resetForm(); formOpen = true; }}>{$t(ACTION_LABELS.create)}</Button></div>
 			<Modal bind:open={formOpen} size="wide" title={$t(editing ? 'Edit task' : 'Create task')} description={$t(editing ? 'Keep the next step clear.' : 'A task everyone can understand.')}>
 				{#if error}<Notice tone="error" message={error} class="mb-5" />{/if}
 				<form id="task-form" class="grid gap-x-6 gap-y-5 md:grid-cols-2 lg:grid-cols-4" onsubmit={saveTask}>

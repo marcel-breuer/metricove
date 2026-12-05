@@ -339,7 +339,7 @@
 </svelte:head>
 
 <div class="mx-auto max-w-[90rem] space-y-8">
-	<PageHeading eyebrow="Food · Meal planning" title="A week that works" description="Plan breakfast, lunch and dinner with a saved recipe or a simple dish name. Your plan works on its own.">
+	<PageHeading area="Kitchen" title="Meal planning" description="Plan breakfast, lunch and dinner with a saved recipe or a simple dish name. Your plan works on its own.">
 		{#snippet actions()}
 			<div class="{segmented}" role="group" aria-label={$t("Week")}>
 				<Button variant="ghost" type="button" onclick={() => changeWeek(-1)} aria-label={$t("Previous week")} class={segmentedButton}><span aria-hidden="true">‹</span></Button>
@@ -412,7 +412,7 @@
 	{#if shell.loading || loading}
 		<Alert variant="glass" role="status" class="p-7 text-sm text-ink-muted">{$t("Loading your week…")}</Alert>
 	{:else if !canView}
-		<Card variant="glass" class="p-7 text-sm leading-6 text-ink-muted">{$t("Meal Planning is enabled, but your account does not have View access. Ask a household administrator for MealPlanning View permission.")}</Card>
+		<Card variant="glass" class="p-7 text-sm leading-6 text-ink-muted">{$t("Meal Planning is enabled, but your account does not have read-only permission. Ask a household administrator to grant it.")}</Card>
 	{:else}
 		<p class="text-xs text-ink-muted">{$t('Drag an editable meal to an empty slot, or use Move to choose its day and meal.')}</p>
 		<div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-3">

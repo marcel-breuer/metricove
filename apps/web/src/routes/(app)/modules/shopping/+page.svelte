@@ -530,11 +530,14 @@
 </svelte:head>
 
 <div class="mx-auto max-w-7xl space-y-8">
-	<PageHeading eyebrow="Food · Shopping" title="The list everyone can trust" description="Add what you need, check it off at the store and put it back if plans change. Shopping works on its own.">
+	<PageHeading area="Kitchen" title="Shopping" description="Add what you need, check it off at the store and put it back if plans change. Shopping works on its own.">
 		{#snippet actions()}
 			{#if activeList}
 				<Badge>{openItems.length} {$t("to buy")}</Badge>
 				<Badge>{checkedItems.length} {$t("checked")}</Badge>
+			{/if}
+			{#if canCreateList}
+				<Button size="medium" variant="primary" type="button" onclick={() => (listModalOpen = true)}>{$t('Create a list')}</Button>
 			{/if}
 		{/snippet}
 	</PageHeading>
@@ -546,16 +549,15 @@
 		<Alert variant="glass" role="status" class="p-7 text-sm text-ink-muted">{$t("Loading your shopping lists…")}</Alert>
 	{:else if !canView}
 		<Card as="section" variant="warning" class="p-6 sm:p-8">
-			<p class="text-sm font-medium text-warning">{$t("Shopping View access is required.")}</p>
+			<p class="text-sm font-medium text-warning">{$t("Read-only permission for Shopping is required.")}</p>
 			<h2 class="mt-2 text-xl font-semibold text-ink">{$t("Your lists stay private to the right members.")}</h2>
-			<p class="mt-3 text-sm leading-6 text-ink-muted">{$t("Ask a household administrator to enable Shopping and grant your account View access.")}</p>
+			<p class="mt-3 text-sm leading-6 text-ink-muted">{$t("Ask a household administrator to enable Shopping and give your account read-only permission.")}</p>
 		</Card>
 	{:else}
 		{#if lists.length === 0}
 			<Card as="section" variant="glass" class="flex min-h-64 flex-col items-center justify-center rounded-[20px] px-4 py-8 text-center sm:px-6" aria-labelledby="shopping-list-heading">
 				<h2 id="shopping-list-heading" class="text-lg font-semibold text-ink">{$t("Your lists")}</h2>
-				<p class="mt-2 max-w-md text-sm leading-6 text-ink-muted">{$t(canCreateList ? 'No lists yet. Create one to start collecting what you need.' : 'Ask a household administrator to create a shared list or grant you Create access.')}</p>
-				{#if canCreateList}<Button size="medium" variant="primary" type="button" onclick={() => (listModalOpen = true)} class="mt-5 w-full sm:w-auto">{$t('Create a list')}</Button>{/if}
+				<p class="mt-2 max-w-md text-sm leading-6 text-ink-muted">{$t(canCreateList ? 'No lists yet. Create one to start collecting what you need.' : 'Ask a household administrator to create a shared list or give you permission to create one.')}</p>
 			</Card>
 		{:else}
 		<div class="grid gap-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
@@ -581,9 +583,6 @@
 					</nav>
 				</Card>
 
-				{#if canCreateList}
-					<Button size="medium" variant="primary" type="button" onclick={() => (listModalOpen = true)} class="w-full">{$t('Create a list')}</Button>
-				{/if}
 			</aside>
 
 			{#if !activeList}

@@ -108,7 +108,13 @@
 </svelte:head>
 
 <section class="mx-auto max-w-screen-xl">
-	<PageHeading eyebrow="Vehicles module" title="Every mile, in one place" description="Track odometer history, service, insurance dates and running costs. Keep a vehicle private or share it with the household." />
+	<PageHeading area="Home & mobility" title="Vehicles" description="Track odometer history, service, insurance dates and running costs. Keep a vehicle private or share it with the household.">
+		{#snippet actions()}
+			{#if canCreatePrivate || canCreateShared}
+				<Button size="medium" variant="primary" type="button" onclick={() => (createOpen = true)}>{$t(ACTION_LABELS.create)}</Button>
+			{/if}
+		{/snippet}
+	</PageHeading>
 	{#if message}<Notice tone="success" message={message} class="mt-6" />{/if}
 	{#if error}<Notice tone="error" message={error} class="mt-6" />{/if}
 
@@ -131,11 +137,10 @@
 			{/if}
 		</section>
 	{:else}
-		<Alert variant="warning" role="none" class="mt-8 rounded-2xl border-warning/20 bg-warning/5 p-5 leading-6"><p class="font-semibold">{$t("View access is not enabled.")}</p><p class="mt-1 text-warning/75">{$t("You can create a private vehicle if you have Create access. Browsing records requires an explicit View grant.")}</p></Alert>
+		<Alert variant="warning" role="none" class="mt-8 rounded-2xl border-warning/20 bg-warning/5 p-5 leading-6"><p class="font-semibold">{$t("Read-only access is not enabled.")}</p><p class="mt-1 text-warning/75">{$t("You can create a private vehicle if you have permission to add records. Reading records requires explicit permission.")}</p></Alert>
 	{/if}
 
 	{#if canCreatePrivate || canCreateShared}
-		<div class="mt-8 flex justify-end"><Button size="medium" variant="primary" type="button" onclick={() => (createOpen = true)}>{$t(ACTION_LABELS.create)}</Button></div>
 		<Modal bind:open={createOpen} size="wide" title={$t('Add a vehicle.')} description={$t('Keep vehicle details and records together.')}>{#if error}<Notice tone="error" message={error} class="mb-5" />{/if}
 		<div>
 			<p class="mb-6 max-w-2xl text-sm leading-6 text-ink-muted">{$t("Choose the odometer unit before recording mileage. The unit is fixed once readings or maintenance mileage exist.")}</p>
@@ -157,7 +162,7 @@
 			{/snippet}
 		</Modal>
 	{:else}
-		<Card as="p" variant="glass" class="mt-8 rounded-xl px-4 py-5 text-sm leading-6 text-ink-muted">{$t("Your account does not have permission to create a vehicle. Ask an administrator for Vehicles Create access.")}</Card>
+		<Card as="p" variant="glass" class="mt-8 rounded-xl px-4 py-5 text-sm leading-6 text-ink-muted">{$t("Your account does not have permission to create a vehicle. Ask an administrator to grant it.")}</Card>
 	{/if}
-	<QuickRecordPicker bind:open={odometerPickerOpen} title={$t('Choose a vehicle')} description={$t('Choose a vehicle you can access to add an odometer reading.')} emptyMessage={$t('No viewable vehicles are available. Create a vehicle or ask for View access.')} busy={loading} records={vehicles.map((vehicle) => ({ id: vehicle.id, label: [vehicle.name, vehicle.make, vehicle.model].filter(Boolean).join(' · ') }))} onSelect={(id) => void goto(`/modules/vehicles/${id}?new=odometer`)} />
+	<QuickRecordPicker bind:open={odometerPickerOpen} title={$t('Choose a vehicle')} description={$t('Choose a vehicle you can access to add an odometer reading.')} emptyMessage={$t('No vehicles are available to read. Create one or ask for read-only access.')} busy={loading} records={vehicles.map((vehicle) => ({ id: vehicle.id, label: [vehicle.name, vehicle.make, vehicle.model].filter(Boolean).join(' · ') }))} onSelect={(id) => void goto(`/modules/vehicles/${id}?new=odometer`)} />
 </section>

@@ -95,6 +95,17 @@ export const navigationRegistry: NavigationGroup[] = [
 	}
 ];
 
+export function navigationAreaForModule(moduleKey: string): string {
+	if (moduleKey === 'ingredients') return 'Kitchen';
+	for (const group of navigationRegistry) {
+		if (group.region !== 'main') continue;
+		if (group.links.some((link) => link.moduleKey === moduleKey || link.anyModuleKeys?.includes(moduleKey))) {
+			return group.label;
+		}
+	}
+	return 'Other modules';
+}
+
 export function groupModulesByNavigationArea<T extends { key: string }>(modules: T[]): AdminModuleGroup<T>[] {
 	const groups = navigationRegistry
 		.filter((group) => group.region === 'main')

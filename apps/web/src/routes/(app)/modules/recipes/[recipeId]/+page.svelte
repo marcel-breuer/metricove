@@ -4,7 +4,7 @@
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Button as PrimitiveButton } from '#lib/components/ui/button/index.js';
 	import Markdown from '#lib/ui/Markdown.svelte';
-	import PageHeader from '#lib/ui/PageHeader.svelte';
+	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import { iconButton } from '#lib/ui/styles';
 	import { getContext } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -112,7 +112,7 @@
 	{#if shell.loading || loading}
 		<Alert variant="glass" class="p-5 max-sm:p-4 text-sm text-ink-muted" role="status">{$t('Loading recipe…')}</Alert>
 	{:else if !canView}
-		<Notice tone="info" message="Recipes is enabled, but your account does not have Recipes View access. Ask a household administrator to grant the required module permission." />
+		<Notice tone="info" message="Recipes is enabled, but your account does not have read-only permission. Ask a household administrator to grant it." />
 	{:else if !recipe}
 		<Panel>
 			<h1 class="text-xl font-semibold">{$t('Recipe unavailable')}</h1>
@@ -120,17 +120,16 @@
 			<Button href="/modules/recipes" variant="secondary" class="mt-5">{$t('All recipes')}</Button>
 		</Panel>
 	{:else}
-		<PageHeader>
-			<div class="min-w-0">
-				<p class="text-[0.8125rem] font-semibold tracking-[0.01em] text-accent-ink">{recipe.category ?? $t('Uncategorized')} · {$t(recipe.visibility === 'household' ? 'Household' : 'Private')}</p>
-				<h1 class="page-title break-words">{recipe.title}</h1>
+		<PageHeading area="Kitchen" title={recipe?.title ?? ''} translateTitle={false}>
+			{#snippet details()}{#if recipe}
+				<p class="text-[0.8125rem] font-semibold tracking-[0.01em] text-ink-muted">{recipe.category ?? $t('Uncategorized')} · {$t(recipe.visibility === 'household' ? 'Household' : 'Private')}</p>
 				<p class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm tabular-nums text-ink-muted">
 					{#if recipe.servings}<span>{$t(recipe.servings === 1 ? '{count} person' : '{count} people', { count: recipe.servings })}</span>{:else}<span class="text-warning">{$t('People count missing')}</span>{/if}
 					{#if recipe.preparation_minutes}<span>{$t('{count} min', { count: recipe.preparation_minutes })}</span>{/if}
 					<span>{$t(recipe.ingredients.length === 1 ? '{count} ingredient' : '{count} ingredients', { count: recipe.ingredients.length })}</span>
 					{#if recipe.needs_review}<Badge tone="warning">{$t('Needs review')}</Badge>{/if}
 				</p>
-			</div>
+			{/if}{/snippet}
 			{#snippet actions()}
 				{#if recipe}
 					<PrimitiveButton type="button" variant="ghost" size="icon-lg" aria-label={$t(recipe.is_favorite ? 'Remove {title} from favorites' : 'Add {title} to favorites', { title: recipe.title })} aria-pressed={recipe.is_favorite} onclick={() => void toggleFavorite(recipe!)} class="{iconButton} aria-pressed:text-warning">{@render star(recipe.is_favorite)}</PrimitiveButton>
@@ -139,7 +138,7 @@
 					{/if}
 				{/if}
 			{/snippet}
-		</PageHeader>
+		</PageHeading>
 
 		{#if recipe.photo_url}
 			{#if recipe.photo_is_pdf}<a href={recipe.photo_url} target="_blank" rel="noreferrer" class="inline-flex min-h-12 items-center gap-3 rounded-xl border border-line bg-surface-subtle px-4 text-sm font-medium text-ink-secondary hover:border-accent-ink">{$t('Open recipe PDF')}<Badge class="rounded border-line-strong px-2 py-1 text-xs text-ink-muted">PDF</Badge></a>{:else}<img src={recipe.photo_url} alt={$t('Photo of {title}', { title: recipe.title })} class="aspect-[21/9] w-full rounded-2xl border border-line object-cover" />{/if}

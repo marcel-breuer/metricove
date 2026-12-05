@@ -233,7 +233,7 @@
 </svelte:head>
 
 <div class="mx-auto max-w-5xl space-y-6">
-	<PageHeading eyebrow="Food · Catalog" title="Ingredient catalog" description="Manage shared ingredient names used by recipes, shopping and pantry." />
+	<PageHeading area="Kitchen" title="Ingredient catalog" description="Manage shared ingredient names used by recipes, shopping and pantry." />
 	{#if message}<Notice tone="success" message={message} />{/if}
 	{#if error}<Notice tone="error" message={error} />{/if}
 	{#if !shell.loading && !canView}

@@ -140,7 +140,7 @@
 </svelte:head>
 
 <div class="space-y-6">
-	<PageHeading eyebrow={$t('Household')} title={$t('Notes')} description={$t('Keep ideas and household knowledge in one organized place.')}>
+	<PageHeading area="Household" title="Notes" description={$t('Keep ideas and household knowledge in one organized place.')}>
 		{#snippet actions()}
 			{#if canView && canCreate}<Button size="medium" variant="primary" onclick={() => (editorOpen = true)}>{$t(ACTION_LABELS.create)}</Button>{/if}
 		{/snippet}
@@ -148,7 +148,7 @@
 	{#if error}<Notice tone="error" message={error} />{/if}
 
 	{#if !shell.loading && !canView}
-		<Panel><h2 class="text-lg font-semibold">{$t('Notes are not available')}</h2><p class="mt-2 text-sm leading-6 text-ink-muted">{$t('Ask a household administrator to enable Notes and grant your account View access.')}</p></Panel>
+		<Panel><h2 class="text-lg font-semibold">{$t('Notes are not available')}</h2><p class="mt-2 text-sm leading-6 text-ink-muted">{$t('Ask a household administrator to enable Notes and give your account read-only permission.')}</p></Panel>
 	{:else}
 		<div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
 			<Panel>
