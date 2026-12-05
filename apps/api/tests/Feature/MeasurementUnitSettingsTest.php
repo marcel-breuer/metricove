@@ -81,7 +81,9 @@ class MeasurementUnitSettingsTest extends TestCase
         $this->assertDatabaseHas('recipe_ingredients', ['unit' => 'g', 'quantity' => '200.0000']);
 
         try {
-            MeasurementUnit::query()->create(['key' => 'G', 'position' => 99]);
+            DB::transaction(static function (): void {
+                MeasurementUnit::query()->create(['key' => 'G', 'position' => 99]);
+            });
             $this->fail('The lower-case unique index must reject case variants.');
         } catch (QueryException) {
             $this->assertDatabaseCount('measurement_units', count(MeasurementUnitSettings::DEFAULTS));
