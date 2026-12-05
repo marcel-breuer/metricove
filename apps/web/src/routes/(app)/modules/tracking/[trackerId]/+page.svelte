@@ -7,10 +7,13 @@
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import Badge from '#lib/ui/Badge.svelte';
 	import Markdown from '#lib/ui/Markdown.svelte';
 	import MarkdownEditor from '#lib/ui/MarkdownEditor.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
+	import RecordTabs from '#lib/ui/RecordTabs.svelte';
+	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import BackLink from '#lib/ui/BackLink.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -28,6 +31,8 @@
 	import Modal from '#lib/ui/Modal.svelte';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import { canonicalizeDecimalInput, formatDecimalInput, formatMeasurement } from '#lib/number-format';
+	import { recordTabUrl } from '#lib/ui/record-tabs';
+	import { MoreHorizontal, Plus } from '@lucide/svelte';
 	import {
 		newTrackerField,
 		type Tracker,
@@ -44,6 +49,11 @@
 	const entryRequested = $derived(page.url.searchParams.get('new') === 'entry');
 	const access = $derived(shell.modules.find((module) => module.key === 'tracking'));
 	const canCreate = $derived(access?.capabilities.create ?? false);
+	const trackerTabs = [
+		{ value: 'overview', label: 'Overview' },
+		{ value: 'history', label: 'History' },
+		{ value: 'fields', label: 'Fields' }
+	];
 
 	let tracker = $state<Tracker | null>(null);
 	let revisions = $state<TrackerRevision[]>([]);
@@ -343,7 +353,7 @@
 		}
 	}
 
-	function beginSchemaEdit(): void {
+	async function beginSchemaEdit(): Promise<void> {
 		if (!tracker) return;
 		schemaName = tracker.name;
 		schemaDescription = tracker.description ?? '';
@@ -357,6 +367,7 @@
 			minimum: field.minimum === null ? '' : formatDecimalInput(field.minimum, $numberLocale),
 			maximum: field.maximum === null ? '' : formatDecimalInput(field.maximum, $numberLocale)
 		}));
+		await goto(recordTabUrl(page.url, 'fields'), { replaceState: true });
 		schemaOpen = true;
 	}
 
@@ -491,16 +502,28 @@
 			{#snippet details()}{#if tracker}
 				<div class="flex flex-wrap items-center gap-2">
 					<p class="text-sm font-medium text-accent-ink">{$t(tracker.visibility === 'household' ? 'Household template' : 'Private tracker')}</p>
-					<Badge class="border-line-strong px-2 py-0.5 text-ink-muted font-normal leading-4 whitespace-normal">{$t("Fields")} · {tracker.schema_version}</Badge>
+					<Badge class="border-line-strong px-2 py-0.5 text-ink-muted font-normal leading-4 whitespace-normal">{$t("Fields")}</Badge>
 				</div>
 				{#if tracker.description}<Markdown class="mt-3 max-w-2xl text-sm leading-6 text-ink-muted" value={tracker.description} />{/if}
 			{/if}{/snippet}
 			{#snippet actions()}
 				{#if tracker}
+					<div class="flex items-center gap-2">
+						{#if canCreate}
+							<Button size="small" variant="primary" type="button" onclick={() => { clearEntryForm(); entryModalOpen = true; }}><Plus class="mr-2 size-4" aria-hidden="true" />{$t('Record')}</Button>
+						{/if}
 					{#if tracker.can_manage_schema}
-						<Button size="small" variant="secondary" onclick={beginSchemaEdit}>{$t(ACTION_LABELS.edit)}</Button>
-						<Button size="small" variant="danger" disabled={deletingTracker} onclick={() => (deleteTrackerModalOpen = true)}>{$t(deletingTracker ? 'Deleting…' : ACTION_LABELS.delete)}</Button>
+						<DropdownMenu.Root>
+							<DropdownMenu.Trigger>
+								{#snippet child({ props })}<Button {...props} type="button" size="small" variant="secondary" aria-label={$t('Actions')}><MoreHorizontal class="size-4" aria-hidden="true" /></Button>{/snippet}
+							</DropdownMenu.Trigger>
+							<DropdownMenu.Content variant="glass" align="end" sideOffset={4}>
+								<DropdownMenu.Item onSelect={beginSchemaEdit}>{$t(ACTION_LABELS.edit)}</DropdownMenu.Item>
+								<DropdownMenu.Item variant="destructive" disabled={deletingTracker} onSelect={() => (deleteTrackerModalOpen = true)}>{$t(deletingTracker ? 'Deleting…' : ACTION_LABELS.delete)}</DropdownMenu.Item>
+							</DropdownMenu.Content>
+						</DropdownMenu.Root>
 					{/if}
+					</div>
 				{/if}
 			{/snippet}
 		</PageHeading>
@@ -536,12 +559,11 @@
 				</form>
 			{#snippet footer()}
 				<Button size="medium" variant="ghost" type="button" onclick={() => (schemaOpen = false)}>{$t(ACTION_LABELS.cancel)}</Button>
-				<Button size="medium" variant="primary" type="submit" form="tracker-schema-form" disabled={savingSchema}>{$t(savingSchema ? 'Saving revision…' : ACTION_LABELS.save)}</Button>
+				<Button size="medium" variant="primary" type="submit" form="tracker-schema-form" disabled={savingSchema}>{$t(savingSchema ? 'Saving fields…' : ACTION_LABELS.save)}</Button>
 			{/snippet}
 		</Modal>
 
 		{#if canCreate}
-			<div class="mt-7 flex justify-end"><Button size="small" variant="secondary" type="button" onclick={() => { clearEntryForm(); entryModalOpen = true; }}>{$t(ACTION_LABELS.add)}</Button></div>
 			<Modal bind:open={entryModalOpen} title={$t(editingEntryId ? 'Edit measurement' : 'Add measurement')} description={$t('Your entries are private to your account by default.')}>
 			<Card as="section" variant="glass" class="p-5 sm:p-7" aria-labelledby="new-entry-heading">
 				<div class="flex flex-wrap items-start justify-between gap-4">
@@ -587,8 +609,11 @@
 			</Modal>
 		{/if}
 
-		<section class="mt-8" aria-labelledby="history-heading">
-			<div class="flex flex-wrap items-end justify-between gap-3"><div><h2 id="history-heading" class="text-xl font-semibold text-ink">{$t("Measurement history")}</h2><p class="mt-1 text-sm text-ink-muted">{$t("The latest")} {entries.length} {$t("entries you can view, newest first.")}</p></div></div>
+		<RecordTabs tabs={trackerTabs}>
+		<Tabs.Content value="overview" class="mt-8">
+		<section aria-labelledby="overview-heading">
+			<div class="flex flex-wrap items-end justify-between gap-3"><div><h2 id="overview-heading" class="text-xl font-semibold text-ink">{$t("Latest measurements")}</h2><p class="mt-1 text-sm text-ink-muted">{entries.length} {$t("recent measurements")}</p></div></div>
+			{#if entries.length > 0}<Card variant="glass" class="mt-5 p-4"><ol class="divide-y divide-line">{#each entries.slice(0, 3) as entry (entry.id)}<li class="py-3 first:pt-0 last:pb-0"><time datetime={entry.recorded_at} class="text-sm font-medium text-ink-secondary">{formatDate(entry.recorded_at)}</time><p class="mt-1 text-sm text-ink-muted">{entry.values.map((value) => `${value.label}: ${valueForEntry(entry, value.key)}`).join(' · ') || '—'}</p></li>{/each}</ol></Card>{:else}<Card variant="glass" class="mt-5 p-5 text-sm text-ink-muted">{$t("No measurements recorded.")}</Card>{/if}
 			{#if numericColumns.length > 0}
 				<div class="mt-5 grid gap-4 xl:grid-cols-2">
 					{#each numericColumns as field (field.key)}
@@ -611,7 +636,11 @@
 					{/each}
 				</div>
 			{/if}
-
+		</section>
+		</Tabs.Content>
+		<Tabs.Content value="history" class="mt-8">
+		<section aria-labelledby="history-heading">
+			<div class="flex flex-wrap items-end justify-between gap-3"><div><h2 id="history-heading" class="text-xl font-semibold text-ink">{$t("Measurement history")}</h2><p class="mt-1 text-sm text-ink-muted">{$t("The latest")} {entries.length} {$t("entries you can view, newest first.")}</p></div></div>
 			{#if entries.length === 0}
 				<Card variant="glass" class="mt-5 rounded-[20px] p-6 sm:p-8"><h3 class="text-lg font-semibold text-ink">{$t("No measurements recorded.")}</h3><p class="mt-2 text-sm leading-6 text-ink-muted">{$t("This history only includes entries you own or that an owner explicitly shared with you.")}</p></Card>
 			{:else}
@@ -642,7 +671,6 @@
 								<Table.Row variant="plain">
 									<Table.Head scope="row" class="h-auto px-4 py-4 align-top text-ink-secondary sm:px-5">
 										<time datetime={entry.recorded_at}>{formatDate(entry.recorded_at)}</time>
-										<span class="mt-1 block text-xs font-normal text-ink-subtle">{$t("Version")} {entry.schema_version}</span>
 									</Table.Head>
 									{#each historyColumns as field (field.key)}
 										<Table.Cell class="px-4 py-4 align-top text-ink-secondary sm:px-5">{valueForEntry(entry, field.key)}</Table.Cell>
@@ -669,25 +697,26 @@
 				{#if hasMoreEntries}<div class="mt-4 flex flex-col items-center gap-2"><div bind:this={loadMoreSentinel} class="h-px w-full" aria-hidden="true"></div><Button variant="ghost" type="button" onclick={() => void loadMoreEntries()} disabled={loadingMoreEntries} aria-live="polite" class="min-h-11 rounded-xl border border-line-strong px-5 text-sm font-semibold text-ink-secondary transition hover:border-accent-ink hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink disabled:cursor-wait disabled:opacity-50">{$t(loadingMoreEntries ? 'Loading…' : 'Load more measurements')}</Button></div>{/if}
 			{/if}
 		</section>
+		</Tabs.Content>
+		<Tabs.Content value="fields" class="mt-8">
+		<section aria-labelledby="fields-heading">
+			<h2 id="fields-heading" class="text-xl font-semibold text-ink">{$t('Fields')}</h2>
+			{#if activeFields.length > 0}<Card variant="glass" class="mt-5 p-4"><ul class="divide-y divide-line">{#each activeFields as field (field.key)}<li class="flex flex-wrap justify-between gap-2 py-3 first:pt-0 last:pb-0"><span class="font-medium text-ink-secondary">{field.label}</span><span class="text-sm text-ink-muted">{$t(field.type === 'number' ? 'Number' : field.type === 'text' ? 'Text' : field.type === 'date' ? 'Date' : 'Yes / no')}{field.unit ? ` · ${field.unit}` : ''}</span></li>{/each}</ul></Card>{/if}
+			{#if revisions.length > 0}
+				<Card variant="glass" class="mt-5 rounded-[20px] p-5">
+					<Collapsible.Root>
+						<Collapsible.Trigger class="group flex w-full cursor-pointer items-center gap-1 text-left font-semibold text-ink-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
+							<ChevronRight aria-hidden="true" class="size-3 shrink-0 group-data-[state=open]:rotate-90" />
+							<span>{$t("Field history")} <span class="ml-1 text-sm font-normal text-ink-muted">({revisions.length})</span></span>
+						</Collapsible.Trigger>
+						<Collapsible.Content><ol class="mt-4 divide-y divide-line">{#each revisions as revision (revision.version)}<li class="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"><span class="text-sm text-ink-secondary">{$t("Version")} {revision.version} · {revision.schema.name} · {revision.schema.fields.length} {$t(revision.schema.fields.length === 1 ? 'field' : 'fields')}</span><time datetime={revision.created_at} class="text-xs text-ink-subtle">{formatDate(revision.created_at)}</time></li>{/each}</ol></Collapsible.Content>
+					</Collapsible.Root>
+				</Card>
+			{/if}
+		</section>
+		</Tabs.Content>
+		</RecordTabs>
 		{#if deleteTargetEntry}<ConfirmModal bind:open={deleteModalOpen} title={$t('Delete measurement?')} message={$t('Delete this measurement?')} busy={deletingEntryId === deleteTargetEntry.id} onConfirm={() => void deleteEntry(deleteTargetEntry!)} />{/if}
 		{#if tracker}<ConfirmModal bind:open={deleteTrackerModalOpen} title={$t('Delete tracker?')} message={$t('Delete “{name}” and all its measurements?', { name: tracker.name })} busy={deletingTracker} onConfirm={() => void deleteTracker()} />{/if}
-
-		{#if revisions.length > 0}
-			<Card variant="glass" class="mt-7 rounded-[20px] p-5">
-				<Collapsible.Root>
-					<Collapsible.Trigger class="group flex w-full cursor-pointer items-center gap-1 text-left font-semibold text-ink-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
-						<ChevronRight aria-hidden="true" class="size-3 shrink-0 group-data-[state=open]:rotate-90" />
-						<span>{$t("Field history")} <span class="ml-1 text-sm font-normal text-ink-muted">({revisions.length})</span></span>
-					</Collapsible.Trigger>
-					<Collapsible.Content>
-						<ol class="mt-4 divide-y divide-line">
-							{#each revisions as revision (revision.version)}
-								<li class="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"><span class="text-sm text-ink-secondary">{$t("Version")} {revision.version} · {revision.schema.name} · {revision.schema.fields.length} {$t(revision.schema.fields.length === 1 ? 'field' : 'fields')}</span><time datetime={revision.created_at} class="text-xs text-ink-subtle">{formatDate(revision.created_at)}</time></li>
-							{/each}
-						</ol>
-					</Collapsible.Content>
-				</Collapsible.Root>
-			</Card>
-		{/if}
 	</section>
 {/if}

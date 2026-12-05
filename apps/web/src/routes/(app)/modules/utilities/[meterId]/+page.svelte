@@ -5,10 +5,13 @@
 	import Button from '#lib/ui/Button.svelte';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import Badge from '#lib/ui/Badge.svelte';
 	import Markdown from '#lib/ui/Markdown.svelte';
 	import MarkdownEditor from '#lib/ui/MarkdownEditor.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
+	import RecordTabs from '#lib/ui/RecordTabs.svelte';
+	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import BackLink from '#lib/ui/BackLink.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import { t, uiLanguage, visibilityLabel } from '#lib/i18n';
@@ -21,6 +24,8 @@
 	import { clearQuickCreateFromUrl } from '#lib/navigation';
 	import Modal from '#lib/ui/Modal.svelte';
 	import { canonicalizeDecimalInput, formatDecimalInput, formatMeasurement } from '#lib/number-format';
+	import { MoreHorizontal, Plus } from '@lucide/svelte';
+	import { recordTabUrl } from '#lib/ui/record-tabs';
 	import type { UtilityMeter, UtilityReading, UtilityReadingRevision, UtilitiesResponse } from '#lib/utilities';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
@@ -31,6 +36,11 @@
 	const canCreate = $derived(access?.capabilities.create ?? false);
 	const canEdit = $derived(access?.capabilities.edit ?? false);
 	const canManage = $derived(access?.capabilities.manage ?? false);
+	const meterTabs = [
+		{ value: 'overview', label: 'Overview' },
+		{ value: 'readings', label: 'Readings' },
+		{ value: 'settings', label: 'Settings' }
+	];
 
 	let meter = $state<UtilityMeter | null>(null);
 	let readings = $state<UtilityReading[]>([]);
@@ -65,9 +75,22 @@
 
 	$effect(() => {
 		if (!readingRequested || !canCreate || !meter) return;
-		readingModalOpen = true;
-		void goto(clearQuickCreateFromUrl(page.url), { replaceState: true });
+		void (async () => {
+			const url = recordTabUrl(clearQuickCreateFromUrl(page.url), 'readings');
+			await goto(url, { replaceState: true });
+			readingModalOpen = true;
+		})();
 	});
+
+	async function openReadingModal(): Promise<void> {
+		await goto(recordTabUrl(page.url, 'readings'), { replaceState: true });
+		readingModalOpen = true;
+	}
+
+	async function openMeterSettings(): Promise<void> {
+		await goto(recordTabUrl(page.url, 'settings'), { replaceState: true });
+		meterModalOpen = true;
+	}
 
 	function localDate(): string {
 		const date = new Date();
@@ -218,7 +241,21 @@
 			{#snippet details()}{#if meter}<p class="mt-2 text-sm text-ink-muted">{meter.meter_label} · {$t(visibilityLabel(meter.visibility))}</p><Markdown class="mt-2 max-w-2xl text-sm leading-6 text-ink-muted" value={meter.description ?? $t('Readings are cumulative. Consumption is calculated from adjacent dates in chronological order.')} />{/if}{/snippet}
 			{#snippet actions()}
 				{#if meter}
-				<div class="grid min-w-0 grid-cols-2 gap-3 text-right"><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Latest interval")}</span><span class="mt-1 block text-lg font-semibold text-ink">{formatMeasurement(latestUsage?.consumption_since_previous, meter.unit)} <span class="text-sm font-medium text-ink-muted">{meter.unit}</span></span></Card><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Alerts")}</span><span class="mt-1 block text-lg font-semibold {alertCount > 0 ? 'text-warning' : 'text-ink'}">{alertCount}</span></Card></div>
+				<div class="flex flex-wrap items-center gap-2">
+					{#if canCreate}
+						<Button size="small" variant="primary" type="button" onclick={() => void openReadingModal()}><Plus class="mr-2 size-4" aria-hidden="true" />{$t('Record')}</Button>
+					{/if}
+					{#if canManage}
+						<DropdownMenu.Root>
+							<DropdownMenu.Trigger>
+								{#snippet child({ props })}<Button {...props} type="button" size="small" variant="secondary" aria-label={$t('Actions')}><MoreHorizontal class="size-4" aria-hidden="true" /></Button>{/snippet}
+							</DropdownMenu.Trigger>
+							<DropdownMenu.Content variant="glass" align="end" sideOffset={4}>
+								<DropdownMenu.Item onSelect={() => void openMeterSettings()}>{$t(ACTION_LABELS.edit)}</DropdownMenu.Item>
+							</DropdownMenu.Content>
+						</DropdownMenu.Root>
+					{/if}
+				</div>
 				{/if}
 			{/snippet}
 		</PageHeading>
@@ -226,7 +263,6 @@
 		{#if error}<Notice tone="error" message={error} class="mt-5" />{/if}
 
 		{#if canManage}
-			<Button size="small" variant="secondary" type="button" onclick={() => (meterModalOpen = true)} class="mt-6">{$t(ACTION_LABELS.edit)}</Button>
 			<Modal bind:open={meterModalOpen} title={$t('Edit meter settings')}>
 			<Card as="form" variant="glass" class="mt-6 grid gap-4 rounded-[20px] p-5 sm:grid-cols-[1fr_1fr_auto] sm:items-end" onsubmit={saveMeter}>
 				<label class="block text-sm font-medium text-ink-secondary">{$t("Meter name")}<Input variant="glass" bind:value={meterName} required maxlength={120} class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></label>
@@ -236,7 +272,10 @@
 			</Modal>
 		{/if}
 
-		<Card as="section" variant="glass" class="mt-8 rounded-[20px] p-5 sm:p-7" aria-labelledby="trend-heading">
+		<RecordTabs tabs={meterTabs}>
+		<Tabs.Content value="overview" class="mt-8 space-y-8">
+		<div class="grid gap-3 sm:grid-cols-2"><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Latest interval")}</span><span class="mt-1 block text-lg font-semibold text-ink">{formatMeasurement(latestUsage?.consumption_since_previous, meter.unit)} <span class="text-sm font-medium text-ink-muted">{meter.unit}</span></span></Card><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Alerts")}</span><span class="mt-1 block text-lg font-semibold {alertCount > 0 ? 'text-warning' : 'text-ink'}">{alertCount}</span></Card></div>
+		<Card as="section" variant="glass" class="rounded-[20px] p-5 sm:p-7" aria-labelledby="trend-heading">
 			<div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-sm font-medium text-accent-ink">{$t("Consumption trend")}</p><h2 id="trend-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Usage between readings")}</h2></div><p class="text-xs text-ink-subtle">{$t("Latest")} {chartData.length} {$t("intervals ·")} {meter.unit}</p></div>
 			{#if chartData.length === 0}
 				<Alert variant="plain" role="status" class="mt-5 rounded-xl border border-line bg-page px-4 py-5 text-sm text-ink-muted">{$t("Add a second dated reading to see consumption.")}</Alert>
@@ -253,13 +292,12 @@
 				</svg></div>
 			{/if}
 		</Card>
+		</Tabs.Content>
 
-		<div class="mt-8 grid gap-8 xl:grid-cols-[minmax(18rem,0.72fr)_minmax(0,1.28fr)]">
+		<Tabs.Content value="readings" class="mt-8">
+		<div class="grid gap-8">
 			{#if canCreate}
-				<Card as="section" variant="glass" class="h-fit rounded-[20px] p-5 sm:p-7" aria-labelledby="add-reading-heading">
-					<p class="text-sm font-medium text-accent-ink">{$t("New reading")}</p><h2 id="add-reading-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Record the register.")}</h2><p class="mt-2 text-sm leading-6 text-ink-muted">{$t("A reading can be added out of order when its value fits between the neighboring readings.")}</p>
-					<Button size="small" variant="secondary" type="button" onclick={() => (readingModalOpen = true)} class="mt-4">{$t(ACTION_LABELS.add)}</Button>
-					<Modal bind:open={readingModalOpen} title={$t('Add reading')}>
+				<Modal bind:open={readingModalOpen} title={$t('Add reading')}>
 					<form class="mt-5 space-y-4" onsubmit={saveReading}>
 						<label class="block text-sm font-medium text-ink-secondary">{$t("Reading date")}<Input variant="glass" bind:value={readingDate} type="date" required class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></label>
 						<label class="block text-sm font-medium text-ink-secondary">{$t("Cumulative value")} <span class="font-normal text-ink-subtle">({meter.unit})</span><Input variant="glass" bind:value={readingValue} type="number" min={0} step={1} required inputmode="numeric" class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder="1234" /></label>
@@ -267,8 +305,7 @@
 						<label class="block text-sm font-medium text-ink-secondary">{$t("Meter photo")} <span class="font-normal text-ink-subtle">{$t("(optional, max 5 MB)")}</span><Input variant="file" type="file" accept="image/jpeg,image/png,image/webp" onchange={(event) => { readingPhoto = event.currentTarget.files?.[0] ?? null; }} class="mt-2" /></label>
 						<Button size="medium" variant="primary" type="submit" disabled={saving} class="w-full disabled:cursor-wait disabled:opacity-60">{$t(saving ? 'Saving…' : ACTION_LABELS.add)}</Button>
 					</form>
-					</Modal>
-				</Card>
+				</Modal>
 			{/if}
 
 			<section aria-labelledby="history-heading">
@@ -309,6 +346,17 @@
 				{/if}
 			</section>
 		</div>
+		</Tabs.Content>
+		<Tabs.Content value="settings" class="mt-8">
+			<Card as="section" variant="glass" class="rounded-[20px] p-5 sm:p-7">
+				<h2 class="text-xl font-semibold text-ink">{$t('Settings')}</h2>
+				<dl class="mt-5 grid gap-4 sm:grid-cols-2">
+					<div><dt class="text-sm text-ink-muted">{$t('Meter name')}</dt><dd class="mt-1 font-medium text-ink">{meter.name}</dd></div>
+					<div><dt class="text-sm text-ink-muted">{$t('Interval alert threshold')}</dt><dd class="mt-1 font-medium text-ink">{meter.alert_threshold === null ? $t('No alert') : `${formatMeasurement(meter.alert_threshold, meter.unit)} ${meter.unit}`}</dd></div>
+				</dl>
+			</Card>
+		</Tabs.Content>
+		</RecordTabs>
 	</section>
 {:else}
 	<Card as="section" variant="danger" class="mx-auto max-w-2xl p-6 sm:p-8"><p class="text-sm font-medium text-danger">{$t("Meter unavailable")}</p><h1 class="mt-2 text-2xl font-semibold tracking-tight text-ink">{$t("This meter could not be opened.")}</h1><p class="mt-3 text-sm leading-6 text-ink-muted">{$t("It may have been removed, Utilities may be disabled, or you may not have a record-level grant.")}</p><a href="/modules/utilities" class="mt-6 inline-flex rounded-xl border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink-secondary hover:border-accent-ink">{$t("Back to Utilities")}</a></Card>

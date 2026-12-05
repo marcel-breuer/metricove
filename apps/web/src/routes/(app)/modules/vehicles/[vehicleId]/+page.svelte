@@ -8,12 +8,15 @@
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import Badge from '#lib/ui/Badge.svelte';
 	import Markdown from '#lib/ui/Markdown.svelte';
 	import MarkdownEditor from '#lib/ui/MarkdownEditor.svelte';
 	import VehicleFormField from '#lib/ui/VehicleFormField.svelte';
 	import VehicleFormGrid from '#lib/ui/VehicleFormGrid.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
+	import RecordTabs from '#lib/ui/RecordTabs.svelte';
+	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import BackLink from '#lib/ui/BackLink.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import { t, visibilityLabel } from '#lib/i18n';
@@ -26,6 +29,8 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
+import { MoreHorizontal, Plus } from '@lucide/svelte';
+import { recordTabUrl } from '#lib/ui/record-tabs';
 	import { canonicalizeDecimalInput, formatDecimalInput, formatMeasurement, formatCurrency } from '#lib/number-format';
 	import { calculateMissingFuelValue, type FuelCalculationField } from '#lib/vehicle-fuel';
 	import { defaultCurrency, formatDate, formatDateTime, numberLocale, uiLanguage } from '#lib/i18n';
@@ -39,6 +44,13 @@
 	const canCreate = $derived(access?.capabilities.create ?? false);
 	const canEdit = $derived(access?.capabilities.edit ?? false);
 	const canManage = $derived(access?.capabilities.manage ?? false);
+	const vehicleTabs = [
+		{ value: 'overview', label: 'Overview' },
+		{ value: 'odometer', label: 'Odometer' },
+		{ value: 'maintenance', label: 'Maintenance' },
+		{ value: 'insurance', label: 'Insurance' },
+		{ value: 'costs', label: 'Costs' }
+	];
 
 	let vehicle = $state<Vehicle | null>(null);
 	let distanceTrend = $state<VehicleDistanceTrend | null>(null);
@@ -125,9 +137,26 @@
 
 	$effect(() => {
 		if (!odometerRequested || !canCreate || !vehicle) return;
-		odometerModalOpen = true;
-		void goto(clearQuickCreateFromUrl(page.url), { replaceState: true });
+		void (async () => {
+			const url = recordTabUrl(clearQuickCreateFromUrl(page.url), 'odometer');
+			await goto(url, { replaceState: true });
+			odometerModalOpen = true;
+		})();
 	});
+
+	async function openVehicleCreate(kind: 'odometer' | 'maintenance' | 'insurance' | 'costs'): Promise<void> {
+		const tab = kind === 'odometer' ? 'odometer' : kind;
+		await goto(recordTabUrl(page.url, tab), { replaceState: true });
+		if (kind === 'odometer') odometerModalOpen = true;
+		else if (kind === 'maintenance') maintenanceModalOpen = true;
+		else if (kind === 'insurance') insuranceModalOpen = true;
+		else beginCreateCost();
+	}
+
+	async function openVehicleEdit(): Promise<void> {
+		await goto(recordTabUrl(page.url, 'overview'), { replaceState: true });
+		vehicleModalOpen = true;
+	}
 
 	function localDate(): string {
 		const date = new Date();
@@ -488,25 +517,40 @@
 			{#snippet details()}{#if vehicle}<p class="mt-2 text-sm text-ink-muted">{vehicle.make} {vehicle.model}{vehicle.model_year ? ` · ${vehicle.model_year}` : ''} · {$t(visibilityLabel(vehicle.visibility))}</p><Markdown class="mt-2 max-w-2xl text-sm leading-6 text-ink-muted" value={vehicle.description ?? `${$t(fuelLabel(vehicle.fuel_type))} · ${$t("Odometer in {unit}", { unit: vehicle.odometer_unit })}`} />{/if}{/snippet}
 			{#snippet actions()}
 				{#if vehicle}
-				<div class="grid min-w-0 grid-cols-2 gap-3 text-right"><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Latest odometer")}</span><span class="mt-1 block text-lg font-semibold text-ink">{formatMeasurement(latestOdometer?.value, vehicle.odometer_unit)} <span class="text-sm font-medium text-ink-muted">{vehicle.odometer_unit}</span></span></Card><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Active cover")}</span><span class="mt-1 block text-lg font-semibold text-ink">{activeInsuranceCount}</span></Card></div>
+				<div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
+					{#if canCreate}
+						<DropdownMenu.Root>
+							<DropdownMenu.Trigger>
+								{#snippet child({ props })}<Button {...props} type="button" size="small" variant="primary"><Plus class="mr-2 size-4" aria-hidden="true" />{$t('Record')}</Button>{/snippet}
+							</DropdownMenu.Trigger>
+							<DropdownMenu.Content variant="glass" align="end" sideOffset={4}>
+								<DropdownMenu.Item onSelect={() => void openVehicleCreate('odometer')}>{$t('Add odometer reading')}</DropdownMenu.Item>
+								<DropdownMenu.Item onSelect={() => void openVehicleCreate('maintenance')}>{$t('Add service record')}</DropdownMenu.Item>
+								<DropdownMenu.Item onSelect={() => void openVehicleCreate('insurance')}>{$t('Add insurance policy')}</DropdownMenu.Item>
+								<DropdownMenu.Item onSelect={() => void openVehicleCreate('costs')}>{$t('Add vehicle cost')}</DropdownMenu.Item>
+							</DropdownMenu.Content>
+						</DropdownMenu.Root>
+					{/if}
+					{#if canManage}
+						<DropdownMenu.Root>
+							<DropdownMenu.Trigger>
+								{#snippet child({ props })}<Button {...props} type="button" size="small" variant="secondary" aria-label={$t('Actions')}><MoreHorizontal class="size-4" aria-hidden="true" /></Button>{/snippet}
+							</DropdownMenu.Trigger>
+							<DropdownMenu.Content variant="glass" align="end" sideOffset={4}>
+								<DropdownMenu.Item onSelect={() => void openVehicleEdit()}>{$t(ACTION_LABELS.edit)}</DropdownMenu.Item>
+							</DropdownMenu.Content>
+						</DropdownMenu.Root>
+					{/if}
+				</div>
 				{/if}
 			{/snippet}
 		</PageHeading>
 		{#if message}<Notice tone="success" message={message} class="mt-5" />{/if}
 		{#if error}<Notice tone="error" message={error} class="mt-5" />{/if}
-			{#if canCreate}
-				<nav aria-label={$t("Vehicle quick actions")} class="sticky top-2 z-30 mt-5 rounded-[20px] border glass-chrome p-2">
-					<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-						<Button size="small" type="button" variant="secondary" onclick={() => (odometerModalOpen = true)} class="w-full text-center">{$t("Add odometer reading")}</Button>
-						<Button size="small" type="button" variant="secondary" onclick={() => (maintenanceModalOpen = true)} class="w-full text-center">{$t("Add service record")}</Button>
-						<Button size="small" type="button" variant="secondary" onclick={() => (insuranceModalOpen = true)} class="w-full text-center">{$t("Add insurance policy")}</Button>
-						<Button size="small" type="button" variant="secondary" onclick={beginCreateCost} class="w-full text-center">{$t("Add vehicle cost")}</Button>
-					</div>
-				</nav>
-			{/if}
-
+		<RecordTabs tabs={vehicleTabs}>
+		<Tabs.Content value="overview" class="mt-8">
+		<div class="grid gap-3 sm:grid-cols-2"><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Latest odometer")}</span><span class="mt-1 block text-lg font-semibold text-ink">{formatMeasurement(latestOdometer?.value, vehicle.odometer_unit)} <span class="text-sm font-medium text-ink-muted">{vehicle.odometer_unit}</span></span></Card><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Active cover")}</span><span class="mt-1 block text-lg font-semibold text-ink">{activeInsuranceCount}</span></Card></div>
 		{#if canManage}
-			<Button size="small" type="button" onclick={() => (vehicleModalOpen = true)} variant="secondary" class="mt-6">{$t(ACTION_LABELS.edit)}</Button>
 			<Modal bind:open={vehicleModalOpen} size="wide" title={$t('Edit vehicle')}>{#if error}<Notice tone="error" message={error} class="mb-5" />{/if}
 			<form id="vehicle-form" class="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4" onsubmit={saveVehicle}>
 				<Label variant="field" class="block text-sm font-medium text-ink-secondary">{$t("Display name")}<Input variant="glass" bind:value={vehicleName} required maxlength={120} class="mt-2" /></Label>
@@ -560,11 +604,11 @@
 			{/if}
 		</Card>
 
-		<div class="mt-8 grid gap-8 xl:grid-cols-[minmax(18rem,0.72fr)_minmax(0,1.28fr)]">
+		</Tabs.Content>
+		<Tabs.Content value="odometer" class="mt-8">
+		<div class="grid gap-8">
 			{#if canCreate}
-				<Card as="section" variant="glass" class="h-fit rounded-[20px] p-5 sm:p-7" aria-labelledby="new-odometer-heading">
-					<p class="text-sm font-medium text-accent-ink">{$t("Odometer")}</p><h2 id="new-odometer-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Add odometer reading")}</h2><p class="mt-2 text-sm leading-6 text-ink-muted">{$t("Out-of-order dates are accepted when the mileage stays between adjacent readings.")}</p>
-					<Modal bind:open={odometerModalOpen} title={$t('Add odometer reading')}>
+				<Modal bind:open={odometerModalOpen} title={$t('Add odometer reading')}>
 					<form id="vehicle-odometer-form" class="mt-1" onsubmit={saveOdometer}>
 						<VehicleFormGrid>
 							<VehicleFormField label={$t('Reading date')} for="vehicle-odometer-date" required>
@@ -585,8 +629,7 @@
 						<Button size="medium" variant="ghost" type="button" onclick={() => (odometerModalOpen = false)}>{$t(ACTION_LABELS.cancel)}</Button>
 						<Button size="medium" variant="primary" type="submit" form="vehicle-odometer-form" disabled={saving}>{$t(saving ? 'Saving…' : ACTION_LABELS.add)}</Button>
 					{/snippet}
-					</Modal>
-				</Card>
+				</Modal>
 			{/if}
 
 			<section aria-labelledby="odometer-history-heading">
@@ -616,7 +659,9 @@
 			</section>
 		</div>
 
-		<div class="mt-8 grid gap-8 xl:grid-cols-3">
+		</Tabs.Content>
+		<Tabs.Content value="maintenance" class="mt-8">
+		<div class="grid gap-8">
 			<section aria-labelledby="maintenance-heading"><div><p class="text-sm font-medium text-accent-ink">{$t("Service log")}</p><h2 id="maintenance-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Maintenance")}</h2></div>{#if canCreate}<Modal bind:open={maintenanceModalOpen} size="wide" class="w-[min(100%-2rem,42rem)]" title={$t("Add service record")}>{#if error}<Notice tone="error" message={error} class="mb-5" />{/if}<form id="vehicle-service-form" onsubmit={saveMaintenance}><VehicleFormGrid>
 					<VehicleFormField label={$t('Service name')} for="vehicle-service-name" required class="sm:col-span-2"><Input id="vehicle-service-name" variant="glass" bind:value={maintenanceTitle} required maxlength={160} class="mt-2 h-10 min-h-10" placeholder={$t("Annual service")} /></VehicleFormField>
 					<VehicleFormField label={$t('Type')} for="vehicle-service-type" required><NativeSelect.Root variant="glass" id="vehicle-service-type" bind:value={maintenanceType} required class="mt-2 w-full [&>select]:h-10 [&>select]:min-h-10"><NativeSelect.Option value="service">{$t("Service")}</NativeSelect.Option><NativeSelect.Option value="repair">{$t("Repair")}</NativeSelect.Option><NativeSelect.Option value="inspection">{$t("Inspection")}</NativeSelect.Option><NativeSelect.Option value="tires">{$t("Tires")}</NativeSelect.Option><NativeSelect.Option value="registration">{$t("Registration")}</NativeSelect.Option><NativeSelect.Option value="other">{$t("Other")}</NativeSelect.Option></NativeSelect.Root></VehicleFormField>
@@ -630,6 +675,9 @@
 				{/snippet}
 			</Modal>{/if}<ol class="mt-4 space-y-3">{#each maintenanceRecords as record (record.id)}<Card as="li" variant="glass" class="rounded-xl p-4"><p class="font-semibold text-ink">{record.title}</p><p class="mt-1 text-xs capitalize text-ink-subtle">{$t(record.service_type)} · {formatDate(record.occurred_on)}{record.next_due_on ? ` · ${$t("Next due")} ${formatDate(record.next_due_on)}` : ""}</p>{#if record.odometer_value}<p class="mt-2 text-sm text-ink-secondary">{formatMeasurement(record.odometer_value, record.odometer_unit)} {record.odometer_unit ?? ''}</p>{/if}{#if record.note}<Markdown class="mt-2 text-sm text-ink-muted" value={record.note} />{/if}{#if record.can_edit}<Button type="button" onclick={() => { deleteTarget = { id: record.id, type: 'maintenance' }; deleteOpen = true; }} variant="ghost" size="small">{$t(ACTION_LABELS.delete)}</Button>{/if}</Card>{:else}<Card as="li" variant="glass" class="rounded-xl p-4 text-sm text-ink-muted">{$t("No maintenance records yet.")}</Card>{/each}</ol>{#if moreHistory.maintenance}<div class="mt-3 flex justify-center"><Button type="button" size="small" variant="secondary" onclick={() => void loadMoreHistory('maintenance')} disabled={loadingHistory.maintenance}>{$t(loadingHistory.maintenance ? 'Loading…' : 'Load older vehicle records')}</Button></div>{/if}</section>
 
+			</div>
+			</Tabs.Content>
+			<Tabs.Content value="insurance" class="mt-8">
 			<section aria-labelledby="insurance-heading"><div><p class="text-sm font-medium text-accent-ink">{$t("Coverage")}</p><h2 id="insurance-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Insurance")}</h2></div>{#if canCreate}<Modal bind:open={insuranceModalOpen} size="wide" class="w-[min(100%-2rem,42rem)]" title={$t("Add insurance policy")}>{#if error}<Notice tone="error" message={error} class="mb-5" />{/if}<form id="vehicle-insurance-form" onsubmit={saveInsurance}><VehicleFormGrid>
 					<VehicleFormField label={$t('Provider')} for="vehicle-insurance-provider" required class="sm:col-span-2"><Input id="vehicle-insurance-provider" variant="glass" bind:value={insuranceProvider} required maxlength={120} class="mt-2 h-10 min-h-10" placeholder={$t("e.g. Allianz")} /></VehicleFormField>
 					<VehicleFormField label={$t('Coverage')} for="vehicle-insurance-coverage" required><NativeSelect.Root variant="glass" id="vehicle-insurance-coverage" bind:value={insuranceCoverage} required class="mt-2 w-full [&>select]:h-10 [&>select]:min-h-10"><NativeSelect.Option value="liability">{$t("Liability")}</NativeSelect.Option><NativeSelect.Option value="partial">{$t("Partial cover")}</NativeSelect.Option><NativeSelect.Option value="comprehensive">{$t("Comprehensive")}</NativeSelect.Option><NativeSelect.Option value="other">{$t("Other")}</NativeSelect.Option></NativeSelect.Root></VehicleFormField>
@@ -642,6 +690,8 @@
 				{/snippet}
 			</Modal>{/if}<ol class="mt-4 space-y-3">{#each insurancePolicies as policy (policy.id)}<Card as="li" variant="glass" class="rounded-xl p-4"><div class="flex flex-wrap items-start justify-between gap-2"><p class="font-semibold text-ink">{policy.provider}</p><Badge class="px-2 py-0.5 capitalize text-ink-muted font-normal leading-4 whitespace-normal">{policy.status}</Badge></div><p class="mt-1 text-xs capitalize text-ink-subtle">{policy.coverage_type} · {formatDate(policy.valid_from)} — {formatDate(policy.valid_until)}</p>{#if policy.note}<Markdown class="mt-2 text-sm text-ink-muted" value={policy.note} />{/if}{#if policy.can_edit}<Button type="button" onclick={() => { deleteTarget = { id: policy.id, type: 'insurance' }; deleteOpen = true; }} variant="ghost" size="small">{$t(ACTION_LABELS.delete)}</Button>{/if}</Card>{:else}<Card as="li" variant="glass" class="rounded-xl p-4 text-sm text-ink-muted">{$t("No insurance records yet.")}</Card>{/each}</ol>{#if moreHistory.insurance}<div class="mt-3 flex justify-center"><Button type="button" size="small" variant="secondary" onclick={() => void loadMoreHistory('insurance')} disabled={loadingHistory.insurance}>{$t(loadingHistory.insurance ? 'Loading…' : 'Load older vehicle records')}</Button></div>{/if}</section>
 
+			</Tabs.Content>
+			<Tabs.Content value="costs" class="mt-8">
 			<section aria-labelledby="costs-heading"><div><p class="text-sm font-medium text-accent-ink">{$t("Ownership")}</p><h2 id="costs-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Costs")}</h2></div>{#if canCreate || editingCostId}<Modal bind:open={costModalOpen} size="wide" class="w-[min(100%-2rem,42rem)]" title={$t(editingCostId ? "Edit vehicle cost" : "Add vehicle cost")}>{#if error}<Notice tone="error" message={error} class="mb-5" />{/if}<form id="vehicle-cost-form" onsubmit={saveCost}><VehicleFormGrid class="gap-4">
 					<VehicleFormField label={$t('Category')} for="vehicle-cost-category" required class="sm:col-span-2"><NativeSelect.Root variant="glass" id="vehicle-cost-category" bind:value={costCategory} required class="mt-2 w-full [&>select]:h-10 [&>select]:min-h-10">{#each vehicleCostCategories as category}<NativeSelect.Option value={category.value}>{$t(category.label)}</NativeSelect.Option>{/each}</NativeSelect.Root></VehicleFormField>
 					{#if costCategory === 'fuel'}<fieldset class="min-w-0 rounded-xl border border-line bg-surface-subtle p-4 sm:col-span-2"><legend class="px-1 text-sm font-medium text-ink-secondary">{$t("Fuel details")}</legend><p class="mb-3 text-sm leading-5 text-ink-muted">{$t("Enter the total amount; fuel quantity, price per liter and odometer are optional. Two values calculate the third.")}</p><div class="grid gap-3 sm:grid-cols-3"><Label variant="field" class="block min-w-0 text-sm font-medium text-ink-secondary">{$t("Fuel quantity (liters)")}<span class="mt-1 block text-xs font-normal text-ink-muted">{$t("Optional")}</span><Input variant="glass" bind:value={costFuelLiters} oninput={() => updateCostFuelCalculation("fuel_liters")} type="text" inputmode="decimal" class="mt-2 h-10 min-h-10" /></Label><Label variant="field" class="block min-w-0 text-sm font-medium text-ink-secondary">{$t("Price per liter")}<span class="mt-1 block text-xs font-normal text-ink-muted">{$t("Optional")}</span><Input variant="glass" bind:value={costFuelUnitPrice} oninput={() => updateCostFuelCalculation("fuel_unit_price")} type="text" inputmode="decimal" class="mt-2 h-10 min-h-10" /></Label><Label variant="field" class="block min-w-0 text-sm font-medium text-ink-secondary">{$t("Odometer reading")}<span class="mt-1 block text-xs font-normal text-ink-muted">{$t("Optional")}</span><Input variant="glass" bind:value={costFuelOdometer} type="text" inputmode="decimal" class="mt-2 h-10 min-h-10" /></Label></div><div class="flex items-start gap-2 text-sm text-ink-secondary sm:col-span-3"><Checkbox id="vehicle-fuel-full-tank" bind:checked={costFuelFullTank} class="mt-1" /><Label variant="field" for="vehicle-fuel-full-tank" class="block"><span class="font-medium">{$t("Full tank")}</span><span class="mt-1 block text-xs leading-5 text-ink-muted">{$t("Mark only after filling the tank completely. Consumption compares consecutive full refuels with odometer readings.")}</span></Label></div>{#if costCalculatedFuelField}<Alert variant="plain" class="text-xs text-ink-muted sm:col-span-3" role="status">{$t("Calculated from the other two values.")}</Alert>{/if}</fieldset>{/if}
@@ -656,7 +706,9 @@
 					<Button size="medium" variant="ghost" type="button" onclick={() => (costModalOpen = false)}>{$t(ACTION_LABELS.cancel)}</Button>
 					<Button size="medium" variant="primary" type="submit" form="vehicle-cost-form" disabled={saving}>{$t(editingCostId ? ACTION_LABELS.save : ACTION_LABELS.add)}</Button>
 				{/snippet}
-			</Modal>{/if}<ol class="mt-4 space-y-3">{#each costs as cost (cost.id)}<Card as="li" variant="glass" class="rounded-xl p-4"><div class="flex flex-wrap items-start justify-between gap-2"><p class="font-semibold capitalize text-ink">{cost.category}</p><span class="font-semibold text-accent-ink">{formatCurrency(cost.amount, cost.currency)}</span></div><p class="mt-1 text-xs capitalize text-ink-subtle">{$t(cost.period)} · {formatDate(cost.period_start)}{cost.period_end ? ` — ${formatDate(cost.period_end)}` : ''}</p>{#if cost.fuel_liters || cost.fuel_unit_price || cost.fuel_odometer_value || cost.fuel_full_tank}<p class="mt-2 text-xs text-ink-muted">{#if cost.fuel_liters && cost.fuel_unit_price}{formatMeasurement(cost.fuel_liters, "L")} {$t("liters")} × {formatCurrency(cost.fuel_unit_price, cost.currency)}/{$t("liter")}{:else if cost.fuel_liters}{formatMeasurement(cost.fuel_liters, "L")} {$t("liters")}{:else if cost.fuel_unit_price}{formatCurrency(cost.fuel_unit_price, cost.currency)}/{$t("liter")}{/if}{#if cost.fuel_odometer_value}{#if cost.fuel_liters || cost.fuel_unit_price} · {/if}{$t("Odometer reading")}: {formatMeasurement(cost.fuel_odometer_value, vehicle.odometer_unit)} {vehicle.odometer_unit}{/if}{#if cost.fuel_full_tank}{#if cost.fuel_liters || cost.fuel_unit_price || cost.fuel_odometer_value} · {/if}{$t("Full tank")}{/if}</p>{/if}{#if cost.category === 'fuel' && cost.fuel_consumption_l_per_100km !== null}<p class="mt-2 text-sm font-medium text-accent-ink">{$t("Fuel consumption")}: {formatMeasurement(cost.fuel_consumption_l_per_100km, "L/100 km", $numberLocale)} L/100 km</p>{:else if cost.category === 'fuel' && cost.fuel_consumption_unavailable_reason}<p class="mt-2 text-xs leading-5 text-ink-muted">{$t(fuelConsumptionReason(cost.fuel_consumption_unavailable_reason))}</p>{/if}{#if cost.description}<Markdown class="mt-2 text-sm text-ink-muted" value={cost.description} />{/if}{#if cost.invoice_url}<a href={cost.invoice_url} target="_blank" rel="noreferrer" class="mt-3 inline-flex text-sm font-medium text-accent-ink underline">{$t('View invoice')}{#if cost.invoice_name}<span class="ml-2 text-ink-muted">{cost.invoice_name}</span>{/if}</a>{/if}{#if cost.can_edit}<div class="mt-3 flex flex-wrap gap-2"><RowActions onEdit={() => editCost(cost)} onDelete={() => { deleteTarget = { id: cost.id, type: 'costs' }; deleteOpen = true; }} /></div>{/if}</Card>{:else}<Card as="li" variant="glass" class="rounded-xl p-4 text-sm text-ink-muted">{$t("No vehicle costs yet.")}</Card>{/each}</ol>{#if moreHistory.costs}<div class="mt-3 flex justify-center"><Button type="button" size="small" variant="secondary" onclick={() => void loadMoreHistory('costs')} disabled={loadingHistory.costs}>{$t(loadingHistory.costs ? 'Loading…' : 'Load older vehicle records')}</Button></div>{/if}</section>		</div>
+			</Modal>{/if}<ol class="mt-4 space-y-3">{#each costs as cost (cost.id)}<Card as="li" variant="glass" class="rounded-xl p-4"><div class="flex flex-wrap items-start justify-between gap-2"><p class="font-semibold capitalize text-ink">{cost.category}</p><span class="font-semibold text-accent-ink">{formatCurrency(cost.amount, cost.currency)}</span></div><p class="mt-1 text-xs capitalize text-ink-subtle">{$t(cost.period)} · {formatDate(cost.period_start)}{cost.period_end ? ` — ${formatDate(cost.period_end)}` : ''}</p>{#if cost.fuel_liters || cost.fuel_unit_price || cost.fuel_odometer_value || cost.fuel_full_tank}<p class="mt-2 text-xs text-ink-muted">{#if cost.fuel_liters && cost.fuel_unit_price}{formatMeasurement(cost.fuel_liters, "L")} {$t("liters")} × {formatCurrency(cost.fuel_unit_price, cost.currency)}/{$t("liter")}{:else if cost.fuel_liters}{formatMeasurement(cost.fuel_liters, "L")} {$t("liters")}{:else if cost.fuel_unit_price}{formatCurrency(cost.fuel_unit_price, cost.currency)}/{$t("liter")}{/if}{#if cost.fuel_odometer_value}{#if cost.fuel_liters || cost.fuel_unit_price} · {/if}{$t("Odometer reading")}: {formatMeasurement(cost.fuel_odometer_value, vehicle.odometer_unit)} {vehicle.odometer_unit}{/if}{#if cost.fuel_full_tank}{#if cost.fuel_liters || cost.fuel_unit_price || cost.fuel_odometer_value} · {/if}{$t("Full tank")}{/if}</p>{/if}{#if cost.category === 'fuel' && cost.fuel_consumption_l_per_100km !== null}<p class="mt-2 text-sm font-medium text-accent-ink">{$t("Fuel consumption")}: {formatMeasurement(cost.fuel_consumption_l_per_100km, "L/100 km", $numberLocale)} L/100 km</p>{:else if cost.category === 'fuel' && cost.fuel_consumption_unavailable_reason}<p class="mt-2 text-xs leading-5 text-ink-muted">{$t(fuelConsumptionReason(cost.fuel_consumption_unavailable_reason))}</p>{/if}{#if cost.description}<Markdown class="mt-2 text-sm text-ink-muted" value={cost.description} />{/if}{#if cost.invoice_url}<a href={cost.invoice_url} target="_blank" rel="noreferrer" class="mt-3 inline-flex text-sm font-medium text-accent-ink underline">{$t('View invoice')}{#if cost.invoice_name}<span class="ml-2 text-ink-muted">{cost.invoice_name}</span>{/if}</a>{/if}{#if cost.can_edit}<div class="mt-3 flex flex-wrap gap-2"><RowActions onEdit={() => editCost(cost)} onDelete={() => { deleteTarget = { id: cost.id, type: 'costs' }; deleteOpen = true; }} /></div>{/if}</Card>{:else}<Card as="li" variant="glass" class="rounded-xl p-4 text-sm text-ink-muted">{$t("No vehicle costs yet.")}</Card>{/each}</ol>{#if moreHistory.costs}<div class="mt-3 flex justify-center"><Button type="button" size="small" variant="secondary" onclick={() => void loadMoreHistory('costs')} disabled={loadingHistory.costs}>{$t(loadingHistory.costs ? 'Loading…' : 'Load older vehicle records')}</Button></div>{/if}</section>
+		</Tabs.Content>
+		</RecordTabs>
 	</section>
 	{#if deleteTarget}<ConfirmModal bind:open={deleteOpen} title={$t("Delete vehicle record?")} message={$t(deleteTarget.type === 'odometer' ? 'Delete this odometer reading and its correction history? The timeline will be recalculated.' : 'Delete this vehicle record?')} busy={deleting} onConfirm={() => void deleteRecord()} />{/if}
 {:else}
