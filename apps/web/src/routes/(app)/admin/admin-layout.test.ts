@@ -3,9 +3,11 @@ import { expect, test } from 'bun:test';
 
 test('admin navigation has one admin-only Settings entry and tab links follow route state', async () => {
 	const layout = await readFile(new URL('../+layout.svelte', import.meta.url), 'utf8');
+	const navigation = await readFile(new URL('../../../lib/navigation.ts', import.meta.url), 'utf8');
 	const adminLayout = await readFile(new URL('./+layout.svelte', import.meta.url), 'utf8');
-	expect(layout).toContain("const adminLinks: NavLink[] = [{ href: '/admin/settings', label: 'Settings'");
-	expect(layout).toContain('{#if currentUser?.is_admin}');
+	expect(navigation).toContain("{ href: '/admin/settings', label: 'Settings', icon: 'settings', requiresAdmin: true }");
+	expect(layout).toContain('buildNavigationGroups(modules, currentUser?.is_admin === true, assistantAvailable)');
+	expect(layout).toContain('footerNavigationLinks');
 	expect(adminLayout).toContain("{ href: '/admin/settings', label: 'General' }");
 	expect(adminLayout).toContain("path.startsWith(href)");
 	expect(adminLayout).toContain('aria-current={active(tab.href) ? \'page\' : undefined}');
