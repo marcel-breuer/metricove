@@ -350,7 +350,7 @@
 	<div class="mx-auto max-w-5xl">
 		<div class="flex flex-wrap items-center gap-3"><h1 class="text-2xl font-semibold tracking-tight">{$t('Profile & account')}</h1>{#if user?.is_admin}<Badge tone="accent">{$t('Administrator')}</Badge>{/if}</div>
 		<Tabs.Root value={profileTab} onValueChange={selectProfileTab} class="mt-6">
-			<Tabs.List class="flex gap-1 overflow-x-auto border-b border-line" aria-label={$t('Profile & account')}>
+			<Tabs.List class="no-scrollbar flex gap-1 overflow-x-auto border-b border-line" aria-label={$t('Profile & account')}>
 				<Tabs.Trigger value="account" class="min-h-11 shrink-0 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Account')}</Tabs.Trigger>
 				<Tabs.Trigger value="region" class="min-h-11 shrink-0 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Appearance & region')}</Tabs.Trigger>
 				<Tabs.Trigger value="security" class="min-h-11 shrink-0 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Security')}</Tabs.Trigger>

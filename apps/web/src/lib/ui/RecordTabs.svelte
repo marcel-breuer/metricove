@@ -28,7 +28,7 @@
 </script>
 
 <Tabs.Root value={activeTab} onValueChange={selectTab} class={className}>
-	<Tabs.List variant="line" class="h-auto w-full justify-start gap-1 overflow-x-auto border-b border-line pb-1 text-ink-muted sm:gap-2">
+	<Tabs.List variant="line" class="no-scrollbar h-auto w-full justify-start gap-1 overflow-x-auto border-b border-line pb-1 text-ink-muted sm:gap-2">
 		{#each tabs as tab (tab.value)}
 			<Tabs.Trigger
 				value={tab.value}
