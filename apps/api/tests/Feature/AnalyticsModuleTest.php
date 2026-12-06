@@ -8,6 +8,8 @@ use App\Models\User;
 use App\Models\UtilityMeter;
 use App\Models\UtilityReading;
 use App\Models\Vehicle;
+use App\Models\VehicleCost;
+use App\Models\VehicleMaintenanceRecord;
 use App\Models\VehicleOdometerReading;
 use App\Services\Modules\ModuleManagementService;
 use Carbon\CarbonImmutable;
@@ -32,7 +34,7 @@ class AnalyticsModuleTest extends TestCase
             'owner_user_id' => null, 'created_by_user_id' => $admin->id, 'name' => 'Shared electricity',
             'meter_type' => 'electricity', 'unit' => 'kWh', 'is_private' => false,
         ]);
-        $base = CarbonImmutable::today()->subDays(4);
+        $base = CarbonImmutable::today()->subDays(6);
         $this->utilityReading($meter, null, false, '100.000000', $base->format('Y-m-d'));
         $this->utilityReading($meter, $owner, true, '105.000000', $base->addDay()->format('Y-m-d'));
         $this->utilityReading($meter, null, false, '110.000000', $base->addDays(2)->format('Y-m-d'));
@@ -48,6 +50,16 @@ class AnalyticsModuleTest extends TestCase
         $km = $this->vehicle($admin, false, 'km');
         $this->odometerReading($km, null, false, '100.000', $base->format('Y-m-d'));
         $this->odometerReading($km, null, false, '125.125', $base->addDays(3)->format('Y-m-d'));
+        VehicleCost::query()->create([
+            'vehicle_id' => $km->id, 'owner_user_id' => null, 'created_by_user_id' => $admin->id,
+            'is_private' => false, 'category' => 'fuel', 'amount' => '1.00', 'currency' => 'EUR',
+            'period_start' => $base->addDays(4)->format('Y-m-d'), 'period' => 'once', 'fuel_odometer_value' => '140.000',
+        ]);
+        VehicleMaintenanceRecord::query()->create([
+            'vehicle_id' => $km->id, 'owner_user_id' => null, 'created_by_user_id' => $admin->id,
+            'is_private' => false, 'title' => 'Service', 'service_type' => 'service',
+            'occurred_on' => $base->addDays(5)->format('Y-m-d'), 'odometer_value' => '150.000',
+        ]);
         $mi = $this->vehicle($admin, false, 'mi');
         $this->odometerReading($mi, null, false, '10.000', $base->format('Y-m-d'));
         $this->odometerReading($mi, null, false, '14.000', $base->addDays(3)->format('Y-m-d'));
@@ -68,7 +80,7 @@ class AnalyticsModuleTest extends TestCase
 
         $this->assertSame('1.000000', collect($utility['series'])->firstWhere('label', 'kWh')['total']);
         $this->assertSame('2.125000', collect($utility['series'])->firstWhere('label', 'm³')['total']);
-        $this->assertSame('25.125', collect($vehicle['series'])->firstWhere('label', 'km')['total']);
+        $this->assertSame('50.000', collect($vehicle['series'])->firstWhere('label', 'km')['total']);
         $this->assertSame('4.000', collect($vehicle['series'])->firstWhere('label', 'mi')['total']);
         $this->assertSame('321.000000', collect($readingsWidget['series'])->firstWhere('label', 'Shared electricity')['total']);
         $this->assertStringNotContainsString('900.000', json_encode($dashboard->json(), JSON_THROW_ON_ERROR));

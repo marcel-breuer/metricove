@@ -10,9 +10,9 @@ use App\Models\User;
 use App\Models\UtilityMeter;
 use App\Models\UtilityReading;
 use App\Models\Vehicle;
-use App\Models\VehicleOdometerReading;
 use App\Services\Modules\ModuleAccessService;
 use App\Services\Modules\ModuleStateService;
+use App\Services\Vehicles\VehicleService;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -56,6 +56,7 @@ class AnalyticsService
     public function __construct(
         private readonly ModuleAccessService $access,
         private readonly ModuleStateService $states,
+        private readonly VehicleService $vehicles,
     ) {}
 
     /** @return array<string, array{label: string, description: string, table_label: string, date_column: string, measure_columns: list<string>, group_columns: list<string>, source_module: string, source_label: string, scale: int}> */
@@ -265,36 +266,28 @@ class AnalyticsService
             return [];
         }
 
-        $morphType = (new VehicleOdometerReading)->getMorphClass();
-        $rows = DB::table('vehicle_odometer_readings')
-            ->whereIn('vehicle_id', $vehicles->keys())
-            ->where(function (QueryBuilder $query) use ($start, $end): void {
-                $query->whereBetween('reading_date', [$start, $end])
-                    ->orWhereRaw('vehicle_odometer_readings.reading_date = (SELECT MAX(prior.reading_date) FROM vehicle_odometer_readings AS prior WHERE prior.vehicle_id = vehicle_odometer_readings.vehicle_id AND prior.reading_date < ?)', [$start]);
-            })
-            ->select(['id', 'vehicle_id', 'reading_date'])
-            ->selectRaw('CASE WHEN vehicle_odometer_readings.is_private = ? OR vehicle_odometer_readings.owner_user_id = ? OR EXISTS (SELECT 1 FROM resource_user_permissions WHERE resource_user_permissions.resource_type = ? AND resource_user_permissions.resource_id = vehicle_odometer_readings.id AND resource_user_permissions.user_id = ? AND resource_user_permissions.capability = ?) THEN vehicle_odometer_readings.value ELSE NULL END AS visible_value', [false, $actor->id, $morphType, $actor->id, ModuleCapability::View->value])
-            ->orderBy('vehicle_id')->orderBy('reading_date')->orderBy('id')->get();
-        $previous = [];
         $daily = [];
 
-        foreach ($rows as $row) {
-            if ($row->visible_value === null) {
-                unset($previous[$row->vehicle_id]);
+        foreach ($vehicles as $vehicle) {
+            $vehicleId = (int) $vehicle->getAttribute('id');
+            $previous = null;
 
-                continue;
+            foreach ($this->vehicles->mileageTimeline($actor, $vehicleId, $start, $end) as $row) {
+                if ($row['value'] === null) {
+                    $previous = null;
+
+                    continue;
+                }
+
+                $value = $row['value'];
+                if ($row['date'] >= $start && ($measureKey === 'value' || $previous !== null)) {
+                    $amount = $measureKey === 'value' ? $value : BigDecimal::of($value)->minus($previous)->toScale(3)->__toString();
+                    $label = $groupKey === 'record' ? (string) $vehicle->name : (string) $vehicle->odometer_unit;
+                    $this->addDecimal($daily, $label, $row['date'], $amount, 3);
+                }
+
+                $previous = $value;
             }
-
-            $value = (string) $row->visible_value;
-            $vehicleId = (int) $row->vehicle_id;
-
-            if ($row->reading_date >= $start && ($measureKey === 'value' || isset($previous[$vehicleId]))) {
-                $amount = $measureKey === 'value' ? $value : BigDecimal::of($value)->minus($previous[$vehicleId])->toScale(3)->__toString();
-                $label = $groupKey === 'record' ? (string) $vehicles[$vehicleId]->name : (string) $vehicles[$vehicleId]->odometer_unit;
-                $this->addDecimal($daily, $label, $row->reading_date, $amount, 3);
-            }
-
-            $previous[$vehicleId] = $value;
         }
 
         return $daily;

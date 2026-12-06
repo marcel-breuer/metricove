@@ -45,44 +45,63 @@ class VehicleService
             ->all();
     }
 
-    /** @return list<array{id: int, vehicle_id: int, vehicle_name: string, reading_date: string, value: string, unit: string}> */
+    /** @return list<array{id: int, vehicle_id: int, vehicle_name: string, reading_date: string, value: string, unit: string, source: string}> */
     public function latestOdometerReadings(User $actor, int $limit = 8): array
     {
         $this->access->authorize($actor, self::MODULE, ModuleCapability::View);
-        $morphType = (new VehicleOdometerReading)->getMorphClass();
-        $visibleVehicleIds = $this->visibleVehicles($actor, ModuleCapability::View)->select('vehicles.id');
-        $ranked = DB::table('vehicle_odometer_readings as candidate')
-            ->select(['candidate.id', 'candidate.vehicle_id'])
-            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY candidate.vehicle_id ORDER BY candidate.reading_date DESC, candidate.id DESC) AS reading_rank')
-            ->whereIn('candidate.vehicle_id', $visibleVehicleIds)
-            ->where(function (QueryBuilder $query) use ($actor, $morphType): void {
-                $query->where('candidate.is_private', false)
-                    ->orWhere('candidate.owner_user_id', $actor->id)
-                    ->orWhereExists(function (QueryBuilder $permissions) use ($actor, $morphType): void {
-                        $permissions->selectRaw('1')->from('resource_user_permissions')
-                            ->whereColumn('resource_user_permissions.resource_id', 'candidate.id')
-                            ->where('resource_user_permissions.resource_type', $morphType)
-                            ->where('resource_user_permissions.user_id', $actor->id)
-                            ->where('resource_user_permissions.capability', ModuleCapability::View->value);
-                    });
-            });
+        $readings = [];
 
-        return VehicleOdometerReading::query()
-            ->join('vehicles as dashboard_vehicles', 'dashboard_vehicles.id', '=', 'vehicle_odometer_readings.vehicle_id')
-            ->joinSub($ranked, 'visible_latest_readings', fn ($join) => $join->on('visible_latest_readings.id', '=', 'vehicle_odometer_readings.id'))
-            ->where('visible_latest_readings.reading_rank', 1)
-            ->orderByDesc('vehicle_odometer_readings.reading_date')
-            ->orderByDesc('vehicle_odometer_readings.id')
-            ->limit(max(1, min($limit, 20)))
-            ->get(['vehicle_odometer_readings.*', 'dashboard_vehicles.name as dashboard_vehicle_name', 'dashboard_vehicles.odometer_unit as dashboard_odometer_unit'])
-            ->map(static fn (VehicleOdometerReading $reading): array => [
-                'id' => (int) $reading->id,
-                'vehicle_id' => (int) $reading->vehicle_id,
-                'vehicle_name' => (string) $reading->getAttribute('dashboard_vehicle_name'),
-                'reading_date' => CarbonImmutable::parse($reading->getRawOriginal('reading_date'))->format('Y-m-d'),
-                'value' => (string) $reading->value,
-                'unit' => (string) $reading->getAttribute('dashboard_odometer_unit'),
-            ])->all();
+        foreach ($this->visibleVehicles($actor, ModuleCapability::View)->orderBy('name')->orderBy('id')->get() as $vehicle) {
+            if (! ($vehicle instanceof Vehicle) || ! $this->canAccess($actor, ModuleCapability::View, $vehicle)) {
+                continue;
+            }
+
+            $latest = $this->latestOdometer($actor, $vehicle);
+            if ($latest === null) {
+                continue;
+            }
+
+            $readings[] = [
+                'id' => $latest['id'],
+                'vehicle_id' => (int) $vehicle->id,
+                'vehicle_name' => (string) $vehicle->name,
+                'reading_date' => $latest['date'],
+                'value' => $latest['value'],
+                'unit' => (string) $vehicle->odometer_unit,
+                'source' => $latest['source'],
+            ];
+        }
+
+        usort($readings, fn (array $a, array $b): int => $b['reading_date'] <=> $a['reading_date'] ?: $b['vehicle_id'] <=> $a['vehicle_id']);
+
+        return array_slice($readings, 0, max(1, min($limit, 20)));
+    }
+
+    /** @return list<array{date: string, value: ?string}> */
+    public function mileageTimeline(User $actor, int $vehicleId, string $start, string $end): array
+    {
+        $vehicle = $this->findVisibleVehicle($actor, $vehicleId, ModuleCapability::View);
+        $sources = [
+            [VehicleOdometerReading::class, 'vehicle_odometer_readings', 'reading_date', 'value', VehicleOdometerReading::query()->where('vehicle_id', $vehicle->id)],
+            [VehicleMaintenanceRecord::class, 'vehicle_maintenance_records', 'occurred_on', 'odometer_value', VehicleMaintenanceRecord::query()->where('vehicle_id', $vehicle->id)->whereNotNull('odometer_value')],
+            [VehicleCost::class, 'vehicle_costs', 'period_start', 'fuel_odometer_value', VehicleCost::query()->where('vehicle_id', $vehicle->id)->whereNotNull('fuel_odometer_value')],
+        ];
+        $points = [];
+
+        foreach ($sources as [$model, $table, $dateColumn, $valueColumn, $query]) {
+            $morphType = (new $model)->getMorphClass();
+            $rows = $this->visibleTimelineRows($actor, $table, $dateColumn, $valueColumn, $start, $end, $query, $morphType);
+            foreach ($rows as $row) {
+                $points[] = [
+                    'date' => CarbonImmutable::parse($row->getAttribute('reading_date'))->format('Y-m-d'),
+                    'value' => $row->getAttribute('visible_value') === null ? null : (string) $row->getAttribute('visible_value'),
+                ];
+            }
+        }
+
+        usort($points, fn (array $a, array $b): int => $a['date'] <=> $b['date']);
+
+        return $points;
     }
 
     /** @param array<string, mixed> $data
@@ -132,12 +151,17 @@ class VehicleService
     {
         $vehicle = $this->findVisibleVehicle($actor, $vehicleId, ModuleCapability::View);
         $odometerHistory = $this->odometerHistory($actor, $vehicleId, 5);
+        $latestOdometer = $this->latestOdometer($actor, $vehicle);
 
         return [
             'vehicle' => $this->presentVehicle($vehicle),
             'distance_trend' => $this->monthlyDistanceTrend($actor, $vehicle),
             ...$odometerHistory,
-            'latest_odometer' => $this->latestOdometer($actor, $vehicle),
+            'latest_odometer' => $latestOdometer === null ? null : [
+                'value' => $latestOdometer['value'],
+                'date' => $latestOdometer['date'],
+                'source' => $latestOdometer['source'],
+            ],
             'active_insurance_count' => $this->visibleResources(
                 $actor,
                 VehicleInsurancePolicy::class,
@@ -156,7 +180,7 @@ class VehicleService
     /**
      * Newest mileage the actor may see across odometer readings, service records and fuel costs.
      *
-     * @return array{value: string, date: string, source: string}|null
+     * @return array{id: int, value: string, date: string, source: string}|null
      */
     private function latestOdometer(User $actor, Vehicle $vehicle): ?array
     {
@@ -169,7 +193,7 @@ class VehicleService
 
         foreach ($sources as $source => [$model, $table, $dateColumn, $valueColumn, $query]) {
             $row = $this->visibleResources($actor, $model, $table, ModuleCapability::View, $query)
-                ->orderByDesc($dateColumn)->orderByDesc($valueColumn)->first([$dateColumn, $valueColumn]);
+                ->orderByDesc($dateColumn)->orderByDesc($valueColumn)->first(['id', $dateColumn, $valueColumn]);
             if ($row === null) {
                 continue;
             }
@@ -177,7 +201,7 @@ class VehicleService
             $date = CarbonImmutable::parse($row->{$dateColumn})->format('Y-m-d');
             $value = (string) $row->{$valueColumn};
             if ($latest === null || $date > $latest['date'] || ($date === $latest['date'] && VehicleDecimalValue::compareDistance($value, $latest['value']) > 0)) {
-                $latest = ['value' => $value, 'date' => $date, 'source' => $source];
+                $latest = ['id' => (int) $row->getAttribute('id'), 'value' => $value, 'date' => $date, 'source' => $source];
             }
         }
 
@@ -236,29 +260,9 @@ class VehicleService
             $monthlyTotals[$month->format('Y-m')] = $zero;
         }
 
-        $morphType = (new VehicleOdometerReading)->getMorphClass();
-        $rows = DB::table('vehicle_odometer_readings')
-            ->where('vehicle_id', $vehicle->id)
-            ->where(function (QueryBuilder $query) use ($start, $end): void {
-                $query->whereBetween('reading_date', [$start, $end])
-                    ->orWhereRaw('vehicle_odometer_readings.reading_date = (SELECT MAX(prior.reading_date) FROM vehicle_odometer_readings AS prior WHERE prior.vehicle_id = vehicle_odometer_readings.vehicle_id AND prior.reading_date < ?)', [$start]);
-            })
-            ->select(['id', 'reading_date'])
-            ->selectRaw('CASE WHEN vehicle_odometer_readings.is_private = ? OR vehicle_odometer_readings.owner_user_id = ? OR EXISTS (SELECT 1 FROM resource_user_permissions WHERE resource_user_permissions.resource_type = ? AND resource_user_permissions.resource_id = vehicle_odometer_readings.id AND resource_user_permissions.user_id = ? AND resource_user_permissions.capability = ?) THEN vehicle_odometer_readings.value ELSE NULL END AS visible_value', [false, $actor->id, $morphType, $actor->id, ModuleCapability::View->value])
-            ->orderBy('reading_date')
-            ->orderBy('id')
-            ->get();
         $previous = null;
         $hasData = false;
-        $points = [];
-        foreach ($rows as $row) {
-            $points[] = ['date' => CarbonImmutable::parse($row->reading_date)->format('Y-m-d'), 'value' => $row->visible_value === null ? null : (string) $row->visible_value];
-        }
-        foreach ($this->mileageFromOtherRecords($actor, $vehicle, null, null, $end) as $entry) {
-            $points[] = ['date' => $entry['date'], 'value' => $entry['value']];
-        }
-        // shortcut: stable sort keeps reading order within a day, then other records; upgrade if same-day order matters.
-        usort($points, fn (array $a, array $b): int => $a['date'] <=> $b['date']);
+        $points = $this->mileageTimeline($actor, (int) $vehicle->id, $start, $end);
 
         foreach ($points as $point) {
             if ($point['value'] === null) {
@@ -918,6 +922,30 @@ class VehicleService
                         ->where('resource_user_permissions.capability', $capability->value);
                 });
         });
+    }
+
+    /** @return Collection<int, Model> */
+    private function visibleTimelineRows(
+        User $actor,
+        string $table,
+        string $dateColumn,
+        string $valueColumn,
+        string $start,
+        string $end,
+        Builder $query,
+        string $morphType,
+    ): Collection {
+        return $query
+            ->where(function (Builder $window) use ($table, $dateColumn, $start, $end): void {
+                $window->whereBetween($dateColumn, [$start, $end])
+                    ->orWhereRaw("{$table}.{$dateColumn} = (SELECT MAX(prior.{$dateColumn}) FROM {$table} AS prior WHERE prior.vehicle_id = {$table}.vehicle_id AND prior.{$dateColumn} < ?)", [$start]);
+            })
+            ->select(['id'])
+            ->selectRaw("{$table}.{$dateColumn} AS reading_date")
+            ->selectRaw("CASE WHEN {$table}.is_private = ? OR {$table}.owner_user_id = ? OR EXISTS (SELECT 1 FROM resource_user_permissions WHERE resource_user_permissions.resource_type = ? AND resource_user_permissions.resource_id = {$table}.id AND resource_user_permissions.user_id = ? AND resource_user_permissions.capability = ?) THEN {$table}.{$valueColumn} ELSE NULL END AS visible_value", [false, $actor->id, $morphType, $actor->id, ModuleCapability::View->value])
+            ->orderBy($dateColumn)
+            ->orderBy('id')
+            ->get();
     }
 
     private function assertOdometerChronology(Vehicle $vehicle, string $date, string $value, ?int $exceptReadingId = null): void
