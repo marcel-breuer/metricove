@@ -33,6 +33,7 @@ export type DashboardOdometerReading = {
 	reading_date: string;
 	value: string;
 	unit: string;
+	source: 'odometer' | 'maintenance' | 'fuel';
 };
 
 export type TodayDashboard = {

@@ -9,6 +9,8 @@
 	import ModuleIcon from '#lib/ui/ModuleIcon.svelte';
 	import { apiRequest } from '#lib/api-client';
 	import { formatDate, formatDateTime, t } from '#lib/i18n';
+	import { formatMeasurement } from '#lib/number-format';
+	import { analyticsRanges } from '#lib/analytics';
 	import { getContext, onMount } from 'svelte';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import type { TodayDashboard } from '#lib/today-dashboard';
@@ -210,10 +212,10 @@
 					{:else}
 						<div class="mt-4 grid gap-4 md:grid-cols-2">
 							{#if dashboard.cards.readings.utilities}
-								<section aria-label={$t('Utility meters')}><h3 class="text-xs font-medium text-ink-muted">{$t('Utilities')}</h3><ul class="mt-2 divide-y divide-line">{#each dashboard.cards.readings.utilities as reading (reading.id)}<li class="flex items-center gap-3 py-3 first:pt-0 last:pb-0"><a href={`/modules/utilities/${reading.meter_id}`} class="min-w-0 flex-1 truncate text-sm font-medium text-ink hover:text-accent-ink">{reading.meter_name}</a><span class="shrink-0 text-sm tabular-nums text-ink">{reading.value} {reading.unit}</span><time class="shrink-0 text-xs tabular-nums text-ink-muted" datetime={reading.reading_date}>{formatDate(reading.reading_date)}</time></li>{/each}</ul></section>
+							<section aria-label={$t('Utility meters')}><h3 class="text-xs font-medium text-ink-muted">{$t('Utilities')}</h3><ul class="mt-2 divide-y divide-line">{#each dashboard.cards.readings.utilities as reading (reading.id)}<li class="flex items-center gap-3 py-3 first:pt-0 last:pb-0"><a href={`/modules/utilities/${reading.meter_id}`} class="min-w-0 flex-1 truncate text-sm font-medium text-ink hover:text-accent-ink">{reading.meter_name}</a><span class="shrink-0 text-sm tabular-nums text-ink">{formatMeasurement(reading.value, reading.unit)} {reading.unit}</span><time class="shrink-0 text-xs tabular-nums text-ink-muted" datetime={reading.reading_date}>{formatDate(reading.reading_date)}</time></li>{/each}</ul></section>
 							{/if}
 							{#if dashboard.cards.readings.vehicles}
-								<section aria-label={$t('Vehicles')}><h3 class="text-xs font-medium text-ink-muted">{$t('Vehicles')}</h3><ul class="mt-2 divide-y divide-line">{#each dashboard.cards.readings.vehicles as reading (reading.id)}<li class="flex items-center gap-3 py-3 first:pt-0 last:pb-0"><a href={`/modules/vehicles/${reading.vehicle_id}`} class="min-w-0 flex-1 truncate text-sm font-medium text-ink hover:text-accent-ink">{reading.vehicle_name}</a><span class="shrink-0 text-sm tabular-nums text-ink">{reading.value} {reading.unit}</span><time class="shrink-0 text-xs tabular-nums text-ink-muted" datetime={reading.reading_date}>{formatDate(reading.reading_date)}</time></li>{/each}</ul></section>
+								<section aria-label={$t('Vehicles')}><h3 class="text-xs font-medium text-ink-muted">{$t('Vehicles')}</h3><ul class="mt-2 divide-y divide-line">{#each dashboard.cards.readings.vehicles as reading (reading.vehicle_id)}<li class="flex items-center gap-3 py-3 first:pt-0 last:pb-0"><a href={`/modules/vehicles/${reading.vehicle_id}`} class="min-w-0 flex-1 truncate text-sm font-medium text-ink hover:text-accent-ink">{reading.vehicle_name}</a><span class="shrink-0 text-sm tabular-nums text-ink">{formatMeasurement(reading.value, reading.unit)} {reading.unit}</span><time class="shrink-0 text-xs tabular-nums text-ink-muted" datetime={reading.reading_date}>{formatDate(reading.reading_date)}</time></li>{/each}</ul></section>
 							{/if}
 						</div>
 					{/if}
@@ -225,7 +227,7 @@
 					<header class="flex items-center justify-between gap-3"><div><h2 id="today-analytics-heading" class="text-lg font-semibold text-ink">{$t('Pinned analytics')}</h2><p class="mt-1 text-sm text-ink-muted">{$t('Charts you have saved to your private dashboard.')}</p></div><Button href="/modules/analytics" size="small" variant="ghost">{$t('Open Analytics')}</Button></header>
 					<div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
 						{#each dashboard.cards.analytics.widgets.slice(0, 6) as widget (widget.id)}
-							<a href="/modules/analytics" class="rounded-2xl border border-line bg-page p-4 transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink"><span class="block truncate text-sm font-medium text-ink">{widget.title}</span>{#if widget.series.length === 0}<span class="mt-3 block text-sm text-ink-muted">{$t('No visible values')}</span>{:else}<span class="mt-3 block text-xs text-ink-muted">{$t('Latest totals')}</span><ul class="mt-2 space-y-1.5">{#each widget.series.slice(0, 2) as series (series.label)}<li class="flex items-baseline justify-between gap-2 text-sm"><span class="truncate text-ink-secondary">{series.label}</span><span class="shrink-0 font-medium tabular-nums text-ink">{series.total} {series.unit}</span></li>{/each}</ul>{/if}</a>
+							<a href="/modules/analytics" class="rounded-2xl border border-line bg-page p-4 transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink"><span class="block truncate text-sm font-medium text-ink">{widget.title}</span><span class="mt-1 block text-xs text-ink-muted">{$t(analyticsRanges.find((range) => range.value === widget.range_key)?.label ?? 'Last 30 days')} · {$t(widget.measure_key === 'change' ? 'Change between readings' : 'Recorded value')}</span>{#if widget.series.length === 0}<span class="mt-3 block text-sm text-ink-muted">{$t('No visible values')}</span>{:else}<span class="mt-3 block text-xs text-ink-muted">{$t('Total')}</span><ul class="mt-2 space-y-1.5">{#each widget.series.slice(0, 2) as series (series.label)}<li class="flex items-baseline justify-between gap-2 text-sm"><span class="truncate text-ink-secondary">{series.label}</span><span class="shrink-0 font-medium tabular-nums text-ink">{formatMeasurement(series.total, series.unit)} {series.unit}</span></li>{/each}</ul>{/if}</a>
 						{/each}
 					</div>
 				</Card>

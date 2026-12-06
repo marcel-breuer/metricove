@@ -6,6 +6,8 @@ use App\Models\HouseholdSettings;
 use App\Models\ModuleUserPermission;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Models\VehicleCost;
+use App\Models\VehicleMaintenanceRecord;
 use App\Models\VehicleOdometerReading;
 use App\Services\Modules\ModuleManagementService;
 use Carbon\CarbonImmutable;
@@ -118,6 +120,42 @@ class TodayDashboardTest extends TestCase
             ->assertJsonPath('cards.readings.utilities.0.value', '123456.000000')
             ->assertJsonPath('cards.readings.vehicles.0.vehicle_name', 'Private vehicle detail')
             ->assertJsonPath('cards.readings.vehicles.0.value', '98765.000');
+    }
+
+    public function test_dashboard_latest_vehicle_reading_uses_the_latest_visible_odometer_source(): void
+    {
+        $admin = $this->member(true);
+        $owner = $this->member();
+        $this->enable($admin, ['vehicles']);
+        $this->grant($admin, 'vehicles', ['view' => true, 'create' => true, 'manage' => true]);
+        $vehicle = Vehicle::query()->create([
+            'owner_user_id' => null, 'created_by_user_id' => $admin->id, 'name' => 'Audi S3',
+            'make' => 'Audi', 'model' => 'S3', 'fuel_type' => 'petrol', 'odometer_unit' => 'km', 'is_private' => false,
+        ]);
+        $odometerDate = CarbonImmutable::today()->subDays(16)->format('Y-m-d');
+        VehicleOdometerReading::query()->create([
+            'vehicle_id' => $vehicle->id, 'owner_user_id' => null, 'created_by_user_id' => $admin->id,
+            'is_private' => false, 'reading_date' => $odometerDate, 'value' => '63795.000',
+        ]);
+        $fuelDate = CarbonImmutable::today()->subDays(6)->format('Y-m-d');
+        VehicleCost::query()->create([
+            'vehicle_id' => $vehicle->id, 'owner_user_id' => null, 'created_by_user_id' => $admin->id,
+            'is_private' => false, 'category' => 'fuel', 'amount' => '1.00', 'currency' => 'EUR',
+            'period_start' => $fuelDate, 'period' => 'once', 'fuel_odometer_value' => '64242.000',
+        ]);
+        VehicleMaintenanceRecord::query()->create([
+            'vehicle_id' => $vehicle->id, 'owner_user_id' => $owner->id, 'created_by_user_id' => $owner->id,
+            'is_private' => true, 'title' => 'Private service', 'service_type' => 'service',
+            'occurred_on' => CarbonImmutable::today()->format('Y-m-d'), 'odometer_value' => '65000.000',
+        ]);
+
+        $dashboard = $this->actingAs($admin, 'web')->getJson('/api/dashboard/today')->assertOk();
+
+        $dashboard->assertJsonPath('cards.readings.vehicles.0.vehicle_name', 'Audi S3')
+            ->assertJsonPath('cards.readings.vehicles.0.reading_date', $fuelDate)
+            ->assertJsonPath('cards.readings.vehicles.0.value', '64242.000')
+            ->assertJsonPath('cards.readings.vehicles.0.source', 'fuel');
+        $this->assertStringNotContainsString('65000.000', $dashboard->getContent());
     }
 
     private function member(bool $admin = false): User
