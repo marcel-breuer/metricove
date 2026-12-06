@@ -357,7 +357,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 {/snippet}
 
 {#snippet navigation(label: string)}
-	<nav aria-label={$t(label)} class="min-h-0 flex-1 space-y-6 overflow-y-auto">
+	<nav aria-label={$t(label)} class="no-scrollbar min-h-0 flex-1 space-y-6 overflow-y-auto">
 		{#each mainNavigationGroups as group (group.id)}
 			<Collapsible.Root open={navigationOpen[group.id] ?? false} onOpenChange={(open) => setNavigationOpen(group.id, open)}>
 				<Collapsible.Trigger class="group flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-[10px] px-3 py-2 text-left text-xs font-semibold text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">

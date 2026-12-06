@@ -195,6 +195,13 @@ html[data-theme="dark"] {
 	color: var(--color-ink);
 }
 
+@utility no-scrollbar {
+	scrollbar-width: none;
+	&::-webkit-scrollbar {
+		display: none;
+	}
+}
+
 @layer base {
 	body {
 		margin: 0;
