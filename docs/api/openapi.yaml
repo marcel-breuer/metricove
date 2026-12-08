@@ -2466,7 +2466,7 @@ paths:
               properties:
                 valid_from:
                   type: string
-                  description: 'Must be a valid date in the format <code>Y-m-d</code>.'
+                  description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>2000-01-01</code>. Must be a date before or equal to <code>2100-12-31</code>.'
                 unit_price:
                   type: string
                   description: ''
@@ -2532,7 +2532,7 @@ paths:
               properties:
                 valid_from:
                   type: string
-                  description: 'Must be a valid date in the format <code>Y-m-d</code>.'
+                  description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>2000-01-01</code>. Must be a date before or equal to <code>2100-12-31</code>.'
                 unit_price:
                   type: string
                   description: ''
@@ -2626,12 +2626,12 @@ paths:
                   type:
                     - string
                     - 'null'
-                  description: 'Must be a valid date in the format <code>Y-m-d</code>.'
+                  description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>2000-01-01</code>. Must be a date before or equal to <code>2100-12-31</code>.'
                 to:
                   type:
                     - string
                     - 'null'
-                  description: 'Must be a valid date in the format <code>Y-m-d</code>.'
+                  description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>from</code>. Must be a date after or equal to <code>2000-01-01</code>. Must be a date before or equal to <code>2100-12-31</code>.'
       security:
         -
           sessionCookie: {}

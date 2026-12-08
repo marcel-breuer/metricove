@@ -8,12 +8,16 @@ use App\Models\ModuleUserPermission;
 use App\Models\User;
 use App\Models\UtilityMeter;
 use App\Models\UtilityReading;
+use App\Services\Mcp\McpDomainReadWorkflowRegistry;
 use App\Services\Modules\ModuleAccessService;
 use App\Services\Modules\ModuleManagementService;
+use App\Services\Utilities\UtilityTariffService;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class UtilitiesModuleTest extends TestCase
@@ -47,6 +51,27 @@ class UtilitiesModuleTest extends TestCase
         $this->actingAs($admin, 'web')->postJson("/api/utilities/meters/{$meterId}/tariffs", [
             'valid_from' => '2026-01-01', 'unit_price' => '1',
         ])->assertUnprocessable()->assertJsonValidationErrors('valid_from');
+        $this->actingAs($admin, 'web')->postJson("/api/utilities/meters/{$meterId}/tariffs", [
+            'valid_from' => '2101-01-01', 'unit_price' => '1',
+        ])->assertUnprocessable()->assertJsonValidationErrors('valid_from');
+        $this->actingAs($admin, 'web')->getJson("/api/utilities/meters/{$meterId}/cost-summary?from=2020-01-01&to=2025-01-02")
+            ->assertUnprocessable()->assertJsonValidationErrors('to');
+        $this->actingAs($admin, 'web')->getJson("/api/utilities/meters/{$meterId}/cost-summary?from=2026-02-01&to=2026-01-31")
+            ->assertUnprocessable()->assertJsonValidationErrors('to');
+        try {
+            app(UtilityTariffService::class)->costSummary($admin, $meterId, '2020-01-01', '2025-01-02');
+            $this->fail('The service must reject periods longer than five years.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('to', $exception->errors());
+        }
+        try {
+            app(McpDomainReadWorkflowRegistry::class)->execute('show_utility_cost_summary', $admin, [
+                'meter_id' => $meterId, 'from' => '2020-01-01', 'to' => '2025-01-02',
+            ]);
+            $this->fail('The MCP workflow must reject periods longer than five years.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('to', $exception->errors());
+        }
 
         $this->assertDatabaseHas('utility_tariffs', ['utility_meter_id' => $meterId, 'version' => 1]);
         app(ModuleManagementService::class)->setEnabled($admin, 'utilities', false);
@@ -104,6 +129,45 @@ class UtilitiesModuleTest extends TestCase
         $this->actingAs($viewer, 'web')->getJson("/api/utilities/meters/{$meterId}/cost-summary?from=2026-01-01&to=2026-12-31")
             ->assertOk()->assertJsonPath('consumption', null)->assertJsonPath('cost', null)
             ->assertJsonPath('unavailable_reason', 'insufficient_readings');
+    }
+
+    public function test_yearly_forecast_annualizes_consumption_cost_and_adds_twelve_monthly_fees(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-20 12:00:00'));
+        $admin = $this->admin();
+        $this->grant($admin, ['view' => true, 'create' => true, 'edit' => true, 'manage' => true]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'utilities', true);
+        $meterId = (int) $this->actingAs($admin, 'web')->postJson('/api/utilities/meters', [
+            'name' => 'Forecast meter', 'meter_type' => 'electricity', 'visibility' => 'private',
+        ])->assertCreated()->json('meter.id');
+        $this->read($admin, $meterId, '2026-11-01', '100');
+        $this->read($admin, $meterId, '2026-11-11', '110');
+        $this->actingAs($admin, 'web')->postJson("/api/utilities/meters/{$meterId}/tariffs", [
+            'valid_from' => '2026-01-01', 'unit_price' => '1.00', 'base_fee_monthly' => '10.00',
+        ])->assertCreated();
+
+        $this->actingAs($admin, 'web')->getJson("/api/utilities/meters/{$meterId}/cost-summary")
+            ->assertOk()->assertJsonPath('cost', '120.00')->assertJsonPath('base_fees', '110.00')
+            ->assertJsonPath('forecast_yearly', '485.00')->assertJsonPath('forecast_unavailable_reason', null);
+    }
+
+    public function test_yearly_forecast_is_unavailable_when_the_last_counted_reading_is_stale(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-20 12:00:00'));
+        $admin = $this->admin();
+        $this->grant($admin, ['view' => true, 'create' => true, 'edit' => true, 'manage' => true]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'utilities', true);
+        $meterId = (int) $this->actingAs($admin, 'web')->postJson('/api/utilities/meters', [
+            'name' => 'Stale forecast meter', 'meter_type' => 'electricity', 'visibility' => 'private',
+        ])->assertCreated()->json('meter.id');
+        $this->read($admin, $meterId, '2026-08-01', '100');
+        $this->read($admin, $meterId, '2026-09-01', '110');
+        $this->actingAs($admin, 'web')->postJson("/api/utilities/meters/{$meterId}/tariffs", [
+            'valid_from' => '2026-01-01', 'unit_price' => '1.00', 'base_fee_monthly' => '10.00',
+        ])->assertCreated();
+
+        $this->actingAs($admin, 'web')->getJson("/api/utilities/meters/{$meterId}/cost-summary")
+            ->assertOk()->assertJsonPath('forecast_yearly', null)->assertJsonPath('forecast_unavailable_reason', 'stale_readings');
     }
 
     public function test_meter_readings_use_whole_numbers_and_usage_alerts_use_exact_differences(): void

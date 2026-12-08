@@ -13,6 +13,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 class UtilityTariffService
@@ -85,25 +86,55 @@ class UtilityTariffService
     public function costSummary(User $actor, int $meterId, ?string $from = null, ?string $to = null): array
     {
         $meter = $this->meter($actor, $meterId, ModuleCapability::View);
+        $period = Validator::make(['from' => $from, 'to' => $to], [
+            'from' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before_or_equal:2100-12-31'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from', 'after_or_equal:2000-01-01', 'before_or_equal:2100-12-31'],
+        ]);
+        $period->after(function (\Illuminate\Validation\Validator $validator) use ($from, $to): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+            $start = CarbonImmutable::parse($from ?? now()->startOfYear()->toDateString());
+            $end = CarbonImmutable::parse($to ?? CarbonImmutable::today()->toDateString());
+            if ($end->lt($start)) {
+                $validator->errors()->add('to', 'The end date must not precede the start date.');
+            } elseif ($end->gt($start->addYears(5))) {
+                $validator->errors()->add('to', 'The date range may not exceed five years.');
+            }
+        });
+        $period->validate();
         $start = CarbonImmutable::parse($from ?? now()->startOfYear()->toDateString());
         $end = CarbonImmutable::parse($to ?? CarbonImmutable::today()->toDateString());
-        if ($end->lt($start)) {
-            throw ValidationException::withMessages(['to' => 'The end date must not precede the start date.']);
-        }
         $today = CarbonImmutable::today();
         $periodEndForElapsed = $end->lessThan($today) ? $end : $today;
-        $elapsedDays = (int) max(1, $start->diffInDays($periodEndForElapsed) + 1);
         $allTariffs = $meter->tariffs()->orderBy('valid_from')->get();
-        $readings = $meter->readings()->orderBy('reading_date')->orderBy('id')->get();
+        $readingType = (new UtilityReading)->getMorphClass();
+        $readings = $meter->readings()
+            ->select('utility_readings.*')
+            ->selectRaw(
+                'CASE WHEN utility_readings.is_private = false OR utility_readings.owner_user_id = ? OR EXISTS (SELECT 1 FROM resource_user_permissions WHERE resource_user_permissions.resource_id = utility_readings.id AND resource_user_permissions.resource_type = ? AND resource_user_permissions.user_id = ? AND resource_user_permissions.capability = ?) THEN 1 ELSE 0 END AS visible_to_actor',
+                [$actor->id, $readingType, $actor->id, ModuleCapability::View->value],
+            )
+            ->where(function (Builder $query) use ($start, $end, $meter): void {
+                $query->whereBetween('reading_date', [$start->toDateString(), $end->toDateString()])
+                    ->orWhereIn('id', DB::table('utility_readings')
+                        ->select('id')
+                        ->where('utility_meter_id', $meter->id)
+                        ->where('reading_date', '<', $start->toDateString())
+                        ->orderByDesc('reading_date')
+                        ->orderByDesc('id')
+                        ->limit(1));
+            })
+            ->orderBy('reading_date')->orderBy('id')->get();
         $previous = null;
         $intervalCosts = [];
         $intervalConsumption = [];
         $unavailable = null;
+        $lastCountedReadingDate = null;
+        $firstCountedIntervalStart = null;
 
         foreach ($readings as $reading) {
-            try {
-                $this->access->authorize($actor, 'utilities', ModuleCapability::View, $reading);
-            } catch (AuthorizationException) {
+            if (! (bool) $reading->getAttribute('visible_to_actor')) {
                 $previous = null;
 
                 continue;
@@ -128,6 +159,8 @@ class UtilityTariffService
                         $unavailable ??= 'missing_tariff';
                     } else {
                         $intervalCosts[] = UtilityDecimalMath::moneyProduct($usage, (string) $tariff->unit_price);
+                        $lastCountedReadingDate = $intervalEnd;
+                        $firstCountedIntervalStart ??= $intervalStart;
                     }
                 }
             }
@@ -135,6 +168,7 @@ class UtilityTariffService
         }
 
         $consumption = $intervalConsumption === [] ? null : $this->sumUsage($intervalConsumption);
+        $consumptionCost = $intervalCosts === [] ? null : UtilityDecimalMath::sumMoney($intervalCosts);
         $fees = [];
         $advances = [];
         $advanceComplete = true;
@@ -172,11 +206,39 @@ class UtilityTariffService
         $advance = $advanceComplete ? UtilityDecimalMath::sumMoney($advances) : null;
         $difference = $total === null || $advance === null ? null : UtilityDecimalMath::differenceMoney($total, $advance);
         $isYearToDate = $start->equalTo($today->startOfYear()) && $end->equalTo($today);
-        $forecast = $total !== null && $isYearToDate && $elapsedDays > 0
-            ? UtilityDecimalMath::annualizedMoney($total, (int) $start->daysInYear, $elapsedDays)
+        $forecastBaseFees = [];
+        $forecastFeeUnavailable = null;
+        if ($isYearToDate) {
+            $forecastMonth = $start->startOfYear();
+            for ($monthIndex = 0; $monthIndex < 12; $monthIndex++) {
+                $monthEnd = $forecastMonth->endOfMonth();
+                if ($allTariffs->contains(fn (UtilityTariff $item): bool => $item->valid_from->greaterThan($forecastMonth) && $item->valid_from->lessThanOrEqualTo($monthEnd))) {
+                    $forecastFeeUnavailable ??= 'tariff_change_inside_month';
+                }
+                $tariff = $allTariffs->last(fn (UtilityTariff $item): bool => $item->valid_from->format('Y-m-d') <= $monthEnd->toDateString());
+                if ($tariff instanceof UtilityTariff) {
+                    if ($tariff->base_fee_monthly !== null) {
+                        $forecastBaseFees[] = (string) $tariff->base_fee_monthly;
+                    }
+                } else {
+                    $forecastFeeUnavailable ??= 'missing_tariff';
+                }
+                $forecastMonth = $forecastMonth->addMonth();
+            }
+        }
+        $forecastBaseFeeTotal = UtilityDecimalMath::sumMoney($forecastBaseFees);
+        $forecastIsFresh = $lastCountedReadingDate !== null
+            && $lastCountedReadingDate->greaterThanOrEqualTo($periodEndForElapsed->subDays(45));
+        $forecast = $total !== null && $isYearToDate && $forecastIsFresh && $forecastFeeUnavailable === null && $consumptionCost !== null && $firstCountedIntervalStart !== null
+            ? UtilityDecimalMath::sumMoney([
+                UtilityDecimalMath::annualizedMoney($consumptionCost, (int) $start->daysInYear, max(1, (int) $firstCountedIntervalStart->diffInDays($lastCountedReadingDate))),
+                $forecastBaseFeeTotal,
+            ])
             : null;
         $costReason = $unavailable ?? $feeUnavailable ?? ($consumption === null ? 'insufficient_readings' : null);
-        $forecastReason = $forecast === null ? ($costReason ?? 'not_year_to_date') : null;
+        $forecastReason = $forecast === null
+            ? ($costReason ?? ($isYearToDate && ! $forecastIsFresh ? 'stale_readings' : ($forecastFeeUnavailable ?? 'not_year_to_date')))
+            : null;
         $advanceReason = $advance === null ? ($advanceUnavailable ?? 'missing_advance_payment') : null;
 
         return [
