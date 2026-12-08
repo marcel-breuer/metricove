@@ -11,10 +11,16 @@ use App\Models\RecipeIngredient;
 use App\Models\User;
 use App\Services\Modules\ModuleAccessService;
 use App\Services\Pantry\PantryService;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use stdClass;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use UnexpectedValueException;
 
@@ -31,72 +37,73 @@ class RecipeCookingService
      */
     public function cook(User $actor, int $recipeId, array $data): array
     {
-        return DB::transaction(function () use ($actor, $recipeId, $data): array {
-            $recipe = $this->recipes->findForMealPlan($actor, $recipeId)->load('ingredients.ingredient');
-            $key = $data['idempotency_key'];
-            $prior = DB::table('recipe_cookings')->where('user_id', $actor->id)->where('idempotency_key', $key)->lockForUpdate()->first();
-            if ($prior !== null) {
-                $requestHash = hash('sha256', json_encode([$recipeId, $data['servings'] ?? null, $data['meal_plan_slot_id'] ?? null], JSON_THROW_ON_ERROR));
-                if ((int) $prior->recipe_id !== $recipeId || ($prior->meal_plan_slot_id === null ? null : (int) $prior->meal_plan_slot_id) !== ($data['meal_plan_slot_id'] ?? null) || ! hash_equals((string) $prior->request_hash, $requestHash)) {
-                    throw new ConflictHttpException('This idempotency key was already used for a different cooking action.');
+        try {
+            return DB::transaction(function () use ($actor, $recipeId, $data): array {
+                $recipe = $this->recipes->findForMealPlan($actor, $recipeId)->load('ingredients.ingredient');
+                $key = $data['idempotency_key'];
+                $prior = DB::table('recipe_cookings')->where('user_id', $actor->id)->where('idempotency_key', $key)->lockForUpdate()->first();
+                if ($prior !== null) {
+                    return $this->replay($prior, $recipeId, $data);
                 }
 
-                $result = json_decode((string) $prior->result, true, 512, JSON_THROW_ON_ERROR);
-                if (! is_array($result)) {
-                    throw new UnexpectedValueException('Stored recipe cooking result is invalid.');
+                $this->assertCookable($recipe);
+
+                $slot = null;
+                if (isset($data['meal_plan_slot_id'])) {
+                    $slot = $this->visibleSlots($actor, MealPlanSlot::query())->whereKey($data['meal_plan_slot_id'])->lockForUpdate()->firstOrFail();
+                    $this->access->authorize($actor, 'meal_planning', ModuleCapability::Edit, $slot);
+                    if ((int) $slot->recipe_id !== $recipeId) {
+                        throw new AuthorizationException('The meal plan slot does not reference this recipe.');
+                    }
+                    if ($slot->cooked_at !== null) {
+                        throw new ConflictHttpException('This meal plan slot has already been cooked.');
+                    }
                 }
 
-                /** @var array{recipe_id: int, servings: int, pantry_skipped: bool, ingredients: list<array<string, mixed>>} $result */
+                if ($recipe->servings === null && (isset($data['servings']) || $slot instanceof MealPlanSlot)) {
+                    throw ValidationException::withMessages(['servings' => 'Recipe serving count is missing.']);
+                }
+                $servings = $data['servings'] ?? ($slot->servings ?? $recipe->servings ?? 1);
+                if ($servings < 1 || $servings > 1000) {
+                    throw ValidationException::withMessages(['servings' => 'Choose a serving count from 1 to 1000.']);
+                }
+                $scaled = $this->scaledIngredients($recipe, $servings);
+                $pantrySkipped = false;
+                try {
+                    $results = $this->pantry->deductForCooking($actor, $scaled);
+                } catch (ModuleDisabled|ModuleNotFound|AuthorizationException) {
+                    $pantrySkipped = true;
+                    $results = array_map(fn (array $ingredient): array => $ingredient + [
+                        'deducted' => '0.000', 'shortfall' => $ingredient['quantity'], 'reason' => 'no_permission',
+                    ], $scaled);
+                }
+
+                if ($slot instanceof MealPlanSlot) {
+                    $slot->cooked_at = now();
+                    $slot->save();
+                }
+                $result = ['recipe_id' => $recipeId, 'servings' => $servings, 'pantry_skipped' => $pantrySkipped, 'ingredients' => $results];
+                DB::table('recipe_cookings')->insert([
+                    'user_id' => $actor->id,
+                    'recipe_id' => $recipeId,
+                    'meal_plan_slot_id' => $slot?->id,
+                    'idempotency_key' => $key,
+                    'request_hash' => hash('sha256', json_encode([$recipeId, $data['servings'] ?? null, $data['meal_plan_slot_id'] ?? null], JSON_THROW_ON_ERROR)),
+                    'result' => json_encode($result, JSON_THROW_ON_ERROR),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
                 return $result;
+            }, 3);
+        } catch (UniqueConstraintViolationException $exception) {
+            $prior = DB::table('recipe_cookings')->where('user_id', $actor->id)->where('idempotency_key', $data['idempotency_key'])->first();
+            if ($prior === null) {
+                throw $exception;
             }
 
-            $this->assertCookable($recipe);
-
-            $slot = null;
-            if (isset($data['meal_plan_slot_id'])) {
-                $slot = MealPlanSlot::query()->whereKey($data['meal_plan_slot_id'])->lockForUpdate()->firstOrFail();
-                $this->access->authorize($actor, 'meal_planning', ModuleCapability::Edit, $slot);
-                if ((int) $slot->recipe_id !== $recipeId) {
-                    throw new AuthorizationException('The meal plan slot does not reference this recipe.');
-                }
-                if ($slot->cooked_at !== null) {
-                    throw new ConflictHttpException('This meal plan slot has already been cooked.');
-                }
-            }
-
-            $servings = $data['servings'] ?? ($slot->servings ?? $recipe->servings ?? 1);
-            if ($servings < 1 || $servings > 1000) {
-                throw ValidationException::withMessages(['servings' => 'Choose a serving count from 1 to 1000.']);
-            }
-            $scaled = $this->scaledIngredients($recipe, $servings);
-            $pantrySkipped = false;
-            try {
-                $results = $this->pantry->deductForCooking($actor, $scaled);
-            } catch (ModuleDisabled|ModuleNotFound|AuthorizationException) {
-                $pantrySkipped = true;
-                $results = array_map(fn (array $ingredient): array => $ingredient + [
-                    'deducted' => '0.000', 'shortfall' => $ingredient['quantity'], 'reason' => 'no_permission',
-                ], $scaled);
-            }
-
-            if ($slot instanceof MealPlanSlot) {
-                $slot->cooked_at = now();
-                $slot->save();
-            }
-            $result = ['recipe_id' => $recipeId, 'servings' => $servings, 'pantry_skipped' => $pantrySkipped, 'ingredients' => $results];
-            DB::table('recipe_cookings')->insert([
-                'user_id' => $actor->id,
-                'recipe_id' => $recipeId,
-                'meal_plan_slot_id' => $slot?->id,
-                'idempotency_key' => $key,
-                'request_hash' => hash('sha256', json_encode([$recipeId, $data['servings'] ?? null, $data['meal_plan_slot_id'] ?? null], JSON_THROW_ON_ERROR)),
-                'result' => json_encode($result, JSON_THROW_ON_ERROR),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-
-            return $result;
-        }, 3);
+            return $this->replay($prior, $recipeId, $data);
+        }
     }
 
     /** @return array{recipe_id: int, servings: int, pantry_skipped: bool, ingredients: list<array<string, mixed>>} */
@@ -105,7 +112,7 @@ class RecipeCookingService
         $recipe = $this->recipes->findForMealPlan($actor, $recipeId)->load('ingredients');
         $slot = null;
         if ($mealPlanSlotId !== null) {
-            $slot = MealPlanSlot::query()->findOrFail($mealPlanSlotId);
+            $slot = $this->visibleSlots($actor, MealPlanSlot::query())->findOrFail($mealPlanSlotId);
             $this->access->authorize($actor, 'meal_planning', ModuleCapability::Edit, $slot);
             if ((int) $slot->recipe_id !== $recipeId) {
                 throw new AuthorizationException('The meal plan slot does not reference this recipe.');
@@ -115,6 +122,9 @@ class RecipeCookingService
             }
         }
         $this->assertCookable($recipe);
+        if ($recipe->servings === null && ($servings !== null || $slot instanceof MealPlanSlot)) {
+            throw ValidationException::withMessages(['servings' => 'Recipe serving count is missing.']);
+        }
         $servings ??= $slot->servings ?? $recipe->servings ?? 1;
         $scaled = $this->scaledIngredients($recipe, $servings);
         try {
@@ -139,7 +149,7 @@ class RecipeCookingService
         return $ingredients->map(fn (RecipeIngredient $ingredient): array => [
             'ingredient_id' => $ingredient->ingredient_id === null ? null : (int) $ingredient->ingredient_id,
             'name' => $ingredient->name,
-            'quantity' => self::scaleQuantity((string) $ingredient->quantity, $servings, max(1, (int) $recipe->servings)),
+            'quantity' => self::scaleQuantity((string) $ingredient->quantity, $servings, $recipe->servings === null ? 1 : (int) $recipe->servings),
             'unit' => (string) $ingredient->unit,
         ])->all();
     }
@@ -157,19 +167,47 @@ class RecipeCookingService
 
     private static function scaleQuantity(string $quantity, int $servings, int $recipeServings): string
     {
-        [$whole, $fraction] = array_pad(explode('.', $quantity, 2), 2, '');
-        $numerator = (((int) $whole * 10000) + (int) str_pad($fraction, 4, '0')) * $servings;
-        $scale = 10000;
-        if ($numerator % $recipeServings !== 0) {
-            $numerator *= 10;
-            $scale = 100000;
+        return BigDecimal::of($quantity)
+            ->multipliedBy($servings)
+            ->dividedBy($recipeServings, 3, RoundingMode::HalfUp)
+            ->__toString();
+    }
+
+    /**
+     * @param  array{servings?: int, meal_plan_slot_id?: ?int, idempotency_key: string}  $data
+     * @return array{recipe_id: int, servings: int, pantry_skipped: bool, ingredients: list<array<string, mixed>>}
+     */
+    private function replay(stdClass $prior, int $recipeId, array $data): array
+    {
+        $requestHash = hash('sha256', json_encode([$recipeId, $data['servings'] ?? null, $data['meal_plan_slot_id'] ?? null], JSON_THROW_ON_ERROR));
+        if ((int) $prior->recipe_id !== $recipeId || ($prior->meal_plan_slot_id === null ? null : (int) $prior->meal_plan_slot_id) !== ($data['meal_plan_slot_id'] ?? null) || ! hash_equals((string) $prior->request_hash, $requestHash)) {
+            throw new ConflictHttpException('This idempotency key was already used for a different cooking action.');
         }
-        $units = intdiv($numerator, $recipeServings);
-        $precision = $scale === 10000 ? 4 : 5;
-        $formatted = intdiv($units, $scale).'.'.str_pad((string) ($units % $scale), $precision, '0', STR_PAD_LEFT);
 
-        [$whole, $fraction] = explode('.', $formatted, 2);
+        $result = json_decode((string) $prior->result, true, 512, JSON_THROW_ON_ERROR);
+        if (! is_array($result)) {
+            throw new UnexpectedValueException('Stored recipe cooking result is invalid.');
+        }
 
-        return $whole.'.'.str_pad(rtrim($fraction, '0'), 3, '0');
+        /** @var array{recipe_id: int, servings: int, pantry_skipped: bool, ingredients: list<array<string, mixed>>} $result */
+        return $result;
+    }
+
+    /** @param Builder<MealPlanSlot> $query
+     * @return Builder<MealPlanSlot>
+     */
+    private function visibleSlots(User $actor, Builder $query): Builder
+    {
+        $morphType = (new MealPlanSlot)->getMorphClass();
+
+        return $query->where(function (Builder $visible) use ($actor, $morphType): void {
+            $visible->where('is_private', false)->orWhere('owner_user_id', $actor->id)->orWhereExists(function (QueryBuilder $permissions) use ($actor, $morphType): void {
+                $permissions->selectRaw('1')->from('resource_user_permissions')
+                    ->whereColumn('resource_user_permissions.resource_id', 'meal_plan_slots.id')
+                    ->where('resource_user_permissions.resource_type', $morphType)
+                    ->where('resource_user_permissions.user_id', $actor->id)
+                    ->whereIn('resource_user_permissions.capability', [ModuleCapability::Edit->value, ModuleCapability::Manage->value]);
+            });
+        });
     }
 }

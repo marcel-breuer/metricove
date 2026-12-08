@@ -31,9 +31,17 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (DB::table('pantry_stock_movements')->where('movement_type', 'cooked')->exists()) {
+            throw new RuntimeException('Cannot roll back recipe cooking tracking while cooked pantry movements exist.');
+        }
+
         Schema::dropIfExists('recipe_cookings');
         Schema::table('meal_plan_slots', function (Blueprint $table): void {
             $table->dropColumn('cooked_at');
         });
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE pantry_stock_movements DROP CONSTRAINT IF EXISTS pantry_stock_movements_type_check');
+            DB::statement("ALTER TABLE pantry_stock_movements ADD CONSTRAINT pantry_stock_movements_type_check CHECK (movement_type IN ('initial', 'adjustment'))");
+        }
     }
 };

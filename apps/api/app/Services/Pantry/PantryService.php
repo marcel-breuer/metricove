@@ -13,6 +13,8 @@ use App\Models\ShoppingItem;
 use App\Models\User;
 use App\Services\Ingredients\IngredientCatalogService;
 use App\Services\Modules\ModuleAccessService;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -220,18 +222,33 @@ class PantryService
     {
         $this->access->authorize($actor, self::MODULE, ModuleCapability::View);
 
-        return array_map(function (array $ingredient) use ($actor, $apply): array {
+        $consumed = [];
+
+        return array_map(function (array $ingredient) use ($actor, $apply, &$consumed): array {
             $base = $ingredient + ['deducted' => '0.000', 'shortfall' => $ingredient['quantity'], 'reason' => null];
             $items = $this->visibleItems($actor, [ModuleCapability::Edit, ModuleCapability::Manage], PantryItem::query())
                 ->where(function (Builder $query) use ($ingredient): void {
                     if ($ingredient['ingredient_id'] !== null) {
                         $query->where('ingredient_id', $ingredient['ingredient_id']);
+                        $query->orWhere(function (Builder $nameMatch) use ($ingredient): void {
+                            $nameMatch->whereNull('ingredient_id')->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower(trim($ingredient['name']))]);
+                        });
+                    } else {
+                        $query->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower(trim($ingredient['name']))]);
                     }
-                    $query->orWhereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower(trim($ingredient['name']))]);
                 })->orderBy('id')->lockForUpdate()->get();
-            $matching = $items->filter(fn (PantryItem $candidate): bool => $ingredient['ingredient_id'] !== null && $candidate->ingredient_id === $ingredient['ingredient_id']);
+            $authorized = $items->filter(function (PantryItem $candidate) use ($actor): bool {
+                try {
+                    $this->authorizeMutation($actor, $candidate);
+
+                    return true;
+                } catch (AuthorizationException) {
+                    return false;
+                }
+            });
+            $matching = $authorized->filter(fn (PantryItem $candidate): bool => $ingredient['ingredient_id'] !== null && $candidate->ingredient_id === $ingredient['ingredient_id']);
             if ($matching->isEmpty()) {
-                $matching = $items->filter(fn (PantryItem $candidate): bool => mb_strtolower(trim($candidate->name)) === mb_strtolower(trim($ingredient['name'])));
+                $matching = $authorized->filter(fn (PantryItem $candidate): bool => mb_strtolower(trim($candidate->name)) === mb_strtolower(trim($ingredient['name'])));
             }
             $item = $matching->first(fn (PantryItem $candidate): bool => self::convertCookingQuantity($ingredient['quantity'], $ingredient['unit'], $candidate->unit) !== null)
                 ?? $matching->first();
@@ -241,18 +258,14 @@ class PantryService
                     ->where(function (Builder $query) use ($ingredient): void {
                         if ($ingredient['ingredient_id'] !== null) {
                             $query->where('ingredient_id', $ingredient['ingredient_id']);
+                            $query->orWhere(function (Builder $nameMatch) use ($ingredient): void {
+                                $nameMatch->whereNull('ingredient_id')->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower(trim($ingredient['name']))]);
+                            });
+                        } else {
+                            $query->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower(trim($ingredient['name']))]);
                         }
-                        $query->orWhereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower(trim($ingredient['name']))]);
                     })->exists();
                 $base['reason'] = $visible ? 'no_permission' : 'no_match';
-
-                return $base;
-            }
-
-            try {
-                $this->authorizeMutation($actor, $item);
-            } catch (AuthorizationException) {
-                $base['reason'] = 'no_permission';
 
                 return $base;
             }
@@ -263,7 +276,9 @@ class PantryService
 
                 return $base;
             }
-            $deducted = PantryQuantity::compare((string) $item->quantity, $amount) >= 0 ? $amount : (string) $item->quantity;
+            $available = $consumed[$item->id] ?? (string) $item->quantity;
+            $deducted = PantryQuantity::compare($available, $amount) >= 0 ? $amount : $available;
+            $consumed[$item->id] = PantryQuantity::subtract($available, $deducted) ?? '0.000';
             if ($apply && PantryQuantity::compare($deducted, '0.000') > 0) {
                 $before = (string) $item->quantity;
                 $after = PantryQuantity::subtract($before, $deducted);
@@ -292,8 +307,8 @@ class PantryService
 
     private static function convertCookingQuantity(string $quantity, string $from, string $to): ?string
     {
-        $factors = ['g' => ['mass', 1], 'kg' => ['mass', 1000], 'pf' => ['mass', 500], 'dag' => ['mass', 10], 'oz' => ['mass', 28.349523125], 'lb' => ['mass', 453.59237], 'ml' => ['volume', 1], 'cl' => ['volume', 10], 'dl' => ['volume', 100], 'l' => ['volume', 1000], 'tsp' => ['volume', 5], 'tbsp' => ['volume', 15]];
-        if (preg_match('/\A(?:0|[1-9]\d{0,10})(?:\.\d{1,4})?\z/', $quantity) !== 1) {
+        $factors = ['g' => ['mass', '1'], 'kg' => ['mass', '1000'], 'pf' => ['mass', '500'], 'dag' => ['mass', '10'], 'oz' => ['mass', '28.349523125'], 'lb' => ['mass', '453.59237'], 'ml' => ['volume', '1'], 'cl' => ['volume', '10'], 'dl' => ['volume', '100'], 'l' => ['volume', '1000'], 'tsp' => ['volume', '5'], 'tbsp' => ['volume', '15']];
+        if (preg_match('/\A(?:0|[1-9]\d{0,10})(?:\.\d{1,3})?\z/', $quantity) !== 1) {
             return null;
         }
         if ($from === $to) {
@@ -303,7 +318,11 @@ class PantryService
             return null;
         }
 
-        return PantryQuantity::quantity(number_format((float) $quantity * $factors[$from][1] / $factors[$to][1], 3, '.', ''));
+        $converted = BigDecimal::of($quantity)
+            ->multipliedBy($factors[$from][1])
+            ->dividedBy($factors[$to][1], 3, RoundingMode::HalfUp);
+
+        return PantryQuantity::quantity($converted->__toString());
     }
 
     /** @return list<array<string, mixed>> */
