@@ -23,10 +23,12 @@
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import { clearQuickCreateFromUrl } from '#lib/navigation';
 	import Modal from '#lib/ui/Modal.svelte';
-	import { canonicalizeDecimalInput, formatDecimalInput, formatMeasurement } from '#lib/number-format';
+	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
+	import { canonicalizeDecimalInput, formatCurrency, formatDecimalInput, formatMeasurement } from '#lib/number-format';
 	import { MoreHorizontal, Plus } from '@lucide/svelte';
 	import { recordTabUrl } from '#lib/ui/record-tabs';
 	import type { UtilityMeter, UtilityReading, UtilityReadingRevision, UtilitiesResponse } from '#lib/utilities';
+	import type { UtilityCostSummary, UtilityTariff } from '#lib/utility-tariffs';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	const meterId = $derived(Number(page.params.meterId));
@@ -60,6 +62,20 @@
 	let correctionValue = $state('');
 	let correctionNote = $state('');
 	let correctionReason = $state('');
+	let tariffs = $state<UtilityTariff[]>([]);
+	let canCreateTariffs = $state(false);
+	let canEditTariffs = $state(false);
+	let costSummary = $state<UtilityCostSummary | null>(null);
+	let tariffDate = $state(localDate());
+	let tariffPrice = $state('');
+	let tariffBaseFee = $state('');
+	let tariffAdvance = $state('');
+	let tariffNote = $state('');
+	let editingTariffId = $state<number | null>(null);
+	let editingTariffVersion = $state(1);
+	let tariffToDelete = $state<UtilityTariff | null>(null);
+	let tariffDeleteOpen = $state(false);
+	let deletingTariff = $state(false);
 	let revisionsByReading = $state<Record<number, UtilityReadingRevision[]>>({});
 	let revisionsLoading = $state<number | null>(null);
 	let meterModalOpen = $state(false);
@@ -116,11 +132,77 @@
 			readings = result.readings ?? [];
 			meterName = meter.name;
 			alertThreshold = meter.alert_threshold === null ? '' : formatDecimalInput(meter.alert_threshold, $numberLocale);
+			void loadTariffs(meter.id);
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'The meter could not be loaded. Check your connection and try again.';
 		} finally {
 			loading = false;
 		}
+	}
+
+	async function loadTariffs(id: number): Promise<void> {
+		try {
+			const [tariffResponse, summaryResponse] = await Promise.all([
+				fetch(`/api/utilities/meters/${id}/tariffs`, { credentials: 'same-origin', headers: { Accept: 'application/json' } }),
+				fetch(`/api/utilities/meters/${id}/cost-summary`, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+			]);
+			if (tariffResponse.ok) {
+				const result = (await tariffResponse.json()) as { tariffs?: UtilityTariff[]; can_create?: boolean; can_edit?: boolean };
+				tariffs = result.tariffs ?? []; canCreateTariffs = result.can_create ?? false; canEditTariffs = result.can_edit ?? false;
+			}
+			if (summaryResponse.ok) costSummary = (await summaryResponse.json()) as UtilityCostSummary;
+		} catch { tariffs = []; costSummary = null; }
+	}
+
+	async function saveTariff(event: SubmitEvent): Promise<void> {
+		event.preventDefault();
+		const editing = editingTariffId !== null;
+		if (!meter || (!canCreateTariffs && !(editing && canEditTariffs))) return;
+		const token = csrfToken();
+		if (!token) { error = 'Reload this page and try again.'; return; }
+		saving = true; error = ''; message = '';
+		try {
+			const response = await fetch(`/api/utilities/meters/${meter.id}/tariffs${editing ? `/${editingTariffId}` : ''}`, {
+				method: editing ? 'PATCH' : 'POST', credentials: 'same-origin',
+				headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': token },
+				body: JSON.stringify({ valid_from: tariffDate, unit_price: canonicalizeDecimalInput(tariffPrice, $numberLocale), base_fee_monthly: tariffBaseFee ? canonicalizeDecimalInput(tariffBaseFee, $numberLocale) : null, advance_payment_monthly: tariffAdvance ? canonicalizeDecimalInput(tariffAdvance, $numberLocale) : null, note: tariffNote || null, ...(editing ? { version: editingTariffVersion } : {}) })
+			});
+			const result = (await response.json()) as ApiResponse & { tariff?: UtilityTariff };
+			if (response.status === 401) { await goto('/login'); return; }
+			if (!response.ok) { error = firstError(result) || result.message || $t('The tariff could not be saved.'); return; }
+			cancelTariffEdit(); message = $t('Tariff saved.');
+			await loadTariffs(meter.id);
+		} catch { error = $t('The tariff could not be saved. Check your connection and try again.'); }
+		finally { saving = false; }
+	}
+
+	function editTariff(tariff: UtilityTariff): void {
+		if (!canEditTariffs) return;
+		editingTariffId = tariff.id; editingTariffVersion = tariff.version; tariffDate = tariff.valid_from;
+		tariffPrice = formatDecimalInput(tariff.unit_price, $numberLocale);
+		tariffBaseFee = tariff.base_fee_monthly ? formatDecimalInput(tariff.base_fee_monthly, $numberLocale) : '';
+		tariffAdvance = tariff.advance_payment_monthly ? formatDecimalInput(tariff.advance_payment_monthly, $numberLocale) : '';
+		tariffNote = tariff.note ?? '';
+	}
+
+	function cancelTariffEdit(): void {
+		editingTariffId = null; tariffDate = localDate(); tariffPrice = ''; tariffBaseFee = ''; tariffAdvance = ''; tariffNote = '';
+	}
+
+	async function deleteTariff(): Promise<void> {
+		if (!meter || !tariffToDelete || !canEditTariffs) return;
+		const token = csrfToken();
+		if (!token) { error = 'Reload this page and try again.'; return; }
+		deletingTariff = true;
+		try {
+			const response = await fetch(`/api/utilities/meters/${meter.id}/tariffs/${tariffToDelete.id}`, { method: 'DELETE', credentials: 'same-origin', headers: { Accept: 'application/json', 'X-XSRF-TOKEN': token } });
+			if (response.status === 401) { await goto('/login'); return; }
+			if (!response.ok) { error = $t('The tariff could not be deleted.'); return; }
+			if (editingTariffId === tariffToDelete.id) cancelTariffEdit();
+			tariffDeleteOpen = false; tariffToDelete = null; message = $t('Tariff deleted.');
+			await loadTariffs(meter.id);
+		} catch { error = $t('The tariff could not be deleted. Check your connection and try again.'); }
+		finally { deletingTariff = false; }
 	}
 
 	async function saveReading(event: SubmitEvent): Promise<void> {
@@ -292,6 +374,21 @@
 				</svg></div>
 			{/if}
 		</Card>
+		<Card as="section" variant="glass" class="rounded-[20px] p-5 sm:p-7" aria-labelledby="tariffs-heading">
+			<div class="flex flex-wrap items-start justify-between gap-3"><div><p class="text-sm font-medium text-accent-ink">{$t('Tariffs')}</p><h2 id="tariffs-heading" class="mt-1 text-xl font-semibold text-ink">{$t('Costs and advance payments')}</h2></div>
+				{#if costSummary}<div class="text-right">{#if costSummary.cost}<p class="text-sm font-semibold text-ink">{$t('Period cost')}: {formatCurrency(costSummary.cost, costSummary.currency, $numberLocale)}</p>{/if}{#if costSummary.forecast_yearly}<p class="mt-1 text-xs text-ink-muted">{$t('Yearly forecast')}: {formatCurrency(costSummary.forecast_yearly, costSummary.currency, $numberLocale)}</p>{/if}{#if costSummary.advance_payment}<p class="mt-1 text-xs text-ink-muted">{$t('Advance payments')}: {formatCurrency(costSummary.advance_payment, costSummary.currency, $numberLocale)} · {$t(costSummary.advance_status === 'under' ? 'Advances too low' : costSummary.advance_status === 'over' ? 'Advances too high' : costSummary.advance_status === 'ok' ? 'Advances match' : 'Unavailable')}</p>{/if}</div>{/if}
+			</div>
+			{#if costSummary?.unavailable_reason}<Alert variant="plain" role="status" class="mt-4 rounded-xl border border-line bg-page px-4 py-3 text-sm text-ink-muted">{$t('The cost summary is incomplete because some readings or tariff values are unavailable.')}</Alert>{/if}
+			{#if tariffs.length > 0}<ul class="mt-5 divide-y divide-line">{#each tariffs as tariff (tariff.id)}<li class="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0"><span class="text-sm font-medium text-ink">{$t('From')} {formatDate(tariff.valid_from)}</span><span class="flex flex-wrap items-center gap-2 text-sm tabular-nums text-ink-secondary">{formatCurrency(tariff.unit_price, costSummary?.currency ?? 'EUR', $numberLocale)}/{meter.unit}{#if tariff.base_fee_monthly} · {formatCurrency(tariff.base_fee_monthly, costSummary?.currency ?? 'EUR', $numberLocale)} {$t('monthly base fee')}{/if}{#if canEditTariffs}<Button size="small" variant="ghost" type="button" onclick={() => editTariff(tariff)}>{$t('Edit')}</Button><Button size="small" variant="ghost" type="button" onclick={() => { tariffToDelete = tariff; tariffDeleteOpen = true; }}>{$t('Delete')}</Button>{/if}</span></li>{/each}</ul>{:else}<p class="mt-4 text-sm text-ink-muted">{$t('No tariffs have been added.')}</p>{/if}
+			{#if canCreateTariffs || (editingTariffId !== null && canEditTariffs)}<form class="mt-5 grid gap-3 border-t border-line pt-5 sm:grid-cols-2 lg:grid-cols-4" onsubmit={saveTariff}>
+				<label class="text-sm font-medium text-ink-secondary">{$t('Valid from')}<Input variant="glass" bind:value={tariffDate} type="date" required class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink" /></label>
+				<label class="text-sm font-medium text-ink-secondary">{$t('Price per unit')} ({meter.unit})<Input variant="glass" bind:value={tariffPrice} inputmode="decimal" required class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink" /></label>
+				<label class="text-sm font-medium text-ink-secondary">{$t('Monthly base fee')}<Input variant="glass" bind:value={tariffBaseFee} inputmode="decimal" class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink" /></label>
+				<label class="text-sm font-medium text-ink-secondary">{$t('Monthly advance payment')}<Input variant="glass" bind:value={tariffAdvance} inputmode="decimal" class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink" /></label>
+				<label class="text-sm font-medium text-ink-secondary sm:col-span-2">{$t('Note')}<Input variant="glass" bind:value={tariffNote} maxlength={2000} class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink" /></label>
+				<div class="flex items-end gap-2"><Button size="medium" variant="primary" type="submit" disabled={saving}>{$t(saving ? 'Saving…' : editingTariffId === null ? 'Save tariff' : 'Update tariff')}</Button>{#if editingTariffId !== null}<Button size="medium" variant="ghost" type="button" onclick={cancelTariffEdit}>{$t('Cancel')}</Button>{/if}</div>
+			</form>{/if}
+		</Card>
 		</Tabs.Content>
 
 		<Tabs.Content value="readings" class="mt-8">
@@ -357,6 +454,7 @@
 			</Card>
 		</Tabs.Content>
 		</RecordTabs>
+		{#if tariffToDelete}<ConfirmModal bind:open={tariffDeleteOpen} title={$t('Delete tariff?')} message={$t('Deleting this tariff changes historical cost calculations for the meter.')} busy={deletingTariff} onConfirm={() => void deleteTariff()} />{/if}
 	</section>
 {:else}
 	<Card as="section" variant="danger" class="mx-auto max-w-2xl p-6 sm:p-8"><p class="text-sm font-medium text-danger">{$t("Meter unavailable")}</p><h1 class="mt-2 text-2xl font-semibold tracking-tight text-ink">{$t("This meter could not be opened.")}</h1><p class="mt-3 text-sm leading-6 text-ink-muted">{$t("It may have been removed, Utilities may be disabled, or you may not have a record-level grant.")}</p><a href="/modules/utilities" class="mt-6 inline-flex rounded-xl border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink-secondary hover:border-accent-ink">{$t("Back to Utilities")}</a></Card>

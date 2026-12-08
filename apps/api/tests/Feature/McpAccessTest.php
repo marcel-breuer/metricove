@@ -469,13 +469,13 @@ class McpAccessTest extends TestCase
         $names = array_column($tools, 'name');
 
         foreach ([
-            'preview_create_utility_meter', 'preview_update_utility_meter', 'preview_create_vehicle', 'preview_update_vehicle',
+            'preview_create_utility_meter', 'preview_update_utility_meter', 'preview_create_utility_tariff', 'preview_update_utility_tariff', 'preview_create_vehicle', 'preview_update_vehicle',
             'preview_add_vehicle_maintenance', 'preview_add_vehicle_insurance', 'preview_add_vehicle_cost',
             'preview_create_recipe', 'preview_create_meal_plan_slot', 'preview_create_pantry_item', 'preview_create_shopping_list',
             'preview_create_analytics_widget', 'preview_create_household_task', 'complete_approved_mcp_change',
             'show_current_member_profile', 'show_visible_recipe', 'list_meal_plan_week',
             'list_visible_tracker_schemas', 'show_visible_tracker_schema', 'list_visible_tracker_entries',
-            'show_visible_utility_meter', 'list_visible_utility_reading_revisions',
+            'show_visible_utility_meter', 'list_visible_utility_reading_revisions', 'list_utility_tariffs', 'show_utility_cost_summary',
             'show_visible_vehicle', 'list_visible_vehicle_odometer_revisions', 'list_visible_pantry_movements',
             'show_visible_shopping_list', 'list_visible_shopping_history', 'list_visible_task_assignees',
             'list_visible_task_history', 'list_visible_analytics_metrics',

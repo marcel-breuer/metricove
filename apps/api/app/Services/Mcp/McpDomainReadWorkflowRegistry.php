@@ -15,7 +15,9 @@ use App\Services\Tasks\HouseholdTaskService;
 use App\Services\Tracking\TrackerEntryService;
 use App\Services\Tracking\TrackerSchemaService;
 use App\Services\Utilities\UtilityService;
+use App\Services\Utilities\UtilityTariffService;
 use App\Services\Vehicles\VehicleService;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -153,6 +155,20 @@ class McpDomainReadWorkflowRegistry
                 'rules' => ['meter_id' => ['required', 'integer', 'min:1']],
                 'execute' => fn (User $actor, array $data): array => $this->container->make(UtilityService::class)->show($actor, (int) $data['meter_id']),
             ],
+            'list_utility_tariffs' => [
+                'module' => 'utilities', 'scopes' => ['utilities:view'], 'title' => 'List utility tariffs',
+                'description' => 'List tariffs for one meter the member can view.',
+                'schema' => ['type' => 'object', 'properties' => ['meter_id' => ['type' => 'integer', 'minimum' => 1]], 'required' => ['meter_id'], 'additionalProperties' => false],
+                'rules' => ['meter_id' => ['required', 'integer', 'min:1']],
+                'execute' => fn (User $actor, array $data): array => $this->container->make(UtilityTariffService::class)->index($actor, (int) $data['meter_id']),
+            ],
+            'show_utility_cost_summary' => [
+                'module' => 'utilities', 'scopes' => ['utilities:view'], 'title' => 'Show utility cost summary',
+                'description' => 'Calculate a bounded period summary from visible meter readings and tariffs.',
+                'schema' => ['type' => 'object', 'properties' => ['meter_id' => ['type' => 'integer', 'minimum' => 1], 'from' => ['type' => 'string', 'format' => 'date'], 'to' => ['type' => 'string', 'format' => 'date']], 'required' => ['meter_id'], 'additionalProperties' => false],
+                'rules' => ['meter_id' => ['required', 'integer', 'min:1'], 'from' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before_or_equal:2100-12-31'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from', 'after_or_equal:2000-01-01', 'before_or_equal:2100-12-31']],
+                'execute' => fn (User $actor, array $data): array => $this->container->make(UtilityTariffService::class)->costSummary($actor, (int) $data['meter_id'], $data['from'] ?? null, $data['to'] ?? null),
+            ],
             'list_visible_utility_reading_revisions' => [
                 'module' => 'utilities', 'scopes' => ['utilities:view'], 'title' => 'List visible utility reading revisions',
                 'description' => 'List the bounded audit history for one authorized reading.',
@@ -240,7 +256,22 @@ class McpDomainReadWorkflowRegistry
             throw ValidationException::withMessages(['arguments' => 'Unexpected MCP read arguments.']);
         }
 
-        $validated = Validator::make($arguments, $read['rules'])->validate();
+        $validator = Validator::make($arguments, $read['rules']);
+        if ($name === 'show_utility_cost_summary') {
+            $validator->after(static function (\Illuminate\Validation\Validator $validator) use ($arguments): void {
+                if ($validator->errors()->isNotEmpty()) {
+                    return;
+                }
+                $start = CarbonImmutable::parse($arguments['from'] ?? now()->startOfYear()->toDateString());
+                $end = CarbonImmutable::parse($arguments['to'] ?? CarbonImmutable::today()->toDateString());
+                if ($end->lt($start)) {
+                    $validator->errors()->add('to', 'The end date must not precede the start date.');
+                } elseif ($end->gt($start->addYears(5))) {
+                    $validator->errors()->add('to', 'The date range may not exceed five years.');
+                }
+            });
+        }
+        $validated = $validator->validate();
 
         return ($read['execute'])($actor, $validated);
     }

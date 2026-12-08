@@ -40,6 +40,7 @@ use App\Services\Tracking\TrackerEntryService;
 use App\Services\Tracking\TrackerSchemaService;
 use App\Services\Utilities\DecimalValue;
 use App\Services\Utilities\UtilityService;
+use App\Services\Utilities\UtilityTariffService;
 use App\Services\Vehicles\VehicleDecimalValue;
 use App\Services\Vehicles\VehicleService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -513,6 +514,29 @@ class McpWriteWorkflowRegistry
                     return $this->container->make(UtilityService::class)->correctReading($actor, $id, $data);
                 },
             ],
+            'create_utility_tariff' => [
+                'module' => 'utilities', 'capability' => 'create', 'title' => 'Create a utility tariff', 'description' => 'Prepare a dated tariff for a visible meter for member approval.',
+                'schema' => ['type' => 'object', 'properties' => ['meter_id' => ['type' => 'integer', 'minimum' => 1], 'valid_from' => ['type' => 'string', 'format' => 'date'], 'unit_price' => ['type' => 'string', 'maxLength' => 24], 'base_fee_monthly' => ['type' => ['string', 'null'], 'maxLength' => 24], 'advance_payment_monthly' => ['type' => ['string', 'null'], 'maxLength' => 24], 'note' => ['type' => ['string', 'null'], 'maxLength' => 2000]], 'required' => ['meter_id', 'valid_from', 'unit_price'], 'additionalProperties' => false],
+                'rules' => ['meter_id' => ['required', 'integer', 'min:1'], 'valid_from' => ['required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before_or_equal:2100-12-31'], 'unit_price' => ['required', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,6})?\\z/'], 'base_fee_monthly' => ['nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,2})?\\z/'], 'advance_payment_monthly' => ['nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,2})?\\z/'], 'note' => ['nullable', 'string', 'max:2000']],
+                'execute' => function (User $actor, array $data): array {
+                    $id = (int) $data['meter_id'];
+                    unset($data['meter_id']);
+
+                    return ['tariff' => $this->container->make(UtilityTariffService::class)->create($actor, $id, $data)];
+                },
+            ],
+            'update_utility_tariff' => [
+                'module' => 'utilities', 'capability' => 'edit', 'title' => 'Update a utility tariff', 'description' => 'Prepare a version-checked tariff update for member approval.',
+                'schema' => ['type' => 'object', 'properties' => ['meter_id' => ['type' => 'integer', 'minimum' => 1], 'tariff_id' => ['type' => 'integer', 'minimum' => 1], 'version' => ['type' => 'integer', 'minimum' => 1], 'valid_from' => ['type' => 'string', 'format' => 'date'], 'unit_price' => ['type' => 'string', 'maxLength' => 24], 'base_fee_monthly' => ['type' => ['string', 'null'], 'maxLength' => 24], 'advance_payment_monthly' => ['type' => ['string', 'null'], 'maxLength' => 24], 'note' => ['type' => ['string', 'null'], 'maxLength' => 2000]], 'required' => ['meter_id', 'tariff_id', 'version', 'valid_from', 'unit_price'], 'additionalProperties' => false],
+                'rules' => ['meter_id' => ['required', 'integer', 'min:1'], 'tariff_id' => ['required', 'integer', 'min:1'], 'version' => ['required', 'integer', 'min:1'], 'valid_from' => ['required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before_or_equal:2100-12-31'], 'unit_price' => ['required', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,6})?\\z/'], 'base_fee_monthly' => ['nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,2})?\\z/'], 'advance_payment_monthly' => ['nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,2})?\\z/'], 'note' => ['nullable', 'string', 'max:2000']],
+                'execute' => function (User $actor, array $data): array {
+                    $meter = (int) $data['meter_id'];
+                    $tariff = (int) $data['tariff_id'];
+                    unset($data['meter_id'], $data['tariff_id']);
+
+                    return ['tariff' => $this->container->make(UtilityTariffService::class)->update($actor, $meter, $tariff, $data)];
+                },
+            ],
             'create_note' => [
                 'module' => 'notes', 'capability' => 'create', 'title' => 'Create a note', 'description' => 'Prepare a private note for member approval.',
                 'schema' => ['type' => 'object', 'properties' => ['title' => ['type' => 'string', 'maxLength' => 180], 'body' => ['type' => 'string', 'maxLength' => 100000], 'folder_id' => ['type' => 'integer', 'minimum' => 1], 'tags' => ['type' => 'array', 'maxItems' => 20, 'items' => ['type' => 'string', 'maxLength' => 48]]], 'required' => ['title', 'body'], 'additionalProperties' => false],
@@ -892,6 +916,8 @@ class McpWriteWorkflowRegistry
             'correct_vehicle_odometer_reading' => $this->authorizeVehicleReading($actor, (int) $arguments['reading_id']),
             'correct_utility_reading' => $this->authorizeUtilityReading($actor, (int) $arguments['reading_id']),
             'update_utility_meter' => $this->authorizeResource($actor, 'utilities', 'manage', UtilityMeter::class, (int) $arguments['meter_id']),
+            'create_utility_tariff' => $this->authorizeResource($actor, 'utilities', 'create', UtilityMeter::class, (int) $arguments['meter_id']),
+            'update_utility_tariff' => $this->authorizeResource($actor, 'utilities', 'edit', UtilityMeter::class, (int) $arguments['meter_id']),
             'update_analytics_widget', 'delete_analytics_widget' => $this->authorizeWidget($actor, (int) $arguments['widget_id']),
             'update_household_task', 'complete_household_task', 'delete_household_task' => $this->authorizeResource($actor, 'tasks', 'edit', HouseholdTask::class, (int) $arguments['task_id']),
             'add_task_checklist_item', 'update_task_checklist_item', 'set_task_checklist_item_completed', 'reorder_task_checklist_items', 'delete_task_checklist_item' => $this->authorizeResource($actor, 'tasks', 'edit', HouseholdTask::class, (int) $arguments['task_id']),

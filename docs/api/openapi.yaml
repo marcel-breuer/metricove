@@ -2414,6 +2414,235 @@ paths:
         in: path
         name: id
         required: true
+  '/api/utilities/meters/{meter}/tariffs':
+    get:
+      summary: 'Get utilities meters tariffs'
+      operationId: getApiUtilitiesMetersMeterTariffs
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+      tags:
+        - Utilities
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: utilities
+        capability: view
+    post:
+      summary: 'Create utilities meters tariffs'
+      operationId: postApiUtilitiesMetersMeterTariffs
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - Utilities
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                valid_from:
+                  type: string
+                  description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>2000-01-01</code>. Must be a date before or equal to <code>2100-12-31</code>.'
+                unit_price:
+                  type: string
+                  description: ''
+                base_fee_monthly:
+                  type:
+                    - string
+                    - 'null'
+                  description: ''
+                advance_payment_monthly:
+                  type:
+                    - string
+                    - 'null'
+                  description: ''
+                note:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must not be greater than 2000 characters.'
+                version:
+                  type: string
+                  description: ''
+              required:
+                - valid_from
+                - unit_price
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: utilities
+        capability: create
+    parameters:
+      -
+        in: path
+        name: meter
+        required: true
+  '/api/utilities/meters/{meter}/tariffs/{id}':
+    patch:
+      summary: 'Update utilities meters tariffs'
+      operationId: patchApiUtilitiesMetersMeterTariffsId
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - Utilities
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                valid_from:
+                  type: string
+                  description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>2000-01-01</code>. Must be a date before or equal to <code>2100-12-31</code>.'
+                unit_price:
+                  type: string
+                  description: ''
+                base_fee_monthly:
+                  type:
+                    - string
+                    - 'null'
+                  description: ''
+                advance_payment_monthly:
+                  type:
+                    - string
+                    - 'null'
+                  description: ''
+                note:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must not be greater than 2000 characters.'
+                version:
+                  type: string
+                  description: ''
+              required:
+                - valid_from
+                - unit_price
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: utilities
+        capability: edit
+    delete:
+      summary: 'Delete utilities meters tariffs'
+      operationId: deleteApiUtilitiesMetersMeterTariffsId
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - Utilities
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: utilities
+        capability: edit
+    parameters:
+      -
+        in: path
+        name: meter
+        required: true
+      -
+        in: path
+        name: id
+        required: true
+  '/api/utilities/meters/{meter}/cost-summary':
+    get:
+      summary: 'Get utilities meters cost summary'
+      operationId: getApiUtilitiesMetersMeterCostSummary
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+      tags:
+        - Utilities
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                from:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>2000-01-01</code>. Must be a date before or equal to <code>2100-12-31</code>.'
+                to:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>from</code>. Must be a date after or equal to <code>2000-01-01</code>. Must be a date before or equal to <code>2100-12-31</code>.'
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: utilities
+        capability: view
+    parameters:
+      -
+        in: path
+        name: meter
+        required: true
   '/api/utilities/meters/{meter}/readings':
     post:
       summary: 'Create utilities meters readings'

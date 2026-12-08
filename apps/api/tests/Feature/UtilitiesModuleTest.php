@@ -8,17 +8,167 @@ use App\Models\ModuleUserPermission;
 use App\Models\User;
 use App\Models\UtilityMeter;
 use App\Models\UtilityReading;
+use App\Services\Mcp\McpDomainReadWorkflowRegistry;
 use App\Services\Modules\ModuleAccessService;
 use App\Services\Modules\ModuleManagementService;
+use App\Services\Utilities\UtilityTariffService;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class UtilitiesModuleTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_tariffs_are_versioned_private_to_the_meter_and_calculate_yearly_costs(): void
+    {
+        $admin = $this->admin();
+        $this->grant($admin, ['view' => true, 'create' => true, 'edit' => true, 'manage' => true]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'utilities', true);
+        $meterId = (int) $this->actingAs($admin, 'web')->postJson('/api/utilities/meters', [
+            'name' => 'Tariff test', 'meter_type' => 'electricity', 'visibility' => 'private',
+        ])->assertCreated()->json('meter.id');
+        $this->read($admin, $meterId, '2026-01-01', '100');
+        $this->read($admin, $meterId, '2026-06-30', '150');
+        $this->read($admin, $meterId, '2026-07-01', '150');
+        $this->read($admin, $meterId, '2026-12-31', '200');
+
+        $tariff = $this->actingAs($admin, 'web')->postJson("/api/utilities/meters/{$meterId}/tariffs", [
+            'valid_from' => '2026-01-01', 'unit_price' => '0.125000', 'base_fee_monthly' => '10.00', 'advance_payment_monthly' => '20.00',
+        ])->assertCreated()->assertJsonPath('tariff.unit_price', '0.125000');
+        $this->actingAs($admin, 'web')->postJson("/api/utilities/meters/{$meterId}/tariffs", [
+            'valid_from' => '2026-07-01', 'unit_price' => '0.250000', 'base_fee_monthly' => '12.00', 'advance_payment_monthly' => '22.00',
+        ])->assertCreated();
+        $this->assertSame(1, $tariff->json('tariff.version'));
+
+        $this->actingAs($admin, 'web')->getJson("/api/utilities/meters/{$meterId}/cost-summary?from=2026-01-01&to=2026-12-31")
+            ->assertOk()->assertJsonPath('consumption', '100.000000')->assertJsonPath('cost', '150.75')
+            ->assertJsonPath('advance_payment', '252.00')->assertJsonPath('advance_status', 'over');
+        $this->actingAs($admin, 'web')->postJson("/api/utilities/meters/{$meterId}/tariffs", [
+            'valid_from' => '2026-01-01', 'unit_price' => '1',
+        ])->assertUnprocessable()->assertJsonValidationErrors('valid_from');
+        $this->actingAs($admin, 'web')->postJson("/api/utilities/meters/{$meterId}/tariffs", [
+            'valid_from' => '2101-01-01', 'unit_price' => '1',
+        ])->assertUnprocessable()->assertJsonValidationErrors('valid_from');
+        $this->actingAs($admin, 'web')->getJson("/api/utilities/meters/{$meterId}/cost-summary?from=2020-01-01&to=2025-01-02")
+            ->assertUnprocessable()->assertJsonValidationErrors('to');
+        $this->actingAs($admin, 'web')->getJson("/api/utilities/meters/{$meterId}/cost-summary?from=2026-02-01&to=2026-01-31")
+            ->assertUnprocessable()->assertJsonValidationErrors('to');
+        try {
+            app(UtilityTariffService::class)->costSummary($admin, $meterId, '2020-01-01', '2025-01-02');
+            $this->fail('The service must reject periods longer than five years.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('to', $exception->errors());
+        }
+        try {
+            app(McpDomainReadWorkflowRegistry::class)->execute('show_utility_cost_summary', $admin, [
+                'meter_id' => $meterId, 'from' => '2020-01-01', 'to' => '2025-01-02',
+            ]);
+            $this->fail('The MCP workflow must reject periods longer than five years.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('to', $exception->errors());
+        }
+
+        $this->assertDatabaseHas('utility_tariffs', ['utility_meter_id' => $meterId, 'version' => 1]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'utilities', false);
+        $this->actingAs($admin, 'web')->getJson("/api/utilities/meters/{$meterId}/tariffs")->assertNotFound();
+    }
+
+    public function test_tariffs_follow_private_meter_access_and_optimistic_versioning(): void
+    {
+        $admin = $this->admin();
+        $owner = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $viewer = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $this->grant($admin, ['view' => true]);
+        $this->grant($owner, ['view' => true, 'create' => true, 'edit' => true]);
+        $this->grant($viewer, ['view' => true, 'edit' => true]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'utilities', true);
+        $meterId = (int) $this->actingAs($owner, 'web')->postJson('/api/utilities/meters', [
+            'name' => 'Private tariff', 'meter_type' => 'gas', 'visibility' => 'private',
+        ])->assertCreated()->json('meter.id');
+        $tariffId = (int) $this->actingAs($owner, 'web')->postJson("/api/utilities/meters/{$meterId}/tariffs", [
+            'valid_from' => '2026-01-01', 'unit_price' => '1.25',
+        ])->assertCreated()->json('tariff.id');
+        $this->actingAs($viewer, 'web')->getJson("/api/utilities/meters/{$meterId}/tariffs")->assertNotFound();
+        app(ModuleAccessService::class)->grantPrivateResourceAccess($owner, UtilityMeter::query()->findOrFail($meterId), $viewer, ModuleCapability::View);
+        $this->actingAs($viewer, 'web')->getJson("/api/utilities/meters/{$meterId}/tariffs")->assertOk();
+        $this->actingAs($viewer, 'web')->patchJson("/api/utilities/meters/{$meterId}/tariffs/{$tariffId}", [
+            'valid_from' => '2026-01-01', 'unit_price' => '1.50', 'version' => 1,
+        ])->assertNotFound();
+        $this->actingAs($owner, 'web')->patchJson("/api/utilities/meters/{$meterId}/tariffs/{$tariffId}", [
+            'valid_from' => '2026-01-01', 'unit_price' => '1.50', 'version' => 1,
+        ])->assertOk()->assertJsonPath('tariff.version', 2);
+        $this->actingAs($owner, 'web')->patchJson("/api/utilities/meters/{$meterId}/tariffs/{$tariffId}", [
+            'valid_from' => '2026-01-01', 'unit_price' => '1.75', 'version' => 1,
+        ])->assertUnprocessable()->assertJsonValidationErrors('version');
+    }
+
+    public function test_hidden_readings_break_tariff_cost_intervals(): void
+    {
+        $admin = $this->admin();
+        $owner = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $viewer = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $this->grant($admin, ['view' => true]);
+        $this->grant($owner, ['view' => true, 'create' => true]);
+        $this->grant($viewer, ['view' => true]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'utilities', true);
+        $meterId = (int) $this->actingAs($owner, 'web')->postJson('/api/utilities/meters', [
+            'name' => 'Private tariff source', 'meter_type' => 'electricity', 'visibility' => 'private',
+        ])->assertCreated()->json('meter.id');
+        $this->read($owner, $meterId, '2026-01-01', '100');
+        $this->read($owner, $meterId, '2026-06-01', '150');
+        $this->actingAs($owner, 'web')->postJson("/api/utilities/meters/{$meterId}/tariffs", [
+            'valid_from' => '2026-01-01', 'unit_price' => '0.2',
+        ])->assertCreated();
+        app(ModuleAccessService::class)->grantPrivateResourceAccess($owner, UtilityMeter::query()->findOrFail($meterId), $viewer, ModuleCapability::View);
+
+        $this->actingAs($viewer, 'web')->getJson("/api/utilities/meters/{$meterId}/cost-summary?from=2026-01-01&to=2026-12-31")
+            ->assertOk()->assertJsonPath('consumption', null)->assertJsonPath('cost', null)
+            ->assertJsonPath('unavailable_reason', 'insufficient_readings');
+    }
+
+    public function test_yearly_forecast_annualizes_consumption_cost_and_adds_twelve_monthly_fees(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-20 12:00:00'));
+        $admin = $this->admin();
+        $this->grant($admin, ['view' => true, 'create' => true, 'edit' => true, 'manage' => true]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'utilities', true);
+        $meterId = (int) $this->actingAs($admin, 'web')->postJson('/api/utilities/meters', [
+            'name' => 'Forecast meter', 'meter_type' => 'electricity', 'visibility' => 'private',
+        ])->assertCreated()->json('meter.id');
+        $this->read($admin, $meterId, '2026-11-01', '100');
+        $this->read($admin, $meterId, '2026-11-11', '110');
+        $this->actingAs($admin, 'web')->postJson("/api/utilities/meters/{$meterId}/tariffs", [
+            'valid_from' => '2026-01-01', 'unit_price' => '1.00', 'base_fee_monthly' => '10.00',
+        ])->assertCreated();
+
+        $this->actingAs($admin, 'web')->getJson("/api/utilities/meters/{$meterId}/cost-summary")
+            ->assertOk()->assertJsonPath('cost', '120.00')->assertJsonPath('base_fees', '110.00')
+            ->assertJsonPath('forecast_yearly', '485.00')->assertJsonPath('forecast_unavailable_reason', null);
+    }
+
+    public function test_yearly_forecast_is_unavailable_when_the_last_counted_reading_is_stale(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-20 12:00:00'));
+        $admin = $this->admin();
+        $this->grant($admin, ['view' => true, 'create' => true, 'edit' => true, 'manage' => true]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'utilities', true);
+        $meterId = (int) $this->actingAs($admin, 'web')->postJson('/api/utilities/meters', [
+            'name' => 'Stale forecast meter', 'meter_type' => 'electricity', 'visibility' => 'private',
+        ])->assertCreated()->json('meter.id');
+        $this->read($admin, $meterId, '2026-08-01', '100');
+        $this->read($admin, $meterId, '2026-09-01', '110');
+        $this->actingAs($admin, 'web')->postJson("/api/utilities/meters/{$meterId}/tariffs", [
+            'valid_from' => '2026-01-01', 'unit_price' => '1.00', 'base_fee_monthly' => '10.00',
+        ])->assertCreated();
+
+        $this->actingAs($admin, 'web')->getJson("/api/utilities/meters/{$meterId}/cost-summary")
+            ->assertOk()->assertJsonPath('forecast_yearly', null)->assertJsonPath('forecast_unavailable_reason', 'stale_readings');
+    }
 
     public function test_meter_readings_use_whole_numbers_and_usage_alerts_use_exact_differences(): void
     {

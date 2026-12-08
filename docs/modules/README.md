@@ -117,7 +117,9 @@ Meter type fixes the register unit: `electricity` uses `kWh`, `gas` and `water` 
 
 Consumption is derived from the difference between adjacent visible readings; it is not stored separately. The API returns at most the latest 200 readings in chronological order, their derived interval consumption and elapsed days. If a member cannot view an adjacent private reading, the API does not calculate across that hidden value. An optional meter threshold marks an interval when its derived consumption is strictly greater than the configured amount; the warning is displayed in the meter history and trend chart. It is an interval warning, not a scheduled notification. Reading photos accept JPEG, PNG or WebP up to 5 MB and require Utilities `view` plus ownership or the exact record grant. Corrections and meter settings require exact `edit` or `manage` capability respectively; those capabilities do not imply `view`, `create` or each other.
 
-The REST surface is `GET/POST /api/utilities/meters`, `GET/PATCH /api/utilities/meters/{meter}`, `POST /api/utilities/meters/{meter}/readings`, `PATCH /api/utilities/readings/{reading}`, and `GET /api/utilities/readings/{reading}/revisions` or `/photo`. Meter creation uses exact `create` for private meters and exact `manage` plus active-admin status for household meters. Every endpoint checks that Utilities is enabled and authorizes the exact module capability and resource at the service boundary.
+Tariffs belong to a meter and inherit its private/shared visibility. Each tariff starts on `valid_from` and remains in force until the next tariff; unit prices are exact decimal strings, while monthly base fees and advances use the member's default currency. REST tariff writes are versioned; approved MCP writes are audited through the MCP workflow. Period costs use visible adjacent readings only, attributed to the later reading date. A hidden reading breaks the interval. Base fees and advances count as whole calendar months that overlap the requested period. When a tariff change falls inside a reading interval or calendar month, cost and advance results are marked unavailable instead of assuming how consumption or monthly fees split. The summary returns nullable cost, annual forecast and advance comparison fields with field-specific unavailable reasons.
+
+The REST surface includes `GET/POST /api/utilities/meters`, `GET/PATCH /api/utilities/meters/{meter}`, `POST /api/utilities/meters/{meter}/readings`, `GET/POST /api/utilities/meters/{meter}/tariffs`, `PATCH/DELETE /api/utilities/meters/{meter}/tariffs/{tariff}`, `GET /api/utilities/meters/{meter}/cost-summary`, `PATCH /api/utilities/readings/{reading}`, and `GET /api/utilities/readings/{reading}/revisions` or `/photo`. Meter creation uses exact `create` for private meters and exact `manage` plus active-admin status for household meters. Every endpoint checks that Utilities is enabled and authorizes the exact module capability and resource at the service boundary.
 
 ## Vehicles module contract
 
@@ -241,7 +243,7 @@ The full tool catalogue is in [docs/mcp/tools.md](../mcp/tools.md) and the clien
 | Recipes | `show_visible_recipe` | `recipes:view` | One authorized recipe, ingredients and preparation steps |
 | Meal Planning | `list_meal_plan_week` | `meal_planning:view` plus `recipes:view` | One validated week with authorized linked recipe details |
 | Tracking | `list_visible_tracker_schemas`, `show_visible_tracker_schema`, `list_visible_tracker_entries` | `tracking:view` | Visible schemas and bounded, cursor-based entry history |
-| Utilities | `show_visible_utility_meter`, `list_visible_utility_reading_revisions` | `utilities:view` | Authorized meter detail and bounded reading revision history |
+| Utilities | `show_visible_utility_meter`, `list_visible_utility_reading_revisions`, `list_utility_tariffs`, `show_utility_cost_summary` | `utilities:view` | Authorized meter detail, tariff history, cost summary and bounded reading revision history |
 | Vehicles | `show_visible_vehicle`, `list_visible_vehicle_odometer_revisions` | `vehicles:view` | Authorized vehicle detail, charging records and bounded odometer revision history |
 | Pantry | `list_visible_pantry_movements` | `pantry:view` | Movements for one authorized stock line |
 | Shopping | `show_visible_shopping_list`, `list_visible_shopping_history` | `shopping:view` | Authorized list detail and activity history |
@@ -249,7 +251,8 @@ The full tool catalogue is in [docs/mcp/tools.md](../mcp/tools.md) and the clien
 | Analytics | `list_visible_analytics_metrics` | `analytics:view` | Metrics available under current source permissions |
 | Tracking | `summarize_visible_tracker_entries` | `tracking:view` | Bounded tracker history without free-text values |
 | Utilities | `summarize_visible_utility_readings` | `utilities:view` | Bounded visible meters and readings |
-| Utilities | `preview_utility_reading`, `complete_approved_utility_reading` | `utilities:create` | Human-approved, idempotent reading creation |
+| Utilities | `preview_utility_reading`, `complete_approved_utility_reading`, `preview_create_utility_tariff` | `utilities:create` | Human-approved, idempotent reading or tariff creation |
+| Utilities | `preview_update_utility_tariff` | `utilities:edit` | Human-approved, version-checked tariff update |
 | Utilities | `preview_create_utility_meter` | `utilities:create` or `utilities:manage` | Human-approved private or household meter creation |
 | Utilities | `preview_update_utility_meter` | `utilities:manage` | Human-approved meter detail update |
 | Vehicles | `preview_create_vehicle` | `vehicles:create` or `vehicles:manage` | Human-approved private or household vehicle creation |
