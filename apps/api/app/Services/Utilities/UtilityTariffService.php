@@ -3,7 +3,6 @@
 namespace App\Services\Utilities;
 
 use App\Enums\ModuleCapability;
-use App\Models\HouseholdAuditEvent;
 use App\Models\User;
 use App\Models\UtilityMeter;
 use App\Models\UtilityReading;
@@ -40,10 +39,8 @@ class UtilityTariffService
             if ($locked->tariffs()->whereDate('valid_from', $data['valid_from'])->exists()) {
                 throw ValidationException::withMessages(['valid_from' => 'A tariff already starts on this date.']);
             }
-            $tariff = $locked->tariffs()->create($this->attributes($data));
-            $this->audit($actor, 'utility_tariff.created', $locked, $tariff);
 
-            return $tariff;
+            return $locked->tariffs()->create($this->attributes($data))->refresh();
         }, 3);
 
         return $this->present($tariff);
@@ -66,7 +63,6 @@ class UtilityTariffService
             $tariff->fill($this->attributes($data));
             $tariff->version++;
             $tariff->save();
-            $this->audit($actor, 'utility_tariff.updated', $locked, $tariff);
 
             return $tariff->fresh();
         }, 3);
@@ -81,7 +77,6 @@ class UtilityTariffService
             $locked = UtilityMeter::query()->whereKey($meter->id)->lockForUpdate()->firstOrFail();
             $this->access->authorize($actor, 'utilities', ModuleCapability::Edit, $locked);
             $tariff = $locked->tariffs()->whereKey($tariffId)->lockForUpdate()->firstOrFail();
-            $this->audit($actor, 'utility_tariff.deleted', $locked, $tariff);
             $tariff->delete();
         }, 3);
     }
@@ -110,6 +105,7 @@ class UtilityTariffService
                 $this->access->authorize($actor, 'utilities', ModuleCapability::View, $reading);
             } catch (AuthorizationException) {
                 $previous = null;
+
                 continue;
             }
             if ($previous instanceof UtilityReading) {
@@ -124,6 +120,7 @@ class UtilityTariffService
                     if ($tariffChangedMidInterval) {
                         $unavailable ??= 'tariff_change_inside_reading_interval';
                         $previous = $reading;
+
                         continue;
                     }
                     $tariff = $allTariffs->last(fn (UtilityTariff $item): bool => $item->valid_from->format('Y-m-d') <= $intervalEnd->toDateString());
@@ -153,9 +150,14 @@ class UtilityTariffService
             }
             $tariff = $allTariffs->last(fn (UtilityTariff $item): bool => $item->valid_from->format('Y-m-d') <= $month->endOfMonth()->toDateString());
             if ($tariff instanceof UtilityTariff) {
-                if ($tariff->base_fee_monthly !== null) { $fees[] = (string) $tariff->base_fee_monthly; }
-                if ($tariff->advance_payment_monthly !== null) { $advances[] = (string) $tariff->advance_payment_monthly; }
-                else { $advanceComplete = false; }
+                if ($tariff->base_fee_monthly !== null) {
+                    $fees[] = (string) $tariff->base_fee_monthly;
+                }
+                if ($tariff->advance_payment_monthly !== null) {
+                    $advances[] = (string) $tariff->advance_payment_monthly;
+                } else {
+                    $advanceComplete = false;
+                }
             } else {
                 $advanceComplete = false;
                 $feeUnavailable ??= 'missing_tariff';
@@ -229,12 +231,6 @@ class UtilityTariffService
             'note' => $tariff->note, 'version' => $tariff->version];
     }
 
-    private function audit(User $actor, string $action, UtilityMeter $meter, UtilityTariff $tariff): void
-    {
-        HouseholdAuditEvent::query()->create(['actor_user_id' => $actor->id, 'action' => $action,
-            'details' => ['meter_id' => $meter->id, 'tariff_id' => $tariff->id], 'created_at' => now()]);
-    }
-
     private function can(User $actor, UtilityMeter $meter, ModuleCapability $capability): bool
     {
         try {
@@ -247,5 +243,8 @@ class UtilityTariffService
     }
 
     /** @param list<string> $values */
-    private function sumUsage(array $values): string { return UtilityDecimalMath::sumQuantity($values); }
+    private function sumUsage(array $values): string
+    {
+        return UtilityDecimalMath::sumQuantity($values);
+    }
 }

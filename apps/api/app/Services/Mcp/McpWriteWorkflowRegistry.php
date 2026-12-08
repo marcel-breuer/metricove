@@ -518,13 +518,24 @@ class McpWriteWorkflowRegistry
                 'module' => 'utilities', 'capability' => 'create', 'title' => 'Create a utility tariff', 'description' => 'Prepare a dated tariff for a visible meter for member approval.',
                 'schema' => ['type' => 'object', 'properties' => ['meter_id' => ['type' => 'integer', 'minimum' => 1], 'valid_from' => ['type' => 'string', 'format' => 'date'], 'unit_price' => ['type' => 'string', 'maxLength' => 24], 'base_fee_monthly' => ['type' => ['string', 'null'], 'maxLength' => 24], 'advance_payment_monthly' => ['type' => ['string', 'null'], 'maxLength' => 24], 'note' => ['type' => ['string', 'null'], 'maxLength' => 2000]], 'required' => ['meter_id', 'valid_from', 'unit_price'], 'additionalProperties' => false],
                 'rules' => ['meter_id' => ['required', 'integer', 'min:1'], 'valid_from' => ['required', 'date_format:Y-m-d'], 'unit_price' => ['required', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,6})?\\z/'], 'base_fee_monthly' => ['nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,2})?\\z/'], 'advance_payment_monthly' => ['nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,2})?\\z/'], 'note' => ['nullable', 'string', 'max:2000']],
-                'execute' => function (User $actor, array $data): array { $id = (int) $data['meter_id']; unset($data['meter_id']); return ['tariff' => $this->container->make(UtilityTariffService::class)->create($actor, $id, $data)]; },
+                'execute' => function (User $actor, array $data): array {
+                    $id = (int) $data['meter_id'];
+                    unset($data['meter_id']);
+
+                    return ['tariff' => $this->container->make(UtilityTariffService::class)->create($actor, $id, $data)];
+                },
             ],
             'update_utility_tariff' => [
                 'module' => 'utilities', 'capability' => 'edit', 'title' => 'Update a utility tariff', 'description' => 'Prepare a version-checked tariff update for member approval.',
                 'schema' => ['type' => 'object', 'properties' => ['meter_id' => ['type' => 'integer', 'minimum' => 1], 'tariff_id' => ['type' => 'integer', 'minimum' => 1], 'version' => ['type' => 'integer', 'minimum' => 1], 'valid_from' => ['type' => 'string', 'format' => 'date'], 'unit_price' => ['type' => 'string', 'maxLength' => 24], 'base_fee_monthly' => ['type' => ['string', 'null'], 'maxLength' => 24], 'advance_payment_monthly' => ['type' => ['string', 'null'], 'maxLength' => 24], 'note' => ['type' => ['string', 'null'], 'maxLength' => 2000]], 'required' => ['meter_id', 'tariff_id', 'version', 'valid_from', 'unit_price'], 'additionalProperties' => false],
                 'rules' => ['meter_id' => ['required', 'integer', 'min:1'], 'tariff_id' => ['required', 'integer', 'min:1'], 'version' => ['required', 'integer', 'min:1'], 'valid_from' => ['required', 'date_format:Y-m-d'], 'unit_price' => ['required', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,6})?\\z/'], 'base_fee_monthly' => ['nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,2})?\\z/'], 'advance_payment_monthly' => ['nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,2})?\\z/'], 'note' => ['nullable', 'string', 'max:2000']],
-                'execute' => function (User $actor, array $data): array { $meter = (int) $data['meter_id']; $tariff = (int) $data['tariff_id']; unset($data['meter_id'], $data['tariff_id']); return ['tariff' => $this->container->make(UtilityTariffService::class)->update($actor, $meter, $tariff, $data)]; },
+                'execute' => function (User $actor, array $data): array {
+                    $meter = (int) $data['meter_id'];
+                    $tariff = (int) $data['tariff_id'];
+                    unset($data['meter_id'], $data['tariff_id']);
+
+                    return ['tariff' => $this->container->make(UtilityTariffService::class)->update($actor, $meter, $tariff, $data)];
+                },
             ],
             'create_note' => [
                 'module' => 'notes', 'capability' => 'create', 'title' => 'Create a note', 'description' => 'Prepare a private note for member approval.',

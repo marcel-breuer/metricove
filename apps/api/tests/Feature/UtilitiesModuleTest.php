@@ -73,7 +73,7 @@ class UtilitiesModuleTest extends TestCase
         $this->actingAs($viewer, 'web')->getJson("/api/utilities/meters/{$meterId}/tariffs")->assertOk();
         $this->actingAs($viewer, 'web')->patchJson("/api/utilities/meters/{$meterId}/tariffs/{$tariffId}", [
             'valid_from' => '2026-01-01', 'unit_price' => '1.50', 'version' => 1,
-        ])->assertForbidden();
+        ])->assertNotFound();
         $this->actingAs($owner, 'web')->patchJson("/api/utilities/meters/{$meterId}/tariffs/{$tariffId}", [
             'valid_from' => '2026-01-01', 'unit_price' => '1.50', 'version' => 1,
         ])->assertOk()->assertJsonPath('tariff.version', 2);

@@ -35,12 +35,15 @@ final class UtilityDecimalMath
         $a = ltrim(str_replace('.', '', $left), '0') ?: '0';
         $b = ltrim(str_replace('.', '', $right), '0') ?: '0';
         $comparison = strlen($a) <=> strlen($b);
-        if ($comparison === 0) { $comparison = strcmp($a, $b) <=> 0; }
+        if ($comparison === 0) {
+            $comparison = strcmp($a, $b) <=> 0;
+        }
         $negative = $comparison < 0;
         $larger = strrev($negative ? $b : $a);
         $smaller = strrev($negative ? $a : $b);
-        $result = ''; $borrow = 0;
-        for ($i = 0; $i < strlen($larger); ++$i) {
+        $result = '';
+        $borrow = 0;
+        for ($i = 0; $i < strlen($larger); $i++) {
             $digit = (int) $larger[$i] - (int) ($smaller[$i] ?? '0') - $borrow;
             $borrow = $digit < 0 ? 1 : 0;
             $result .= (string) ($digit < 0 ? $digit + 10 : $digit);
@@ -56,7 +59,9 @@ final class UtilityDecimalMath
         $product = self::multiply($cents, (string) $numerator);
         $quotient = self::divide($product, $denominator);
         $remainder = (int) substr($quotient['remainder'], -9);
-        if ($remainder * 2 >= $denominator) { $quotient['digits'] = self::add($quotient['digits'], '1'); }
+        if ($remainder * 2 >= $denominator) {
+            $quotient['digits'] = self::add($quotient['digits'], '1');
+        }
         $digits = str_pad($quotient['digits'], 3, '0', STR_PAD_LEFT);
 
         return (ltrim(substr($digits, 0, -2), '0') ?: '0').'.'.substr($digits, -2);
@@ -87,8 +92,8 @@ final class UtilityDecimalMath
     private static function multiply(string $left, string $right): string
     {
         $result = array_fill(0, strlen($left) + strlen($right), 0);
-        for ($i = strlen($left) - 1; $i >= 0; --$i) {
-            for ($j = strlen($right) - 1; $j >= 0; --$j) {
+        for ($i = strlen($left) - 1; $i >= 0; $i--) {
+            for ($j = strlen($right) - 1; $j >= 0; $j--) {
                 $position = $i + $j + 1;
                 $value = ((int) $left[$i] * (int) $right[$j]) + $result[$position];
                 $result[$position] = $value % 10;
@@ -117,12 +122,14 @@ final class UtilityDecimalMath
         $right = strrev($right);
         $sum = '';
         $carry = 0;
-        for ($i = 0, $length = max(strlen($left), strlen($right)); $i < $length; ++$i) {
+        for ($i = 0, $length = max(strlen($left), strlen($right)); $i < $length; $i++) {
             $value = (int) ($left[$i] ?? '0') + (int) ($right[$i] ?? '0') + $carry;
             $sum .= (string) ($value % 10);
             $carry = intdiv($value, 10);
         }
-        if ($carry) { $sum .= (string) $carry; }
+        if ($carry) {
+            $sum .= (string) $carry;
+        }
 
         return strrev($sum);
     }
@@ -130,7 +137,8 @@ final class UtilityDecimalMath
     /** @return array{digits: string, remainder: string} */
     private static function divide(string $digits, int $divisor): array
     {
-        $quotient = ''; $remainder = 0;
+        $quotient = '';
+        $remainder = 0;
         foreach (str_split($digits) as $digit) {
             $value = $remainder * 10 + (int) $digit;
             $quotient .= (string) intdiv($value, $divisor);
