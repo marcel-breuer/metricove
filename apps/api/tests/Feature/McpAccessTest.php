@@ -491,6 +491,18 @@ class McpAccessTest extends TestCase
             }
         }
 
+        $byName = array_column($tools, null, 'name');
+        $this->assertArrayHasKey('min_quantity', $byName['preview_create_pantry_item']['inputSchema']['properties']);
+        $this->assertArrayHasKey('min_quantity', $byName['preview_update_pantry_item']['inputSchema']['properties']);
+        $this->actingAs($admin, 'web')->postJson('/api/pantry', [
+            'name' => 'MCP low stock', 'quantity' => '0.500', 'min_quantity' => '1.000', 'unit' => 'kg', 'visibility' => 'private',
+        ])->assertCreated();
+        $pantryRead = $this->mcp($secret, 'tools/call', [
+            'name' => 'list_visible_pantry_items', 'arguments' => (object) [],
+        ])->assertOk();
+        $this->assertSame('1.000', $pantryRead->json('result.structuredContent.items.0.min_quantity'));
+        $this->assertTrue($pantryRead->json('result.structuredContent.items.0.is_low_stock'));
+
         app(ModuleManagementService::class)->setEnabled($admin, 'vehicles', false);
         $afterDisable = $this->mcp($secret, 'tools/list')->assertOk()->json('result.tools');
         $this->assertNotContains('preview_create_vehicle', array_column($afterDisable, 'name'));

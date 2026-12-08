@@ -78,6 +78,7 @@ class PantryService
                 'ingredient_id' => $ingredient->id,
                 'name' => $ingredient->name,
                 'quantity' => $quantity,
+                'min_quantity' => isset($data['min_quantity']) ? PantryQuantity::quantity($data['min_quantity']) : null,
                 'unit' => trim($data['unit']),
                 'location' => $this->nullableTrim($data['location'] ?? null),
                 'best_before_on' => $data['best_before_on'] ?? null,
@@ -139,6 +140,9 @@ class PantryService
                 if (array_key_exists($field, $data)) {
                     $item->{$field} = $data[$field];
                 }
+            }
+            if (array_key_exists('min_quantity', $data)) {
+                $item->min_quantity = $data['min_quantity'] === null ? null : PantryQuantity::quantity($data['min_quantity']);
             }
 
             $item->version++;
@@ -219,6 +223,14 @@ class PantryService
         return $item->movements()->orderByDesc('created_at')->orderByDesc('id')->limit(200)->get()
             ->map(fn (PantryStockMovement $movement): array => $this->presentMovement($movement))
             ->all();
+    }
+
+    public function visibleItemForShoppingSuggestion(User $actor, int $itemId): PantryItem
+    {
+        $this->access->authorize($actor, self::MODULE, ModuleCapability::View);
+
+        return $this->visibleItems($actor, [ModuleCapability::View], PantryItem::query())
+            ->whereKey($itemId)->lockForUpdate()->firstOrFail();
     }
 
     private function findForMutation(User $actor, int $itemId): PantryItem
@@ -306,6 +318,7 @@ class PantryService
     private function presentItem(User $actor, PantryItem $item, CarbonImmutable $today): array
     {
         $bestBefore = $item->best_before_on;
+        $minQuantity = $item->min_quantity === null ? null : (string) $item->min_quantity;
         $daysUntil = null;
         $expiryStatus = 'none';
 
@@ -327,6 +340,8 @@ class PantryService
             'ingredient_id' => $item->ingredient_id === null ? null : (int) $item->ingredient_id,
             'name' => $item->ingredient_id !== null ? $item->ingredient->name : $item->name,
             'quantity' => (string) $item->quantity,
+            'min_quantity' => $minQuantity,
+            'is_low_stock' => $minQuantity !== null && PantryQuantity::compare((string) $item->quantity, $minQuantity) < 0,
             'unit' => $item->unit,
             'location' => $item->location,
             'best_before_on' => $bestBefore?->format('Y-m-d'),

@@ -7,6 +7,7 @@ use App\Models\HouseholdReminder;
 use App\Models\HouseholdSettings;
 use App\Models\HouseholdTaskChecklistItem;
 use App\Models\HouseholdTaskChecklistOccurrence;
+use App\Models\ModuleUserPermission;
 use App\Models\User;
 use App\Models\UtilityMeter;
 use App\Models\Vehicle;
@@ -23,6 +24,67 @@ use Tests\TestCase;
 class ReminderModuleTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_low_stock_reminders_honor_the_pantry_preference_and_private_visibility_then_disappear(): void
+    {
+        [$admin, $owner, $viewer] = $this->members();
+        ModuleUserPermission::query()->updateOrCreate(['user_id' => $admin->id, 'module_key' => 'pantry'], [
+            'can_view' => true, 'can_create' => true, 'can_edit' => true, 'can_manage' => true,
+        ]);
+        ModuleUserPermission::query()->updateOrCreate(['user_id' => $owner->id, 'module_key' => 'pantry'], [
+            'can_view' => true, 'can_create' => true, 'can_edit' => true, 'can_manage' => false,
+        ]);
+        ModuleUserPermission::query()->updateOrCreate(['user_id' => $viewer->id, 'module_key' => 'pantry'], [
+            'can_view' => true, 'can_create' => false, 'can_edit' => false, 'can_manage' => false,
+        ]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'pantry', true);
+        $this->travelTo(CarbonImmutable::parse('2026-12-08 08:00:00'));
+        $itemId = (int) $this->actingAs($owner, 'web')->postJson('/api/pantry', [
+            'name' => 'Coffee', 'quantity' => '0.500', 'min_quantity' => '1', 'unit' => 'kg', 'visibility' => 'private',
+        ])->assertCreated()->json('item.id');
+
+        $service = app(ReminderService::class);
+        $service->updatePreferences($owner, ['sources' => ['pantry' => false]]);
+        $this->assertSame(['created' => 0, 'sent' => 0], $service->generate());
+        $service->updatePreferences($owner, ['sources' => ['pantry' => true]]);
+        $this->assertSame(['created' => 1, 'sent' => 0], $service->generate());
+
+        $this->actingAs($owner, 'web')->getJson('/api/reminders')->assertOk()
+            ->assertJsonCount(1, 'reminders')->assertJsonPath('reminders.0.title', 'Pantry low stock · Coffee');
+        $this->actingAs($viewer, 'web')->getJson('/api/reminders')->assertOk()->assertJsonCount(0, 'reminders');
+        $this->actingAs($admin, 'web')->getJson('/api/reminders')->assertOk()->assertJsonCount(0, 'reminders');
+
+        $this->actingAs($owner, 'web')->postJson("/api/pantry/{$itemId}/adjustments", [
+            'expected_version' => 1, 'quantity_delta' => '0.500',
+        ])->assertOk()->assertJsonPath('item.is_low_stock', false);
+        $this->actingAs($owner, 'web')->getJson('/api/reminders')->assertOk()->assertJsonCount(0, 'reminders');
+        $this->assertDatabaseMissing('household_reminders', ['source_type' => 'pantry_low_stock', 'source_id' => $itemId]);
+    }
+
+    public function test_low_stock_reminder_fires_again_after_dismissal_and_a_new_drop(): void
+    {
+        [$admin, $owner] = $this->members();
+        ModuleUserPermission::query()->updateOrCreate(['user_id' => $owner->id, 'module_key' => 'pantry'], [
+            'can_view' => true, 'can_create' => true, 'can_edit' => true, 'can_manage' => false,
+        ]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'pantry', true);
+        $this->travelTo(CarbonImmutable::parse('2026-12-08 08:00:00'));
+        $itemId = (int) $this->actingAs($owner, 'web')->postJson('/api/pantry', [
+            'name' => 'Tea', 'quantity' => '0.500', 'min_quantity' => '1', 'unit' => 'kg', 'visibility' => 'private',
+        ])->assertCreated()->json('item.id');
+        $service = app(ReminderService::class);
+        $service->updatePreferences($owner, ['sources' => ['pantry' => true]]);
+        $this->assertSame(['created' => 1, 'sent' => 0], $service->generate());
+        $reminderId = $this->actingAs($owner, 'web')->getJson('/api/reminders')->json('reminders.0.id');
+        $this->actingAs($owner, 'web')->patchJson("/api/reminders/{$reminderId}", ['action' => 'dismiss'])->assertOk();
+
+        $this->actingAs($owner, 'web')->postJson("/api/pantry/{$itemId}/adjustments", ['expected_version' => 1, 'quantity_delta' => '1.000'])->assertOk();
+        $service->generate();
+        $this->actingAs($owner, 'web')->postJson("/api/pantry/{$itemId}/adjustments", ['expected_version' => 2, 'quantity_delta' => '-1.000'])->assertOk();
+
+        $this->assertSame(['created' => 1, 'sent' => 0], $service->generate());
+        $this->actingAs($owner, 'web')->getJson('/api/reminders')->assertOk()->assertJsonCount(1, 'reminders');
+    }
 
     public function test_generates_idempotent_permission_scoped_reminders_and_sends_only_opted_in_email(): void
     {

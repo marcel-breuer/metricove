@@ -21,6 +21,64 @@ class PantryModuleTest extends TestCase
 
     private int $memberSequence = 0;
 
+    public function test_minimum_quantity_is_optional_and_low_stock_uses_exact_decimal_comparison(): void
+    {
+        $admin = $this->member(true);
+        $this->grant($admin, ['view' => true, 'create' => true, 'edit' => true, 'manage' => true]);
+        $this->enable($admin, true);
+
+        $created = $this->item($admin, 'Rice', '1.999', 'kg', minQuantity: '2')
+            ->assertCreated()->assertJsonPath('item.min_quantity', '2.000')->assertJsonPath('item.is_low_stock', true);
+        $itemId = (int) $created->json('item.id');
+
+        $this->actingAs($admin, 'web')->patchJson("/api/pantry/{$itemId}", [
+            'expected_version' => 1, 'min_quantity' => '1.999',
+        ])->assertOk()->assertJsonPath('item.is_low_stock', false)->assertJsonPath('item.version', 2);
+
+        $this->actingAs($admin, 'web')->patchJson("/api/pantry/{$itemId}", [
+            'expected_version' => 2, 'min_quantity' => null,
+        ])->assertOk()->assertJsonPath('item.min_quantity', null)->assertJsonPath('item.is_low_stock', false);
+    }
+
+    public function test_low_stock_suggestion_requires_visible_item_and_addable_list_and_deduplicates_open_names(): void
+    {
+        $admin = $this->member(true);
+        $other = $this->member();
+        $this->grant($admin, ['view' => true, 'create' => true, 'edit' => true, 'manage' => true]);
+        $this->grant($other, ['view' => true]);
+        $this->grantShopping($admin, ['view' => true, 'create' => true, 'edit' => true, 'manage' => true]);
+        $this->grantShopping($other, ['view' => true, 'create' => true]);
+        $this->enable($admin, true);
+        app(ModuleManagementService::class)->setEnabled($admin, 'shopping', true);
+        $itemId = (int) $this->item($admin, 'Oat milk', '0.500', 'l', minQuantity: '1')->assertCreated()->json('item.id');
+        $listId = (int) $this->actingAs($admin, 'web')->postJson('/api/shopping/lists', [
+            'name' => 'Weekly shopping', 'visibility' => 'private',
+        ])->assertCreated()->json('list.id');
+
+        $this->actingAs($other, 'web')->postJson("/api/pantry/{$itemId}/shopping-suggestion", ['list_id' => $listId])->assertNotFound();
+        app(ModuleAccessService::class)->grantPrivateResourceAccess($admin, PantryItem::query()->findOrFail($itemId), $other, ModuleCapability::View);
+        $this->actingAs($other, 'web')->postJson("/api/pantry/{$itemId}/shopping-suggestion", ['list_id' => $listId])->assertNotFound();
+
+        $this->actingAs($admin, 'web')->postJson("/api/pantry/{$itemId}/shopping-suggestion", ['list_id' => $listId])
+            ->assertOk()->assertJsonPath('added', true)->assertJsonPath('item.quantity', '0.500')->assertJsonPath('item.unit', 'l');
+        $this->actingAs($admin, 'web')->postJson("/api/pantry/{$itemId}/shopping-suggestion", ['list_id' => $listId])
+            ->assertOk()->assertJsonPath('added', false)->assertJsonPath('item.quantity', '0.500');
+        $this->assertDatabaseCount('shopping_items', 1);
+
+        ModuleUserPermission::query()->where('user_id', $admin->id)->where('module_key', 'shopping')->update(['can_create' => false]);
+        $sharedListId = (int) $this->actingAs($admin, 'web')->postJson('/api/shopping/lists', [
+            'name' => 'Household shopping', 'visibility' => 'household',
+        ])->assertCreated()->json('list.id');
+        $this->actingAs($admin, 'web')->postJson("/api/pantry/{$itemId}/shopping-suggestion", ['list_id' => $sharedListId])
+            ->assertOk()->assertJsonPath('added', true);
+
+        app(ModuleManagementService::class)->setEnabled($admin, 'shopping', false);
+        $this->actingAs($admin, 'web')->postJson("/api/pantry/{$itemId}/shopping-suggestion", ['list_id' => $listId])->assertNotFound();
+        app(ModuleManagementService::class)->setEnabled($admin, 'shopping', true);
+        $this->enable($admin, false);
+        $this->actingAs($admin, 'web')->postJson("/api/pantry/{$itemId}/shopping-suggestion", ['list_id' => $listId])->assertNotFound();
+    }
+
     public function test_private_stock_uses_exact_quantities_history_expiry_status_and_version_conflicts(): void
     {
         $admin = $this->member(true);
@@ -216,6 +274,7 @@ class PantryModuleTest extends TestCase
         ?string $location = null,
         ?string $bestBefore = null,
         string $visibility = 'private',
+        ?string $minQuantity = null,
     ): TestResponse {
         return $this->actingAs($member, 'web')->postJson('/api/pantry', [
             'name' => $name,
@@ -223,6 +282,7 @@ class PantryModuleTest extends TestCase
             'unit' => $unit,
             'location' => $location,
             'best_before_on' => $bestBefore,
+            'min_quantity' => $minQuantity,
             'visibility' => $visibility,
         ]);
     }
@@ -257,5 +317,19 @@ class PantryModuleTest extends TestCase
     private function enable(User $admin, bool $enabled): void
     {
         app(ModuleManagementService::class)->setEnabled($admin, 'pantry', $enabled);
+    }
+
+    /** @param array{view?: bool, create?: bool, edit?: bool, manage?: bool} $capabilities */
+    private function grantShopping(User $member, array $capabilities): void
+    {
+        ModuleUserPermission::query()->updateOrCreate(
+            ['user_id' => $member->id, 'module_key' => 'shopping'],
+            [
+                'can_view' => $capabilities['view'] ?? false,
+                'can_create' => $capabilities['create'] ?? false,
+                'can_edit' => $capabilities['edit'] ?? false,
+                'can_manage' => $capabilities['manage'] ?? false,
+            ],
+        );
     }
 }

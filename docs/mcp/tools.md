@@ -33,7 +33,7 @@ Bounded summaries backed by the same registry as the in-app assistant. Each requ
 | `summarize_visible_vehicle_odometer_readings` | Vehicles |
 | `list_visible_recipes` | Recipes |
 | `show_visible_meal_plans` | Meal Planning |
-| `list_visible_pantry_items` | Pantry |
+| `list_visible_pantry_items` | Pantry (visible items include optional `min_quantity` and `is_low_stock`) |
 | `list_visible_shopping_lists` | Shopping |
 | `show_visible_analytics` | Analytics |
 | `list_visible_tasks` | Tasks |
@@ -96,8 +96,8 @@ Every tool below only prepares a change. Completion goes through `complete_appro
 | `preview_unfavorite_recipe` | Recipes | `edit` | Prepare removal of a personal recipe favorite for member approval. |
 | `preview_create_meal_plan_slot` | Meal Planning | `create` | Prepare a free-text dish or recipe-linked meal for member approval. |
 | `preview_update_meal_plan_slot` | Meal Planning | `edit` | Prepare changes to a meal plan slot for member approval. |
-| `preview_create_pantry_item` | Pantry | `create` | Prepare a pantry item for member approval. |
-| `preview_update_pantry_item` | Pantry | `edit` | Prepare a version-checked pantry detail update for approval. |
+| `preview_create_pantry_item` | Pantry | `create` | Prepare a pantry item, including an optional minimum quantity in its unit, for member approval. |
+| `preview_update_pantry_item` | Pantry | `edit` | Prepare a version-checked pantry detail update, including its optional minimum quantity, for approval. |
 | `preview_create_shopping_list` | Shopping | `create` | Prepare a shopping list for member approval. |
 | `preview_update_shopping_list` | Shopping | `edit` | Prepare a version-checked shopping list rename for member approval. |
 | `preview_add_tracker_entry` | Tracking | `create` | Prepare a typed tracker entry for member approval. |
