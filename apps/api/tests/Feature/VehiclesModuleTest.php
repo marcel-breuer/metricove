@@ -780,6 +780,21 @@ class VehiclesModuleTest extends TestCase
     }
 
     /** @param array{view?: bool, create?: bool, edit?: bool, manage?: bool} $capabilities */
+    public function test_cost_summary_prorates_recurring_costs_anchored_on_the_31st_without_losing_days(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-01'));
+        $admin = $this->admin();
+        app(ModuleManagementService::class)->setEnabled($admin, 'vehicles', true);
+        $this->grant($admin, ['view' => true, 'create' => true, 'manage' => true]);
+        $vehicleId = $this->createVehicle($admin, 'household');
+        $this->actingAs($admin, 'web')->postJson("/api/vehicles/{$vehicleId}/costs", [
+            'category' => 'insurance', 'amount' => '10.00', 'currency' => 'EUR', 'period_start' => '2025-01-31', 'period' => 'monthly',
+        ])->assertCreated();
+
+        $this->actingAs($admin, 'web')->getJson("/api/vehicles/{$vehicleId}/cost-summary?year=2026")
+            ->assertOk()->assertJsonPath('currencies.0.categories.insurance', '120.00');
+    }
+
     private function grant(User $member, array $capabilities): void
     {
         ModuleUserPermission::query()->updateOrCreate(

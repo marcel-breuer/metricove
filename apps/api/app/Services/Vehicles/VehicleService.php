@@ -151,7 +151,7 @@ class VehicleService
             if ($cursor > $yearEnd || ($end !== null && $cursor > $end)) {
                 break;
             }
-            $cycleEnd = $cursor->addMonthsNoOverflow($months)->subDay();
+            $cycleEnd = $start->addMonthsNoOverflow($months * ($cycle + 1))->subDay();
             $overlapStart = $cursor > $yearStart ? $cursor : $yearStart;
             $overlapEnd = $cycleEnd < $yearEnd ? $cycleEnd : $yearEnd;
             if ($end !== null && $overlapEnd > $end) {
