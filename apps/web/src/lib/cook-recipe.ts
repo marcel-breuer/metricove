@@ -5,8 +5,10 @@ export type CookResult = {
 	ingredients: Array<{ name: string; quantity: string; unit: string; deducted: string; shortfall: string; reason: string | null }>;
 };
 
+export type RecipeRequest = <T extends object>(path: string, method?: string, body?: object) => Promise<T>;
+
 export async function previewCookRecipe(
-	request: <T extends object>(path: string, method?: string, body?: object) => Promise<T>,
+	request: RecipeRequest,
 	recipeId: number,
 	data: { servings?: number; meal_plan_slot_id?: number } = {}
 ): Promise<CookResult> {
@@ -19,7 +21,7 @@ export function newCookIdempotencyKey(): string {
 }
 
 export async function cookRecipe(
-	request: <T extends object>(path: string, method?: string, body?: object) => Promise<T>,
+	request: RecipeRequest,
 	recipeId: number,
 	servings: number,
 	idempotencyKey: string

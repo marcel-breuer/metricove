@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use UnexpectedValueException;
 
 class RecipeCookingService
 {
@@ -42,7 +43,7 @@ class RecipeCookingService
 
                 $result = json_decode((string) $prior->result, true, 512, JSON_THROW_ON_ERROR);
                 if (! is_array($result)) {
-                    throw new \UnexpectedValueException('Stored recipe cooking result is invalid.');
+                    throw new UnexpectedValueException('Stored recipe cooking result is invalid.');
                 }
 
                 /** @var array{recipe_id: int, servings: int, pantry_skipped: bool, ingredients: list<array<string, mixed>>} $result */
@@ -63,15 +64,15 @@ class RecipeCookingService
                 }
             }
 
-            $servings = $data['servings'] ?? ($slot?->servings ?? $recipe->servings ?? 1);
-            if (! is_int($servings) || $servings < 1 || $servings > 1000) {
+            $servings = $data['servings'] ?? ($slot->servings ?? $recipe->servings ?? 1);
+            if ($servings < 1 || $servings > 1000) {
                 throw ValidationException::withMessages(['servings' => 'Choose a serving count from 1 to 1000.']);
             }
             $scaled = $this->scaledIngredients($recipe, $servings);
             $pantrySkipped = false;
             try {
                 $results = $this->pantry->deductForCooking($actor, $scaled);
-            } catch (\App\Exceptions\ModuleDisabled|\App\Exceptions\ModuleNotFound|AuthorizationException) {
+            } catch (ModuleDisabled|ModuleNotFound|AuthorizationException) {
                 $pantrySkipped = true;
                 $results = array_map(fn (array $ingredient): array => $ingredient + [
                     'deducted' => '0.000', 'shortfall' => $ingredient['quantity'], 'reason' => 'no_permission',
@@ -114,7 +115,7 @@ class RecipeCookingService
             }
         }
         $this->assertCookable($recipe);
-        $servings ??= $slot?->servings ?? $recipe->servings ?? 1;
+        $servings ??= $slot->servings ?? $recipe->servings ?? 1;
         $scaled = $this->scaledIngredients($recipe, $servings);
         try {
             $ingredients = $this->pantry->deductForCooking($actor, $scaled, false);
@@ -167,6 +168,8 @@ class RecipeCookingService
         $precision = $scale === 10000 ? 4 : 5;
         $formatted = intdiv($units, $scale).'.'.str_pad((string) ($units % $scale), $precision, '0', STR_PAD_LEFT);
 
-        return rtrim(rtrim($formatted, '0'), '.');
+        [$whole, $fraction] = explode('.', $formatted, 2);
+
+        return $whole.'.'.str_pad(rtrim($fraction, '0'), 3, '0');
     }
 }

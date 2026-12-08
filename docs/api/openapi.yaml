@@ -5117,106 +5117,6 @@ paths:
       x-metricove-module:
         key: recipes
         capability: view
-  /api/recipes/{recipe}/cook/preview:
-    post:
-      summary: Preview cooking deductions
-      operationId: postApiRecipesRecipeCookPreview
-      description: 'Returns scaled ingredient quantities, planned pantry deductions and shortfalls without changing pantry stock.'
-      parameters:
-        - name: recipe
-          in: path
-          required: true
-          schema:
-            type: integer
-            minimum: 1
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                servings:
-                  type: integer
-                  minimum: 1
-                  maximum: 1000
-                meal_plan_slot_id:
-                  type: integer
-                  minimum: 1
-              additionalProperties: false
-      responses:
-        200:
-          description: Cooking preview with per-ingredient deductions and shortfalls.
-        401:
-          $ref: '#/components/responses/Unauthenticated'
-        403:
-          $ref: '#/components/responses/Forbidden'
-        404:
-          $ref: '#/components/responses/NotFound'
-        409:
-          $ref: '#/components/responses/Conflict'
-        422:
-          $ref: '#/components/responses/ValidationError'
-      tags:
-        - Recipes
-      security:
-        -
-          sessionCookie: {}
-      x-metricove-module:
-        key: recipes
-        capability: view
-  /api/recipes/{recipe}/cook:
-    post:
-      summary: Mark a recipe as cooked
-      operationId: postApiRecipesRecipeCook
-      description: 'Scales recipe quantities, deducts only authorized pantry stock, and returns shortfalls. Pantry is skipped when disabled or unavailable. A meal plan slot can be marked cooked once; idempotent retries return the stored result.'
-      parameters:
-        - name: recipe
-          in: path
-          required: true
-          schema:
-            type: integer
-            minimum: 1
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [idempotency_key]
-              properties:
-                servings:
-                  type: integer
-                  minimum: 1
-                  maximum: 1000
-                meal_plan_slot_id:
-                  type: integer
-                  minimum: 1
-                idempotency_key:
-                  type: string
-                  format: uuid
-              additionalProperties: false
-      responses:
-        200:
-          description: Cooking result with per-ingredient deductions and shortfalls.
-        401:
-          $ref: '#/components/responses/Unauthenticated'
-        403:
-          $ref: '#/components/responses/Forbidden'
-        404:
-          $ref: '#/components/responses/NotFound'
-        409:
-          $ref: '#/components/responses/Conflict'
-        422:
-          $ref: '#/components/responses/ValidationError'
-      tags:
-        - Recipes
-      security:
-        -
-          sessionCookie: {}
-      x-metricove-module:
-        key: recipes
-        capability: view
     post:
       summary: 'Create recipes'
       operationId: postApiRecipes
@@ -5476,6 +5376,109 @@ paths:
       -
         in: path
         name: id
+        required: true
+  '/api/recipes/{recipe}/cook/preview':
+    post:
+      summary: 'Create recipes cook preview'
+      operationId: postApiRecipesRecipeCookPreview
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+        429:
+          $ref: '#/components/responses/TooManyRequests'
+      tags:
+        - Recipes
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                servings:
+                  type: integer
+                  description: 'Must be at least 1. Must not be greater than 1000.'
+                meal_plan_slot_id:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Must be at least 1.'
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: recipes
+        capability: view
+    parameters:
+      -
+        in: path
+        name: recipe
+        required: true
+  '/api/recipes/{recipe}/cook':
+    post:
+      summary: 'Create recipes cook'
+      operationId: postApiRecipesRecipeCook
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+        429:
+          $ref: '#/components/responses/TooManyRequests'
+      tags:
+        - Recipes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                servings:
+                  type: integer
+                  description: 'Must be at least 1. Must not be greater than 1000.'
+                meal_plan_slot_id:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Must be at least 1.'
+                idempotency_key:
+                  type: string
+                  description: 'Must be a valid UUID.'
+              required:
+                - idempotency_key
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: recipes
+        capability: view
+    parameters:
+      -
+        in: path
+        name: recipe
         required: true
   '/api/recipes/{recipe}/favorite':
     put:

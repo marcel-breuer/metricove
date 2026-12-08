@@ -35,6 +35,8 @@
 	const shoppingAccess = $derived(shell.modules.find((module) => module.key === 'shopping'));
 	const canPlanRecipe = $derived((mealPlanningAccess?.capabilities.create ?? false) && (shell.modules.find((module) => module.key === 'recipes')?.capabilities.view ?? false));
 	const canShopRecipe = $derived((shoppingAccess?.capabilities.create ?? false) && (shell.modules.find((module) => module.key === 'recipes')?.capabilities.view ?? false));
+	const recipeIngredientsClass = 'mt-3 divide-y divide-line text-sm';
+	const cookPreviewIngredientsClass = 'mt-4 divide-y divide-line text-sm';
 
 	let recipe = $state<Recipe | null>(null);
 	let loading = $state(true);
@@ -141,7 +143,7 @@
 		try {
 			cookPreview = await previewCookRecipe(recipeRequest, current.id, { servings: cookServings });
 		} catch (cause) {
-			cookError = cause instanceof Error ? cause.message : 'The recipe could not be previewed.';
+			cookError = cause instanceof Error ? cause.message : $t('The recipe could not be previewed.');
 		} finally {
 			cookPreviewLoading = false;
 		}
@@ -168,7 +170,7 @@
 		try {
 			cookPreview = await previewCookRecipe(recipeRequest, recipe.id, { servings: Number(cookServings) });
 		} catch (cause) {
-			cookError = cause instanceof Error ? cause.message : 'The recipe could not be previewed.';
+			cookError = cause instanceof Error ? cause.message : $t('The recipe could not be previewed.');
 		} finally {
 			cookPreviewLoading = false;
 		}
@@ -238,7 +240,7 @@
 		<div class="grid gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
 			<Panel>
 				<h2 class="text-base font-semibold">{$t('Ingredients')}</h2>
-				<ul class="mt-3 divide-y divide-line text-sm">
+				<ul class={recipeIngredientsClass}>
 					{#each recipe.ingredients as ingredient (ingredient.id)}
 						<li class="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 py-2.5">
 							{#if ingredient.quantity}<span class="tabular-nums text-accent-ink">{formatMeasurement(ingredient.quantity, ingredient.unit ?? '')}{ingredient.unit ? ` ${unitLabel(ingredient.unit, $uiLanguage)}` : ''}</span>{/if}{#if !ingredient.quantity}<span class="text-xs leading-5 text-warning">{$t('Amount missing')}</span>{:else if !ingredient.unit}<span class="text-xs leading-5 text-warning">{$t('Unit missing')}</span>{/if}
@@ -263,12 +265,12 @@
 		<Modal bind:open={cookOpen} title={$t('Mark as cooked')} description={$t('Review the ingredient amounts before updating pantry stock.')}>
 			{#if !cookResult}
 				<Label variant="field" class="block">{$t('Servings')}<Input variant="glass" type="number" min="1" max="1000" bind:value={cookServings} onchange={() => void refreshCookPreview()} /></Label>
-				{#if cookPreviewLoading}<p class="mt-4 text-sm text-ink-muted" role="status">{$t('Loading pantry preview…')}</p>{:else if cookPreview}{#if cookPreview.pantry_skipped}<Notice tone="info" message="Pantry was skipped because it is disabled or not available to your account." class="mt-3" />{/if}<ul class="mt-4 divide-y divide-line text-sm">{#each cookPreview.ingredients as item, index (index)}<li class="py-2">{item.name}: {$t('Deducted')} {item.deducted} {item.unit}; {$t('Missing')} {item.shortfall}{#if item.reason && !cookPreview.pantry_skipped}<span class="block text-xs text-ink-muted">{$t(item.reason === 'no_match' ? 'No matching pantry item' : item.reason === 'unit_mismatch' ? 'Pantry unit is incompatible' : 'You cannot edit this pantry item')}</span>{/if}</li>{/each}</ul>{/if}
+				{#if cookPreviewLoading}<p class="mt-4 text-sm text-ink-muted" role="status">{$t('Loading pantry preview…')}</p>{:else if cookPreview}{#if cookPreview.pantry_skipped}<Notice tone="info" message={$t("Pantry was skipped because it is disabled or not available to your account.")} class="mt-3" />{/if}<ul class={cookPreviewIngredientsClass}>{#each cookPreview.ingredients as item, index (index)}<li class="py-2">{item.name}: {$t('Deducted')} {item.deducted} {item.unit}; {$t('Missing')} {item.shortfall}{#if item.reason && !cookPreview.pantry_skipped}<span class="block text-xs text-ink-muted">{$t(item.reason === 'no_match' ? 'No matching pantry item' : item.reason === 'unit_mismatch' ? 'Pantry unit is incompatible' : 'You cannot edit this pantry item')}</span>{/if}</li>{/each}</ul>{/if}
 				{#if cookError}<Notice tone="error" message={cookError} class="mt-3" />{/if}
 				<Button class="mt-4" fullWidth disabled={cooking || cookPreviewLoading || !cookPreview || !Number.isInteger(Number(cookServings)) || Number(cookServings) < 1} onclick={() => void confirmCook()}>{$t(cooking ? 'Saving…' : 'Confirm cooked')}</Button>
 			{:else}
-				{#if cookResult.pantry_skipped}<Notice tone="info" message="Pantry was skipped because it is disabled or not available to your account." />{/if}
-				<ul class="mt-3 divide-y divide-line text-sm">{#each cookResult.ingredients as item, index (index)}<li class="py-2">{item.name}: {$t('Deducted')} {item.deducted} {item.unit}; {$t('Missing')} {item.shortfall}{#if item.reason && !cookResult.pantry_skipped}<span class="block text-xs text-ink-muted">{$t(item.reason === 'no_match' ? 'No matching pantry item' : item.reason === 'unit_mismatch' ? 'Pantry unit is incompatible' : 'You cannot edit this pantry item')}</span>{/if}</li>{/each}</ul>
+				{#if cookResult.pantry_skipped}<Notice tone="info" message={$t("Pantry was skipped because it is disabled or not available to your account.")} />{/if}
+				<ul class={recipeIngredientsClass}>{#each cookResult.ingredients as item, index (index)}<li class="py-2">{item.name}: {$t('Deducted')} {item.deducted} {item.unit}; {$t('Missing')} {item.shortfall}{#if item.reason && !cookResult.pantry_skipped}<span class="block text-xs text-ink-muted">{$t(item.reason === 'no_match' ? 'No matching pantry item' : item.reason === 'unit_mismatch' ? 'Pantry unit is incompatible' : 'You cannot edit this pantry item')}</span>{/if}</li>{/each}</ul>
 				{#if canShopRecipe && cookResult.ingredients.some((item) => item.shortfall !== '0.000')}<Button class="mt-4" fullWidth onclick={addCookShortfalls}>{$t('Add missing to shopping list')}</Button>{/if}
 			{/if}
 		</Modal>

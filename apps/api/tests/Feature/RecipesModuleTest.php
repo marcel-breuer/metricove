@@ -15,6 +15,7 @@ use App\Services\Modules\ModuleStateService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class RecipesModuleTest extends TestCase
@@ -122,7 +123,7 @@ class RecipesModuleTest extends TestCase
             'name' => 'Pasta', 'quantity' => '0.050', 'unit' => 'kg', 'visibility' => 'private',
         ])->assertCreated();
         $itemId = (int) $pantry->json('item.id');
-        $key = (string) \Illuminate\Support\Str::uuid();
+        $key = (string) Str::uuid();
 
         $this->actingAs($admin, 'web')->postJson("/api/recipes/{$recipeId}/cook/preview", ['servings' => 2])
             ->assertOk()->assertJsonPath('preview.ingredients.1.deducted', '0.050')
@@ -133,7 +134,7 @@ class RecipesModuleTest extends TestCase
         $first = $this->actingAs($admin, 'web')->postJson("/api/recipes/{$recipeId}/cook", [
             'servings' => 2, 'idempotency_key' => $key,
         ])->assertOk()->assertJsonPath('result.pantry_skipped', false)
-            ->assertJsonPath('result.ingredients.1.deducted', '0.125')
+            ->assertJsonPath('result.ingredients.1.deducted', '0.050')
             ->assertJsonPath('result.ingredients.1.shortfall', '0.075')
             ->assertJsonPath('result.ingredients.1.unit', 'kg');
         $this->actingAs($admin, 'web')->postJson("/api/recipes/{$recipeId}/cook", [
@@ -151,7 +152,7 @@ class RecipesModuleTest extends TestCase
         $recipeId = (int) $this->actingAs($admin, 'web')->postJson('/api/recipes', $this->payload())->assertCreated()->json('recipe.id');
 
         $this->actingAs($admin, 'web')->postJson("/api/recipes/{$recipeId}/cook", [
-            'idempotency_key' => (string) \Illuminate\Support\Str::uuid(),
+            'idempotency_key' => (string) Str::uuid(),
         ])->assertOk()->assertJsonPath('result.pantry_skipped', true)
             ->assertJsonPath('result.ingredients.1.deducted', '0.000')
             ->assertJsonPath('result.ingredients.1.shortfall', '250.000');
@@ -169,7 +170,7 @@ class RecipesModuleTest extends TestCase
             'is_private' => true, 'scope_key' => 'member:'.$admin->id, 'planned_for' => now()->toDateString(),
             'meal_type' => 'dinner', 'dish_type' => 'recipe', 'servings' => 2,
         ]);
-        $key = (string) \Illuminate\Support\Str::uuid();
+        $key = (string) Str::uuid();
         $url = "/api/recipes/{$recipeId}/cook";
         $first = $this->actingAs($admin, 'web')->postJson($url, [
             'meal_plan_slot_id' => $slot->id, 'idempotency_key' => $key,
@@ -178,7 +179,7 @@ class RecipesModuleTest extends TestCase
             'meal_plan_slot_id' => $slot->id, 'idempotency_key' => $key,
         ])->assertOk()->assertExactJson($first->json());
         $this->actingAs($admin, 'web')->postJson($url, [
-            'meal_plan_slot_id' => $slot->id, 'idempotency_key' => (string) \Illuminate\Support\Str::uuid(),
+            'meal_plan_slot_id' => $slot->id, 'idempotency_key' => (string) Str::uuid(),
         ])->assertConflict();
         $this->assertNotNull($slot->fresh()->cooked_at);
         $this->assertDatabaseCount('recipe_cookings', 1);
@@ -199,7 +200,7 @@ class RecipesModuleTest extends TestCase
         $itemId = (int) $stock->json('item.id');
 
         $this->actingAs($cook, 'web')->postJson("/api/recipes/{$recipeId}/cook", [
-            'idempotency_key' => (string) \Illuminate\Support\Str::uuid(),
+            'idempotency_key' => (string) Str::uuid(),
         ])->assertOk()->assertJsonPath('result.ingredients.1.reason', 'no_match')
             ->assertJsonPath('result.ingredients.1.deducted', '0.000');
         $this->assertDatabaseHas('pantry_items', ['id' => $itemId, 'quantity' => '5.000', 'version' => 1]);
@@ -221,7 +222,7 @@ class RecipesModuleTest extends TestCase
         ]);
 
         $this->actingAs($cook, 'web')->postJson("/api/recipes/{$recipeId}/cook", [
-            'idempotency_key' => (string) \Illuminate\Support\Str::uuid(),
+            'idempotency_key' => (string) Str::uuid(),
         ])->assertOk()->assertJsonPath('result.ingredients.1.reason', 'no_permission')
             ->assertJsonPath('result.ingredients.1.shortfall', '250.000');
     }
