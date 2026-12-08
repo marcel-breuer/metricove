@@ -61,6 +61,31 @@ class ReminderModuleTest extends TestCase
         $this->assertDatabaseMissing('household_reminders', ['source_type' => 'pantry_low_stock', 'source_id' => $itemId]);
     }
 
+    public function test_low_stock_reminder_fires_again_after_dismissal_and_a_new_drop(): void
+    {
+        [$admin, $owner] = $this->members();
+        ModuleUserPermission::query()->updateOrCreate(['user_id' => $owner->id, 'module_key' => 'pantry'], [
+            'can_view' => true, 'can_create' => true, 'can_edit' => true, 'can_manage' => false,
+        ]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'pantry', true);
+        $this->travelTo(CarbonImmutable::parse('2026-12-08 08:00:00'));
+        $itemId = (int) $this->actingAs($owner, 'web')->postJson('/api/pantry', [
+            'name' => 'Tea', 'quantity' => '0.500', 'min_quantity' => '1', 'unit' => 'kg', 'visibility' => 'private',
+        ])->assertCreated()->json('item.id');
+        $service = app(ReminderService::class);
+        $service->updatePreferences($owner, ['sources' => ['pantry' => true]]);
+        $this->assertSame(['created' => 1, 'sent' => 0], $service->generate());
+        $reminderId = $this->actingAs($owner, 'web')->getJson('/api/reminders')->json('reminders.0.id');
+        $this->actingAs($owner, 'web')->patchJson("/api/reminders/{$reminderId}", ['action' => 'dismiss'])->assertOk();
+
+        $this->actingAs($owner, 'web')->postJson("/api/pantry/{$itemId}/adjustments", ['expected_version' => 1, 'quantity_delta' => '1.000'])->assertOk();
+        $service->generate();
+        $this->actingAs($owner, 'web')->postJson("/api/pantry/{$itemId}/adjustments", ['expected_version' => 2, 'quantity_delta' => '-1.000'])->assertOk();
+
+        $this->assertSame(['created' => 1, 'sent' => 0], $service->generate());
+        $this->actingAs($owner, 'web')->getJson('/api/reminders')->assertOk()->assertJsonCount(1, 'reminders');
+    }
+
     public function test_generates_idempotent_permission_scoped_reminders_and_sends_only_opted_in_email(): void
     {
         [$admin, $owner, $viewer] = $this->members();

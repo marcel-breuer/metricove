@@ -315,6 +315,11 @@ class ReminderService
         }
 
         if ($this->states->isEnabled('pantry')) {
+            // Drop reminders (even dismissed ones) once stock recovers, so a later drop re-fires.
+            HouseholdReminder::query()->where('source_type', 'pantry_low_stock')
+                ->whereNotIn('source_id', PantryItem::query()->whereNotNull('min_quantity')->whereColumn('quantity', '<', 'min_quantity')->select('id'))
+                ->delete();
+
             foreach (PantryItem::query()->whereNotNull('min_quantity')->whereColumn('quantity', '<', 'min_quantity')
                 ->orderBy('id')->limit(500)->get() as $item) {
                 $items[] = $this->candidate('pantry', 'pantry_low_stock', $item->id, 'below-minimum', $today->toDateString());
