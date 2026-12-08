@@ -66,6 +66,8 @@ Bounded summaries backed by the same registry as the in-app assistant. Each requ
 | `show_visible_tracker_schema` | Tracking | `tracking:view` | Show one authorized tracker definition and its bounded schema revision history. |
 | `list_visible_tracker_entries` | Tracking | `tracking:view` | List a bounded page of authorized entries using the current typed tracker schema. |
 | `show_visible_utility_meter` | Utilities | `utilities:view` | Show one authorized meter with its bounded readings and usage summary. |
+| `list_utility_tariffs` | Utilities | `utilities:view` | List tariffs for one meter the member can view. |
+| `show_utility_cost_summary` | Utilities | `utilities:view` | Calculate period costs, yearly forecast and advance comparison from visible readings. |
 | `list_visible_utility_reading_revisions` | Utilities | `utilities:view` | List the bounded audit history for one authorized reading. |
 | `show_visible_vehicle` | Vehicles | `vehicles:view` | Show one authorized vehicle with bounded odometer, maintenance, insurance and cost records. |
 | `list_visible_vehicle_odometer_revisions` | Vehicles | `vehicles:view` | List the bounded audit history for one authorized odometer reading. |
@@ -125,6 +127,8 @@ Every tool below only prepares a change. Completion goes through `complete_appro
 | `preview_delete_analytics_widget` | Analytics | `edit` | Prepare removal of a personal analytics widget for member approval. |
 | `preview_complete_household_task` | Tasks | `edit` | Prepare task completion for member approval. |
 | `preview_correct_utility_reading` | Utilities | `edit` | Prepare a dated meter reading correction for member approval. |
+| `preview_create_utility_tariff` | Utilities | `create` | Prepare a dated tariff on an authorized meter for member approval. |
+| `preview_update_utility_tariff` | Utilities | `edit` | Prepare a version-checked tariff update for member approval. |
 | `preview_create_note` | Notes | `create` | Prepare a private note for member approval. |
 | `preview_update_note` | Notes | `edit` | Prepare a version-checked note update for member approval. Sharing requires notes manage access. |
 | `preview_archive_note` | Notes | `edit` | Prepare a version-checked archive or restore for member approval. |

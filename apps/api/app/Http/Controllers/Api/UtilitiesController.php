@@ -6,15 +6,47 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\CorrectUtilityReadingRequest;
 use App\Http\Requests\StoreUtilityMeterRequest;
 use App\Http\Requests\StoreUtilityReadingRequest;
+use App\Http\Requests\StoreUtilityTariffRequest;
+use App\Http\Requests\UtilityCostSummaryRequest;
 use App\Http\Requests\UpdateUtilityMeterRequest;
 use App\Models\User;
 use App\Services\Utilities\UtilityService;
+use App\Services\Utilities\UtilityTariffService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class UtilitiesController extends Controller
 {
+    public function tariffs(Request $request, int $meter, UtilityTariffService $tariffs): JsonResponse
+    {
+        return response()->json($tariffs->index($this->actor($request), $meter));
+    }
+
+    public function storeTariff(StoreUtilityTariffRequest $request, int $meter, UtilityTariffService $tariffs): JsonResponse
+    {
+        return response()->json(['message' => 'Tariff created.', 'tariff' => $tariffs->create($this->actor($request), $meter, $request->validated())], 201);
+    }
+
+    public function updateTariff(StoreUtilityTariffRequest $request, int $meter, int $tariff, UtilityTariffService $tariffs): JsonResponse
+    {
+        return response()->json(['message' => 'Tariff updated.', 'tariff' => $tariffs->update($this->actor($request), $meter, $tariff, $request->validated())]);
+    }
+
+    public function destroyTariff(Request $request, int $meter, int $tariff, UtilityTariffService $tariffs): JsonResponse
+    {
+        $tariffs->delete($this->actor($request), $meter, $tariff);
+
+        return response()->json(['message' => 'Tariff deleted.']);
+    }
+
+    public function costSummary(UtilityCostSummaryRequest $request, int $meter, UtilityTariffService $tariffs): JsonResponse
+    {
+        $validated = $request->validated();
+
+        return response()->json($tariffs->costSummary($this->actor($request), $meter, $validated['from'] ?? null, $validated['to'] ?? null));
+    }
+
     public function index(Request $request, UtilityService $utilities): JsonResponse
     {
         return response()->json(['meters' => $utilities->index($this->actor($request))]);

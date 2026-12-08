@@ -33,6 +33,12 @@ class UtilityMeter extends Model implements ModuleResource
         return $this->hasMany(UtilityReading::class, 'utility_meter_id');
     }
 
+    /** @return HasMany<UtilityTariff, $this> */
+    public function tariffs(): HasMany
+    {
+        return $this->hasMany(UtilityTariff::class, 'utility_meter_id');
+    }
+
     public function moduleKey(): string
     {
         return 'utilities';

@@ -36,6 +36,8 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 	import { calculateMissingChargingValue, type ChargingCalculationField } from '#lib/vehicle-charging';
 	import { defaultCurrency, formatDate, formatDateTime, numberLocale, uiLanguage } from '#lib/i18n';
 	import { vehicleCostCategories, vehicleFuelTypes, vehicleDistanceChartPoints, vehiclePeriods, type Vehicle, type VehicleCost, type VehicleDistanceTrend, type VehicleInsurancePolicy, type VehicleMaintenanceRecord, type VehicleOdometerReading, type VehicleOdometerRevision, type VehicleResponse } from '#lib/vehicles';
+	import type { UtilityMeter } from '#lib/utilities';
+	import type { UtilityTariff } from '#lib/utility-tariffs';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	const vehicleId = $derived(Number(page.params.vehicleId));
@@ -45,6 +47,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 	const canCreate = $derived(access?.capabilities.create ?? false);
 	const canEdit = $derived(access?.capabilities.edit ?? false);
 	const canManage = $derived(access?.capabilities.manage ?? false);
+	const canViewUtilities = $derived(shell.modules.find((module) => module.key === 'utilities')?.capabilities.view ?? false);
 	const vehicleTabs = [
 		{ value: 'overview', label: 'Overview' },
 		{ value: 'odometer', label: 'Odometer' },
@@ -131,6 +134,8 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 	let costInvoiceFile = $state<File | null>(null);
 	let removeCostInvoice = $state(false);
 	let costInvoiceInput = $state<HTMLInputElement | null>(null);
+	let homeTariffMeters = $state<UtilityMeter[]>([]);
+	let homeTariffMeterId = $state('');
 
 	const chartPoints = $derived(distanceTrend ? vehicleDistanceChartPoints(distanceTrend, $numberLocale) : []);
 	const availableCostCategories = $derived(vehicleCostCategories.filter((category) => category.value !== 'charging' || vehicle?.fuel_type === 'electric' || vehicle?.fuel_type === 'hybrid').filter((category) => category.value !== 'fuel' || vehicle?.fuel_type !== 'electric'));
@@ -145,6 +150,35 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 	$effect(() => {
 		if (!shell.loading) void loadVehicle();
 	});
+
+	$effect(() => {
+		if (!shell.loading && canView && canViewUtilities) void loadHomeTariffMeters();
+	});
+
+	async function loadHomeTariffMeters(): Promise<void> {
+		try {
+			const response = await fetch('/api/utilities/meters', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+			if (response.ok) {
+				const result = (await response.json()) as { meters?: UtilityMeter[] };
+				homeTariffMeters = (result.meters ?? []).filter((item) => item.unit === 'kWh');
+			}
+		} catch { homeTariffMeters = []; }
+	}
+
+	async function applyHomeTariff(): Promise<void> {
+		const id = Number(homeTariffMeterId);
+		if (!canViewUtilities || !canView || !Number.isInteger(id) || id < 1) return;
+		try {
+			const response = await fetch(`/api/utilities/meters/${id}/tariffs`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+			if (!response.ok) return;
+			const result = (await response.json()) as { tariffs?: UtilityTariff[] };
+			const tariff = (result.tariffs ?? []).filter((item) => item.valid_from <= costPeriodStart).at(-1);
+			if (tariff) {
+				costChargingUnitPrice = formatDecimalInput(tariff.unit_price, $numberLocale);
+				updateCostChargingCalculation('charging_unit_price');
+			}
+		} catch {}
+	}
 
 	$effect(() => {
 		if (!odometerRequested || !canCreate || !vehicle) return;
@@ -735,6 +769,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 						<fieldset class="min-w-0 rounded-xl border border-line bg-surface-subtle p-4 sm:col-span-2">
 							<legend class="px-1 text-sm font-medium text-ink-secondary">{$t('Charging details')}</legend>
 							<p class="mb-3 text-sm leading-5 text-ink-muted">{$t('Enter energy and total cost. Price per kWh is calculated when left blank.')}</p>
+			{#if canViewUtilities && homeTariffMeters.length > 0}<label class="mb-3 block max-w-sm text-sm font-medium text-ink-secondary">{$t('Prefill from home tariff')}<NativeSelect.Root variant="glass" bind:value={homeTariffMeterId} onchange={() => void applyHomeTariff()} class="mt-2 w-full"><NativeSelect.Option value="">{$t('Choose a utility meter')}</NativeSelect.Option>{#each homeTariffMeters as tariffMeter (tariffMeter.id)}<NativeSelect.Option value={String(tariffMeter.id)}>{tariffMeter.name}</NativeSelect.Option>{/each}</NativeSelect.Root></label>{/if}
 							<div class="grid gap-3 sm:grid-cols-3">
 								<Label variant="field" class="block min-w-0 text-sm font-medium text-ink-secondary">{$t('Energy (kWh)')}<Input variant="glass" bind:value={costChargingKwh} oninput={() => updateCostChargingCalculation('charging_kwh')} required type="text" inputmode="decimal" class="mt-2 h-10 min-h-10" /></Label>
 								<Label variant="field" class="block min-w-0 text-sm font-medium text-ink-secondary">{$t('Price per kWh')}<span class="mt-1 block text-xs font-normal text-ink-muted">{$t('Optional')}</span><Input variant="glass" bind:value={costChargingUnitPrice} oninput={() => updateCostChargingCalculation('charging_unit_price')} type="text" inputmode="decimal" class="mt-2 h-10 min-h-10" /></Label>

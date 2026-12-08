@@ -165,6 +165,16 @@ Route::middleware('web')->group(function (): void {
                 ->middleware('module.access:utilities,manage')
                 ->whereNumber('meter')
                 ->name('meters.update');
+            Route::get('/meters/{meter}/tariffs', [UtilitiesController::class, 'tariffs'])
+                ->middleware('module.access:utilities,view')->whereNumber('meter')->name('tariffs.index');
+            Route::post('/meters/{meter}/tariffs', [UtilitiesController::class, 'storeTariff'])
+                ->middleware('module.access:utilities,create')->whereNumber('meter')->name('tariffs.store');
+            Route::patch('/meters/{meter}/tariffs/{tariff}', [UtilitiesController::class, 'updateTariff'])
+                ->middleware('module.access:utilities,edit')->whereNumber('meter')->whereNumber('tariff')->name('tariffs.update');
+            Route::delete('/meters/{meter}/tariffs/{tariff}', [UtilitiesController::class, 'destroyTariff'])
+                ->middleware('module.access:utilities,edit')->whereNumber('meter')->whereNumber('tariff')->name('tariffs.destroy');
+            Route::get('/meters/{meter}/cost-summary', [UtilitiesController::class, 'costSummary'])
+                ->middleware('module.access:utilities,view')->whereNumber('meter')->name('meters.cost-summary');
             Route::post('/meters/{meter}/readings', [UtilitiesController::class, 'storeReading'])
                 ->middleware('module.access:utilities,create')
                 ->whereNumber('meter')

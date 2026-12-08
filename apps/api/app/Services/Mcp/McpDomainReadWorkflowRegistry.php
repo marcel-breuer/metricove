@@ -15,6 +15,7 @@ use App\Services\Tasks\HouseholdTaskService;
 use App\Services\Tracking\TrackerEntryService;
 use App\Services\Tracking\TrackerSchemaService;
 use App\Services\Utilities\UtilityService;
+use App\Services\Utilities\UtilityTariffService;
 use App\Services\Vehicles\VehicleService;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Facades\Validator;
@@ -152,6 +153,20 @@ class McpDomainReadWorkflowRegistry
                 'schema' => ['type' => 'object', 'properties' => ['meter_id' => ['type' => 'integer', 'minimum' => 1]], 'required' => ['meter_id'], 'additionalProperties' => false],
                 'rules' => ['meter_id' => ['required', 'integer', 'min:1']],
                 'execute' => fn (User $actor, array $data): array => $this->container->make(UtilityService::class)->show($actor, (int) $data['meter_id']),
+            ],
+            'list_utility_tariffs' => [
+                'module' => 'utilities', 'scopes' => ['utilities:view'], 'title' => 'List utility tariffs',
+                'description' => 'List tariffs for one meter the member can view.',
+                'schema' => ['type' => 'object', 'properties' => ['meter_id' => ['type' => 'integer', 'minimum' => 1]], 'required' => ['meter_id'], 'additionalProperties' => false],
+                'rules' => ['meter_id' => ['required', 'integer', 'min:1']],
+                'execute' => fn (User $actor, array $data): array => $this->container->make(UtilityTariffService::class)->index($actor, (int) $data['meter_id']),
+            ],
+            'show_utility_cost_summary' => [
+                'module' => 'utilities', 'scopes' => ['utilities:view'], 'title' => 'Show utility cost summary',
+                'description' => 'Calculate a bounded period summary from visible meter readings and tariffs.',
+                'schema' => ['type' => 'object', 'properties' => ['meter_id' => ['type' => 'integer', 'minimum' => 1], 'from' => ['type' => 'string', 'format' => 'date'], 'to' => ['type' => 'string', 'format' => 'date']], 'required' => ['meter_id'], 'additionalProperties' => false],
+                'rules' => ['meter_id' => ['required', 'integer', 'min:1'], 'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d']],
+                'execute' => fn (User $actor, array $data): array => $this->container->make(UtilityTariffService::class)->costSummary($actor, (int) $data['meter_id'], $data['from'] ?? null, $data['to'] ?? null),
             ],
             'list_visible_utility_reading_revisions' => [
                 'module' => 'utilities', 'scopes' => ['utilities:view'], 'title' => 'List visible utility reading revisions',

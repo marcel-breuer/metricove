@@ -2414,6 +2414,104 @@ paths:
         in: path
         name: id
         required: true
+  '/api/utilities/meters/{meter}/tariffs':
+    get:
+      operationId: getUtilityTariffs
+      summary: List tariffs for a visible utility meter
+      responses:
+        200: { description: Tariff history }
+        401: { $ref: '#/components/responses/Unauthenticated' }
+        403: { $ref: '#/components/responses/Forbidden' }
+        404: { $ref: '#/components/responses/NotFound' }
+      tags: [Utilities]
+      security: [{ sessionCookie: [] }]
+      x-metricove-module: { key: utilities, capability: view }
+    post:
+      operationId: createUtilityTariff
+      summary: Create a tariff for a visible utility meter
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [valid_from, unit_price]
+              properties:
+                valid_from: { type: string, format: date }
+                unit_price: { type: string, pattern: '^\\d+(\\.\\d{1,6})?$' }
+                base_fee_monthly: { type: [string, 'null'], pattern: '^\\d+(\\.\\d{1,2})?$' }
+                advance_payment_monthly: { type: [string, 'null'], pattern: '^\\d+(\\.\\d{1,2})?$' }
+                note: { type: [string, 'null'], maxLength: 2000 }
+      responses:
+        201: { description: Tariff created }
+        401: { $ref: '#/components/responses/Unauthenticated' }
+        403: { $ref: '#/components/responses/Forbidden' }
+        404: { $ref: '#/components/responses/NotFound' }
+        422: { $ref: '#/components/responses/ValidationError' }
+      tags: [Utilities]
+      security: [{ sessionCookie: [] }]
+      x-metricove-module: { key: utilities, capability: create }
+    parameters:
+      - { in: path, name: meter, required: true, schema: { type: integer } }
+  '/api/utilities/meters/{meter}/tariffs/{tariff}':
+    patch:
+      operationId: updateUtilityTariff
+      summary: Update a tariff using optimistic version checking
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [valid_from, unit_price, version]
+              properties:
+                valid_from: { type: string, format: date }
+                unit_price: { type: string, pattern: '^\\d+(\\.\\d{1,6})?$' }
+                base_fee_monthly: { type: [string, 'null'], pattern: '^\\d+(\\.\\d{1,2})?$' }
+                advance_payment_monthly: { type: [string, 'null'], pattern: '^\\d+(\\.\\d{1,2})?$' }
+                note: { type: [string, 'null'], maxLength: 2000 }
+                version: { type: integer, minimum: 1 }
+      responses:
+        200: { description: Tariff updated }
+        401: { $ref: '#/components/responses/Unauthenticated' }
+        403: { $ref: '#/components/responses/Forbidden' }
+        404: { $ref: '#/components/responses/NotFound' }
+        422: { $ref: '#/components/responses/ValidationError' }
+      tags: [Utilities]
+      security: [{ sessionCookie: [] }]
+      x-metricove-module: { key: utilities, capability: edit }
+    delete:
+      operationId: deleteUtilityTariff
+      summary: Delete a tariff for a visible utility meter
+      responses:
+        200: { description: Tariff deleted }
+        401: { $ref: '#/components/responses/Unauthenticated' }
+        403: { $ref: '#/components/responses/Forbidden' }
+        404: { $ref: '#/components/responses/NotFound' }
+      tags: [Utilities]
+      security: [{ sessionCookie: [] }]
+      x-metricove-module: { key: utilities, capability: edit }
+    parameters:
+      - { in: path, name: meter, required: true, schema: { type: integer } }
+      - { in: path, name: tariff, required: true, schema: { type: integer } }
+  '/api/utilities/meters/{meter}/cost-summary':
+    get:
+      operationId: getUtilityCostSummary
+      summary: Calculate utility costs and advance payment comparison
+      parameters:
+        - { in: query, name: from, required: false, schema: { type: string, format: date } }
+        - { in: query, name: to, required: false, schema: { type: string, format: date } }
+      responses:
+        200: { description: Period cost, forecast and nullable availability details }
+        401: { $ref: '#/components/responses/Unauthenticated' }
+        403: { $ref: '#/components/responses/Forbidden' }
+        404: { $ref: '#/components/responses/NotFound' }
+        422: { $ref: '#/components/responses/ValidationError' }
+      tags: [Utilities]
+      security: [{ sessionCookie: [] }]
+      x-metricove-module: { key: utilities, capability: view }
+    parameters:
+      - { in: path, name: meter, required: true, schema: { type: integer } }
   '/api/utilities/meters/{meter}/readings':
     post:
       summary: 'Create utilities meters readings'
