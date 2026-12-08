@@ -28,6 +28,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Support\Facades\DB;
 use LogicException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -82,15 +83,24 @@ class DataExportService
         } catch (ModuleDisabled|ModuleNotFound) {
             abort(404, 'This module is unavailable.');
         }
-        $count = 0;
-        foreach ($query->lazyById(500) as $_record) {
-            if (++$count > self::ROW_LIMIT) {
-                throw new HttpResponseException(response()->json(['message' => 'This export exceeds the 50,000 row limit.'], 422));
-            }
+        $countQuery = (clone $query)->without($dataset['eager'] ?? [])->reorder()
+            ->limit(self::ROW_LIMIT + 1)
+            ->toBase()
+            ->select($query->getModel()->getQualifiedKeyName());
+        $rowCount = DB::query()->fromSub($countQuery, 'export_rows')->count();
+        if ($rowCount > self::ROW_LIMIT) {
+            throw new HttpResponseException(response()->json(['message' => 'This export exceeds the 50,000 row limit.'], 422));
         }
 
         $filename = $datasetId.'.'.$format;
-        $response = response()->streamDownload(function () use ($actor, $dataset, $query, $format, $datasetId): void {
+        $response = response()->streamDownload(function () use ($actor, $dataset, $query, $format, $datasetId, $rowCount): void {
+            HouseholdAuditEvent::query()->create([
+                'actor_user_id' => $actor->id,
+                'subject_user_id' => $actor->id,
+                'action' => 'data.exported',
+                'details' => ['dataset' => $datasetId, 'format' => $format, 'row_count' => $rowCount],
+                'created_at' => now(),
+            ]);
             $stream = fopen('php://output', 'wb');
             if ($stream === false) {
                 return;
@@ -103,6 +113,9 @@ class DataExportService
                 fwrite($stream, '{"dataset":'.json_encode($datasetId, JSON_THROW_ON_ERROR).',"rows":[');
             }
             foreach ($query->lazyById(500) as $record) {
+                if ($count >= self::ROW_LIMIT) {
+                    break;
+                }
                 $row = $this->row($datasetId, $dataset, $record);
                 if ($format === 'csv') {
                     fputcsv($stream, array_map($this->csvCell(...), array_values($row)), ',', '"', '', "\r\n");
@@ -118,13 +131,6 @@ class DataExportService
                 fwrite($stream, ']}');
             }
             fclose($stream);
-            HouseholdAuditEvent::query()->create([
-                'actor_user_id' => $actor->id,
-                'subject_user_id' => $actor->id,
-                'action' => 'data.exported',
-                'details' => ['dataset' => $datasetId, 'format' => $format, 'row_count' => $count],
-                'created_at' => now(),
-            ]);
         }, $filename, ['Content-Type' => $format === 'csv' ? 'text/csv; charset=UTF-8' : 'application/json; charset=UTF-8']);
 
         return $response;
@@ -199,6 +205,6 @@ class DataExportService
     {
         $cell = is_array($value) ? json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : (is_bool($value) ? ($value ? 'true' : 'false') : (string) ($value ?? ''));
 
-        return preg_match('/^[=+\-@\t\r]/', $cell) === 1 ? "'".$cell : $cell;
+        return preg_match('/^-?\d+(\.\d+)?$/', $cell) === 1 || preg_match('/^[=+\-@\t\r\n]/', $cell) !== 1 ? $cell : "'".$cell;
     }
 }
