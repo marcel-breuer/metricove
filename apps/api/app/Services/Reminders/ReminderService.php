@@ -19,6 +19,7 @@ use App\Models\VehicleInsurancePolicy;
 use App\Models\VehicleMaintenanceRecord;
 use App\Services\Modules\ModuleAccessService;
 use App\Services\Modules\ModuleStateService;
+use App\Services\Pantry\PantryQuantity;
 use App\Services\Utilities\DecimalValue;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -314,6 +315,11 @@ class ReminderService
         }
 
         if ($this->states->isEnabled('pantry')) {
+            foreach (PantryItem::query()->whereNotNull('min_quantity')->whereColumn('quantity', '<', 'min_quantity')
+                ->orderBy('id')->limit(500)->get() as $item) {
+                $items[] = $this->candidate('pantry', 'pantry_low_stock', $item->id, 'below-minimum', $today->toDateString());
+            }
+
             foreach (PantryItem::query()
                 ->whereNotNull('best_before_on')
                 ->whereDate('best_before_on', '>=', $today->toDateString())
@@ -421,6 +427,17 @@ class ReminderService
         }
 
         if ($source instanceof PantryItem) {
+            if ($type === 'pantry_low_stock') {
+                if ($occurrence !== 'below-minimum' || $source->min_quantity === null
+                    || PantryQuantity::compare((string) $source->quantity, (string) $source->min_quantity) >= 0) {
+                    return null;
+                }
+
+                $title = $member->language === 'de' ? 'Niedriger Bestand · ' : 'Pantry low stock · ';
+
+                return ['title' => $title.$source->name, 'href' => '/modules/pantry', 'due_on' => CarbonImmutable::today()->toDateString()];
+            }
+
             if ($source->best_before_on === null || CarbonImmutable::parse($source->best_before_on)->format('Y-m-d') !== $occurrence) {
                 return null;
             }
@@ -461,7 +478,7 @@ class ReminderService
         return match ($type) {
             'vehicle_insurance' => VehicleInsurancePolicy::query()->find($id),
             'vehicle_maintenance' => VehicleMaintenanceRecord::query()->find($id),
-            'pantry_item' => PantryItem::query()->find($id),
+            'pantry_item', 'pantry_low_stock' => PantryItem::query()->find($id),
             'utility_meter' => UtilityMeter::query()->find($id),
             'task_checklist_occurrence' => HouseholdTaskChecklistOccurrence::query()->with(['task.assignee', 'task.createdBy', 'item'])->find($id),
             default => null,

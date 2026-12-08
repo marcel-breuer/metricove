@@ -216,19 +216,20 @@ class McpWriteWorkflowRegistry
             ],
             'create_pantry_item' => [
                 'module' => 'pantry', 'capability' => 'create', 'title' => 'Add pantry stock',
-                'description' => 'Prepare a pantry item for member approval.',
+                'description' => 'Prepare a pantry item with an optional minimum quantity for member approval.',
                 'schema' => ['type' => 'object', 'properties' => [
                     'name' => ['type' => 'string', 'maxLength' => 180], 'quantity' => ['type' => 'string', 'pattern' => '^(0|[1-9][0-9]{0,10})(\\.[0-9]{1,3})?$'],
                     'unit' => ['type' => 'string', 'maxLength' => 40], 'location' => ['type' => 'string', 'maxLength' => 120],
+                    'min_quantity' => ['type' => ['string', 'null'], 'pattern' => '^(0|[1-9][0-9]{0,10})(\\.[0-9]{1,3})?$'],
                     'best_before_on' => ['type' => 'string', 'format' => 'date'], 'ingredient_id' => ['type' => 'integer', 'minimum' => 1], 'visibility' => ['type' => 'string', 'enum' => ['private', 'household']],
                 ], 'required' => ['name', 'quantity', 'unit', 'visibility'], 'additionalProperties' => false],
-                'rules' => ['name' => ['required', 'string', 'max:180'], 'ingredient_id' => ['sometimes', 'integer', 'exists:ingredients,id'], 'quantity' => ['required', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,3})?\\z/'], 'unit' => ['required', 'string', 'max:40'], 'location' => ['nullable', 'string', 'max:120'], 'best_before_on' => ['nullable', 'date_format:Y-m-d'], 'visibility' => ['required', 'in:private,household']],
+                'rules' => ['name' => ['required', 'string', 'max:180'], 'ingredient_id' => ['sometimes', 'integer', 'exists:ingredients,id'], 'quantity' => ['required', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,3})?\\z/'], 'unit' => ['required', 'string', 'max:40'], 'location' => ['nullable', 'string', 'max:120'], 'min_quantity' => ['sometimes', 'nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,3})?\\z/'], 'best_before_on' => ['nullable', 'date_format:Y-m-d'], 'visibility' => ['required', 'in:private,household']],
                 'execute' => fn (User $actor, array $data): array => $this->container->make(PantryService::class)->create($actor, $data),
             ],
             'update_pantry_item' => [
-                'module' => 'pantry', 'capability' => 'edit', 'title' => 'Update a pantry item', 'description' => 'Prepare a version-checked pantry detail update for approval.',
-                'schema' => ['type' => 'object', 'properties' => ['item_id' => ['type' => 'integer', 'minimum' => 1], 'expected_version' => ['type' => 'integer', 'minimum' => 1], 'name' => ['type' => 'string', 'maxLength' => 180], 'ingredient_id' => ['type' => 'integer', 'minimum' => 1], 'location' => ['type' => 'string', 'maxLength' => 120], 'best_before_on' => ['type' => 'string', 'format' => 'date']], 'required' => ['item_id', 'expected_version'], 'additionalProperties' => false],
-                'rules' => ['item_id' => ['required', 'integer', 'min:1'], 'expected_version' => ['required', 'integer', 'min:1'], 'name' => ['sometimes', 'required', 'string', 'max:180'], 'ingredient_id' => ['sometimes', 'integer', 'exists:ingredients,id'], 'location' => ['sometimes', 'nullable', 'string', 'max:120'], 'best_before_on' => ['sometimes', 'nullable', 'date_format:Y-m-d']],
+                'module' => 'pantry', 'capability' => 'edit', 'title' => 'Update a pantry item', 'description' => 'Prepare a version-checked pantry detail update, including its optional minimum quantity, for approval.',
+                'schema' => ['type' => 'object', 'properties' => ['item_id' => ['type' => 'integer', 'minimum' => 1], 'expected_version' => ['type' => 'integer', 'minimum' => 1], 'name' => ['type' => 'string', 'maxLength' => 180], 'ingredient_id' => ['type' => 'integer', 'minimum' => 1], 'location' => ['type' => 'string', 'maxLength' => 120], 'min_quantity' => ['type' => ['string', 'null'], 'pattern' => '^(0|[1-9][0-9]{0,10})(\\.[0-9]{1,3})?$'], 'best_before_on' => ['type' => 'string', 'format' => 'date']], 'required' => ['item_id', 'expected_version'], 'additionalProperties' => false],
+                'rules' => ['item_id' => ['required', 'integer', 'min:1'], 'expected_version' => ['required', 'integer', 'min:1'], 'name' => ['sometimes', 'required', 'string', 'max:180'], 'ingredient_id' => ['sometimes', 'integer', 'exists:ingredients,id'], 'location' => ['sometimes', 'nullable', 'string', 'max:120'], 'min_quantity' => ['sometimes', 'nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,3})?\\z/'], 'best_before_on' => ['sometimes', 'nullable', 'date_format:Y-m-d']],
                 'execute' => function (User $actor, array $data): array {
                     $id = (int) $data['item_id'];
                     unset($data['item_id']);

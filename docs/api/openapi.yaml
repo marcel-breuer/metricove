@@ -5493,6 +5493,11 @@ paths:
                 quantity:
                   type: string
                   description: 'Must match the regex /\A(?:0|[1-9]\d{0,10})(?:\.\d{1,3})?\z/.'
+                min_quantity:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must match the regex /\A(?:0|[1-9]\d{0,10})(?:\.\d{1,3})?\z/.'
                 unit:
                   type: string
                   description: 'Must not be greater than 40 characters.'
@@ -5523,6 +5528,50 @@ paths:
       x-metricove-module:
         key: pantry
         capability: resource-checked
+  '/api/pantry/{item}/shopping-suggestion':
+    post:
+      summary: 'Create pantry shopping suggestion'
+      operationId: postApiPantryItemShoppingSuggestion
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - Pantry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                list_id:
+                  type: integer
+                  description: 'Must be at least 1.'
+              required:
+                - list_id
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: pantry
+        capability: resource-checked
+    parameters:
+      -
+        in: path
+        name: item
+        required: true
   '/api/pantry/{item}/movements':
     get:
       summary: 'Get pantry movements'
@@ -5590,6 +5639,11 @@ paths:
                     - integer
                     - 'null'
                   description: 'Must match an existing stored value.'
+                min_quantity:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must match the regex /\A(?:0|[1-9]\d{0,10})(?:\.\d{1,3})?\z/.'
                 location:
                   type:
                     - string

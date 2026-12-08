@@ -28,6 +28,7 @@ class UpdatePantryItemRequest extends FormRequest
             'expected_version' => ['required', 'integer', 'min:1'],
             'name' => ['sometimes', 'required', 'string', 'max:180'],
             'ingredient_id' => ['sometimes', 'nullable', 'integer', 'exists:ingredients,id'],
+            'min_quantity' => ['sometimes', 'nullable', 'string', 'regex:/\A(?:0|[1-9]\d{0,10})(?:\.\d{1,3})?\z/'],
             'location' => ['sometimes', 'nullable', 'string', 'max:120'],
             'best_before_on' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
         ];
@@ -36,7 +37,7 @@ class UpdatePantryItemRequest extends FormRequest
     protected function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
-            if (! $this->hasAny(['name', 'ingredient_id', 'location', 'best_before_on'])) {
+            if (! $this->hasAny(['name', 'ingredient_id', 'location', 'best_before_on', 'min_quantity'])) {
                 $validator->errors()->add('item', 'Change at least one pantry detail.');
             }
         });

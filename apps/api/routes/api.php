@@ -337,6 +337,8 @@ Route::middleware('web')->group(function (): void {
                 ->middleware('module.access:pantry,view')->name('index');
             Route::post('/', [PantryController::class, 'store'])
                 ->middleware('module.enabled:pantry')->name('store');
+            Route::post('/{item}/shopping-suggestion', [PantryController::class, 'suggestShoppingItem'])
+                ->middleware('module.enabled:pantry')->whereNumber('item')->name('shopping-suggestion');
             Route::get('/{item}/movements', [PantryController::class, 'movements'])
                 ->middleware('module.access:pantry,view')->whereNumber('item')->name('movements.index');
             Route::patch('/{item}', [PantryController::class, 'update'])
