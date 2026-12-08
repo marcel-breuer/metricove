@@ -17,6 +17,7 @@ export type MealPlanSlot = {
 	visibility: MealPlanVisibility;
 	is_private: boolean;
 	can_edit: boolean;
+	cooked_at?: string | null;
 };
 
 export type MealPlanWeek = {

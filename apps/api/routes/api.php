@@ -324,6 +324,10 @@ Route::middleware('web')->group(function (): void {
                 ->middleware('module.enabled:recipes')->name('store');
             Route::get('/{recipe}', [RecipesController::class, 'show'])
                 ->middleware('module.access:recipes,view')->whereNumber('recipe')->name('show');
+            Route::post('/{recipe}/cook/preview', [RecipesController::class, 'previewCook'])
+                ->middleware(['module.access:recipes,view', 'throttle:30,1'])->whereNumber('recipe')->name('cook.preview');
+            Route::post('/{recipe}/cook', [RecipesController::class, 'cook'])
+                ->middleware(['module.access:recipes,view', 'throttle:30,1'])->whereNumber('recipe')->name('cook');
             Route::patch('/{recipe}', [RecipesController::class, 'update'])
                 ->middleware('module.enabled:recipes')->whereNumber('recipe')->name('update');
             Route::delete('/{recipe}', [RecipesController::class, 'destroy'])

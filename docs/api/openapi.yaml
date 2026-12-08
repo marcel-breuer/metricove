@@ -5377,6 +5377,109 @@ paths:
         in: path
         name: id
         required: true
+  '/api/recipes/{recipe}/cook/preview':
+    post:
+      summary: 'Create recipes cook preview'
+      operationId: postApiRecipesRecipeCookPreview
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+        429:
+          $ref: '#/components/responses/TooManyRequests'
+      tags:
+        - Recipes
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                servings:
+                  type: integer
+                  description: 'Must be at least 1. Must not be greater than 1000.'
+                meal_plan_slot_id:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Must be at least 1.'
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: recipes
+        capability: view
+    parameters:
+      -
+        in: path
+        name: recipe
+        required: true
+  '/api/recipes/{recipe}/cook':
+    post:
+      summary: 'Create recipes cook'
+      operationId: postApiRecipesRecipeCook
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+        429:
+          $ref: '#/components/responses/TooManyRequests'
+      tags:
+        - Recipes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                servings:
+                  type: integer
+                  description: 'Must be at least 1. Must not be greater than 1000.'
+                meal_plan_slot_id:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Must be at least 1.'
+                idempotency_key:
+                  type: string
+                  description: 'Must be a valid UUID.'
+              required:
+                - idempotency_key
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: recipes
+        capability: view
+    parameters:
+      -
+        in: path
+        name: recipe
+        required: true
   '/api/recipes/{recipe}/favorite':
     put:
       summary: 'Replace recipes favorite'
