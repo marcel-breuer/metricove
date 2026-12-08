@@ -1425,6 +1425,16 @@ Object.assign(routeGerman, {
 	'The request could not be completed.': 'Die Anfrage konnte nicht abgeschlossen werden.',
 });
 
+Object.assign(routeGerman, {
+	'Annual ownership cost': 'Jährliche Fahrzeugkosten', 'Year': 'Jahr', 'Loading cost summary…': 'Kostenübersicht wird geladen…',
+	'Distance driven': 'Gefahrene Strecke', 'Cost per kilometer': 'Kosten pro Kilometer', 'Annual total': 'Jahressumme',
+	'per month on average': 'im Monatsdurchschnitt', 'No costs recorded for this year.': 'Für dieses Jahr sind keine Kosten erfasst.',
+	'Fuel': 'Kraftstoff', 'Electric charging': 'Laden', 'Insurance': 'Versicherung', 'Maintenance': 'Wartung', 'Other': 'Sonstiges',
+	'Cost per kilometer is unavailable because distance is zero.': 'Kosten pro Kilometer sind bei null gefahrenen Kilometern nicht verfügbar.',
+	'Cost per kilometer is unavailable because distance is unknown.': 'Kosten pro Kilometer sind bei unbekannter Strecke nicht verfügbar.',
+	'Annual costs in {currency}': 'Jährliche Kosten in {currency}', 'Annual cost comparison': 'Vergleich der Jahreskosten',
+});
+
 export const uiLanguage = writable<UiLanguage>('en');
 export const numberLocale = writable<NumberLocale>('en-US');
 export const defaultCurrency = writable('EUR');

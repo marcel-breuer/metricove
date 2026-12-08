@@ -53,6 +53,8 @@ Bounded summaries backed by the same registry as the in-app assistant. Each requ
 | `show_current_member_profile` | Core | `core:profile:view` | Show the authenticated token owner’s basic profile and preferences. It never returns credentials or other members’ data. |
 | `list_visible_reminders` | Core | `core:reminders:view` | List the token owner’s open reminders for visible tasks and records, honoring their reminder preferences. It never returns other members’ reminders. |
 | `list_visible_vehicles` | Vehicles | `vehicles:view` | List vehicles currently visible to the member, including the ids needed by other vehicle tools. |
+| `show_visible_vehicle_cost_summary` | Vehicles | `vehicles:view` | Show one visible vehicle's annual costs by category and currency, plus visible distance and cost per kilometer. |
+| `show_visible_vehicle_cost_comparison` | Vehicles | `vehicles:view` | Compare annual costs across only the vehicles the member can view; currencies remain separate. |
 | `list_visible_vehicle_odometer_readings` | Vehicles | `vehicles:view` | List a bounded, cursor-based page of odometer readings for one authorized vehicle, newest first. |
 | `list_visible_vehicle_records` | Vehicles | `vehicles:view` | List a bounded, cursor-based page of maintenance records, insurance policies or costs, including fuel and charging details, for one authorized vehicle. Invoice files are not returned. |
 | `list_visible_utility_meters` | Utilities | `utilities:view` | List utility meters currently visible to the member, including the ids needed by other utility tools. |

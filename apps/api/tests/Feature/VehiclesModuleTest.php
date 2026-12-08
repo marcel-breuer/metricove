@@ -103,6 +103,86 @@ class VehiclesModuleTest extends TestCase
         $this->assertSame('100.000', $history->json('odometer_readings.2.distance_since_previous'));
     }
 
+    public function test_cost_summary_uses_visible_records_currency_groups_and_recurring_overlap(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-01'));
+        $admin = $this->admin();
+        $viewer = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $blocked = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $owner = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'vehicles', true);
+        $this->grant($admin, ['view' => true, 'create' => true, 'manage' => true]);
+        $this->grant($viewer, ['view' => true]);
+        $vehicleId = $this->createVehicle($admin, 'household');
+        $this->actingAs($blocked, 'web')->getJson('/api/vehicles/cost-comparison?year=2026')->assertForbidden();
+        $vehicle = Vehicle::query()->findOrFail($vehicleId);
+        $vehicle->forceFill(['fuel_type' => 'hybrid'])->save();
+        $this->trendReading($vehicle, null, false, '1000.000', '2026-01-01');
+        $this->trendReading($vehicle, null, false, '1600.000', '2026-12-31');
+        $this->actingAs($admin, 'web')->postJson("/api/vehicles/{$vehicleId}/costs", [
+            'category' => 'fuel', 'amount' => '120.00', 'currency' => 'EUR', 'period_start' => '2026-01-15', 'period' => 'once', 'fuel_odometer_value' => '1200',
+        ])->assertCreated();
+        $this->actingAs($admin, 'web')->postJson("/api/vehicles/{$vehicleId}/maintenance", [
+            'title' => 'Service', 'service_type' => 'service', 'occurred_on' => '2026-06-01', 'odometer_value' => '1400',
+        ])->assertCreated();
+        $this->actingAs($admin, 'web')->postJson("/api/vehicles/{$vehicleId}/costs", [
+            'category' => 'insurance', 'amount' => '10.00', 'currency' => 'EUR', 'period_start' => '2026-10-01', 'period_end' => '2026-12-31', 'period' => 'monthly',
+        ])->assertCreated();
+        $this->actingAs($admin, 'web')->postJson("/api/vehicles/{$vehicleId}/costs", [
+            'category' => 'other', 'amount' => '50.00', 'currency' => 'USD', 'period_start' => '2026-01-01', 'period' => 'once',
+        ])->assertCreated();
+        $this->actingAs($admin, 'web')->postJson("/api/vehicles/{$vehicleId}/costs", [
+            'category' => 'maintenance', 'amount' => '5.00', 'currency' => 'EUR', 'period_start' => '2026-02-01', 'period' => 'once',
+        ])->assertCreated();
+        $this->actingAs($admin, 'web')->postJson("/api/vehicles/{$vehicleId}/costs", [
+            'category' => 'charging', 'amount' => '15.00', 'currency' => 'EUR', 'period_start' => '2026-03-01', 'period' => 'once',
+            'charging_kwh' => '10', 'charging_charger_type' => 'ac',
+        ])->assertCreated();
+        VehicleCost::query()->create([
+            'vehicle_id' => $vehicleId, 'owner_user_id' => $owner->id, 'created_by_user_id' => $owner->id,
+            'is_private' => true, 'category' => 'maintenance', 'amount' => '999.00', 'currency' => 'EUR',
+            'period_start' => '2026-01-01', 'period' => 'once',
+        ]);
+
+        $result = $this->actingAs($viewer, 'web')->getJson("/api/vehicles/{$vehicleId}/cost-summary?year=2026")
+            ->assertOk()->assertJsonPath('distance', '600.000')->assertJsonPath('unavailable_reason', null)
+            ->assertJsonPath('currencies.0.currency', 'EUR')->assertJsonPath('currencies.0.categories.fuel', '120.00')
+            ->assertJsonPath('currencies.0.categories.insurance', '30.00')->assertJsonPath('currencies.0.categories.maintenance', '5.00')
+            ->assertJsonPath('currencies.0.categories.charging', '15.00')
+            ->assertJsonPath('currencies.0.total', '170.00')->assertJsonPath('currencies.0.monthly_average', '14.17')
+            ->assertJsonPath('currencies.0.cost_per_km', '0.283333')
+            ->assertJsonPath('currencies.1.currency', 'USD')->assertJsonPath('currencies.1.total', '50.00');
+        $this->assertCount(2, $result->json('currencies'));
+        $comparison = $this->actingAs($viewer, 'web')->getJson('/api/vehicles/cost-comparison?year=2026')->assertOk();
+        $this->assertCount(1, $comparison->json('vehicles'));
+        $this->assertSame($vehicleId, $comparison->json('vehicles.0.vehicle.id'));
+    }
+
+    public function test_cost_summary_reports_unknown_and_zero_distance_and_requires_visible_vehicle(): void
+    {
+        $admin = $this->admin();
+        $viewer = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $blocked = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'vehicles', true);
+        $this->grant($admin, ['view' => true, 'create' => true, 'manage' => true]);
+        $this->grant($viewer, ['view' => true]);
+        $vehicleId = $this->createVehicle($admin, 'household');
+        $this->actingAs($blocked, 'web')->getJson("/api/vehicles/{$vehicleId}/cost-summary?year=2026")->assertForbidden();
+        $this->actingAs($viewer, 'web')->getJson("/api/vehicles/{$vehicleId}/cost-summary?year=2026")
+            ->assertOk()->assertJsonPath('distance', null)->assertJsonPath('unavailable_reason', 'distance_unknown');
+        $vehicle = Vehicle::query()->findOrFail($vehicleId);
+        $this->trendReading($vehicle, null, false, '100.000', '2026-01-01');
+        $this->trendReading($vehicle, null, false, '100.000', '2026-12-31');
+        $this->actingAs($viewer, 'web')->getJson("/api/vehicles/{$vehicleId}/cost-summary?year=2026")
+            ->assertOk()->assertJsonPath('distance', '0.000')->assertJsonPath('unavailable_reason', 'zero_distance')
+            ->assertJsonPath('currencies', []);
+        $privateVehicleId = $this->createVehicle($admin, 'private');
+        $this->actingAs($viewer, 'web')->getJson("/api/vehicles/{$privateVehicleId}/cost-summary?year=2026")->assertNotFound();
+        $this->actingAs($viewer, 'web')->getJson('/api/vehicles/cost-comparison?year=1800')->assertUnprocessable();
+        app(ModuleManagementService::class)->setEnabled($admin, 'vehicles', false);
+        $this->actingAs($viewer, 'web')->getJson('/api/vehicles/cost-comparison?year=2026')->assertNotFound();
+    }
+
     public function test_odometer_history_is_paginated_newest_first_and_returns_older_pages(): void
     {
         $admin = $this->admin();

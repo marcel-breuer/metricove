@@ -23,6 +23,20 @@ class VehiclesController extends Controller
         return response()->json(['vehicles' => $vehicles->index($this->actor($request))]);
     }
 
+    public function costComparison(Request $request, VehicleService $vehicles): JsonResponse
+    {
+        $filters = $request->validate(['year' => ['sometimes', 'integer', 'between:1900,2200']]);
+
+        return response()->json($vehicles->costComparison($this->actor($request), (int) ($filters['year'] ?? now()->year)));
+    }
+
+    public function costSummary(Request $request, int $vehicle, VehicleService $vehicles): JsonResponse
+    {
+        $filters = $request->validate(['year' => ['sometimes', 'integer', 'between:1900,2200']]);
+
+        return response()->json($vehicles->costSummary($this->actor($request), $vehicle, (int) ($filters['year'] ?? now()->year)));
+    }
+
     public function store(StoreVehicleRequest $request, VehicleService $vehicles): JsonResponse
     {
         return response()->json([

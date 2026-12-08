@@ -20,6 +20,9 @@
 	import { clearQuickCreateFromUrl } from '#lib/navigation';
 	import Button from '#lib/ui/Button.svelte';
 	import { vehicleFuelTypes, type Vehicle, type VehicleResponse, type VehicleVisibility } from '#lib/vehicles';
+	import { formatCurrency } from '#lib/number-format';
+	import { numberLocale } from '#lib/i18n';
+	import { type VehicleCostComparison } from '#lib/vehicle-cost-summary';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	const access = $derived(shell.modules.find((module) => module.key === 'vehicles'));
@@ -29,6 +32,7 @@
 	const odometerPickerRequested = $derived(page.url.searchParams.get('new') === 'odometer');
 
 	let vehicles = $state<Vehicle[]>([]);
+	let costComparison = $state<VehicleCostComparison | null>(null);
 	let loading = $state(true);
 	let saving = $state(false);
 	let createOpen = $state(false);
@@ -62,13 +66,18 @@
 	async function loadVehicles(): Promise<void> {
 		loading = true;
 		error = '';
-		if (!canView) { vehicles = []; loading = false; return; }
+		if (!canView) { vehicles = []; costComparison = null; loading = false; return; }
 		try {
 			const response = await fetch('/api/vehicles', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
 			if (response.status === 401) { await goto('/login'); return; }
 			const result = (await response.json()) as VehicleResponse;
 			if (!response.ok) throw new Error(result.message ?? 'Vehicles are unavailable. Check your access and try again.');
 			vehicles = result.vehicles ?? [];
+			try {
+				const year = new Date().getFullYear();
+				const comparisonResponse = await fetch(`/api/vehicles/cost-comparison?year=${year}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+				if (comparisonResponse.ok) costComparison = (await comparisonResponse.json()) as VehicleCostComparison;
+			} catch { costComparison = null; }
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'Vehicles are unavailable. Check your connection and try again.';
 		} finally { loading = false; }
@@ -134,6 +143,14 @@
 						</Card></li>
 					{/each}
 				</ul>
+				{#if costComparison?.vehicles.some((summary) => summary.currencies.length > 0)}
+					<Card variant="glass" class="mt-6 rounded-[20px] p-5 sm:p-6">
+						<div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="text-lg font-semibold text-ink">{$t("Annual cost comparison")}</h2><span class="text-sm tabular-nums text-ink-muted">{costComparison.year}</span></div>
+						<ul class="mt-4 divide-y divide-line">{#each costComparison.vehicles.filter((summary) => summary.currencies.length > 0) as summary (`${summary.vehicle.id}-${summary.year}`)}
+			<li class="grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"><a class="font-medium text-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink" href={`/modules/vehicles/${summary.vehicle.id}`}>{summary.vehicle.name}</a><div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">{#each summary.currencies as currency (currency.currency)}<span class="tabular-nums text-ink-secondary">{formatCurrency(currency.total, currency.currency, $numberLocale, 'code')}{#if currency.cost_per_km !== null}<span class="text-ink-muted"> · {formatCurrency(currency.cost_per_km, currency.currency, $numberLocale, 'code')}/{summary.distance_unit}</span>{/if}</span>{/each}</div></li>
+						</each></ul>
+					</Card>
+				{/if}
 			{/if}
 		</section>
 	{:else}
