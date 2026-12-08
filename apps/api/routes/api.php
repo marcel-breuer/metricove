@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\AiContextController;
 use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\AssistantController;
 use App\Http\Controllers\Api\AuthenticationController;
+use App\Http\Controllers\Api\DataExportController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\HouseholdSearchController;
 use App\Http\Controllers\Api\HouseholdTaskController;
@@ -104,6 +105,9 @@ Route::middleware('web')->group(function (): void {
         Route::post('/profile/mcp/actions/{preview}/approve', [McpAccessController::class, 'approve'])->whereUuid('preview')->name('profile.mcp.actions.approve');
         Route::post('/profile/mcp/actions/{preview}/reject', [McpAccessController::class, 'reject'])->whereUuid('preview')->name('profile.mcp.actions.reject');
         Route::get('/modules', ModuleDiscoveryController::class)->name('modules.enabled');
+        Route::get('/exports', [DataExportController::class, 'index'])->middleware('throttle:data-export')->name('exports.index');
+        Route::get('/exports/{dataset}', [DataExportController::class, 'download'])
+            ->where('dataset', '[a-z_]+')->middleware('throttle:data-export')->name('exports.download');
 
         Route::prefix('tracking')->name('tracking.')->group(function (): void {
             Route::get('/trackers', [TrackingController::class, 'index'])

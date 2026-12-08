@@ -11,6 +11,7 @@ use App\Models\ModuleUserPermission;
 use App\Models\ResourceUserPermission;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use LogicException;
@@ -66,6 +67,44 @@ class ModuleAccessService
         if ($resource !== null) {
             $this->authorizeResource($activeActor, $moduleKey, $capability, $resource);
         }
+    }
+
+    /** @param Builder<Model> $query
+     * @return Builder<Model>
+     */
+    public function visibleResources(
+        User $actor,
+        string $moduleKey,
+        ModuleCapability $capability,
+        Builder $query,
+        ?string $privateColumn = 'is_private',
+    ): Builder {
+        $this->authorize($actor, $moduleKey, $capability);
+        $model = $query->getModel();
+        if (! $model instanceof ModuleResource) {
+            throw new LogicException('Visible-resource queries require a module resource model.');
+        }
+
+        $table = $model->getTable();
+        $key = $table.'.'.$model->getKeyName();
+        $query->where(function (Builder $visible) use ($actor, $capability, $model, $table, $key, $privateColumn): void {
+            if ($privateColumn !== null) {
+                $visible->where($table.'.'.$privateColumn, false)->orWhere($table.'.owner_user_id', $actor->id);
+            } else {
+                $visible->where($table.'.owner_user_id', $actor->id);
+            }
+            $visible->orWhere(function (Builder $granted) use ($actor, $capability, $model, $table, $key): void {
+                $granted->whereNotNull($table.'.owner_user_id')
+                    ->whereExists(DB::table('resource_user_permissions')
+                        ->selectRaw('1')
+                        ->where('resource_type', $model->getMorphClass())
+                        ->where('user_id', $actor->id)
+                        ->where('capability', $capability->value)
+                        ->whereColumn('resource_id', $key));
+            });
+        });
+
+        return $query;
     }
 
     /** Only the record owner with module-level manage permission can explicitly share a private resource. */

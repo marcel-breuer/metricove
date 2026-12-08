@@ -1733,6 +1733,65 @@ paths:
       security:
         -
           sessionCookie: {}
+  /api/exports:
+    get:
+      summary: 'Get exports'
+      operationId: getApiExports
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        429:
+          $ref: '#/components/responses/TooManyRequests'
+      tags:
+        - Core
+      security:
+        -
+          sessionCookie: {}
+  '/api/exports/{dataset}':
+    get:
+      summary: 'Get exports'
+      operationId: getApiExportsDataset
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        429:
+          $ref: '#/components/responses/TooManyRequests'
+      tags:
+        - Core
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                format:
+                  type: string
+                  description: ''
+              required:
+                - format
+      security:
+        -
+          sessionCookie: {}
+    parameters:
+      -
+        in: path
+        name: dataset
+        required: true
   /api/tracking/trackers:
     get:
       summary: 'Get tracking trackers'
