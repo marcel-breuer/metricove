@@ -16,10 +16,10 @@ use App\Models\ShoppingItem;
 use App\Models\ShoppingList;
 use App\Models\TrackerDefinition;
 use App\Models\TrackerEntry;
+use App\Models\User;
 use App\Models\UtilityMeter;
 use App\Models\UtilityReading;
 use App\Models\UtilityTariff;
-use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleCost;
 use App\Models\VehicleOdometerReading;
@@ -76,8 +76,12 @@ class DataExportService
     public function download(User $actor, string $datasetId, string $format): StreamedResponse
     {
         $dataset = self::DATASETS[$datasetId] ?? abort(404);
-        $this->access->authorize($actor, $dataset['module'], ModuleCapability::View);
-        $query = $this->query($dataset, $actor);
+        try {
+            $this->access->authorize($actor, $dataset['module'], ModuleCapability::View);
+            $query = $this->query($dataset, $actor);
+        } catch (ModuleDisabled|ModuleNotFound) {
+            abort(404, 'This module is unavailable.');
+        }
         $count = 0;
         foreach ($query->lazyById(500) as $_record) {
             if (++$count > self::ROW_LIMIT) {
@@ -127,17 +131,19 @@ class DataExportService
     }
 
     /** @param array{model: class-string<Model>, module: string, columns: list<string>, relation?: string, eager?: string, parent?: class-string<Model>, private_column?: string|null, resource_visibility?: bool} $dataset
-     * @return Builder<Model>
+     * @return Builder<covariant Model>
      */
     private function query(array $dataset, User $actor): Builder
     {
+        if ($dataset['model'] === PersonalNote::class) {
+            return PersonalNote::query()->availableTo($actor)->orderBy('id');
+        }
+
         $query = $dataset['model']::query()->orderBy('id');
         if (isset($dataset['eager'])) {
             $query->with($dataset['eager']);
         }
-        if ($dataset['model'] === PersonalNote::class) {
-            $query->availableTo($actor);
-        } elseif (isset($dataset['parent'])) {
+        if (isset($dataset['parent'])) {
             $parentQuery = $dataset['parent']::query();
             $parentQuery = $this->access->visibleResources($actor, $dataset['module'], ModuleCapability::View, $parentQuery);
             $foreignKey = $dataset['relation'] ?? throw new LogicException('Parent datasets must declare their foreign key.');
@@ -150,6 +156,7 @@ class DataExportService
             $privateColumn = array_key_exists('private_column', $dataset) ? $dataset['private_column'] : 'is_private';
             $query = $this->access->visibleResources($actor, $dataset['module'], ModuleCapability::View, $query, $privateColumn);
         }
+
         return $query;
     }
 
@@ -176,10 +183,11 @@ class DataExportService
                 'note' => $ingredient->getAttribute('note'),
             ])->values()->all();
         }
+
         return $row;
     }
 
-    /** @param array{columns: list<string>} $dataset
+    /** @param array{columns: list<string>, eager?: string} $dataset
      * @return list<string>
      */
     private function headers(array $dataset): array
@@ -190,6 +198,7 @@ class DataExportService
     private function csvCell(mixed $value): string
     {
         $cell = is_array($value) ? json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : (is_bool($value) ? ($value ? 'true' : 'false') : (string) ($value ?? ''));
+
         return preg_match('/^[=+\-@\t\r]/', $cell) === 1 ? "'".$cell : $cell;
     }
 }

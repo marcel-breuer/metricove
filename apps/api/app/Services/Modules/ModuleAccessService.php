@@ -70,7 +70,7 @@ class ModuleAccessService
     }
 
     /** @param Builder<Model> $query
-     *  @return Builder<Model>
+     * @return Builder<Model>
      */
     public function visibleResources(
         User $actor,

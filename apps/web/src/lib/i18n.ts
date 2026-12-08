@@ -14,6 +14,7 @@ const german: Record<string, string> = {
 	'Administrator': 'Admin',
 	'Unit missing': 'Einheit fehlt',
 	'Data export': 'Datenexport', 'Export the records you can view. Private records stay private, including for administrators.': 'Exportiere die Datensätze, die du sehen darfst. Private Einträge bleiben auch für Administratoren privat.', 'No exportable datasets are available for your account.': 'Für dein Konto sind keine exportierbaren Datensätze verfügbar.', 'Download {format}': '{format} herunterladen', 'Data export is unavailable. Check your connection and try again.': 'Der Datenexport ist nicht verfügbar. Prüfe deine Verbindung und versuche es erneut.',
+	'Data export is unavailable.': 'Der Datenexport ist nicht verfügbar.',
 	'Vehicle costs': 'Fahrzeugkosten', 'Odometer readings': 'Kilometerstände', 'Pantry items': 'Vorratsartikel', 'Meal plan slots': 'Mahlzeitenplanung', 'Trackers': 'Tracker', 'Tracker entries': 'Tracker-Einträge',
 	'Other units': 'Weitere Einheiten',
 	'Remove measurement unit {unit}': 'Maßeinheit {unit} entfernen', 'Add a measurement unit': 'Maßeinheit hinzufügen', 'Reset to defaults': 'Auf Standard zurücksetzen',

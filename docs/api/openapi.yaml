@@ -1523,104 +1523,6 @@ paths:
       security:
         -
           sessionCookie: {}
-  /api/exports:
-    get:
-      summary: 'List visible export datasets'
-      operationId: getApiExports
-      description: 'Returns datasets for enabled modules where the signed-in member has view access. Private records remain subject to resource visibility, including for administrators.'
-      responses:
-        200:
-          description: 'Available datasets.'
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - datasets
-                properties:
-                  datasets:
-                    type: array
-                    items:
-                      type: object
-                      required:
-                        - id
-                        - label
-                        - module
-                      properties:
-                        id:
-                          type: string
-                        label:
-                          type: string
-                        module:
-                          type: string
-        401:
-          $ref: '#/components/responses/Unauthenticated'
-      tags:
-        - 'Profile and MCP access'
-      security:
-        -
-          sessionCookie: {}
-  '/api/exports/{dataset}':
-    get:
-      summary: 'Download visible dataset'
-      operationId: getApiExportsDataset
-      description: 'Streams a UTF-8 CSV or JSON attachment. CSV includes a BOM and neutralizes spreadsheet formulas. Exports are limited to 50,000 visible rows and audited without row contents.'
-      parameters:
-        -
-          name: dataset
-          in: path
-          required: true
-          schema:
-            type: string
-        -
-          name: format
-          in: query
-          required: true
-          schema:
-            type: string
-            enum:
-              - csv
-              - json
-      responses:
-        200:
-          description: 'Export attachment.'
-          headers:
-            Content-Disposition:
-              schema:
-                type: string
-          content:
-            text/csv:
-              schema:
-                type: string
-            application/json:
-              schema:
-                type: object
-                required:
-                  - dataset
-                  - rows
-                properties:
-                  dataset:
-                    type: string
-                  rows:
-                    type: array
-                    items:
-                      type: object
-                      additionalProperties: true
-        401:
-          $ref: '#/components/responses/Unauthenticated'
-        403:
-          $ref: '#/components/responses/Forbidden'
-        404:
-          $ref: '#/components/responses/NotFound'
-        422:
-          $ref: '#/components/responses/ValidationError'
-        429:
-          $ref: '#/components/responses/TooManyRequests'
-      tags:
-        - 'Profile and MCP access'
-      security:
-        -
-          sessionCookie: {}
   /api/profile/password:
     post:
       summary: 'Create profile password'
@@ -1831,6 +1733,65 @@ paths:
       security:
         -
           sessionCookie: {}
+  /api/exports:
+    get:
+      summary: 'Get exports'
+      operationId: getApiExports
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        429:
+          $ref: '#/components/responses/TooManyRequests'
+      tags:
+        - Core
+      security:
+        -
+          sessionCookie: {}
+  '/api/exports/{dataset}':
+    get:
+      summary: 'Get exports'
+      operationId: getApiExportsDataset
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        429:
+          $ref: '#/components/responses/TooManyRequests'
+      tags:
+        - Core
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                format:
+                  type: string
+                  description: ''
+              required:
+                - format
+      security:
+        -
+          sessionCookie: {}
+    parameters:
+      -
+        in: path
+        name: dataset
+        required: true
   /api/tracking/trackers:
     get:
       summary: 'Get tracking trackers'

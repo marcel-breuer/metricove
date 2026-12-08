@@ -17,6 +17,7 @@ class DataExportController
     {
         /** @var User $actor */
         $actor = $request->user('web');
+
         return response()->json(['datasets' => $this->exports->datasets($actor)]);
     }
 
@@ -25,6 +26,7 @@ class DataExportController
         $validated = $request->validate(['format' => ['required', Rule::in(['csv', 'json'])]]);
         /** @var User $actor */
         $actor = $request->user('web');
+
         return $this->exports->download($actor, $dataset, (string) $validated['format']);
     }
 }

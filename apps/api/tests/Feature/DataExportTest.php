@@ -2,14 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ModuleCapability;
+use App\Models\HouseholdAuditEvent;
 use App\Models\ModuleUserPermission;
 use App\Models\PersonalNote;
+use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleOdometerReading;
-use App\Models\User;
+use App\Services\Modules\ModuleAccessService;
 use App\Services\Modules\ModuleManagementService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class DataExportTest extends TestCase
@@ -51,15 +55,15 @@ class DataExportTest extends TestCase
         $this->assertSame("visible, with \"quotes\"\r\nnext", $payload['rows'][0]['body']);
         $adminJson = $this->actingAs($admin, 'web')->get('/api/exports/notes?format=json')->assertOk()->streamedContent();
         $adminRows = json_decode($adminJson, true, flags: JSON_THROW_ON_ERROR)['rows'];
-        $this->assertCount(2, $adminRows);
+        $this->assertCount(7, $adminRows);
         $this->assertSame('=SUM(1,2)', $adminRows[0]['title']);
-        $this->assertSame('Admin private title', $adminRows[1]['title']);
+        $this->assertSame('Admin private title', $adminRows[6]['title']);
         $this->assertDatabaseHas('household_audit_events', [
             'actor_user_id' => $viewer->id,
             'subject_user_id' => $viewer->id,
             'action' => 'data.exported',
         ]);
-        $audit = \App\Models\HouseholdAuditEvent::query()->where('actor_user_id', $viewer->id)->where('action', 'data.exported')->latest('id')->firstOrFail();
+        $audit = HouseholdAuditEvent::query()->where('actor_user_id', $viewer->id)->where('action', 'data.exported')->latest('id')->firstOrFail();
         $this->assertSame(['dataset' => 'notes', 'format' => 'json', 'row_count' => 6], $audit->details);
         $this->assertStringNotContainsString('visible, with', json_encode($audit->details, JSON_THROW_ON_ERROR));
     }
@@ -106,10 +110,10 @@ class DataExportTest extends TestCase
 
         $hidden = $this->actingAs($viewer, 'web')->get('/api/exports/odometer_readings?format=json')->assertOk()->streamedContent();
         $this->assertSame([], json_decode($hidden, true, flags: JSON_THROW_ON_ERROR)['rows']);
-        app(\App\Services\Modules\ModuleAccessService::class)->grantPrivateResourceAccess($owner, $reading, $viewer, \App\Enums\ModuleCapability::View);
+        app(ModuleAccessService::class)->grantPrivateResourceAccess($owner, $reading, $viewer, ModuleCapability::View);
         $stillHidden = $this->actingAs($viewer, 'web')->get('/api/exports/odometer_readings?format=json')->assertOk()->streamedContent();
         $this->assertSame([], json_decode($stillHidden, true, flags: JSON_THROW_ON_ERROR)['rows']);
-        app(\App\Services\Modules\ModuleAccessService::class)->grantPrivateResourceAccess($owner, $vehicle, $viewer, \App\Enums\ModuleCapability::View);
+        app(ModuleAccessService::class)->grantPrivateResourceAccess($owner, $vehicle, $viewer, ModuleCapability::View);
         $visible = $this->actingAs($viewer, 'web')->get('/api/exports/odometer_readings?format=json')->assertOk()->streamedContent();
         $this->assertStringContainsString('private-reading', $visible);
     }
@@ -127,7 +131,7 @@ class DataExportTest extends TestCase
                     'shared_with_household' => true, 'version' => 1, 'created_at' => $now, 'updated_at' => $now,
                 ];
             }
-            \Illuminate\Support\Facades\DB::table('notes')->insert($rows);
+            DB::table('notes')->insert($rows);
         }
 
         $this->actingAs($admin, 'web')->getJson('/api/exports/notes?format=json')

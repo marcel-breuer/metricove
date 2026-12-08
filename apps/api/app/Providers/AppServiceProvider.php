@@ -155,7 +155,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('data-export', function (Request $request): Limit {
-            $userId = $request->user('web')?->id ?? 'guest';
+            $userId = $request->user('web')->id;
 
             return Limit::perMinute(10)->by('data-export-user:'.$userId);
         });
