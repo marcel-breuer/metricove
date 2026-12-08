@@ -138,7 +138,9 @@ class VehicleService
             return $start >= $yearStart && $start <= $yearEnd ? BigDecimal::of((string) $cost->amount) : BigDecimal::zero();
         }
 
-        $months = match ($cost->period) { 'monthly' => 1, 'quarterly' => 3, 'yearly' => 12, default => 0 };
+        $months = match ($cost->period) {
+            'monthly' => 1, 'quarterly' => 3, 'yearly' => 12, default => 0
+        };
         if ($months === 0 || $start > $yearEnd || ($end !== null && $end < $yearStart)) {
             return BigDecimal::zero();
         }

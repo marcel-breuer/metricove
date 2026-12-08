@@ -148,7 +148,7 @@
 						<div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="text-lg font-semibold text-ink">{$t("Annual cost comparison")}</h2><span class="text-sm tabular-nums text-ink-muted">{costComparison.year}</span></div>
 						<ul class="mt-4 divide-y divide-line">{#each costComparison.vehicles.filter((summary) => summary.currencies.length > 0) as summary (`${summary.vehicle.id}-${summary.year}`)}
 			<li class="grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"><a class="font-medium text-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink" href={`/modules/vehicles/${summary.vehicle.id}`}>{summary.vehicle.name}</a><div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">{#each summary.currencies as currency (currency.currency)}<span class="tabular-nums text-ink-secondary">{formatCurrency(currency.total, currency.currency, $numberLocale, 'code')}{#if currency.cost_per_km !== null}<span class="text-ink-muted"> · {formatCurrency(currency.cost_per_km, currency.currency, $numberLocale, 'code')}/{summary.distance_unit}</span>{/if}</span>{/each}</div></li>
-						</each></ul>
+						{/each}</ul>
 					</Card>
 				{/if}
 			{/if}

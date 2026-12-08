@@ -114,6 +114,7 @@ class VehiclesModuleTest extends TestCase
         $this->grant($admin, ['view' => true, 'create' => true, 'manage' => true]);
         $this->grant($viewer, ['view' => true]);
         $vehicleId = $this->createVehicle($admin, 'household');
+        $this->grant($blocked, []);
         $this->actingAs($blocked, 'web')->getJson('/api/vehicles/cost-comparison?year=2026')->assertForbidden();
         $vehicle = Vehicle::query()->findOrFail($vehicleId);
         $vehicle->forceFill(['fuel_type' => 'hybrid'])->save();
@@ -167,6 +168,7 @@ class VehiclesModuleTest extends TestCase
         $this->grant($admin, ['view' => true, 'create' => true, 'manage' => true]);
         $this->grant($viewer, ['view' => true]);
         $vehicleId = $this->createVehicle($admin, 'household');
+        $this->grant($blocked, []);
         $this->actingAs($blocked, 'web')->getJson("/api/vehicles/{$vehicleId}/cost-summary?year=2026")->assertForbidden();
         $this->actingAs($viewer, 'web')->getJson("/api/vehicles/{$vehicleId}/cost-summary?year=2026")
             ->assertOk()->assertJsonPath('distance', null)->assertJsonPath('unavailable_reason', 'distance_unknown');

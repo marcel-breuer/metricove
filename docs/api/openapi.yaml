@@ -2948,71 +2948,75 @@ paths:
         capability: resource-checked
   /api/vehicles/cost-comparison:
     get:
-      summary: Compare visible vehicle costs
+      summary: 'Get vehicles cost comparison'
       operationId: getApiVehiclesCostComparison
-      parameters:
-        - in: query
-          name: year
-          required: false
-          schema:
-            type: integer
-            minimum: 1900
-            maximum: 2200
-          description: Defaults to the current year.
+      description: ''
+      parameters: {}
       responses:
         200:
-          description: Annual visible vehicle costs grouped by currency.
+          description: 'Successful response.'
         401:
           $ref: '#/components/responses/Unauthenticated'
         403:
           $ref: '#/components/responses/Forbidden'
         404:
           $ref: '#/components/responses/NotFound'
-        422:
-          $ref: '#/components/responses/ValidationError'
       tags:
         - Vehicles
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                year:
+                  type: integer
+                  description: 'Must be between 1900 and 2200.'
       security:
-        - sessionCookie: {}
+        -
+          sessionCookie: {}
       x-metricove-module:
         key: vehicles
         capability: view
-  '/api/vehicles/{vehicle_id}/cost-summary':
+  '/api/vehicles/{vehicle}/cost-summary':
     get:
-      summary: Get visible vehicle cost summary
-      operationId: getApiVehiclesVehicleIdCostSummary
-      parameters:
-        - in: path
-          name: vehicle_id
-          required: true
-          schema:
-            type: integer
-        - in: query
-          name: year
-          required: false
-          schema:
-            type: integer
-            minimum: 1900
-            maximum: 2200
-          description: Defaults to the current year.
+      summary: 'Get vehicles cost summary'
+      operationId: getApiVehiclesVehicleCostSummary
+      description: ''
+      parameters: {}
       responses:
         200:
-          description: Visible mileage and annual costs grouped by currency and category.
+          description: 'Successful response.'
         401:
           $ref: '#/components/responses/Unauthenticated'
         403:
           $ref: '#/components/responses/Forbidden'
         404:
           $ref: '#/components/responses/NotFound'
-        422:
-          $ref: '#/components/responses/ValidationError'
       tags:
         - Vehicles
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                year:
+                  type: integer
+                  description: 'Must be between 1900 and 2200.'
       security:
-        - sessionCookie: {}
+        -
+          sessionCookie: {}
       x-metricove-module:
         key: vehicles
         capability: view
+    parameters:
+      -
+        in: path
+        name: vehicle
+        required: true
   '/api/vehicles/{vehicle_id}/odometer-readings':
     get:
       summary: 'Get vehicles odometer readings'
