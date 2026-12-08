@@ -201,6 +201,13 @@ Route::middleware('web')->group(function (): void {
             Route::get('/', [VehiclesController::class, 'index'])
                 ->middleware('module.access:vehicles,view')
                 ->name('index');
+            Route::get('/cost-comparison', [VehiclesController::class, 'costComparison'])
+                ->middleware('module.access:vehicles,view')
+                ->name('cost-comparison');
+            Route::get('/{vehicle}/cost-summary', [VehiclesController::class, 'costSummary'])
+                ->middleware('module.access:vehicles,view')
+                ->whereNumber('vehicle')
+                ->name('cost-summary');
             Route::post('/', [VehiclesController::class, 'store'])
                 ->middleware('module.enabled:vehicles')
                 ->name('store');

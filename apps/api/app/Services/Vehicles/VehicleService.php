@@ -46,6 +46,127 @@ class VehicleService
             ->all();
     }
 
+    /** @return array<string, mixed> */
+    public function costSummary(User $actor, int $vehicleId, int $year): array
+    {
+        $vehicle = $this->findVisibleVehicle($actor, $vehicleId, ModuleCapability::View);
+
+        return $this->vehicleCostSummary($actor, $vehicle, $year);
+    }
+
+    /** @return array{year: int, vehicles: list<array<string, mixed>>} */
+    public function costComparison(User $actor, int $year): array
+    {
+        $this->access->authorize($actor, self::MODULE, ModuleCapability::View);
+        $vehicles = $this->visibleVehicles($actor, ModuleCapability::View)
+            ->orderBy('name')->orderBy('id')->get()
+            ->filter(fn (Vehicle $vehicle): bool => $this->canAccess($actor, ModuleCapability::View, $vehicle))
+            ->map(fn (Vehicle $vehicle): array => $this->vehicleCostSummary($actor, $vehicle, $year))
+            ->values()->all();
+
+        return ['year' => $year, 'vehicles' => $vehicles];
+    }
+
+    /** @return array<string, mixed> */
+    private function vehicleCostSummary(User $actor, Vehicle $vehicle, int $year): array
+    {
+        $start = sprintf('%04d-01-01', $year);
+        $end = sprintf('%04d-12-31', $year);
+        /** @var list<array{date: string, value: string}> $points */
+        $points = [];
+        foreach ($this->mileageTimeline($actor, (int) $vehicle->id, $start, $end) as $point) {
+            if ($point['value'] !== null && $point['date'] >= $start && $point['date'] <= $end) {
+                $points[] = ['date' => $point['date'], 'value' => $point['value']];
+            }
+        }
+        usort($points, static fn (array $a, array $b): int => $a['date'] <=> $b['date'] ?: VehicleDecimalValue::compareDistance($a['value'], $b['value']));
+        $distance = null;
+        if (count($points) >= 2) {
+            $distance = BigDecimal::of($points[count($points) - 1]['value'])
+                ->minus($points[0]['value'])->toScale(3, RoundingMode::HalfUp);
+            if ($distance->isNegative()) {
+                $distance = null;
+            }
+        }
+        $unavailableReason = $distance === null ? 'distance_unknown' : ($distance->isZero() ? 'zero_distance' : null);
+        /** @var array<string, array{fuel: BigDecimal, charging: BigDecimal, insurance: BigDecimal, maintenance: BigDecimal, other: BigDecimal}> $groups */
+        $groups = [];
+        $costs = $this->visibleResources($actor, VehicleCost::class, 'vehicle_costs', ModuleCapability::View, $vehicle->costs()->getQuery())->get();
+
+        foreach ($costs as $cost) {
+            if (! $cost instanceof VehicleCost) {
+                continue;
+            }
+            $amount = $this->costAmountForYear($cost, $year);
+            if ($amount->isZero()) {
+                continue;
+            }
+            $currency = (string) $cost->currency;
+            $category = match ($cost->category) {
+                'fuel' => 'fuel', 'charging' => 'charging', 'insurance' => 'insurance', 'maintenance' => 'maintenance', default => 'other',
+            };
+            $groups[$currency] ??= ['fuel' => BigDecimal::zero(), 'charging' => BigDecimal::zero(), 'insurance' => BigDecimal::zero(), 'maintenance' => BigDecimal::zero(), 'other' => BigDecimal::zero()];
+            $groups[$currency][$category] = $groups[$currency][$category]->plus($amount);
+        }
+
+        ksort($groups);
+        $currencies = [];
+        foreach ($groups as $currency => $categories) {
+            $total = array_reduce($categories, static fn (BigDecimal $sum, BigDecimal $amount): BigDecimal => $sum->plus($amount), BigDecimal::zero())->toScale(2, RoundingMode::HalfUp);
+            $currencies[] = [
+                'currency' => $currency,
+                'categories' => array_map(static fn (BigDecimal $amount): string => $amount->toScale(2, RoundingMode::HalfUp)->__toString(), $categories),
+                'total' => $total->__toString(),
+                'monthly_average' => $total->dividedBy(12, 2, RoundingMode::HalfUp)->__toString(),
+                'cost_per_km' => $unavailableReason === null ? $total->dividedBy((string) $distance, 6, RoundingMode::HalfUp)->__toString() : null,
+            ];
+        }
+
+        return [
+            'vehicle' => $this->presentVehicle($vehicle), 'year' => $year, 'distance' => $distance?->__toString(),
+            'distance_unit' => $vehicle->odometer_unit, 'unavailable_reason' => $unavailableReason, 'currencies' => $currencies,
+        ];
+    }
+
+    private function costAmountForYear(VehicleCost $cost, int $year): BigDecimal
+    {
+        $yearStart = CarbonImmutable::create($year, 1, 1)->startOfDay();
+        $yearEnd = $yearStart->endOfYear();
+        $start = CarbonImmutable::parse($cost->period_start)->startOfDay();
+        $end = $cost->period_end === null ? null : CarbonImmutable::parse($cost->period_end)->startOfDay();
+        if ($cost->period === 'once') {
+            return $start >= $yearStart && $start <= $yearEnd ? BigDecimal::of((string) $cost->amount) : BigDecimal::zero();
+        }
+
+        $months = match ($cost->period) {
+            'monthly' => 1, 'quarterly' => 3, 'yearly' => 12, default => 0
+        };
+        if ($months === 0 || $start > $yearEnd || ($end !== null && $end < $yearStart)) {
+            return BigDecimal::zero();
+        }
+
+        $total = BigDecimal::zero();
+        for ($cycle = 0; ; $cycle++) {
+            $cursor = $start->addMonthsNoOverflow($months * $cycle);
+            if ($cursor > $yearEnd || ($end !== null && $cursor > $end)) {
+                break;
+            }
+            $cycleEnd = $start->addMonthsNoOverflow($months * ($cycle + 1))->subDay();
+            $overlapStart = $cursor > $yearStart ? $cursor : $yearStart;
+            $overlapEnd = $cycleEnd < $yearEnd ? $cycleEnd : $yearEnd;
+            if ($end !== null && $overlapEnd > $end) {
+                $overlapEnd = $end;
+            }
+            if ($overlapStart <= $overlapEnd) {
+                $overlapDays = (int) $overlapStart->diffInDays($overlapEnd) + 1;
+                $cycleDays = (int) $cursor->diffInDays($cycleEnd) + 1;
+                $total = $total->plus(BigDecimal::of((string) $cost->amount)->multipliedBy($overlapDays)->dividedBy($cycleDays, 8, RoundingMode::HalfUp));
+            }
+        }
+
+        return $total->toScale(8, RoundingMode::HalfUp);
+    }
+
     /** @return list<array{id: int, vehicle_id: int, vehicle_name: string, reading_date: string, value: string, unit: string, source: string}> */
     public function latestOdometerReadings(User $actor, int $limit = 8): array
     {

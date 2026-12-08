@@ -903,13 +903,13 @@ parameters:
 		-
 			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\<string, mixed\>, Closure\(App\\Models\\Vehicle\)\: array\<string, mixed\> given\.$#'
 			identifier: argument.type
-			count: 1
+			count: 2
 			path: app/Services/Vehicles/VehicleService.php
 
 		-
 			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(App\\Models\\Vehicle\)\: bool given\.$#'
 			identifier: argument.type
-			count: 1
+			count: 2
 			path: app/Services/Vehicles/VehicleService.php
 
 		-

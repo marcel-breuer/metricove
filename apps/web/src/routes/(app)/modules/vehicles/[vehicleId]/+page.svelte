@@ -34,6 +34,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 	import { canonicalizeDecimalInput, formatDecimalInput, formatMeasurement, formatCurrency } from '#lib/number-format';
 	import { calculateMissingFuelValue, type FuelCalculationField } from '#lib/vehicle-fuel';
 	import { calculateMissingChargingValue, type ChargingCalculationField } from '#lib/vehicle-charging';
+	import { vehicleCostCategoryEntries, type VehicleCostSummary } from '#lib/vehicle-cost-summary';
 	import { defaultCurrency, formatDate, formatDateTime, numberLocale, uiLanguage } from '#lib/i18n';
 	import { vehicleCostCategories, vehicleFuelTypes, vehicleDistanceChartPoints, vehiclePeriods, type Vehicle, type VehicleCost, type VehicleDistanceTrend, type VehicleInsurancePolicy, type VehicleMaintenanceRecord, type VehicleOdometerReading, type VehicleOdometerRevision, type VehicleResponse } from '#lib/vehicles';
 	import type { UtilityMeter } from '#lib/utilities';
@@ -58,6 +59,9 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 
 	let vehicle = $state<Vehicle | null>(null);
 	let distanceTrend = $state<VehicleDistanceTrend | null>(null);
+	let costSummary = $state<VehicleCostSummary | null>(null);
+	let costSummaryYear = $state(String(new Date().getFullYear()));
+	let costSummaryLoading = $state(false);
 	let odometerReadings = $state<VehicleOdometerReading[]>([]);
 	let hasMoreOdometerReadings = $state(false);
 	let loadingMoreOdometerReadings = $state(false);
@@ -227,6 +231,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 			const result = (await response.json()) as VehicleResponse;
 			if (!response.ok || !result.vehicle) throw new Error(result.message ?? 'This vehicle is unavailable or you do not have access.');
 			vehicle = result.vehicle;
+			void loadCostSummary();
 			distanceTrend = result.distance_trend ?? null;
 			latestOdometer = result.latest_odometer ?? null;
 			activeInsuranceCount = result.active_insurance_count ?? 0;
@@ -246,6 +251,20 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'The vehicle could not be loaded. Check your connection and try again.';
 		} finally { loading = false; }
+	}
+
+	async function loadCostSummary(): Promise<void> {
+		costSummaryLoading = true;
+		try {
+			const response = await fetch(`/api/vehicles/${vehicleId}/cost-summary?year=${encodeURIComponent(costSummaryYear)}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+			const result = (await response.json()) as VehicleCostSummary & ApiResponse;
+			if (!response.ok) throw new Error(result.message ?? 'Cost summary unavailable.');
+			costSummary = result;
+		} catch {
+			costSummary = null;
+		} finally {
+			costSummaryLoading = false;
+		}
 	}
 
 	async function loadMoreOdometerReadings(): Promise<void> {
@@ -620,6 +639,25 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 		<RecordTabs tabs={vehicleTabs}>
 		<Tabs.Content value="overview" class="mt-8">
 		<div class="grid gap-3 sm:grid-cols-2"><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Latest odometer")}</span><span class="mt-1 block text-lg font-semibold text-ink">{formatMeasurement(latestOdometer?.value, vehicle.odometer_unit)} <span class="text-sm font-medium text-ink-muted">{vehicle.odometer_unit}</span></span></Card><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Active cover")}</span><span class="mt-1 block text-lg font-semibold text-ink">{activeInsuranceCount}</span></Card></div>
+		<Card variant="glass" class="mt-5 rounded-[20px] p-5 sm:p-6" aria-labelledby="vehicle-cost-summary-heading">
+			<div class="flex flex-wrap items-end justify-between gap-3">
+				<div><p class="text-sm font-medium text-accent-ink">{$t("Vehicles")}</p><h2 id="vehicle-cost-summary-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Annual ownership cost")}</h2></div>
+				<div class="w-32"><Label variant="field" for="vehicle-cost-summary-year" class="text-xs text-ink-muted">{$t("Year")}</Label><NativeSelect.Root variant="glass" id="vehicle-cost-summary-year" bind:value={costSummaryYear} class="mt-1" onchange={() => void loadCostSummary()}>{#each Array.from({ length: 6 }, (_, index) => new Date().getFullYear() - index) as year}<NativeSelect.Option value={String(year)}>{year}</NativeSelect.Option>{/each}</NativeSelect.Root></div>
+			</div>
+			{#if costSummaryLoading}
+				<p class="mt-4 text-sm text-ink-muted" role="status">{$t("Loading cost summary…")}</p>
+			{:else if costSummary}
+				<div class="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-ink-secondary"><span>{$t("Distance driven")}</span><span class="font-medium text-ink">{formatMeasurement(costSummary.distance, costSummary.distance_unit, $numberLocale)} {costSummary.distance_unit}</span>{#if costSummary.unavailable_reason}<span class="text-ink-muted">{$t(costSummary.unavailable_reason === 'zero_distance' ? 'Cost per kilometer is unavailable because distance is zero.' : 'Cost per kilometer is unavailable because distance is unknown.')}</span>{/if}</div>
+				{#if costSummary.currencies.length === 0}<p class="mt-4 text-sm text-ink-muted">{$t("No costs recorded for this year.")}</p>{:else}
+					<div class="mt-4 grid gap-3 lg:grid-cols-2">{#each costSummary.currencies as currency (currency.currency)}
+						<section class="rounded-xl border border-line bg-page/70 p-4" aria-label={$t("Annual costs in {currency}", { currency: currency.currency })}>
+							<div class="grid gap-4 sm:grid-cols-2"><div><p class="text-xs text-ink-muted">{$t("Cost per kilometer")}</p><p class="mt-1 text-xl font-semibold tabular-nums text-accent-ink">{currency.cost_per_km === null ? '—' : `${formatCurrency(currency.cost_per_km, currency.currency, $numberLocale, 'code')} / ${costSummary.distance_unit}`}</p></div><div><p class="text-xs text-ink-muted">{$t("Annual total")} · {currency.currency}</p><p class="mt-1 text-lg font-medium tabular-nums text-ink">{formatCurrency(currency.total, currency.currency, $numberLocale, 'code')}</p><p class="mt-1 text-xs tabular-nums text-ink-muted">{formatCurrency(currency.monthly_average, currency.currency, $numberLocale, 'code')} {$t("per month on average")}</p></div></div>
+							{#if vehicleCostCategoryEntries(currency).length}<ul class="mt-4 grid gap-2 border-t border-line pt-3 text-sm">{#each vehicleCostCategoryEntries(currency) as entry (entry.category)}<li class="flex justify-between gap-3"><span class="text-ink-secondary">{$t(entry.category === 'fuel' ? 'Fuel' : entry.category === 'charging' ? 'Electric charging' : entry.category === 'insurance' ? 'Insurance' : entry.category === 'maintenance' ? 'Maintenance' : 'Other')}</span><span class="tabular-nums text-ink">{formatCurrency(entry.amount, currency.currency, $numberLocale, 'code')}</span></li>{/each}</ul>{/if}
+						</section>
+					{/each}</div>
+				{/if}
+			{/if}
+		</Card>
 		{#if canManage}
 			<Modal bind:open={vehicleModalOpen} size="wide" title={$t('Edit vehicle')}>{#if error}<Notice tone="error" message={error} class="mb-5" />{/if}
 			<form id="vehicle-form" class="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4" onsubmit={saveVehicle}>

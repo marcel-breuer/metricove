@@ -2946,6 +2946,77 @@ paths:
       x-metricove-module:
         key: vehicles
         capability: resource-checked
+  /api/vehicles/cost-comparison:
+    get:
+      summary: 'Get vehicles cost comparison'
+      operationId: getApiVehiclesCostComparison
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+      tags:
+        - Vehicles
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                year:
+                  type: integer
+                  description: 'Must be between 1900 and 2200.'
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: vehicles
+        capability: view
+  '/api/vehicles/{vehicle}/cost-summary':
+    get:
+      summary: 'Get vehicles cost summary'
+      operationId: getApiVehiclesVehicleCostSummary
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+      tags:
+        - Vehicles
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                year:
+                  type: integer
+                  description: 'Must be between 1900 and 2200.'
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: vehicles
+        capability: view
+    parameters:
+      -
+        in: path
+        name: vehicle
+        required: true
   '/api/vehicles/{vehicle_id}/odometer-readings':
     get:
       summary: 'Get vehicles odometer readings'
