@@ -307,6 +307,7 @@ class MealPlanningService
             'recipe' => $recipe,
             'servings' => $slot->servings,
             'notes' => $slot->notes,
+            'cooked_at' => $slot->cooked_at === null ? null : CarbonImmutable::parse($slot->cooked_at)->toISOString(),
             'visibility' => $slot->isPrivate() ? 'private' : 'household',
             'is_private' => $slot->isPrivate(),
             'can_edit' => $this->canEdit($actor, $slot),

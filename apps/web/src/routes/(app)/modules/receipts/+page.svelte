@@ -80,6 +80,13 @@
 	let fuelUnitPrice = $state('');
 	let fuelOdometerValue = $state('');
 	let fuelFullTank = $state(false);
+	let chargingKwh = $state('');
+	let chargingUnitPrice = $state('');
+	let chargingOdometerValue = $state('');
+	let chargingChargerType = $state<'home' | 'ac' | 'dc'>('ac');
+	let chargingStartSoc = $state('');
+	let chargingEndSoc = $state('');
+	let chargingFullCharge = $state(false);
 	let calculatedFuelField = $state<FuelCalculationField | null>(null);
 	let loading = $state(true);
 	let previewing = $state(false);
@@ -503,6 +510,7 @@
 			fuelLiters = formatDecimalInput(result.suggestions?.fuel_liters, $numberLocale);
 			fuelUnitPrice = formatDecimalInput(result.suggestions?.fuel_unit_price, $numberLocale);
 			fuelOdometerValue = formatDecimalInput(result.suggestions?.fuel_odometer_value, $numberLocale);
+			chargingKwh = ''; chargingUnitPrice = ''; chargingOdometerValue = ''; chargingChargerType = 'ac'; chargingStartSoc = ''; chargingEndSoc = ''; chargingFullCharge = false;
 			updateReceiptFuelCalculation('amount');
 			description = merchant ? get(t)('Invoice from') + ' ' + merchant : get(t)('Invoice expense');
 			idempotencyKey = makeIdempotencyKey();
@@ -549,6 +557,13 @@
 			form.set('fuel_odometer_value', fuelOdometerValue ? canonicalizeDecimalInput(fuelOdometerValue, $numberLocale) : '');
 			form.set('fuel_full_tank', targetType === 'vehicle' && vehicleCategory === 'fuel' && fuelFullTank ? '1' : '0');
 		}
+		form.set('charging_kwh', targetType === 'vehicle' && vehicleCategory === 'charging' ? chargingKwh ? canonicalizeDecimalInput(chargingKwh, $numberLocale) : '' : '');
+		form.set('charging_unit_price', targetType === 'vehicle' && vehicleCategory === 'charging' && chargingUnitPrice ? canonicalizeDecimalInput(chargingUnitPrice, $numberLocale) : '');
+		form.set('charging_odometer_value', targetType === 'vehicle' && vehicleCategory === 'charging' && chargingOdometerValue ? canonicalizeDecimalInput(chargingOdometerValue, $numberLocale) : '');
+		form.set('charging_charger_type', targetType === 'vehicle' && vehicleCategory === 'charging' ? chargingChargerType : '');
+		form.set('charging_start_soc', targetType === 'vehicle' && vehicleCategory === 'charging' ? chargingStartSoc : '');
+		form.set('charging_end_soc', targetType === 'vehicle' && vehicleCategory === 'charging' ? chargingEndSoc : '');
+		form.set('charging_full_charge', targetType === 'vehicle' && vehicleCategory === 'charging' && chargingFullCharge ? '1' : '0');
 		for (const field of reviewedFields) form.append('reviewed_fields[]', field);
 		if (duplicateMatches.length > 0) form.set('duplicate_acknowledged', duplicateAcknowledged ? '1' : '0');
 		if (targetType === 'vehicle') {
@@ -770,7 +785,7 @@
 									{@render fieldReview('tax_amount', taxAmount)}
 								</div>
 							</div>
-							{#if showFuelFields}
+			{#if showFuelFields && (targetType !== 'vehicle' || vehicleCategory === 'fuel')}
 								<fieldset class="rounded-xl border border-line bg-page p-4">
 									<legend class="px-2 text-sm font-semibold text-ink-secondary">{$t('Fuel details')}</legend>
 									<p class="mb-3 text-xs leading-5 text-ink-muted">{$t('Review liters and unit price before saving. Odometer is optional.')}</p>
@@ -799,6 +814,21 @@
 									{/if}
 								</fieldset>
 							{/if}
+			{#if targetType === 'vehicle' && vehicleCategory === 'charging'}
+				<fieldset class="rounded-xl border border-line bg-page p-4">
+					<legend class="px-2 text-sm font-semibold text-ink-secondary">{$t('Charging details')}</legend>
+					<p class="mb-3 text-xs leading-5 text-ink-muted">{$t('Enter energy for the charging record. Price per kWh can be calculated from the invoice total.')}</p>
+					<div class="grid gap-4 sm:grid-cols-3">
+						<Label variant="field" for="receipt-charging-kwh" class="block text-sm font-medium text-ink-secondary">{$t('Energy (kWh)')}<Input variant="glass" id="receipt-charging-kwh" bind:value={chargingKwh} required type="text" inputmode="decimal" class="mt-2" /></Label>
+						<Label variant="field" for="receipt-charging-unit-price" class="block text-sm font-medium text-ink-secondary">{$t('Price per kWh')} <span class="font-normal text-ink-subtle">{$t('Optional')}</span><Input variant="glass" id="receipt-charging-unit-price" bind:value={chargingUnitPrice} type="text" inputmode="decimal" class="mt-2" /></Label>
+						<Label variant="field" for="receipt-charging-odometer" class="block text-sm font-medium text-ink-secondary">{$t('Odometer reading')} <span class="font-normal text-ink-subtle">{$t('Optional')}</span><Input variant="glass" id="receipt-charging-odometer" bind:value={chargingOdometerValue} type="text" inputmode="decimal" class="mt-2" /></Label>
+						<div class="block text-sm font-medium text-ink-secondary"><Label variant="field" for="receipt-charging-type">{$t('Charger type')}</Label><NativeSelect.Root variant="glass" id="receipt-charging-type" bind:value={chargingChargerType} required class="mt-2 w-full"><NativeSelect.Option value="home">{$t('Home charger')}</NativeSelect.Option><NativeSelect.Option value="ac">{$t('AC')}</NativeSelect.Option><NativeSelect.Option value="dc">{$t('DC')}</NativeSelect.Option></NativeSelect.Root></div>
+						<Label variant="field" for="receipt-charging-start-soc" class="block text-sm font-medium text-ink-secondary">{$t('Start state of charge (%)')} <span class="font-normal text-ink-subtle">{$t('Optional')}</span><Input variant="glass" id="receipt-charging-start-soc" bind:value={chargingStartSoc} type="number" min="0" max="100" step="1" class="mt-2" /></Label>
+						<Label variant="field" for="receipt-charging-end-soc" class="block text-sm font-medium text-ink-secondary">{$t('End state of charge (%)')} <span class="font-normal text-ink-subtle">{$t('Optional')}</span><Input variant="glass" id="receipt-charging-end-soc" bind:value={chargingEndSoc} type="number" min="0" max="100" step="1" class="mt-2" /></Label>
+					</div>
+					<div class="mt-3 flex items-start gap-2 text-sm text-ink-secondary"><Checkbox id="receipt-charging-full" bind:checked={chargingFullCharge} class="mt-1" /><Label variant="field" for="receipt-charging-full" class="block"><span class="font-medium">{$t('Full charge')}</span></Label></div>
+				</fieldset>
+			{/if}
 							{#if duplicateMatches.length > 0}
 								<Alert variant="warning" class="block border-warning/40 p-4" role="status">
 									<h4 class="font-semibold text-warning">{$t('Possible duplicate receipts')}</h4>

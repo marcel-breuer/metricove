@@ -1,4 +1,4 @@
-export const PROFILE_TABS = ['account', 'region', 'security', 'integrations'] as const;
+export const PROFILE_TABS = ['account', 'region', 'security', 'exports', 'integrations'] as const;
 
 export type ProfileTab = (typeof PROFILE_TABS)[number];
 

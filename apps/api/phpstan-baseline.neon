@@ -555,7 +555,7 @@ parameters:
 		-
 			message: '#^Parameter \#1 \$item of method App\\Services\\Shopping\\ShoppingService\:\:itemSnapshot\(\) expects App\\Models\\ShoppingItem, Illuminate\\Database\\Eloquent\\Model given\.$#'
 			identifier: argument.type
-			count: 2
+			count: 3
 			path: app/Services/Shopping/ShoppingService.php
 
 		-
@@ -567,7 +567,7 @@ parameters:
 		-
 			message: '#^Parameter \#1 \$item of method App\\Services\\Shopping\\ShoppingService\:\:presentItem\(\) expects App\\Models\\ShoppingItem, Illuminate\\Database\\Eloquent\\Model given\.$#'
 			identifier: argument.type
-			count: 1
+			count: 2
 			path: app/Services/Shopping/ShoppingService.php
 
 		-
@@ -579,7 +579,7 @@ parameters:
 		-
 			message: '#^Parameter \#2 \$item of method App\\Services\\Shopping\\ShoppingService\:\:recordEvent\(\) expects App\\Models\\ShoppingItem\|null, Illuminate\\Database\\Eloquent\\Model given\.$#'
 			identifier: argument.type
-			count: 2
+			count: 3
 			path: app/Services/Shopping/ShoppingService.php
 
 		-
@@ -739,7 +739,25 @@ parameters:
 			path: app/Services/Utilities/UtilityService.php
 
 		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$charging_full_charge\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/Vehicles/VehicleService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$charging_odometer_value\.$#'
+			identifier: property.notFound
+			count: 4
+			path: app/Services/Vehicles/VehicleService.php
+
+		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Vehicles/VehicleService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$fuel_full_tank\.$#'
 			identifier: property.notFound
 			count: 1
 			path: app/Services/Vehicles/VehicleService.php
@@ -747,7 +765,7 @@ parameters:
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$fuel_odometer_value\.$#'
 			identifier: property.notFound
-			count: 2
+			count: 3
 			path: app/Services/Vehicles/VehicleService.php
 
 		-
@@ -885,11 +903,17 @@ parameters:
 		-
 			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\<string, mixed\>, Closure\(App\\Models\\Vehicle\)\: array\<string, mixed\> given\.$#'
 			identifier: argument.type
-			count: 1
+			count: 2
 			path: app/Services/Vehicles/VehicleService.php
 
 		-
 			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(App\\Models\\Vehicle\)\: bool given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Services/Vehicles/VehicleService.php
+
+		-
+			message: '#^Parameter \#2 \$cost of method App\\Services\\Vehicles\\VehicleService\:\:presentCost\(\) expects App\\Models\\VehicleCost, Illuminate\\Database\\Eloquent\\Model given\.$#'
 			identifier: argument.type
 			count: 1
 			path: app/Services/Vehicles/VehicleService.php

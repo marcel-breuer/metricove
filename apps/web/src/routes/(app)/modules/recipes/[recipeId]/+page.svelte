@@ -3,6 +3,8 @@
 	import RowActions from '#lib/ui/RowActions.svelte';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Button as PrimitiveButton } from '#lib/components/ui/button/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
 	import Markdown from '#lib/ui/Markdown.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import { iconButton } from '#lib/ui/styles';
@@ -22,6 +24,8 @@
 	import Panel from '#lib/ui/Panel.svelte';
 	import RecipeEditor from '../RecipeEditor.svelte';
 	import { recipeRequest } from '#lib/api-client';
+	import Modal from '#lib/ui/Modal.svelte';
+	import { cookRecipe, newCookIdempotencyKey, previewCookRecipe, type CookResult } from '#lib/cook-recipe';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	const recipeId = $derived(Number(page.params.recipeId));
@@ -31,6 +35,8 @@
 	const shoppingAccess = $derived(shell.modules.find((module) => module.key === 'shopping'));
 	const canPlanRecipe = $derived((mealPlanningAccess?.capabilities.create ?? false) && (shell.modules.find((module) => module.key === 'recipes')?.capabilities.view ?? false));
 	const canShopRecipe = $derived((shoppingAccess?.capabilities.create ?? false) && (shell.modules.find((module) => module.key === 'recipes')?.capabilities.view ?? false));
+	const recipeIngredientsClass = 'mt-3 divide-y divide-line text-sm';
+	const cookPreviewIngredientsClass = 'mt-4 divide-y divide-line text-sm';
 
 	let recipe = $state<Recipe | null>(null);
 	let loading = $state(true);
@@ -39,6 +45,14 @@
 	let editorOpen = $state(false);
 	let deleteOpen = $state(false);
 	let deleting = $state(false);
+	let cookOpen = $state(false);
+	let cooking = $state(false);
+	let cookError = $state('');
+	let cookResult = $state<CookResult | null>(null);
+	let cookPreview = $state<CookResult | null>(null);
+	let cookPreviewLoading = $state(false);
+	let cookKey = $state('');
+	let cookServings = $state(1);
 
 	function addRecipeToPlan(current: Recipe): void {
 		void goto('/modules/meal_planning', { state: { recipeToPlan: { id: current.id, servings: current.servings } } });
@@ -117,6 +131,57 @@
 		if (saved) recipe = saved;
 		else await loadRecipe(recipeId);
 	}
+
+	async function openCook(current: Recipe): Promise<void> {
+		cookServings = current.servings ?? 1;
+		cookKey = newCookIdempotencyKey();
+		cookResult = null;
+		cookPreview = null;
+		cookError = '';
+		cookOpen = true;
+		cookPreviewLoading = true;
+		try {
+			cookPreview = await previewCookRecipe(recipeRequest, current.id, { servings: cookServings });
+		} catch (cause) {
+			cookError = cause instanceof Error ? cause.message : $t('The recipe could not be previewed.');
+		} finally {
+			cookPreviewLoading = false;
+		}
+	}
+
+	async function confirmCook(): Promise<void> {
+		if (!recipe) return;
+		cooking = true;
+		cookError = '';
+		try {
+			cookResult = await cookRecipe(recipeRequest, recipe.id, cookServings, cookKey);
+			message = 'Recipe marked as cooked.';
+		} catch (cause) {
+			cookError = cause instanceof Error ? cause.message : 'The recipe could not be marked as cooked.';
+		} finally {
+			cooking = false;
+		}
+	}
+
+	async function refreshCookPreview(): Promise<void> {
+		if (!recipe || !Number.isInteger(Number(cookServings)) || Number(cookServings) < 1 || Number(cookServings) > 1000) return;
+		cookPreviewLoading = true;
+		cookPreview = null;
+		try {
+			cookPreview = await previewCookRecipe(recipeRequest, recipe.id, { servings: Number(cookServings) });
+		} catch (cause) {
+			cookError = cause instanceof Error ? cause.message : $t('The recipe could not be previewed.');
+		} finally {
+			cookPreviewLoading = false;
+		}
+	}
+
+	function addCookShortfalls(): void {
+		if (!recipe || !cookResult) return;
+		const missing = cookResult.ingredients.filter((item) => item.shortfall !== '0.000');
+		void goto('/modules/shopping?new=item', { state: { recipeShoppingDraft: { recipeTitle: recipe.title, servings: cookResult.servings, items: missing.map((item) => ({ name: item.name, ingredientId: null, quantity: item.shortfall, unit: item.unit })) } } });
+		cookOpen = false;
+	}
 </script>
 
 <svelte:head>
@@ -157,6 +222,7 @@
 			{/if}{/snippet}
 			{#snippet actions()}
 				{#if recipe}
+					<Button variant="secondary" type="button" onclick={() => void openCook(recipe!)}>{$t('Mark as cooked')}</Button>
 					{#if canPlanRecipe}<Button variant="ghost" type="button" onclick={() => addRecipeToPlan(recipe!)} class="min-h-10 rounded-lg border border-line-strong px-3 text-xs text-ink-secondary hover:border-accent-ink/60">{$t('Add to meal plan')}</Button>{/if}
 					{#if canShopRecipe}<Button variant="ghost" type="button" onclick={() => addRecipeToShopping(recipe!)} class="min-h-10 rounded-lg border border-line-strong px-3 text-xs text-ink-secondary hover:border-accent-ink/60">{$t('Add ingredients to shopping list')}</Button>{/if}
 					<PrimitiveButton type="button" variant="ghost" size="icon-lg" aria-label={$t(recipe.is_favorite ? 'Remove {title} from favorites' : 'Add {title} to favorites', { title: recipe.title })} aria-pressed={recipe.is_favorite} onclick={() => void toggleFavorite(recipe!)} class="{iconButton} aria-pressed:text-warning">{@render star(recipe.is_favorite)}</PrimitiveButton>
@@ -174,7 +240,7 @@
 		<div class="grid gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
 			<Panel>
 				<h2 class="text-base font-semibold">{$t('Ingredients')}</h2>
-				<ul class="mt-3 divide-y divide-line text-sm">
+				<ul class={recipeIngredientsClass}>
 					{#each recipe.ingredients as ingredient (ingredient.id)}
 						<li class="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 py-2.5">
 							{#if ingredient.quantity}<span class="tabular-nums text-accent-ink">{formatMeasurement(ingredient.quantity, ingredient.unit ?? '')}{ingredient.unit ? ` ${unitLabel(ingredient.unit, $uiLanguage)}` : ''}</span>{/if}{#if !ingredient.quantity}<span class="text-xs leading-5 text-warning">{$t('Amount missing')}</span>{:else if !ingredient.unit}<span class="text-xs leading-5 text-warning">{$t('Unit missing')}</span>{/if}
@@ -196,5 +262,17 @@
 			<RecipeEditor bind:open={editorOpen} {recipe} unitOptions={shell.measurementUnits} visibilityOptions={[recipe.visibility]} onSaved={(saved) => recipeSaved(saved)} />
 			<ConfirmModal bind:open={deleteOpen} title={$t('Delete recipe?')} message={$t('Delete this recipe?')} busy={deleting} onConfirm={() => void deleteRecipe(recipe!)} />
 		{/if}
+		<Modal bind:open={cookOpen} title={$t('Mark as cooked')} description={$t('Review the ingredient amounts before updating pantry stock.')}>
+			{#if !cookResult}
+				<Label variant="field" class="block">{$t('Servings')}<Input variant="glass" type="number" min="1" max="1000" bind:value={cookServings} onchange={() => void refreshCookPreview()} /></Label>
+				{#if cookPreviewLoading}<p class="mt-4 text-sm text-ink-muted" role="status">{$t('Loading pantry preview…')}</p>{:else if cookPreview}{#if cookPreview.pantry_skipped}<Notice tone="info" message={$t("Pantry was skipped because it is disabled or not available to your account.")} class="mt-3" />{/if}<ul class={cookPreviewIngredientsClass}>{#each cookPreview.ingredients as item, index (index)}<li class="py-2">{item.name}: {$t('Deducted')} {item.deducted} {item.unit}; {$t('Missing')} {item.shortfall}{#if item.reason && !cookPreview.pantry_skipped}<span class="block text-xs text-ink-muted">{$t(item.reason === 'no_match' ? 'No matching pantry item' : item.reason === 'unit_mismatch' ? 'Pantry unit is incompatible' : 'You cannot edit this pantry item')}</span>{/if}</li>{/each}</ul>{/if}
+				{#if cookError}<Notice tone="error" message={cookError} class="mt-3" />{/if}
+				<Button class="mt-4" fullWidth disabled={cooking || cookPreviewLoading || !cookPreview || !Number.isInteger(Number(cookServings)) || Number(cookServings) < 1} onclick={() => void confirmCook()}>{$t(cooking ? 'Saving…' : 'Confirm cooked')}</Button>
+			{:else}
+				{#if cookResult.pantry_skipped}<Notice tone="info" message={$t("Pantry was skipped because it is disabled or not available to your account.")} />{/if}
+				<ul class={recipeIngredientsClass}>{#each cookResult.ingredients as item, index (index)}<li class="py-2">{item.name}: {$t('Deducted')} {item.deducted} {item.unit}; {$t('Missing')} {item.shortfall}{#if item.reason && !cookResult.pantry_skipped}<span class="block text-xs text-ink-muted">{$t(item.reason === 'no_match' ? 'No matching pantry item' : item.reason === 'unit_mismatch' ? 'Pantry unit is incompatible' : 'You cannot edit this pantry item')}</span>{/if}</li>{/each}</ul>
+				{#if canShopRecipe && cookResult.ingredients.some((item) => item.shortfall !== '0.000')}<Button class="mt-4" fullWidth onclick={addCookShortfalls}>{$t('Add missing to shopping list')}</Button>{/if}
+			{/if}
+		</Modal>
 	{/if}
 </div>

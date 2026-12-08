@@ -29,6 +29,13 @@ class ReceiptDocument extends Model implements ModuleResource
         'fuel_unit_price',
         'fuel_odometer_value',
         'fuel_full_tank',
+        'charging_kwh',
+        'charging_unit_price',
+        'charging_odometer_value',
+        'charging_charger_type',
+        'charging_start_soc',
+        'charging_end_soc',
+        'charging_full_charge',
         'idempotency_key',
         'file_digest',
         'request_fingerprint',
@@ -39,12 +46,16 @@ class ReceiptDocument extends Model implements ModuleResource
         return [
             'is_private' => 'boolean',
             'fuel_full_tank' => 'boolean',
+            'charging_full_charge' => 'boolean',
             'invoice_date' => 'date:Y-m-d',
             'amount' => 'decimal:2',
             'tax_amount' => 'decimal:2',
             'fuel_liters' => 'decimal:3',
             'fuel_unit_price' => 'decimal:4',
             'fuel_odometer_value' => 'decimal:3',
+            'charging_kwh' => 'decimal:3',
+            'charging_unit_price' => 'decimal:4',
+            'charging_odometer_value' => 'decimal:3',
         ];
     }
 

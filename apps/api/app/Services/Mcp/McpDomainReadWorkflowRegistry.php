@@ -15,7 +15,9 @@ use App\Services\Tasks\HouseholdTaskService;
 use App\Services\Tracking\TrackerEntryService;
 use App\Services\Tracking\TrackerSchemaService;
 use App\Services\Utilities\UtilityService;
+use App\Services\Utilities\UtilityTariffService;
 use App\Services\Vehicles\VehicleService;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -52,6 +54,20 @@ class McpDomainReadWorkflowRegistry
                 'description' => 'List vehicles currently visible to the member, including the ids needed by other vehicle tools.',
                 'schema' => ['type' => 'object', 'properties' => new \stdClass, 'additionalProperties' => false], 'rules' => [],
                 'execute' => fn (User $actor): array => ['vehicles' => $this->container->make(VehicleService::class)->index($actor)],
+            ],
+            'show_visible_vehicle_cost_summary' => [
+                'module' => 'vehicles', 'scopes' => ['vehicles:view'], 'title' => 'Show visible vehicle cost summary',
+                'description' => 'Show annualized costs by currency and visible mileage for one vehicle the member may view.',
+                'schema' => ['type' => 'object', 'properties' => ['vehicle_id' => ['type' => 'integer', 'minimum' => 1], 'year' => ['type' => 'integer', 'minimum' => 1900, 'maximum' => 2200]], 'required' => ['vehicle_id'], 'additionalProperties' => false],
+                'rules' => ['vehicle_id' => ['required', 'integer', 'min:1'], 'year' => ['nullable', 'integer', 'between:1900,2200']],
+                'execute' => fn (User $actor, array $data): array => $this->container->make(VehicleService::class)->costSummary($actor, (int) $data['vehicle_id'], (int) ($data['year'] ?? now()->year)),
+            ],
+            'show_visible_vehicle_cost_comparison' => [
+                'module' => 'vehicles', 'scopes' => ['vehicles:view'], 'title' => 'Compare visible vehicle costs',
+                'description' => 'Compare annualized costs for all vehicles the member may view; currencies remain separate.',
+                'schema' => ['type' => 'object', 'properties' => ['year' => ['type' => 'integer', 'minimum' => 1900, 'maximum' => 2200]], 'additionalProperties' => false],
+                'rules' => ['year' => ['nullable', 'integer', 'between:1900,2200']],
+                'execute' => fn (User $actor, array $data): array => $this->container->make(VehicleService::class)->costComparison($actor, (int) ($data['year'] ?? now()->year)),
             ],
             'list_visible_vehicle_odometer_readings' => [
                 'module' => 'vehicles', 'scopes' => ['vehicles:view'], 'title' => 'List visible odometer readings',
@@ -153,6 +169,20 @@ class McpDomainReadWorkflowRegistry
                 'rules' => ['meter_id' => ['required', 'integer', 'min:1']],
                 'execute' => fn (User $actor, array $data): array => $this->container->make(UtilityService::class)->show($actor, (int) $data['meter_id']),
             ],
+            'list_utility_tariffs' => [
+                'module' => 'utilities', 'scopes' => ['utilities:view'], 'title' => 'List utility tariffs',
+                'description' => 'List tariffs for one meter the member can view.',
+                'schema' => ['type' => 'object', 'properties' => ['meter_id' => ['type' => 'integer', 'minimum' => 1]], 'required' => ['meter_id'], 'additionalProperties' => false],
+                'rules' => ['meter_id' => ['required', 'integer', 'min:1']],
+                'execute' => fn (User $actor, array $data): array => $this->container->make(UtilityTariffService::class)->index($actor, (int) $data['meter_id']),
+            ],
+            'show_utility_cost_summary' => [
+                'module' => 'utilities', 'scopes' => ['utilities:view'], 'title' => 'Show utility cost summary',
+                'description' => 'Calculate a bounded period summary from visible meter readings and tariffs.',
+                'schema' => ['type' => 'object', 'properties' => ['meter_id' => ['type' => 'integer', 'minimum' => 1], 'from' => ['type' => 'string', 'format' => 'date'], 'to' => ['type' => 'string', 'format' => 'date']], 'required' => ['meter_id'], 'additionalProperties' => false],
+                'rules' => ['meter_id' => ['required', 'integer', 'min:1'], 'from' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before_or_equal:2100-12-31'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from', 'after_or_equal:2000-01-01', 'before_or_equal:2100-12-31']],
+                'execute' => fn (User $actor, array $data): array => $this->container->make(UtilityTariffService::class)->costSummary($actor, (int) $data['meter_id'], $data['from'] ?? null, $data['to'] ?? null),
+            ],
             'list_visible_utility_reading_revisions' => [
                 'module' => 'utilities', 'scopes' => ['utilities:view'], 'title' => 'List visible utility reading revisions',
                 'description' => 'List the bounded audit history for one authorized reading.',
@@ -240,7 +270,22 @@ class McpDomainReadWorkflowRegistry
             throw ValidationException::withMessages(['arguments' => 'Unexpected MCP read arguments.']);
         }
 
-        $validated = Validator::make($arguments, $read['rules'])->validate();
+        $validator = Validator::make($arguments, $read['rules']);
+        if ($name === 'show_utility_cost_summary') {
+            $validator->after(static function (\Illuminate\Validation\Validator $validator) use ($arguments): void {
+                if ($validator->errors()->isNotEmpty()) {
+                    return;
+                }
+                $start = CarbonImmutable::parse($arguments['from'] ?? now()->startOfYear()->toDateString());
+                $end = CarbonImmutable::parse($arguments['to'] ?? CarbonImmutable::today()->toDateString());
+                if ($end->lt($start)) {
+                    $validator->errors()->add('to', 'The end date must not precede the start date.');
+                } elseif ($end->gt($start->addYears(5))) {
+                    $validator->errors()->add('to', 'The date range may not exceed five years.');
+                }
+            });
+        }
+        $validated = $validator->validate();
 
         return ($read['execute'])($actor, $validated);
     }

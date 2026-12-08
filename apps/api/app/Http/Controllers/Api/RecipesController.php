@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\CookRecipeRequest;
+use App\Http\Requests\PreviewCookRecipeRequest;
 use App\Http\Requests\PreviewRecipeImportRequest;
 use App\Http\Requests\StoreRecipeRequest;
 use App\Http\Requests\UpdateRecipeRequest;
 use App\Models\User;
+use App\Services\Recipes\RecipeCookingService;
 use App\Services\Recipes\RecipeImportService;
 use App\Services\Recipes\RecipeService;
 use Illuminate\Http\JsonResponse;
@@ -37,6 +40,18 @@ class RecipesController extends Controller
     public function show(Request $request, int $recipe, RecipeService $recipes): JsonResponse
     {
         return response()->json(['recipe' => $recipes->show($this->actor($request), $recipe)]);
+    }
+
+    public function cook(CookRecipeRequest $request, int $recipe, RecipeCookingService $cooking): JsonResponse
+    {
+        return response()->json(['result' => $cooking->cook($this->actor($request), $recipe, $request->validated())]);
+    }
+
+    public function previewCook(PreviewCookRecipeRequest $request, int $recipe, RecipeCookingService $cooking): JsonResponse
+    {
+        $data = $request->validated();
+
+        return response()->json(['preview' => $cooking->preview($this->actor($request), $recipe, $data['servings'] ?? null, $data['meal_plan_slot_id'] ?? null)]);
     }
 
     public function store(StoreRecipeRequest $request, RecipeService $recipes): JsonResponse

@@ -28,6 +28,16 @@ final class VehicleDecimalValue
         return self::normalize($value, 10, 4);
     }
 
+    public static function chargingEnergy(mixed $value): ?string
+    {
+        return self::normalize($value, 11, 3);
+    }
+
+    public static function chargingUnitPrice(mixed $value): ?string
+    {
+        return self::normalize($value, 10, 4);
+    }
+
     /** @return array{amount: string, liters: ?string, unit_price: ?string} */
     public static function calculateFuelValues(mixed $amount, mixed $liters, mixed $unitPrice): array
     {
@@ -84,6 +94,53 @@ final class VehicleDecimalValue
         }
 
         return ['amount' => $amount, 'liters' => $liters, 'unit_price' => $unitPrice];
+    }
+
+    /** @return array{amount: string, kwh: ?string, unit_price: ?string} */
+    public static function calculateChargingValues(mixed $amount, mixed $kwh, mixed $unitPrice): array
+    {
+        $rawAmount = $amount;
+        $rawKwh = $kwh;
+        $rawUnitPrice = $unitPrice;
+        $amount = $amount === null || $amount === '' ? null : self::money($amount);
+        $kwh = $kwh === null || $kwh === '' ? null : self::chargingEnergy($kwh);
+        $unitPrice = $unitPrice === null || $unitPrice === '' ? null : self::chargingUnitPrice($unitPrice);
+
+        if ($rawAmount !== null && $rawAmount !== '' && $amount === null) {
+            throw ValidationException::withMessages(['amount' => 'Enter a non-negative amount with up to 16 whole and 2 fractional digits.']);
+        }
+        if ($rawKwh !== null && $rawKwh !== '' && $kwh === null) {
+            throw ValidationException::withMessages(['charging_kwh' => 'Enter a positive energy amount with up to 11 whole and 3 fractional digits.']);
+        }
+        if ($rawUnitPrice !== null && $rawUnitPrice !== '' && $unitPrice === null) {
+            throw ValidationException::withMessages(['charging_unit_price' => 'Enter a positive price per kWh with up to 10 whole and 4 fractional digits.']);
+        }
+        if ($amount !== null && $kwh === null && $unitPrice === null) {
+            throw ValidationException::withMessages(['charging_kwh' => 'Enter an energy amount for a charging record.']);
+        }
+        if ((int) ($amount !== null) + (int) ($kwh !== null) + (int) ($unitPrice !== null) < 2) {
+            throw ValidationException::withMessages(['amount' => 'Enter any two of total amount, energy and price per kWh.']);
+        }
+        if ($kwh !== null && BigDecimal::of($kwh)->isZero()) {
+            throw ValidationException::withMessages(['charging_kwh' => 'Energy amount must be greater than zero.']);
+        }
+        if ($unitPrice !== null && BigDecimal::of($unitPrice)->isZero()) {
+            throw ValidationException::withMessages(['charging_unit_price' => 'Price per kWh must be greater than zero.']);
+        }
+
+        if ($amount === null) {
+            $amount = BigDecimal::of($kwh)->multipliedBy($unitPrice)->toScale(2, RoundingMode::HalfUp)->__toString();
+        } elseif ($unitPrice === null) {
+            $unitPrice = BigDecimal::of($amount)->dividedBy($kwh, 4, RoundingMode::HalfUp)->__toString();
+        } elseif ($kwh === null) {
+            $kwh = BigDecimal::of($amount)->dividedBy($unitPrice, 3, RoundingMode::HalfUp)->__toString();
+        }
+
+        if (self::money($amount) === null || ($kwh !== null && (self::chargingEnergy($kwh) === null || BigDecimal::of($kwh)->isZero())) || ($unitPrice !== null && (self::chargingUnitPrice($unitPrice) === null || BigDecimal::of($unitPrice)->isZero()))) {
+            throw ValidationException::withMessages(['amount' => 'The calculated charging values exceed the supported precision.']);
+        }
+
+        return ['amount' => $amount, 'kwh' => $kwh, 'unit_price' => $unitPrice];
     }
 
     public static function compareDistance(string $left, string $right): int

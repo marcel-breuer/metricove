@@ -12,6 +12,7 @@ use App\Models\ShoppingListEvent;
 use App\Models\User;
 use App\Services\Ingredients\IngredientCatalogService;
 use App\Services\Modules\ModuleAccessService;
+use App\Services\Pantry\PantryQuantity;
 use App\Services\Pantry\PantryService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -193,6 +194,48 @@ class ShoppingService
         }, 3);
 
         return $this->presentItem($item, $canEdit);
+    }
+
+    /** @return array{item: array<string, mixed>, added: bool} */
+    public function suggestPantryItem(User $actor, int $pantryItemId, int $listId): array
+    {
+        return DB::transaction(function () use ($actor, $pantryItemId, $listId): array {
+            $pantryItem = $this->pantry->visibleItemForShoppingSuggestion($actor, $pantryItemId);
+            $list = $this->findListForMutation($actor, $listId, [ModuleCapability::Create, ModuleCapability::Manage]);
+            $this->authorizeListCapability($actor, $list, ModuleCapability::Create);
+
+            if ($pantryItem->min_quantity === null) {
+                throw ValidationException::withMessages(['pantry_item' => 'This item has no minimum quantity.']);
+            }
+
+            $quantity = PantryQuantity::subtract((string) $pantryItem->min_quantity, (string) $pantryItem->quantity);
+            if ($quantity === null || PantryQuantity::compare($quantity, '0.000') <= 0) {
+                throw ValidationException::withMessages(['pantry_item' => 'This pantry item is not below its minimum quantity.']);
+            }
+
+            $name = $pantryItem->ingredient->name ?? $pantryItem->name;
+            $existing = $list->items()->where('is_checked', false)
+                ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
+                ->orderBy('id')->first();
+            if ($existing instanceof ShoppingItem) {
+                return ['item' => $this->presentItem($existing, $this->canUse($actor, $list, ModuleCapability::Edit)), 'added' => false];
+            }
+
+            $item = $list->items()->create([
+                'created_by_user_id' => $actor->id,
+                'ingredient_id' => $pantryItem->ingredient_id,
+                'name' => $name,
+                'quantity' => $quantity,
+                'unit' => $pantryItem->unit,
+                'sort_order' => ((int) $list->items()->max('sort_order')) + 100,
+                'is_checked' => false,
+                'version' => 1,
+            ]);
+            $this->bumpList($list);
+            $this->recordEvent($list, $item, $actor, 'item_added', null, $this->itemSnapshot($item));
+
+            return ['item' => $this->presentItem($item, $this->canUse($actor, $list, ModuleCapability::Edit)), 'added' => true];
+        }, 3);
     }
 
     /** @param array<string, mixed> $data

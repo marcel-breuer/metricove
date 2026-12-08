@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property string $quantity
+ * @property string|null $min_quantity
  * @property CarbonInterface|null $best_before_on
  * @property int $version
  * @property int|null $ingredient_id
@@ -22,7 +23,7 @@ class PantryItem extends Model implements ModuleResource
 
     protected $fillable = [
         'owner_user_id', 'created_by_user_id', 'is_private', 'ingredient_id', 'name', 'quantity', 'unit',
-        'location', 'best_before_on', 'version',
+        'location', 'best_before_on', 'min_quantity', 'version',
     ];
 
     protected function casts(): array
@@ -30,6 +31,7 @@ class PantryItem extends Model implements ModuleResource
         return [
             'is_private' => 'boolean',
             'quantity' => 'decimal:3',
+            'min_quantity' => 'decimal:3',
             'best_before_on' => 'date:Y-m-d',
             'version' => 'integer',
         ];

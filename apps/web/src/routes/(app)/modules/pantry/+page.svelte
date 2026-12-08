@@ -22,7 +22,8 @@
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import { canonicalizeDecimalInput, formatMeasurement } from '#lib/number-format';
 	import { groupedMeasurementUnitOptions, unitLabel } from '#lib/measurement-units';
-	import { pantryStatTone, type PantryExpiryStatus, type PantryItem, type PantryMovement, type PantryResponse } from '#lib/pantry';
+	import { isPantryLowStock, pantryMissingQuantity, pantryStatTone, type PantryExpiryStatus, type PantryItem, type PantryMovement, type PantryResponse } from '#lib/pantry';
+	import type { ShoppingList } from '#lib/shopping';
 
 	type ExpiryFilter = 'all' | 'expired' | 'soon' | 'none';
 
@@ -33,6 +34,7 @@
 	const canManageShared = $derived(shell.currentUser?.is_admin === true && (access?.capabilities.manage ?? false));
 	const canAdd = $derived(canCreate || canManageShared);
 	const canAddShoppingItems = $derived(shell.modules.find((module) => module.key === 'shopping')?.capabilities.create ?? false);
+	const canViewShoppingLists = $derived(shell.modules.find((module) => module.key === 'shopping')?.capabilities.view ?? false);
 	const createRequested = $derived(page.url.searchParams.get('new') === 'item');
 	const unitOptions = $derived(shell.measurementUnits);
 	function displayUnit(unit: string): string { return unitLabel(unit, $uiLanguage); }
@@ -54,6 +56,7 @@
 	let name = $state('');
 	let ingredientId = $state<number | null>(null);
 	let quantity = $state('');
+	let minQuantity = $state('');
 	let unit = $state('g');
 	let location = $state('');
 	let bestBefore = $state('');
@@ -67,6 +70,11 @@
 	let historyItemId = $state<number | null>(null);
 	let history = $state<PantryMovement[]>([]);
 	let historyLoading = $state(false);
+	let suggestionItem = $state<PantryItem | null>(null);
+	let suggestionOpen = $state(false);
+	let shoppingLists = $state<ShoppingList[]>([]);
+	let shoppingListId = $state('');
+	let loadingShoppingLists = $state(false);
 
 	$effect(() => {
 		if (!createRequested || !canAdd) return;
@@ -130,6 +138,7 @@
 		name = '';
 		ingredientId = null;
 		quantity = '';
+		minQuantity = '';
 		unit = 'g';
 		location = '';
 		bestBefore = '';
@@ -145,6 +154,7 @@
 		ingredientId = item.ingredient_id ?? null;
 		location = item.location ?? '';
 		bestBefore = item.best_before_on ?? '';
+		minQuantity = item.min_quantity ?? '';
 		error = '';
 		message = '';
 		editorOpen = true;
@@ -164,6 +174,7 @@
 				expected_version: editingItem.version,
 				name,
 				ingredient_id: ingredientId,
+				min_quantity: minQuantity === '' ? null : canonicalizeDecimalInput(minQuantity, $numberLocale),
 				location: location || null,
 				best_before_on: bestBefore || null
 			}
@@ -172,6 +183,7 @@
 				ingredient_id: ingredientId,
 				quantity: canonicalizeDecimalInput(quantity, $numberLocale),
 				unit,
+				min_quantity: minQuantity === '' ? null : canonicalizeDecimalInput(minQuantity, $numberLocale),
 				location: location || null,
 				best_before_on: bestBefore || null,
 				visibility
@@ -185,6 +197,37 @@
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'The pantry item could not be saved.';
 			if (error.includes('changed since it was loaded')) await loadItems();
+		} finally {
+			saving = false;
+		}
+	}
+
+	async function openShoppingSuggestion(item: PantryItem): Promise<void> {
+		error = '';
+		loadingShoppingLists = true;
+		suggestionItem = item;
+		try {
+			const result = await api('/api/shopping/lists');
+			shoppingLists = (result.lists ?? []).filter((list) => list.can_add_items);
+			shoppingListId = shoppingLists[0] ? String(shoppingLists[0].id) : '';
+			suggestionOpen = true;
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : $t('Shopping lists could not be loaded.');
+		} finally {
+			loadingShoppingLists = false;
+		}
+	}
+
+	async function addMissingAmount(): Promise<void> {
+		if (!suggestionItem || !shoppingListId) return;
+		error = '';
+		saving = true;
+		try {
+			const result = await api(`/api/pantry/${suggestionItem.id}/shopping-suggestion`, 'POST', { list_id: Number(shoppingListId) });
+			message = $t(result.added ? 'Added to shopping list.' : 'Already on this shopping list.');
+			suggestionOpen = false;
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : $t('The shopping suggestion could not be added.');
 		} finally {
 			saving = false;
 		}
@@ -365,6 +408,10 @@
 					<span class="{fieldLabel}">{$t("Best-before date")} <span class="font-normal text-ink-muted">{$t("(optional)")}</span></span>
 					<Input variant="glass" bind:value={bestBefore} type="date" class={control} />
 				</label>
+				<label class="{field}">
+					<span class="{fieldLabel}">{$t("Minimum quantity")} <span class="font-normal text-ink-muted">{$t("(optional)")}</span></span>
+					<Input variant="glass" bind:value={minQuantity} type="text" inputmode="decimal" class={control} placeholder={$t('e.g. 1')} />
+				</label>
 				{#if !editingItem && canManageShared}
 					<label class="{field}">
 						<span class="{fieldLabel}">{$t("Visibility")}</span>
@@ -379,6 +426,23 @@
 			{#snippet footer()}
 				<Button size="medium" variant="ghost" type="button" disabled={saving} onclick={closeEditor}>{$t(ACTION_LABELS.cancel)}</Button>
 				<Button size="medium" variant="primary" type="submit" form="pantry-item-form" disabled={saving}>{$t(saving ? 'Saving…' : editingItem ? ACTION_LABELS.save : ACTION_LABELS.add)}</Button>
+			{/snippet}
+		</Modal>
+
+		<Modal bind:open={suggestionOpen} title={$t('Add to shopping list')} description={suggestionItem && pantryMissingQuantity(suggestionItem.quantity, suggestionItem.min_quantity) ? `${$t('Missing amount')}: ${formatMeasurement(pantryMissingQuantity(suggestionItem.quantity, suggestionItem.min_quantity)!, suggestionItem.unit)} ${suggestionItem ? displayUnit(suggestionItem.unit) : ''}` : ''}>
+			{#if shoppingLists.length === 0}
+				<p class="text-sm text-ink-muted">{$t('No shopping lists allow you to add items.')}</p>
+			{:else}
+				<label class={field}>
+					<span class={fieldLabel}>{$t('Shopping list')}</span>
+					<NativeSelect.Root variant="glass" bind:value={shoppingListId}>
+						{#each shoppingLists as list (list.id)}<NativeSelect.Option value={String(list.id)}>{list.name}</NativeSelect.Option>{/each}
+					</NativeSelect.Root>
+				</label>
+			{/if}
+			{#snippet footer()}
+				<Button size="medium" variant="ghost" type="button" disabled={saving} onclick={() => (suggestionOpen = false)}>{$t(ACTION_LABELS.cancel)}</Button>
+				<Button size="medium" variant="primary" type="button" disabled={saving || loadingShoppingLists || !shoppingListId} onclick={() => void addMissingAmount()}>{$t('Add to shopping list')}</Button>
 			{/snippet}
 		</Modal>
 
@@ -413,6 +477,7 @@
 										<div class="flex flex-wrap items-center gap-2">
 											<h3 class="truncate text-lg font-semibold text-ink">{item.name}</h3>
 											<Badge class="px-2.5 py-1 text-[11px] font-medium {item.visibility === 'household' ? 'border-accent-ink/20 bg-accent/10 text-accent-ink' : 'border-line bg-surface/[0.04] text-ink-muted'} leading-[1.5] whitespace-normal">{$t(item.visibility === 'household' ? 'Household' : 'Private')}</Badge>
+													{#if isPantryLowStock(item.quantity, item.min_quantity)}<Badge class="border-warning/25 bg-warning/10 px-2.5 py-1 text-[11px] font-medium leading-[1.5] text-warning">{$t('Low stock')}</Badge>{/if}
 										</div>
 										<p class="mt-2 text-2xl font-semibold tracking-tight text-positive">{formatMeasurement(item.quantity, item.unit)} <span class="text-base font-medium text-positive/70">{displayUnit(item.unit)}</span></p>
 										<div class="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-ink-muted">
@@ -421,7 +486,7 @@
 										</div>
 									</div>
 									<div class="flex flex-wrap gap-2 sm:justify-end">
-										{#if canAddShoppingItems}<Button variant="ghost" type="button" onclick={() => void goto('/modules/shopping?new=item', { state: { pantryShoppingDraft: { name: item.name, ingredientId: item.ingredient_id ?? null, quantity: Number(item.quantity) > 0 ? item.quantity : '', unit: item.unit } } })} class="rounded-lg border border-accent-ink/25 px-3 py-2 text-xs font-semibold text-accent-ink hover:bg-accent/10">{$t('Add to shopping list')}</Button>{/if}
+										{#if canViewShoppingLists && isPantryLowStock(item.quantity, item.min_quantity)}<Button variant="ghost" type="button" disabled={loadingShoppingLists} onclick={() => void openShoppingSuggestion(item)} class="rounded-lg border border-accent-ink/25 px-3 py-2 text-xs font-semibold text-accent-ink hover:bg-accent/10">{$t('Add to shopping list')}</Button>{:else if canAddShoppingItems}<Button variant="ghost" type="button" onclick={() => void goto('/modules/shopping?new=item', { state: { pantryShoppingDraft: { name: item.name, ingredientId: item.ingredient_id ?? null, quantity: Number(item.quantity) > 0 ? item.quantity : '', unit: item.unit } } })} class="rounded-lg border border-accent-ink/25 px-3 py-2 text-xs font-semibold text-accent-ink hover:bg-accent/10">{$t('Add to shopping list')}</Button>{/if}
 										{#if item.can_edit}
 										<Button variant="ghost" type="button" onclick={() => openAdjustment(item)} class="rounded-lg border border-positive/20 px-3 py-2 text-xs font-semibold text-positive hover:bg-positive/10">{$t("Adjust stock")}</Button>
 						<RowActions onEdit={() => openEdit(item)} onDelete={() => { itemToDelete = item; deleteOpen = true; }} />

@@ -30,7 +30,7 @@ class ReceiptIndexRequest extends FormRequest
             'max_amount' => ['sometimes', 'nullable', 'regex:/\A\d{1,16}(?:\.\d{1,2})?\z/'],
             'currency' => ['required_with:min_amount,max_amount', 'nullable', 'regex:/\A[A-Z]{3}\z/'],
             'target_type' => ['sometimes', 'nullable', 'in:vehicle,archive'],
-            'category' => ['sometimes', 'nullable', 'regex:/\Avehicle:(?:fuel|maintenance|insurance|tax|registration|finance|other)\z/'],
+            'category' => ['sometimes', 'nullable', 'regex:/\Avehicle:(?:fuel|charging|maintenance|insurance|tax|registration|finance|other)\z/'],
             'sharing_status' => ['sometimes', 'nullable', 'in:private,shared'],
             'page' => ['sometimes', 'integer', 'min:1'],
         ];

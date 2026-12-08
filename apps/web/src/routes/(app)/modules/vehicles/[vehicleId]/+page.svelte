@@ -33,8 +33,12 @@ import { MoreHorizontal, Plus } from '@lucide/svelte';
 import { recordTabUrl } from '#lib/ui/record-tabs';
 	import { canonicalizeDecimalInput, formatDecimalInput, formatMeasurement, formatCurrency } from '#lib/number-format';
 	import { calculateMissingFuelValue, type FuelCalculationField } from '#lib/vehicle-fuel';
+	import { calculateMissingChargingValue, type ChargingCalculationField } from '#lib/vehicle-charging';
+	import { vehicleCostCategoryEntries, type VehicleCostSummary } from '#lib/vehicle-cost-summary';
 	import { defaultCurrency, formatDate, formatDateTime, numberLocale, uiLanguage } from '#lib/i18n';
 	import { vehicleCostCategories, vehicleFuelTypes, vehicleDistanceChartPoints, vehiclePeriods, type Vehicle, type VehicleCost, type VehicleDistanceTrend, type VehicleInsurancePolicy, type VehicleMaintenanceRecord, type VehicleOdometerReading, type VehicleOdometerRevision, type VehicleResponse } from '#lib/vehicles';
+	import type { UtilityMeter } from '#lib/utilities';
+	import type { UtilityTariff } from '#lib/utility-tariffs';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	const vehicleId = $derived(Number(page.params.vehicleId));
@@ -44,6 +48,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 	const canCreate = $derived(access?.capabilities.create ?? false);
 	const canEdit = $derived(access?.capabilities.edit ?? false);
 	const canManage = $derived(access?.capabilities.manage ?? false);
+	const canViewUtilities = $derived(shell.modules.find((module) => module.key === 'utilities')?.capabilities.view ?? false);
 	const vehicleTabs = [
 		{ value: 'overview', label: 'Overview' },
 		{ value: 'odometer', label: 'Odometer' },
@@ -54,6 +59,9 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 
 	let vehicle = $state<Vehicle | null>(null);
 	let distanceTrend = $state<VehicleDistanceTrend | null>(null);
+	let costSummary = $state<VehicleCostSummary | null>(null);
+	let costSummaryYear = $state(String(new Date().getFullYear()));
+	let costSummaryLoading = $state(false);
 	let odometerReadings = $state<VehicleOdometerReading[]>([]);
 	let hasMoreOdometerReadings = $state(false);
 	let loadingMoreOdometerReadings = $state(false);
@@ -114,6 +122,15 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 	let costFuelOdometer = $state('');
 	let costFuelFullTank = $state(false);
 	let costCalculatedFuelField = $state<FuelCalculationField | null>(null);
+	let costChargingKwh = $state('');
+	let costChargingUnitPrice = $state('');
+	let costChargingOdometer = $state('');
+	let costChargingChargerType = $state<'home' | 'ac' | 'dc'>('ac');
+	let costChargingStartSoc = $state('');
+	let costChargingEndSoc = $state('');
+	let costChargingFull = $state(false);
+	let costChargingLocation = $state('');
+	let costCalculatedChargingField = $state<ChargingCalculationField | null>(null);
 	let costPeriodStart = $state(localDate());
 	let costPeriodEnd = $state('');
 	let costPeriod = $state<'once' | 'monthly' | 'quarterly' | 'yearly'>('once');
@@ -121,8 +138,11 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 	let costInvoiceFile = $state<File | null>(null);
 	let removeCostInvoice = $state(false);
 	let costInvoiceInput = $state<HTMLInputElement | null>(null);
+	let homeTariffMeters = $state<UtilityMeter[]>([]);
+	let homeTariffMeterId = $state('');
 
 	const chartPoints = $derived(distanceTrend ? vehicleDistanceChartPoints(distanceTrend, $numberLocale) : []);
+	const availableCostCategories = $derived(vehicleCostCategories.filter((category) => category.value !== 'charging' || vehicle?.fuel_type === 'electric' || vehicle?.fuel_type === 'hybrid').filter((category) => category.value !== 'fuel' || vehicle?.fuel_type !== 'electric'));
 	const chartMaximum = $derived(Math.max(1, ...chartPoints.map((point) => Number(point.distance))));
 	const projectionLinePoints = $derived(chartPoints.slice(Math.max(0, (distanceTrend?.months.length ?? 0) - 1)).map((point, offset) => {
 		const index = Math.max(0, (distanceTrend?.months.length ?? 0) - 1) + offset;
@@ -134,6 +154,35 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 	$effect(() => {
 		if (!shell.loading) void loadVehicle();
 	});
+
+	$effect(() => {
+		if (!shell.loading && canView && canViewUtilities) void loadHomeTariffMeters();
+	});
+
+	async function loadHomeTariffMeters(): Promise<void> {
+		try {
+			const response = await fetch('/api/utilities/meters', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+			if (response.ok) {
+				const result = (await response.json()) as { meters?: UtilityMeter[] };
+				homeTariffMeters = (result.meters ?? []).filter((item) => item.unit === 'kWh');
+			}
+		} catch { homeTariffMeters = []; }
+	}
+
+	async function applyHomeTariff(): Promise<void> {
+		const id = Number(homeTariffMeterId);
+		if (!canViewUtilities || !canView || !Number.isInteger(id) || id < 1) return;
+		try {
+			const response = await fetch(`/api/utilities/meters/${id}/tariffs`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+			if (!response.ok) return;
+			const result = (await response.json()) as { tariffs?: UtilityTariff[] };
+			const tariff = (result.tariffs ?? []).filter((item) => item.valid_from <= costPeriodStart).at(-1);
+			if (tariff) {
+				costChargingUnitPrice = formatDecimalInput(tariff.unit_price, $numberLocale);
+				updateCostChargingCalculation('charging_unit_price');
+			}
+		} catch {}
+	}
 
 	$effect(() => {
 		if (!odometerRequested || !canCreate || !vehicle) return;
@@ -182,6 +231,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 			const result = (await response.json()) as VehicleResponse;
 			if (!response.ok || !result.vehicle) throw new Error(result.message ?? 'This vehicle is unavailable or you do not have access.');
 			vehicle = result.vehicle;
+			void loadCostSummary();
 			distanceTrend = result.distance_trend ?? null;
 			latestOdometer = result.latest_odometer ?? null;
 			activeInsuranceCount = result.active_insurance_count ?? 0;
@@ -201,6 +251,20 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'The vehicle could not be loaded. Check your connection and try again.';
 		} finally { loading = false; }
+	}
+
+	async function loadCostSummary(): Promise<void> {
+		costSummaryLoading = true;
+		try {
+			const response = await fetch(`/api/vehicles/${vehicleId}/cost-summary?year=${encodeURIComponent(costSummaryYear)}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+			const result = (await response.json()) as VehicleCostSummary & ApiResponse;
+			if (!response.ok) throw new Error(result.message ?? 'Cost summary unavailable.');
+			costSummary = result;
+		} catch {
+			costSummary = null;
+		} finally {
+			costSummaryLoading = false;
+		}
 	}
 
 	async function loadMoreOdometerReadings(): Promise<void> {
@@ -386,7 +450,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 
 	async function saveCost(event: SubmitEvent): Promise<void> {
 		event.preventDefault(); if (!vehicle || (!editingCostId && !canCreate)) return;
-		const payload = { category: costCategory, amount: costCategory === 'fuel' && costCalculatedFuelField === 'amount' ? null : canonicalizeDecimalInput(costAmount, $numberLocale), currency: costCurrency, period_start: costPeriodStart, period_end: costPeriodEnd || null, period: costPeriod, description: costDescription, fuel_liters: costCategory === 'fuel' && costCalculatedFuelField !== 'fuel_liters' && costFuelLiters ? canonicalizeDecimalInput(costFuelLiters, $numberLocale) : null, fuel_unit_price: costCategory === 'fuel' && costCalculatedFuelField !== 'fuel_unit_price' && costFuelUnitPrice ? canonicalizeDecimalInput(costFuelUnitPrice, $numberLocale) : null, fuel_odometer_value: costCategory === 'fuel' && costFuelOdometer ? canonicalizeDecimalInput(costFuelOdometer, $numberLocale) : null, fuel_full_tank: costCategory === 'fuel' && costFuelFullTank };
+		const payload = { category: costCategory, amount: (costCategory === 'fuel' && costCalculatedFuelField === 'amount') || (costCategory === 'charging' && costCalculatedChargingField === 'amount') ? null : canonicalizeDecimalInput(costAmount, $numberLocale), currency: costCurrency, period_start: costPeriodStart, period_end: costPeriodEnd || null, period: costPeriod, description: costDescription, fuel_liters: costCategory === 'fuel' && costCalculatedFuelField !== 'fuel_liters' && costFuelLiters ? canonicalizeDecimalInput(costFuelLiters, $numberLocale) : null, fuel_unit_price: costCategory === 'fuel' && costCalculatedFuelField !== 'fuel_unit_price' && costFuelUnitPrice ? canonicalizeDecimalInput(costFuelUnitPrice, $numberLocale) : null, fuel_odometer_value: costCategory === 'fuel' && costFuelOdometer ? canonicalizeDecimalInput(costFuelOdometer, $numberLocale) : null, fuel_full_tank: costCategory === 'fuel' && costFuelFullTank, charging_kwh: costCategory === 'charging' ? canonicalizeDecimalInput(costChargingKwh, $numberLocale) : null, charging_unit_price: costCategory === 'charging' && costCalculatedChargingField !== 'charging_unit_price' && costChargingUnitPrice ? canonicalizeDecimalInput(costChargingUnitPrice, $numberLocale) : null, charging_odometer_value: costCategory === 'charging' && costChargingOdometer ? canonicalizeDecimalInput(costChargingOdometer, $numberLocale) : null, charging_charger_type: costCategory === 'charging' ? costChargingChargerType : null, charging_start_soc: costCategory === 'charging' && costChargingStartSoc !== '' ? Number(costChargingStartSoc) : null, charging_end_soc: costCategory === 'charging' && costChargingEndSoc !== '' ? Number(costChargingEndSoc) : null, charging_full_charge: costCategory === 'charging' && costChargingFull, charging_location: costCategory === 'charging' ? costChargingLocation : null };
 		if (editingCostId && !canEdit) return;
 		message = ''; error = '';
 		const token = tokenOrError(); if (!token) return;
@@ -411,7 +475,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 	}
 
 	function resetCost(): void {
-		costAmount = ''; costDescription = ''; costPeriodStart = localDate(); costPeriodEnd = ''; costPeriod = 'once'; costFuelLiters = ''; costFuelUnitPrice = ''; costFuelOdometer = ''; costFuelFullTank = false; costCalculatedFuelField = null; costCurrency = $defaultCurrency; costCategory = 'fuel'; costInvoiceFile = null; removeCostInvoice = false;
+		costAmount = ''; costDescription = ''; costPeriodStart = localDate(); costPeriodEnd = ''; costPeriod = 'once'; costFuelLiters = ''; costFuelUnitPrice = ''; costFuelOdometer = ''; costFuelFullTank = false; costCalculatedFuelField = null; costChargingKwh = ''; costChargingUnitPrice = ''; costChargingOdometer = ''; costChargingChargerType = 'ac'; costChargingStartSoc = ''; costChargingEndSoc = ''; costChargingFull = false; costChargingLocation = ''; costCalculatedChargingField = null; costCurrency = $defaultCurrency; costCategory = vehicle?.fuel_type === 'electric' ? 'charging' : 'fuel'; costInvoiceFile = null; removeCostInvoice = false;
 		if (costInvoiceInput) costInvoiceInput.value = '';
 	}
 
@@ -434,6 +498,14 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 		costFuelUnitPrice = cost.fuel_unit_price ? formatDecimalInput(cost.fuel_unit_price, $numberLocale) : '';
 		costFuelOdometer = cost.fuel_odometer_value ? formatDecimalInput(cost.fuel_odometer_value, $numberLocale) : '';
 		costFuelFullTank = cost.fuel_full_tank;
+		costChargingKwh = cost.charging_kwh ? formatDecimalInput(cost.charging_kwh, $numberLocale) : '';
+		costChargingUnitPrice = cost.charging_unit_price ? formatDecimalInput(cost.charging_unit_price, $numberLocale) : '';
+		costChargingOdometer = cost.charging_odometer_value ? formatDecimalInput(cost.charging_odometer_value, $numberLocale) : '';
+		costChargingChargerType = cost.charging_charger_type ?? 'ac';
+		costChargingStartSoc = cost.charging_start_soc === null ? '' : String(cost.charging_start_soc);
+		costChargingEndSoc = cost.charging_end_soc === null ? '' : String(cost.charging_end_soc);
+		costChargingFull = cost.charging_full_charge;
+		costChargingLocation = cost.charging_location ?? '';
 		costInvoiceFile = null; removeCostInvoice = false;
 		if (costInvoiceInput) costInvoiceInput.value = '';
 		costCalculatedFuelField = null;
@@ -442,8 +514,9 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 
 	function beginCreateCost(): void {
 		editingCostId = null;
-		costCategory = 'fuel'; costAmount = ''; costCurrency = $defaultCurrency;
+		costCategory = vehicle?.fuel_type === 'electric' ? 'charging' : 'fuel'; costAmount = ''; costCurrency = $defaultCurrency;
 		costFuelLiters = ''; costFuelUnitPrice = ''; costFuelOdometer = ''; costFuelFullTank = false; costCalculatedFuelField = null;
+		costChargingKwh = ''; costChargingUnitPrice = ''; costChargingOdometer = ''; costChargingChargerType = 'ac'; costChargingStartSoc = ''; costChargingEndSoc = ''; costChargingFull = false; costChargingLocation = ''; costCalculatedChargingField = null;
 		costPeriodStart = localDate(); costPeriodEnd = ''; costPeriod = 'once'; costDescription = ''; costInvoiceFile = null; removeCostInvoice = false;
 		if (costInvoiceInput) costInvoiceInput.value = '';
 		message = ''; error = ''; costModalOpen = true;
@@ -475,6 +548,22 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 		} else if (costCalculatedFuelField === changed) {
 			costCalculatedFuelField = null;
 		}
+	}
+
+	function updateCostChargingCalculation(changed: ChargingCalculationField): void {
+		if (costCalculatedChargingField && costCalculatedChargingField !== changed) {
+			if (costCalculatedChargingField === 'amount') costAmount = '';
+			if (costCalculatedChargingField === 'charging_kwh') costChargingKwh = '';
+			if (costCalculatedChargingField === 'charging_unit_price') costChargingUnitPrice = '';
+			costCalculatedChargingField = null;
+		}
+		const calculated = calculateMissingChargingValue({ amount: costAmount, charging_kwh: costChargingKwh, charging_unit_price: costChargingUnitPrice, locale: $numberLocale });
+		if (calculated) {
+			if (calculated.field === 'amount') costAmount = formatDecimalInput(calculated.value, $numberLocale);
+			if (calculated.field === 'charging_kwh') costChargingKwh = formatDecimalInput(calculated.value, $numberLocale);
+			if (calculated.field === 'charging_unit_price') costChargingUnitPrice = formatDecimalInput(calculated.value, $numberLocale);
+			costCalculatedChargingField = calculated.field;
+		} else if (costCalculatedChargingField === changed) costCalculatedChargingField = null;
 	}
 
 	async function createRecord(kind: 'maintenance' | 'insurance' | 'costs', payload: Record<string, unknown>, reset: () => void): Promise<void> {
@@ -550,6 +639,25 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 		<RecordTabs tabs={vehicleTabs}>
 		<Tabs.Content value="overview" class="mt-8">
 		<div class="grid gap-3 sm:grid-cols-2"><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Latest odometer")}</span><span class="mt-1 block text-lg font-semibold text-ink">{formatMeasurement(latestOdometer?.value, vehicle.odometer_unit)} <span class="text-sm font-medium text-ink-muted">{vehicle.odometer_unit}</span></span></Card><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Active cover")}</span><span class="mt-1 block text-lg font-semibold text-ink">{activeInsuranceCount}</span></Card></div>
+		<Card variant="glass" class="mt-5 rounded-[20px] p-5 sm:p-6" aria-labelledby="vehicle-cost-summary-heading">
+			<div class="flex flex-wrap items-end justify-between gap-3">
+				<div><p class="text-sm font-medium text-accent-ink">{$t("Vehicles")}</p><h2 id="vehicle-cost-summary-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Annual ownership cost")}</h2></div>
+				<div class="w-32"><Label variant="field" for="vehicle-cost-summary-year" class="text-xs text-ink-muted">{$t("Year")}</Label><NativeSelect.Root variant="glass" id="vehicle-cost-summary-year" bind:value={costSummaryYear} class="mt-1" onchange={() => void loadCostSummary()}>{#each Array.from({ length: 6 }, (_, index) => new Date().getFullYear() - index) as year}<NativeSelect.Option value={String(year)}>{year}</NativeSelect.Option>{/each}</NativeSelect.Root></div>
+			</div>
+			{#if costSummaryLoading}
+				<p class="mt-4 text-sm text-ink-muted" role="status">{$t("Loading cost summary…")}</p>
+			{:else if costSummary}
+				<div class="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-ink-secondary"><span>{$t("Distance driven")}</span><span class="font-medium text-ink">{formatMeasurement(costSummary.distance, costSummary.distance_unit, $numberLocale)} {costSummary.distance_unit}</span>{#if costSummary.unavailable_reason}<span class="text-ink-muted">{$t(costSummary.unavailable_reason === 'zero_distance' ? 'Cost per kilometer is unavailable because distance is zero.' : 'Cost per kilometer is unavailable because distance is unknown.')}</span>{/if}</div>
+				{#if costSummary.currencies.length === 0}<p class="mt-4 text-sm text-ink-muted">{$t("No costs recorded for this year.")}</p>{:else}
+					<div class="mt-4 grid gap-3 lg:grid-cols-2">{#each costSummary.currencies as currency (currency.currency)}
+						<section class="rounded-xl border border-line bg-page/70 p-4" aria-label={$t("Annual costs in {currency}", { currency: currency.currency })}>
+							<div class="grid gap-4 sm:grid-cols-2"><div><p class="text-xs text-ink-muted">{$t("Cost per kilometer")}</p><p class="mt-1 text-xl font-semibold tabular-nums text-accent-ink">{currency.cost_per_km === null ? '—' : `${formatCurrency(currency.cost_per_km, currency.currency, $numberLocale, 'code')} / ${costSummary.distance_unit}`}</p></div><div><p class="text-xs text-ink-muted">{$t("Annual total")} · {currency.currency}</p><p class="mt-1 text-lg font-medium tabular-nums text-ink">{formatCurrency(currency.total, currency.currency, $numberLocale, 'code')}</p><p class="mt-1 text-xs tabular-nums text-ink-muted">{formatCurrency(currency.monthly_average, currency.currency, $numberLocale, 'code')} {$t("per month on average")}</p></div></div>
+							{#if vehicleCostCategoryEntries(currency).length}<ul class="mt-4 grid gap-2 border-t border-line pt-3 text-sm">{#each vehicleCostCategoryEntries(currency) as entry (entry.category)}<li class="flex justify-between gap-3"><span class="text-ink-secondary">{$t(entry.category === 'fuel' ? 'Fuel' : entry.category === 'charging' ? 'Electric charging' : entry.category === 'insurance' ? 'Insurance' : entry.category === 'maintenance' ? 'Maintenance' : 'Other')}</span><span class="tabular-nums text-ink">{formatCurrency(entry.amount, currency.currency, $numberLocale, 'code')}</span></li>{/each}</ul>{/if}
+						</section>
+					{/each}</div>
+				{/if}
+			{/if}
+		</Card>
 		{#if canManage}
 			<Modal bind:open={vehicleModalOpen} size="wide" title={$t('Edit vehicle')}>{#if error}<Notice tone="error" message={error} class="mb-5" />{/if}
 			<form id="vehicle-form" class="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4" onsubmit={saveVehicle}>
@@ -635,7 +743,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 			<section aria-labelledby="odometer-history-heading">
 				<div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-sm font-medium text-accent-ink">{$t("Odometer history")}</p><h2 id="odometer-history-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Chronological timeline")}</h2></div><span class="text-xs text-ink-subtle">{odometerReadings.length} {$t("recent readings")}</span></div>
 				{#if odometerReadings.length === 0}<Card variant="glass" class="mt-4 rounded-[20px] p-6"><h3 class="font-semibold text-ink">{$t("No odometer readings yet.")}</h3><p class="mt-2 text-sm leading-6 text-ink-muted">{$t("Record the current odometer to begin the vehicle timeline.")}</p></Card>
-				{:else}<ol class="mt-4 space-y-3">{#each [...odometerReadings].reverse() as reading (`${reading.source ?? 'odometer'}-${reading.id}`)}<Card as="li" variant="glass" class="p-4 sm:p-5"><div class="flex flex-wrap items-start justify-between gap-4"><div><time datetime={reading.reading_date} class="font-semibold text-ink">{formatDate(reading.reading_date)}</time><p class="mt-2 text-2xl font-semibold tracking-tight text-ink">{formatMeasurement(reading.value, reading.unit)} <span class="text-sm font-medium text-ink-muted">{reading.unit}</span></p>{#if reading.source === 'fuel' || reading.source === 'maintenance'}<p class="mt-1 text-xs text-ink-subtle">{$t(reading.source === 'fuel' ? 'From a fuel entry' : 'From a service record')}</p>{/if}{#if reading.note}<Markdown class="mt-2 text-sm text-ink-muted" value={reading.note} />{/if}</div><div class="min-w-36 text-left sm:text-right"><span class="block text-xs text-ink-subtle">{$t("Since previous")}</span><span class="mt-1 block text-base font-semibold text-accent-ink">{formatMeasurement(reading.distance_since_previous, reading.unit)} {reading.distance_since_previous === null ? '' : reading.unit}</span>{#if reading.days_since_previous !== null}<span class="mt-1 block text-xs text-ink-subtle">{$t('{count} days since the previous reading', { count: reading.days_since_previous })}</span>{/if}</div></div>
+				{:else}<ol class="mt-4 space-y-3">{#each [...odometerReadings].reverse() as reading (`${reading.source ?? 'odometer'}-${reading.id}`)}<Card as="li" variant="glass" class="p-4 sm:p-5"><div class="flex flex-wrap items-start justify-between gap-4"><div><time datetime={reading.reading_date} class="font-semibold text-ink">{formatDate(reading.reading_date)}</time><p class="mt-2 text-2xl font-semibold tracking-tight text-ink">{formatMeasurement(reading.value, reading.unit)} <span class="text-sm font-medium text-ink-muted">{reading.unit}</span></p>{#if reading.source === 'fuel' || reading.source === 'charging' || reading.source === 'maintenance'}<p class="mt-1 text-xs text-ink-subtle">{$t(reading.source === 'fuel' ? 'From a fuel entry' : reading.source === 'charging' ? 'From a charging entry' : 'From a service record')}</p>{/if}{#if reading.note}<Markdown class="mt-2 text-sm text-ink-muted" value={reading.note} />{/if}</div><div class="min-w-36 text-left sm:text-right"><span class="block text-xs text-ink-subtle">{$t("Since previous")}</span><span class="mt-1 block text-base font-semibold text-accent-ink">{formatMeasurement(reading.distance_since_previous, reading.unit)} {reading.distance_since_previous === null ? '' : reading.unit}</span>{#if reading.days_since_previous !== null}<span class="mt-1 block text-xs text-ink-subtle">{$t('{count} days since the previous reading', { count: reading.days_since_previous })}</span>{/if}</div></div>
 							<div class="mt-4 flex flex-wrap gap-3 border-t border-line pt-3">{#if reading.can_edit}<RowActions onEdit={() => beginCorrection(reading)} onDelete={() => { deleteTarget = { id: reading.id, type: 'odometer' }; deleteOpen = true; }} />{/if}{#if reading.revision_count > 0}<Button type="button" onclick={() => void loadRevisions(reading.id)} variant="ghost" size="small" class="rounded-lg px-2 text-sm font-medium text-ink-secondary">{$t(revisionsByReading[reading.id]?.length ? 'Hide correction history' : 'Correction history')}</Button>{/if}</div>
 							{#if editingReadingId === reading.id}
 								<Modal bind:open={correctionModalOpen} title={$t("Edit odometer reading")}>
@@ -693,9 +801,27 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 			</Tabs.Content>
 			<Tabs.Content value="costs" class="mt-8">
 			<section aria-labelledby="costs-heading"><div><p class="text-sm font-medium text-accent-ink">{$t("Ownership")}</p><h2 id="costs-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Costs")}</h2></div>{#if canCreate || editingCostId}<Modal bind:open={costModalOpen} size="wide" class="w-[min(100%-2rem,42rem)]" title={$t(editingCostId ? "Edit vehicle cost" : "Add vehicle cost")}>{#if error}<Notice tone="error" message={error} class="mb-5" />{/if}<form id="vehicle-cost-form" onsubmit={saveCost}><VehicleFormGrid class="gap-4">
-					<VehicleFormField label={$t('Category')} for="vehicle-cost-category" required class="sm:col-span-2"><NativeSelect.Root variant="glass" id="vehicle-cost-category" bind:value={costCategory} required class="mt-2 w-full [&>select]:h-10 [&>select]:min-h-10">{#each vehicleCostCategories as category}<NativeSelect.Option value={category.value}>{$t(category.label)}</NativeSelect.Option>{/each}</NativeSelect.Root></VehicleFormField>
+					<VehicleFormField label={$t('Category')} for="vehicle-cost-category" required class="sm:col-span-2"><NativeSelect.Root variant="glass" id="vehicle-cost-category" bind:value={costCategory} required class="mt-2 w-full [&>select]:h-10 [&>select]:min-h-10">{#each availableCostCategories as category}<NativeSelect.Option value={category.value}>{$t(category.label)}</NativeSelect.Option>{/each}</NativeSelect.Root></VehicleFormField>
 					{#if costCategory === 'fuel'}<fieldset class="min-w-0 rounded-xl border border-line bg-surface-subtle p-4 sm:col-span-2"><legend class="px-1 text-sm font-medium text-ink-secondary">{$t("Fuel details")}</legend><p class="mb-3 text-sm leading-5 text-ink-muted">{$t("Enter the total amount; fuel quantity, price per liter and odometer are optional. Two values calculate the third.")}</p><div class="grid gap-3 sm:grid-cols-3"><Label variant="field" class="block min-w-0 text-sm font-medium text-ink-secondary">{$t("Fuel quantity (liters)")}<span class="mt-1 block text-xs font-normal text-ink-muted">{$t("Optional")}</span><Input variant="glass" bind:value={costFuelLiters} oninput={() => updateCostFuelCalculation("fuel_liters")} type="text" inputmode="decimal" class="mt-2 h-10 min-h-10" /></Label><Label variant="field" class="block min-w-0 text-sm font-medium text-ink-secondary">{$t("Price per liter")}<span class="mt-1 block text-xs font-normal text-ink-muted">{$t("Optional")}</span><Input variant="glass" bind:value={costFuelUnitPrice} oninput={() => updateCostFuelCalculation("fuel_unit_price")} type="text" inputmode="decimal" class="mt-2 h-10 min-h-10" /></Label><Label variant="field" class="block min-w-0 text-sm font-medium text-ink-secondary">{$t("Odometer reading")}<span class="mt-1 block text-xs font-normal text-ink-muted">{$t("Optional")}</span><Input variant="glass" bind:value={costFuelOdometer} type="text" inputmode="decimal" class="mt-2 h-10 min-h-10" /></Label></div><div class="flex items-start gap-2 text-sm text-ink-secondary sm:col-span-3"><Checkbox id="vehicle-fuel-full-tank" bind:checked={costFuelFullTank} class="mt-1" /><Label variant="field" for="vehicle-fuel-full-tank" class="block"><span class="font-medium">{$t("Full tank")}</span><span class="mt-1 block text-xs leading-5 text-ink-muted">{$t("Mark only after filling the tank completely. Consumption compares consecutive full refuels with odometer readings.")}</span></Label></div>{#if costCalculatedFuelField}<Alert variant="plain" class="text-xs text-ink-muted sm:col-span-3" role="status">{$t("Calculated from the other two values.")}</Alert>{/if}</fieldset>{/if}
-					<VehicleFormField label={$t('Amount')} for="vehicle-cost-amount" required><Input id="vehicle-cost-amount" variant="glass" bind:value={costAmount} oninput={() => updateCostFuelCalculation("amount")} required inputmode="decimal" class="mt-2 h-10 min-h-10" placeholder={formatDecimalInput('125.00', $numberLocale)} /></VehicleFormField>
+					{#if costCategory === 'charging'}
+						<fieldset class="min-w-0 rounded-xl border border-line bg-surface-subtle p-4 sm:col-span-2">
+							<legend class="px-1 text-sm font-medium text-ink-secondary">{$t('Charging details')}</legend>
+							<p class="mb-3 text-sm leading-5 text-ink-muted">{$t('Enter energy and total cost. Price per kWh is calculated when left blank.')}</p>
+			{#if canViewUtilities && homeTariffMeters.length > 0}<label class="mb-3 block max-w-sm text-sm font-medium text-ink-secondary">{$t('Prefill from home tariff')}<NativeSelect.Root variant="glass" bind:value={homeTariffMeterId} onchange={() => void applyHomeTariff()} class="mt-2 w-full"><NativeSelect.Option value="">{$t('Choose a utility meter')}</NativeSelect.Option>{#each homeTariffMeters as tariffMeter (tariffMeter.id)}<NativeSelect.Option value={String(tariffMeter.id)}>{tariffMeter.name}</NativeSelect.Option>{/each}</NativeSelect.Root></label>{/if}
+							<div class="grid gap-3 sm:grid-cols-3">
+								<Label variant="field" class="block min-w-0 text-sm font-medium text-ink-secondary">{$t('Energy (kWh)')}<Input variant="glass" bind:value={costChargingKwh} oninput={() => updateCostChargingCalculation('charging_kwh')} required type="text" inputmode="decimal" class="mt-2 h-10 min-h-10" /></Label>
+								<Label variant="field" class="block min-w-0 text-sm font-medium text-ink-secondary">{$t('Price per kWh')}<span class="mt-1 block text-xs font-normal text-ink-muted">{$t('Optional')}</span><Input variant="glass" bind:value={costChargingUnitPrice} oninput={() => updateCostChargingCalculation('charging_unit_price')} type="text" inputmode="decimal" class="mt-2 h-10 min-h-10" /></Label>
+								<Label variant="field" class="block min-w-0 text-sm font-medium text-ink-secondary">{$t('Odometer reading')}<span class="mt-1 block text-xs font-normal text-ink-muted">{$t('Optional')}</span><Input variant="glass" bind:value={costChargingOdometer} type="text" inputmode="decimal" class="mt-2 h-10 min-h-10" /></Label>
+								<div class="block text-sm font-medium text-ink-secondary"><Label variant="field" for="vehicle-charging-type">{$t('Charger type')}</Label><NativeSelect.Root variant="glass" id="vehicle-charging-type" bind:value={costChargingChargerType} required class="mt-2 w-full"><NativeSelect.Option value="home">{$t('Home charger')}</NativeSelect.Option><NativeSelect.Option value="ac">{$t('AC')}</NativeSelect.Option><NativeSelect.Option value="dc">{$t('DC')}</NativeSelect.Option></NativeSelect.Root></div>
+								<Label variant="field" class="block min-w-0 text-sm font-medium text-ink-secondary">{$t('Start state of charge (%)')}<span class="mt-1 block text-xs font-normal text-ink-muted">{$t('Optional')}</span><Input variant="glass" bind:value={costChargingStartSoc} type="number" min="0" max="100" step="1" class="mt-2 h-10 min-h-10" /></Label>
+								<Label variant="field" class="block min-w-0 text-sm font-medium text-ink-secondary">{$t('End state of charge (%)')}<span class="mt-1 block text-xs font-normal text-ink-muted">{$t('Optional')}</span><Input variant="glass" bind:value={costChargingEndSoc} type="number" min="0" max="100" step="1" class="mt-2 h-10 min-h-10" /></Label>
+								<Label variant="field" class="block min-w-0 text-sm font-medium text-ink-secondary sm:col-span-2">{$t('Location')}<span class="mt-1 block text-xs font-normal text-ink-muted">{$t('Optional')}</span><Input variant="glass" bind:value={costChargingLocation} maxlength={160} class="mt-2 h-10 min-h-10" /></Label>
+							</div>
+							<div class="mt-3 flex items-start gap-2 text-sm text-ink-secondary"><Checkbox id="vehicle-charging-full" bind:checked={costChargingFull} class="mt-1" /><Label variant="field" for="vehicle-charging-full" class="block"><span class="font-medium">{$t('Full charge')}</span><span class="mt-1 block text-xs leading-5 text-ink-muted">{$t('Mark a full charge to calculate consumption between full charges.')}</span></Label></div>
+							{#if costCalculatedChargingField}<Alert variant="plain" class="mt-3 text-xs text-ink-muted" role="status">{$t('Calculated from the other two values.')}</Alert>{/if}
+						</fieldset>
+					{/if}
+					<VehicleFormField label={$t('Amount')} for="vehicle-cost-amount" required><Input id="vehicle-cost-amount" variant="glass" bind:value={costAmount} oninput={() => costCategory === 'charging' ? updateCostChargingCalculation('amount') : updateCostFuelCalculation('amount')} required inputmode="decimal" class="mt-2 h-10 min-h-10" placeholder={formatDecimalInput('125.00', $numberLocale)} /></VehicleFormField>
 					<VehicleFormField label={$t('Currency')} for="vehicle-cost-currency" required><Input id="vehicle-cost-currency" variant="glass" bind:value={costCurrency} required maxlength={3} class="mt-2 h-10 min-h-10" placeholder={$t("EUR")} /></VehicleFormField>
 					<VehicleFormField label={$t('Period starts')} for="vehicle-cost-period-start" required><Input id="vehicle-cost-period-start" variant="glass" bind:value={costPeriodStart} type="date" required class="mt-2 h-10 min-h-10 min-w-[11rem]" /></VehicleFormField>
 					<VehicleFormField label={$t('Period')} for="vehicle-cost-period" required><NativeSelect.Root variant="glass" id="vehicle-cost-period" bind:value={costPeriod} required class="mt-2 w-full [&>select]:h-10 [&>select]:min-h-10">{#each vehiclePeriods as period}<NativeSelect.Option value={period.value}>{$t(period.label)}</NativeSelect.Option>{/each}</NativeSelect.Root></VehicleFormField>
@@ -706,7 +832,13 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 					<Button size="medium" variant="ghost" type="button" onclick={() => (costModalOpen = false)}>{$t(ACTION_LABELS.cancel)}</Button>
 					<Button size="medium" variant="primary" type="submit" form="vehicle-cost-form" disabled={saving}>{$t(editingCostId ? ACTION_LABELS.save : ACTION_LABELS.add)}</Button>
 				{/snippet}
-			</Modal>{/if}<ol class="mt-4 space-y-3">{#each costs as cost (cost.id)}<Card as="li" variant="glass" class="rounded-xl p-4"><div class="flex flex-wrap items-start justify-between gap-2"><p class="font-semibold capitalize text-ink">{cost.category}</p><span class="font-semibold text-accent-ink">{formatCurrency(cost.amount, cost.currency)}</span></div><p class="mt-1 text-xs capitalize text-ink-subtle">{$t(cost.period)} · {formatDate(cost.period_start)}{cost.period_end ? ` — ${formatDate(cost.period_end)}` : ''}</p>{#if cost.fuel_liters || cost.fuel_unit_price || cost.fuel_odometer_value || cost.fuel_full_tank}<p class="mt-2 text-xs text-ink-muted">{#if cost.fuel_liters && cost.fuel_unit_price}{formatMeasurement(cost.fuel_liters, "L")} {$t("liters")} × {formatCurrency(cost.fuel_unit_price, cost.currency)}/{$t("liter")}{:else if cost.fuel_liters}{formatMeasurement(cost.fuel_liters, "L")} {$t("liters")}{:else if cost.fuel_unit_price}{formatCurrency(cost.fuel_unit_price, cost.currency)}/{$t("liter")}{/if}{#if cost.fuel_odometer_value}{#if cost.fuel_liters || cost.fuel_unit_price} · {/if}{$t("Odometer reading")}: {formatMeasurement(cost.fuel_odometer_value, vehicle.odometer_unit)} {vehicle.odometer_unit}{/if}{#if cost.fuel_full_tank}{#if cost.fuel_liters || cost.fuel_unit_price || cost.fuel_odometer_value} · {/if}{$t("Full tank")}{/if}</p>{/if}{#if cost.category === 'fuel' && cost.fuel_consumption_l_per_100km !== null}<p class="mt-2 text-sm font-medium text-accent-ink">{$t("Fuel consumption")}: {formatMeasurement(cost.fuel_consumption_l_per_100km, "L/100 km", $numberLocale)} L/100 km</p>{:else if cost.category === 'fuel' && cost.fuel_consumption_unavailable_reason}<p class="mt-2 text-xs leading-5 text-ink-muted">{$t(fuelConsumptionReason(cost.fuel_consumption_unavailable_reason))}</p>{/if}{#if cost.description}<Markdown class="mt-2 text-sm text-ink-muted" value={cost.description} />{/if}{#if cost.invoice_url}<a href={cost.invoice_url} target="_blank" rel="noreferrer" class="mt-3 inline-flex text-sm font-medium text-accent-ink underline">{$t('View invoice')}{#if cost.invoice_name}<span class="ml-2 text-ink-muted">{cost.invoice_name}</span>{/if}</a>{/if}{#if cost.can_edit}<div class="mt-3 flex flex-wrap gap-2"><RowActions onEdit={() => editCost(cost)} onDelete={() => { deleteTarget = { id: cost.id, type: 'costs' }; deleteOpen = true; }} /></div>{/if}</Card>{:else}<Card as="li" variant="glass" class="rounded-xl p-4 text-sm text-ink-muted">{$t("No vehicle costs yet.")}</Card>{/each}</ol>{#if moreHistory.costs}<div class="mt-3 flex justify-center"><Button type="button" size="small" variant="secondary" onclick={() => void loadMoreHistory('costs')} disabled={loadingHistory.costs}>{$t(loadingHistory.costs ? 'Loading…' : 'Load older vehicle records')}</Button></div>{/if}</section>
+			</Modal>{/if}<ol class="mt-4 space-y-3">{#each costs as cost (cost.id)}<Card as="li" variant="glass" class="rounded-xl p-4"><div class="flex flex-wrap items-start justify-between gap-2"><p class="font-semibold capitalize text-ink">{$t(cost.category === 'charging' ? 'Electric charging' : cost.category)}</p><span class="font-semibold text-accent-ink">{formatCurrency(cost.amount, cost.currency)}</span></div><p class="mt-1 text-xs capitalize text-ink-subtle">{$t(cost.period)} · {formatDate(cost.period_start)}{cost.period_end ? ` — ${formatDate(cost.period_end)}` : ''}</p>{#if cost.fuel_liters || cost.fuel_unit_price || cost.fuel_odometer_value || cost.fuel_full_tank}<p class="mt-2 text-xs text-ink-muted">{#if cost.fuel_liters && cost.fuel_unit_price}{formatMeasurement(cost.fuel_liters, "L")} {$t("liters")} × {formatCurrency(cost.fuel_unit_price, cost.currency)}/{$t("liter")}{:else if cost.fuel_liters}{formatMeasurement(cost.fuel_liters, "L")} {$t("liters")}{:else if cost.fuel_unit_price}{formatCurrency(cost.fuel_unit_price, cost.currency)}/{$t("liter")}{/if}{#if cost.fuel_odometer_value}{#if cost.fuel_liters || cost.fuel_unit_price} · {/if}{$t("Odometer reading")}: {formatMeasurement(cost.fuel_odometer_value, vehicle.odometer_unit)} {vehicle.odometer_unit}{/if}{#if cost.fuel_full_tank}{#if cost.fuel_liters || cost.fuel_unit_price || cost.fuel_odometer_value} · {/if}{$t("Full tank")}{/if}</p>{/if}{#if cost.category === 'fuel' && cost.fuel_consumption_l_per_100km !== null}<p class="mt-2 text-sm font-medium text-accent-ink">{$t("Fuel consumption")}: {formatMeasurement(cost.fuel_consumption_l_per_100km, "L/100 km", $numberLocale)} L/100 km</p>{:else if cost.category === 'fuel' && cost.fuel_consumption_unavailable_reason}<p class="mt-2 text-xs leading-5 text-ink-muted">{$t(fuelConsumptionReason(cost.fuel_consumption_unavailable_reason))}</p>{/if}{#if cost.category === 'charging'}
+					<p class="mt-2 text-xs text-ink-muted">{#if cost.charging_kwh}{formatMeasurement(cost.charging_kwh, 'kWh', $numberLocale)} {$t('kWh')}{/if}{#if cost.charging_unit_price} · {formatCurrency(cost.charging_unit_price, cost.currency)}/{$t('Price per kWh')}{/if}{#if cost.charging_charger_type} · {$t(cost.charging_charger_type === 'home' ? 'Home' : cost.charging_charger_type.toUpperCase())}{/if}{#if cost.charging_odometer_value} · {$t('Odometer reading')}: {formatMeasurement(cost.charging_odometer_value, vehicle.odometer_unit)} {vehicle.odometer_unit}{/if}{#if cost.charging_start_soc !== null || cost.charging_end_soc !== null} · {cost.charging_start_soc ?? '—'}% → {cost.charging_end_soc ?? '—'}%{/if}{#if cost.charging_full_charge} · {$t('Full charge')}{/if}{#if cost.charging_location} · {cost.charging_location}{/if}</p>
+					{#if cost.charging_consumption_kwh_per_100km !== null}<p class="mt-2 text-sm font-medium text-accent-ink">{$t('Charging consumption')}: {formatMeasurement(cost.charging_consumption_kwh_per_100km, 'kWh/100 km', $numberLocale)} kWh/100 km</p>{/if}
+					{#if cost.charging_cost_per_km}<p class="mt-1 text-sm text-ink-secondary">{$t('Cost per km')}: {formatCurrency(cost.charging_cost_per_km, cost.currency)}/km</p>{/if}
+				{/if}
+				{#if cost.category === 'fuel' && cost.fuel_cost_per_km}<p class="mt-1 text-sm text-ink-secondary">{$t('Cost per km')}: {formatCurrency(cost.fuel_cost_per_km, cost.currency)}/km</p>{/if}
+				{#if cost.description}<Markdown class="mt-2 text-sm text-ink-muted" value={cost.description} />{/if}{#if cost.invoice_url}<a href={cost.invoice_url} target="_blank" rel="noreferrer" class="mt-3 inline-flex text-sm font-medium text-accent-ink underline">{$t('View invoice')}{#if cost.invoice_name}<span class="ml-2 text-ink-muted">{cost.invoice_name}</span>{/if}</a>{/if}{#if cost.can_edit}<div class="mt-3 flex flex-wrap gap-2"><RowActions onEdit={() => editCost(cost)} onDelete={() => { deleteTarget = { id: cost.id, type: 'costs' }; deleteOpen = true; }} /></div>{/if}</Card>{:else}<Card as="li" variant="glass" class="rounded-xl p-4 text-sm text-ink-muted">{$t("No vehicle costs yet.")}</Card>{/each}</ol>{#if moreHistory.costs}<div class="mt-3 flex justify-center"><Button type="button" size="small" variant="secondary" onclick={() => void loadMoreHistory('costs')} disabled={loadingHistory.costs}>{$t(loadingHistory.costs ? 'Loading…' : 'Load older vehicle records')}</Button></div>{/if}</section>
 		</Tabs.Content>
 		</RecordTabs>
 	</section>

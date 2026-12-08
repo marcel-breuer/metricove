@@ -30,6 +30,7 @@ use App\Services\Modules\ModuleAccessService;
 use App\Services\Notes\NoteService;
 use App\Services\Pantry\PantryQuantity;
 use App\Services\Pantry\PantryService;
+use App\Services\Recipes\RecipeCookingService;
 use App\Services\Recipes\RecipeQuantity;
 use App\Services\Recipes\RecipeService;
 use App\Services\Settings\MeasurementUnitLabelMapper;
@@ -40,6 +41,7 @@ use App\Services\Tracking\TrackerEntryService;
 use App\Services\Tracking\TrackerSchemaService;
 use App\Services\Utilities\DecimalValue;
 use App\Services\Utilities\UtilityService;
+use App\Services\Utilities\UtilityTariffService;
 use App\Services\Vehicles\VehicleDecimalValue;
 use App\Services\Vehicles\VehicleService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -114,6 +116,33 @@ class McpWriteWorkflowRegistry
                     return $this->container->make(VehicleService::class)->addCost($actor, $id, $data);
                 },
             ],
+            'add_vehicle_charging' => [
+                'module' => 'vehicles', 'capability' => 'create', 'title' => 'Add vehicle charging', 'description' => 'Prepare an electric charging session for a visible vehicle for member approval.',
+                'schema' => ['type' => 'object', 'properties' => ['vehicle_id' => ['type' => 'integer', 'minimum' => 1], 'date' => ['type' => 'string', 'format' => 'date'], 'kwh' => ['type' => 'string', 'maxLength' => 24], 'total_cost' => ['type' => 'string', 'maxLength' => 24], 'unit_price' => ['type' => 'string', 'maxLength' => 24], 'currency' => ['type' => 'string', 'pattern' => '^[A-Z]{3}$'], 'charger_type' => ['type' => 'string', 'enum' => ['home', 'ac', 'dc']], 'odometer' => ['type' => 'string', 'maxLength' => 24], 'start_soc' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 100], 'end_soc' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 100], 'full_charge' => ['type' => 'boolean'], 'location' => ['type' => 'string', 'maxLength' => 160], 'external_session_id' => ['type' => 'string', 'maxLength' => 160]], 'required' => ['vehicle_id', 'date', 'kwh', 'total_cost', 'currency', 'charger_type'], 'additionalProperties' => false],
+                'rules' => ['vehicle_id' => ['required', 'integer', 'min:1'], 'date' => ['required', 'date_format:Y-m-d'], 'kwh' => ['required', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,3})?\\z/'], 'total_cost' => ['required', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,15})(?:\\.\\d{1,2})?\\z/'], 'unit_price' => ['nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,9})(?:\\.\\d{1,4})?\\z/'], 'currency' => ['required', 'string', 'regex:/\\A[A-Z]{3}\\z/'], 'charger_type' => ['required', 'in:home,ac,dc'], 'odometer' => ['nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,16})(?:\\.\\d{1,3})?\\z/'], 'start_soc' => ['nullable', 'integer', 'between:0,100'], 'end_soc' => ['nullable', 'integer', 'between:0,100'], 'full_charge' => ['nullable', 'boolean'], 'location' => ['nullable', 'string', 'max:160'], 'external_session_id' => ['nullable', 'string', 'max:160']],
+                'execute' => function (User $actor, array $data): array {
+                    $id = (int) $data['vehicle_id'];
+                    unset($data['vehicle_id']);
+                    $cost = $this->container->make(VehicleService::class)->addCost($actor, $id, [
+                        'category' => 'charging', 'amount' => $data['total_cost'], 'currency' => $data['currency'],
+                        'period_start' => $data['date'], 'period' => 'once', 'charging_kwh' => $data['kwh'],
+                        'charging_unit_price' => $data['unit_price'] ?? null, 'charging_charger_type' => $data['charger_type'],
+                        'charging_odometer_value' => $data['odometer'] ?? null, 'charging_start_soc' => $data['start_soc'] ?? null,
+                        'charging_end_soc' => $data['end_soc'] ?? null, 'charging_full_charge' => $data['full_charge'] ?? false,
+                        'charging_location' => $data['location'] ?? null, 'external_session_id' => $data['external_session_id'] ?? null,
+                    ]);
+
+                    return ['charging_record' => $cost];
+                },
+            ],
+            'import_vehicle_charging_sessions' => [
+                'module' => 'vehicles', 'capability' => 'create', 'title' => 'Import vehicle charging sessions', 'description' => 'Prepare up to 100 exported charging sessions for a visible vehicle for member approval. External session ids are de-duplicated.',
+                'schema' => ['type' => 'object', 'properties' => ['vehicle_id' => ['type' => 'integer', 'minimum' => 1], 'currency' => ['type' => 'string', 'pattern' => '^[A-Z]{3}$'], 'sessions' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 100, 'items' => ['type' => 'object', 'properties' => ['date' => ['type' => 'string', 'format' => 'date'], 'kwh' => ['type' => 'string', 'maxLength' => 24], 'total_cost' => ['type' => 'string', 'maxLength' => 24], 'odometer' => ['type' => 'string', 'maxLength' => 24], 'charger_type' => ['type' => 'string', 'enum' => ['home', 'ac', 'dc']], 'start_soc' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 100], 'end_soc' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 100], 'full_charge' => ['type' => 'boolean'], 'location' => ['type' => 'string', 'maxLength' => 160], 'external_session_id' => ['type' => 'string', 'maxLength' => 160]], 'required' => ['date', 'kwh', 'total_cost'], 'additionalProperties' => false]]], 'required' => ['vehicle_id', 'currency', 'sessions'], 'additionalProperties' => false],
+                'rules' => ['vehicle_id' => ['required', 'integer', 'min:1'], 'currency' => ['required', 'string', 'regex:/\\A[A-Z]{3}\\z/'], 'sessions' => ['required', 'array', 'min:1', 'max:100'], 'sessions.*' => ['required', 'array:date,kwh,total_cost,odometer,charger_type,start_soc,end_soc,full_charge,location,external_session_id'], 'sessions.*.date' => ['required', 'date_format:Y-m-d'], 'sessions.*.kwh' => ['required', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,3})?\\z/'], 'sessions.*.total_cost' => ['required', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,15})(?:\\.\\d{1,2})?\\z/'], 'sessions.*.odometer' => ['nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,16})(?:\\.\\d{1,3})?\\z/'], 'sessions.*.charger_type' => ['nullable', 'in:home,ac,dc'], 'sessions.*.start_soc' => ['nullable', 'integer', 'between:0,100'], 'sessions.*.end_soc' => ['nullable', 'integer', 'between:0,100'], 'sessions.*.full_charge' => ['nullable', 'boolean'], 'sessions.*.location' => ['nullable', 'string', 'max:160'], 'sessions.*.external_session_id' => ['nullable', 'string', 'max:160']],
+                'execute' => function (User $actor, array $data): array {
+                    return $this->container->make(VehicleService::class)->importChargingSessions($actor, (int) $data['vehicle_id'], $data['sessions'], $data['currency']);
+                },
+            ],
             'create_utility_meter' => [
                 'module' => 'utilities', 'capability' => 'create', 'title' => 'Create a utility meter', 'description' => 'Prepare a private or shared utility meter for member approval.',
                 'schema' => ['type' => 'object', 'properties' => ['name' => ['type' => 'string', 'maxLength' => 120], 'meter_type' => ['type' => 'string', 'enum' => ['electricity', 'gas', 'water']], 'visibility' => ['type' => 'string', 'enum' => ['private', 'household']], 'description' => ['type' => 'string', 'maxLength' => 2000], 'alert_threshold' => ['type' => 'string', 'maxLength' => 24]], 'required' => ['name', 'meter_type', 'visibility'], 'additionalProperties' => false],
@@ -154,6 +183,23 @@ class McpWriteWorkflowRegistry
                     return $this->container->make(RecipeService::class)->favorite($actor, (int) $data['recipe_id']);
                 },
             ],
+            'cook_recipe' => [
+                'module' => 'recipes', 'capability' => 'view', 'title' => 'Mark a recipe as cooked',
+                'description' => 'Prepare a recipe cooking and pantry stock deduction for member approval.',
+                'schema' => ['type' => 'object', 'properties' => ['recipe_id' => ['type' => 'integer', 'minimum' => 1], 'servings' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 1000], 'idempotency_key' => ['type' => 'string', 'format' => 'uuid']], 'required' => ['recipe_id', 'idempotency_key'], 'additionalProperties' => false],
+                'rules' => ['recipe_id' => ['required', 'integer', 'min:1'], 'servings' => ['nullable', 'integer', 'between:1,1000'], 'idempotency_key' => ['required', 'uuid']],
+                'preview' => function (User $actor, array $data): array {
+                    return $this->container->make(RecipeCookingService::class)->preview($actor, (int) $data['recipe_id'], $data['servings'] ?? null);
+                },
+                'execute' => function (User $actor, array $data): array {
+                    $recipeId = (int) $data['recipe_id'];
+                    $key = $data['idempotency_key'];
+                    unset($data['recipe_id'], $data['idempotency_key']);
+                    $result = $this->container->make(RecipeCookingService::class)->cook($actor, $recipeId, [...$data, 'idempotency_key' => $key]);
+
+                    return ['result' => $result];
+                },
+            ],
             'unfavorite_recipe' => [
                 'module' => 'recipes', 'capability' => 'edit', 'title' => 'Remove a recipe favorite', 'description' => 'Prepare removal of a personal recipe favorite for member approval.',
                 'schema' => ['type' => 'object', 'properties' => ['recipe_id' => ['type' => 'integer', 'minimum' => 1]], 'required' => ['recipe_id'], 'additionalProperties' => false],
@@ -189,19 +235,20 @@ class McpWriteWorkflowRegistry
             ],
             'create_pantry_item' => [
                 'module' => 'pantry', 'capability' => 'create', 'title' => 'Add pantry stock',
-                'description' => 'Prepare a pantry item for member approval.',
+                'description' => 'Prepare a pantry item with an optional minimum quantity for member approval.',
                 'schema' => ['type' => 'object', 'properties' => [
                     'name' => ['type' => 'string', 'maxLength' => 180], 'quantity' => ['type' => 'string', 'pattern' => '^(0|[1-9][0-9]{0,10})(\\.[0-9]{1,3})?$'],
                     'unit' => ['type' => 'string', 'maxLength' => 40], 'location' => ['type' => 'string', 'maxLength' => 120],
+                    'min_quantity' => ['type' => ['string', 'null'], 'pattern' => '^(0|[1-9][0-9]{0,10})(\\.[0-9]{1,3})?$'],
                     'best_before_on' => ['type' => 'string', 'format' => 'date'], 'ingredient_id' => ['type' => 'integer', 'minimum' => 1], 'visibility' => ['type' => 'string', 'enum' => ['private', 'household']],
                 ], 'required' => ['name', 'quantity', 'unit', 'visibility'], 'additionalProperties' => false],
-                'rules' => ['name' => ['required', 'string', 'max:180'], 'ingredient_id' => ['sometimes', 'integer', 'exists:ingredients,id'], 'quantity' => ['required', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,3})?\\z/'], 'unit' => ['required', 'string', 'max:40'], 'location' => ['nullable', 'string', 'max:120'], 'best_before_on' => ['nullable', 'date_format:Y-m-d'], 'visibility' => ['required', 'in:private,household']],
+                'rules' => ['name' => ['required', 'string', 'max:180'], 'ingredient_id' => ['sometimes', 'integer', 'exists:ingredients,id'], 'quantity' => ['required', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,3})?\\z/'], 'unit' => ['required', 'string', 'max:40'], 'location' => ['nullable', 'string', 'max:120'], 'min_quantity' => ['sometimes', 'nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,3})?\\z/'], 'best_before_on' => ['nullable', 'date_format:Y-m-d'], 'visibility' => ['required', 'in:private,household']],
                 'execute' => fn (User $actor, array $data): array => $this->container->make(PantryService::class)->create($actor, $data),
             ],
             'update_pantry_item' => [
-                'module' => 'pantry', 'capability' => 'edit', 'title' => 'Update a pantry item', 'description' => 'Prepare a version-checked pantry detail update for approval.',
-                'schema' => ['type' => 'object', 'properties' => ['item_id' => ['type' => 'integer', 'minimum' => 1], 'expected_version' => ['type' => 'integer', 'minimum' => 1], 'name' => ['type' => 'string', 'maxLength' => 180], 'ingredient_id' => ['type' => 'integer', 'minimum' => 1], 'location' => ['type' => 'string', 'maxLength' => 120], 'best_before_on' => ['type' => 'string', 'format' => 'date']], 'required' => ['item_id', 'expected_version'], 'additionalProperties' => false],
-                'rules' => ['item_id' => ['required', 'integer', 'min:1'], 'expected_version' => ['required', 'integer', 'min:1'], 'name' => ['sometimes', 'required', 'string', 'max:180'], 'ingredient_id' => ['sometimes', 'integer', 'exists:ingredients,id'], 'location' => ['sometimes', 'nullable', 'string', 'max:120'], 'best_before_on' => ['sometimes', 'nullable', 'date_format:Y-m-d']],
+                'module' => 'pantry', 'capability' => 'edit', 'title' => 'Update a pantry item', 'description' => 'Prepare a version-checked pantry detail update, including its optional minimum quantity, for approval.',
+                'schema' => ['type' => 'object', 'properties' => ['item_id' => ['type' => 'integer', 'minimum' => 1], 'expected_version' => ['type' => 'integer', 'minimum' => 1], 'name' => ['type' => 'string', 'maxLength' => 180], 'ingredient_id' => ['type' => 'integer', 'minimum' => 1], 'location' => ['type' => 'string', 'maxLength' => 120], 'min_quantity' => ['type' => ['string', 'null'], 'pattern' => '^(0|[1-9][0-9]{0,10})(\\.[0-9]{1,3})?$'], 'best_before_on' => ['type' => 'string', 'format' => 'date']], 'required' => ['item_id', 'expected_version'], 'additionalProperties' => false],
+                'rules' => ['item_id' => ['required', 'integer', 'min:1'], 'expected_version' => ['required', 'integer', 'min:1'], 'name' => ['sometimes', 'required', 'string', 'max:180'], 'ingredient_id' => ['sometimes', 'integer', 'exists:ingredients,id'], 'location' => ['sometimes', 'nullable', 'string', 'max:120'], 'min_quantity' => ['sometimes', 'nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,3})?\\z/'], 'best_before_on' => ['sometimes', 'nullable', 'date_format:Y-m-d']],
                 'execute' => function (User $actor, array $data): array {
                     $id = (int) $data['item_id'];
                     unset($data['item_id']);
@@ -485,6 +532,29 @@ class McpWriteWorkflowRegistry
                     return $this->container->make(UtilityService::class)->correctReading($actor, $id, $data);
                 },
             ],
+            'create_utility_tariff' => [
+                'module' => 'utilities', 'capability' => 'create', 'title' => 'Create a utility tariff', 'description' => 'Prepare a dated tariff for a visible meter for member approval.',
+                'schema' => ['type' => 'object', 'properties' => ['meter_id' => ['type' => 'integer', 'minimum' => 1], 'valid_from' => ['type' => 'string', 'format' => 'date'], 'unit_price' => ['type' => 'string', 'maxLength' => 24], 'base_fee_monthly' => ['type' => ['string', 'null'], 'maxLength' => 24], 'advance_payment_monthly' => ['type' => ['string', 'null'], 'maxLength' => 24], 'note' => ['type' => ['string', 'null'], 'maxLength' => 2000]], 'required' => ['meter_id', 'valid_from', 'unit_price'], 'additionalProperties' => false],
+                'rules' => ['meter_id' => ['required', 'integer', 'min:1'], 'valid_from' => ['required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before_or_equal:2100-12-31'], 'unit_price' => ['required', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,6})?\\z/'], 'base_fee_monthly' => ['nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,2})?\\z/'], 'advance_payment_monthly' => ['nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,2})?\\z/'], 'note' => ['nullable', 'string', 'max:2000']],
+                'execute' => function (User $actor, array $data): array {
+                    $id = (int) $data['meter_id'];
+                    unset($data['meter_id']);
+
+                    return ['tariff' => $this->container->make(UtilityTariffService::class)->create($actor, $id, $data)];
+                },
+            ],
+            'update_utility_tariff' => [
+                'module' => 'utilities', 'capability' => 'edit', 'title' => 'Update a utility tariff', 'description' => 'Prepare a version-checked tariff update for member approval.',
+                'schema' => ['type' => 'object', 'properties' => ['meter_id' => ['type' => 'integer', 'minimum' => 1], 'tariff_id' => ['type' => 'integer', 'minimum' => 1], 'version' => ['type' => 'integer', 'minimum' => 1], 'valid_from' => ['type' => 'string', 'format' => 'date'], 'unit_price' => ['type' => 'string', 'maxLength' => 24], 'base_fee_monthly' => ['type' => ['string', 'null'], 'maxLength' => 24], 'advance_payment_monthly' => ['type' => ['string', 'null'], 'maxLength' => 24], 'note' => ['type' => ['string', 'null'], 'maxLength' => 2000]], 'required' => ['meter_id', 'tariff_id', 'version', 'valid_from', 'unit_price'], 'additionalProperties' => false],
+                'rules' => ['meter_id' => ['required', 'integer', 'min:1'], 'tariff_id' => ['required', 'integer', 'min:1'], 'version' => ['required', 'integer', 'min:1'], 'valid_from' => ['required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'before_or_equal:2100-12-31'], 'unit_price' => ['required', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,6})?\\z/'], 'base_fee_monthly' => ['nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,2})?\\z/'], 'advance_payment_monthly' => ['nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,13})(?:\\.\\d{1,2})?\\z/'], 'note' => ['nullable', 'string', 'max:2000']],
+                'execute' => function (User $actor, array $data): array {
+                    $meter = (int) $data['meter_id'];
+                    $tariff = (int) $data['tariff_id'];
+                    unset($data['meter_id'], $data['tariff_id']);
+
+                    return ['tariff' => $this->container->make(UtilityTariffService::class)->update($actor, $meter, $tariff, $data)];
+                },
+            ],
             'create_note' => [
                 'module' => 'notes', 'capability' => 'create', 'title' => 'Create a note', 'description' => 'Prepare a private note for member approval.',
                 'schema' => ['type' => 'object', 'properties' => ['title' => ['type' => 'string', 'maxLength' => 180], 'body' => ['type' => 'string', 'maxLength' => 100000], 'folder_id' => ['type' => 'integer', 'minimum' => 1], 'tags' => ['type' => 'array', 'maxItems' => 20, 'items' => ['type' => 'string', 'maxLength' => 48]]], 'required' => ['title', 'body'], 'additionalProperties' => false],
@@ -705,6 +775,10 @@ class McpWriteWorkflowRegistry
             return ['manage'];
         }
 
+        if ($name === 'cook_recipe') {
+            return ['view'];
+        }
+
         $target = match ($name) {
             'create_shopping_item', 'update_shopping_list' => ShoppingList::query()->find($arguments['list_id'] ?? null),
             'update_recipe', 'delete_recipe' => Recipe::query()->find($arguments['recipe_id'] ?? null),
@@ -713,7 +787,7 @@ class McpWriteWorkflowRegistry
             'update_meal_plan_slot', 'delete_meal_plan_slot' => MealPlanSlot::query()->find($arguments['slot_id'] ?? null),
             'update_utility_meter' => UtilityMeter::query()->find($arguments['meter_id'] ?? null),
             'update_vehicle' => Vehicle::query()->find($arguments['vehicle_id'] ?? null),
-            'add_vehicle_maintenance', 'add_vehicle_insurance', 'add_vehicle_cost' => Vehicle::query()->find($arguments['vehicle_id'] ?? null),
+            'add_vehicle_maintenance', 'add_vehicle_insurance', 'add_vehicle_cost', 'add_vehicle_charging', 'import_vehicle_charging_sessions' => Vehicle::query()->find($arguments['vehicle_id'] ?? null),
             'update_pantry_item', 'adjust_pantry_stock' => PantryItem::query()->find($arguments['item_id'] ?? null),
             'update_shopping_item', 'move_shopping_item', 'set_shopping_item_checked', 'delete_shopping_item' => ShoppingItem::query()->with('shoppingList')->find($arguments['item_id'] ?? null)?->shoppingList,
             default => null,
@@ -739,6 +813,26 @@ class McpWriteWorkflowRegistry
         }
 
         $validated = Validator::make($arguments, $workflow['rules'])->validate();
+        if ($name === 'add_vehicle_charging') {
+            VehicleDecimalValue::calculateChargingValues($validated['total_cost'], $validated['kwh'], $validated['unit_price'] ?? null);
+            if (($validated['full_charge'] ?? false) && ! isset($validated['odometer'])) {
+                throw ValidationException::withMessages(['odometer' => 'A full-charge record needs an odometer reading.']);
+            }
+            if (isset($validated['start_soc'], $validated['end_soc']) && $validated['end_soc'] < $validated['start_soc']) {
+                throw ValidationException::withMessages(['end_soc' => 'The ending state of charge cannot be below the starting state of charge.']);
+            }
+        }
+        if ($name === 'import_vehicle_charging_sessions') {
+            foreach ($validated['sessions'] as $index => $session) {
+                VehicleDecimalValue::calculateChargingValues($session['total_cost'], $session['kwh'], null);
+                if (($session['full_charge'] ?? false) && ! isset($session['odometer'])) {
+                    throw ValidationException::withMessages(["sessions.{$index}.odometer" => 'A full-charge record needs an odometer reading.']);
+                }
+                if (isset($session['start_soc'], $session['end_soc']) && $session['end_soc'] < $session['start_soc']) {
+                    throw ValidationException::withMessages(["sessions.{$index}.end_soc" => 'The ending state of charge cannot be below the starting state of charge.']);
+                }
+            }
+        }
         if (in_array($name, ['add_tracker_entry', 'update_tracker_entry'], true)) {
             foreach ($validated['values'] as $value) {
                 if (! is_scalar($value) && $value !== null) {
@@ -830,9 +924,10 @@ class McpWriteWorkflowRegistry
             'add_tracker_entry' => $this->authorizeResource($actor, 'tracking', 'create', TrackerDefinition::class, (int) $arguments['tracker_id']),
             'add_vehicle_odometer_reading' => $this->authorizeResource($actor, 'vehicles', 'create', Vehicle::class, (int) $arguments['vehicle_id']),
             'update_vehicle' => $this->authorizeResource($actor, 'vehicles', 'manage', Vehicle::class, (int) $arguments['vehicle_id']),
-            'add_vehicle_maintenance', 'add_vehicle_insurance', 'add_vehicle_cost' => $this->authorizeResource($actor, 'vehicles', 'create', Vehicle::class, (int) $arguments['vehicle_id']),
+            'add_vehicle_maintenance', 'add_vehicle_insurance', 'add_vehicle_cost', 'add_vehicle_charging', 'import_vehicle_charging_sessions' => $this->authorizeResource($actor, 'vehicles', 'create', Vehicle::class, (int) $arguments['vehicle_id']),
             'create_shopping_item' => $this->authorizeResource($actor, 'shopping', 'create', ShoppingList::class, (int) $arguments['list_id']),
             'update_recipe', 'delete_recipe' => $this->authorizeResource($actor, 'recipes', 'edit', Recipe::class, (int) $arguments['recipe_id']),
+            'cook_recipe' => $this->authorizeResource($actor, 'recipes', 'view', Recipe::class, (int) $arguments['recipe_id']),
             'update_note', 'archive_note', 'delete_note' => $this->authorizeOwnedNote($actor, (int) $arguments['note_id']),
             'update_note_folder', 'delete_note_folder' => $this->authorizeNoteFolder($actor, (int) $arguments['folder_id'], 'edit'),
             'update_meal_plan_slot', 'delete_meal_plan_slot' => $this->authorizeResource($actor, 'meal_planning', 'edit', MealPlanSlot::class, (int) $arguments['slot_id']),
@@ -844,6 +939,8 @@ class McpWriteWorkflowRegistry
             'correct_vehicle_odometer_reading' => $this->authorizeVehicleReading($actor, (int) $arguments['reading_id']),
             'correct_utility_reading' => $this->authorizeUtilityReading($actor, (int) $arguments['reading_id']),
             'update_utility_meter' => $this->authorizeResource($actor, 'utilities', 'manage', UtilityMeter::class, (int) $arguments['meter_id']),
+            'create_utility_tariff' => $this->authorizeResource($actor, 'utilities', 'create', UtilityMeter::class, (int) $arguments['meter_id']),
+            'update_utility_tariff' => $this->authorizeResource($actor, 'utilities', 'edit', UtilityMeter::class, (int) $arguments['meter_id']),
             'update_analytics_widget', 'delete_analytics_widget' => $this->authorizeWidget($actor, (int) $arguments['widget_id']),
             'update_household_task', 'complete_household_task', 'delete_household_task' => $this->authorizeResource($actor, 'tasks', 'edit', HouseholdTask::class, (int) $arguments['task_id']),
             'add_task_checklist_item', 'update_task_checklist_item', 'set_task_checklist_item_completed', 'reorder_task_checklist_items', 'delete_task_checklist_item' => $this->authorizeResource($actor, 'tasks', 'edit', HouseholdTask::class, (int) $arguments['task_id']),

@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\AiContextController;
 use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\AssistantController;
 use App\Http\Controllers\Api\AuthenticationController;
+use App\Http\Controllers\Api\DataExportController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\HouseholdSearchController;
 use App\Http\Controllers\Api\HouseholdTaskController;
@@ -104,6 +105,9 @@ Route::middleware('web')->group(function (): void {
         Route::post('/profile/mcp/actions/{preview}/approve', [McpAccessController::class, 'approve'])->whereUuid('preview')->name('profile.mcp.actions.approve');
         Route::post('/profile/mcp/actions/{preview}/reject', [McpAccessController::class, 'reject'])->whereUuid('preview')->name('profile.mcp.actions.reject');
         Route::get('/modules', ModuleDiscoveryController::class)->name('modules.enabled');
+        Route::get('/exports', [DataExportController::class, 'index'])->middleware('throttle:data-export')->name('exports.index');
+        Route::get('/exports/{dataset}', [DataExportController::class, 'download'])
+            ->where('dataset', '[a-z_]+')->middleware('throttle:data-export')->name('exports.download');
 
         Route::prefix('tracking')->name('tracking.')->group(function (): void {
             Route::get('/trackers', [TrackingController::class, 'index'])
@@ -165,6 +169,16 @@ Route::middleware('web')->group(function (): void {
                 ->middleware('module.access:utilities,manage')
                 ->whereNumber('meter')
                 ->name('meters.update');
+            Route::get('/meters/{meter}/tariffs', [UtilitiesController::class, 'tariffs'])
+                ->middleware('module.access:utilities,view')->whereNumber('meter')->name('tariffs.index');
+            Route::post('/meters/{meter}/tariffs', [UtilitiesController::class, 'storeTariff'])
+                ->middleware('module.access:utilities,create')->whereNumber('meter')->name('tariffs.store');
+            Route::patch('/meters/{meter}/tariffs/{tariff}', [UtilitiesController::class, 'updateTariff'])
+                ->middleware('module.access:utilities,edit')->whereNumber('meter')->whereNumber('tariff')->name('tariffs.update');
+            Route::delete('/meters/{meter}/tariffs/{tariff}', [UtilitiesController::class, 'destroyTariff'])
+                ->middleware('module.access:utilities,edit')->whereNumber('meter')->whereNumber('tariff')->name('tariffs.destroy');
+            Route::get('/meters/{meter}/cost-summary', [UtilitiesController::class, 'costSummary'])
+                ->middleware('module.access:utilities,view')->whereNumber('meter')->name('meters.cost-summary');
             Route::post('/meters/{meter}/readings', [UtilitiesController::class, 'storeReading'])
                 ->middleware('module.access:utilities,create')
                 ->whereNumber('meter')
@@ -191,6 +205,13 @@ Route::middleware('web')->group(function (): void {
             Route::get('/', [VehiclesController::class, 'index'])
                 ->middleware('module.access:vehicles,view')
                 ->name('index');
+            Route::get('/cost-comparison', [VehiclesController::class, 'costComparison'])
+                ->middleware('module.access:vehicles,view')
+                ->name('cost-comparison');
+            Route::get('/{vehicle}/cost-summary', [VehiclesController::class, 'costSummary'])
+                ->middleware('module.access:vehicles,view')
+                ->whereNumber('vehicle')
+                ->name('cost-summary');
             Route::post('/', [VehiclesController::class, 'store'])
                 ->middleware('module.enabled:vehicles')
                 ->name('store');
@@ -307,6 +328,10 @@ Route::middleware('web')->group(function (): void {
                 ->middleware('module.enabled:recipes')->name('store');
             Route::get('/{recipe}', [RecipesController::class, 'show'])
                 ->middleware('module.access:recipes,view')->whereNumber('recipe')->name('show');
+            Route::post('/{recipe}/cook/preview', [RecipesController::class, 'previewCook'])
+                ->middleware(['module.access:recipes,view', 'throttle:30,1'])->whereNumber('recipe')->name('cook.preview');
+            Route::post('/{recipe}/cook', [RecipesController::class, 'cook'])
+                ->middleware(['module.access:recipes,view', 'throttle:30,1'])->whereNumber('recipe')->name('cook');
             Route::patch('/{recipe}', [RecipesController::class, 'update'])
                 ->middleware('module.enabled:recipes')->whereNumber('recipe')->name('update');
             Route::delete('/{recipe}', [RecipesController::class, 'destroy'])
@@ -337,6 +362,8 @@ Route::middleware('web')->group(function (): void {
                 ->middleware('module.access:pantry,view')->name('index');
             Route::post('/', [PantryController::class, 'store'])
                 ->middleware('module.enabled:pantry')->name('store');
+            Route::post('/{item}/shopping-suggestion', [PantryController::class, 'suggestShoppingItem'])
+                ->middleware('module.enabled:pantry')->whereNumber('item')->name('shopping-suggestion');
             Route::get('/{item}/movements', [PantryController::class, 'movements'])
                 ->middleware('module.access:pantry,view')->whereNumber('item')->name('movements.index');
             Route::patch('/{item}', [PantryController::class, 'update'])

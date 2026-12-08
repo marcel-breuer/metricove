@@ -1733,6 +1733,65 @@ paths:
       security:
         -
           sessionCookie: {}
+  /api/exports:
+    get:
+      summary: 'Get exports'
+      operationId: getApiExports
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        429:
+          $ref: '#/components/responses/TooManyRequests'
+      tags:
+        - Core
+      security:
+        -
+          sessionCookie: {}
+  '/api/exports/{dataset}':
+    get:
+      summary: 'Get exports'
+      operationId: getApiExportsDataset
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        429:
+          $ref: '#/components/responses/TooManyRequests'
+      tags:
+        - Core
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                format:
+                  type: string
+                  description: ''
+              required:
+                - format
+      security:
+        -
+          sessionCookie: {}
+    parameters:
+      -
+        in: path
+        name: dataset
+        required: true
   /api/tracking/trackers:
     get:
       summary: 'Get tracking trackers'
@@ -2414,6 +2473,235 @@ paths:
         in: path
         name: id
         required: true
+  '/api/utilities/meters/{meter}/tariffs':
+    get:
+      summary: 'Get utilities meters tariffs'
+      operationId: getApiUtilitiesMetersMeterTariffs
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+      tags:
+        - Utilities
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: utilities
+        capability: view
+    post:
+      summary: 'Create utilities meters tariffs'
+      operationId: postApiUtilitiesMetersMeterTariffs
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - Utilities
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                valid_from:
+                  type: string
+                  description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>2000-01-01</code>. Must be a date before or equal to <code>2100-12-31</code>.'
+                unit_price:
+                  type: string
+                  description: ''
+                base_fee_monthly:
+                  type:
+                    - string
+                    - 'null'
+                  description: ''
+                advance_payment_monthly:
+                  type:
+                    - string
+                    - 'null'
+                  description: ''
+                note:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must not be greater than 2000 characters.'
+                version:
+                  type: string
+                  description: ''
+              required:
+                - valid_from
+                - unit_price
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: utilities
+        capability: create
+    parameters:
+      -
+        in: path
+        name: meter
+        required: true
+  '/api/utilities/meters/{meter}/tariffs/{id}':
+    patch:
+      summary: 'Update utilities meters tariffs'
+      operationId: patchApiUtilitiesMetersMeterTariffsId
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - Utilities
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                valid_from:
+                  type: string
+                  description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>2000-01-01</code>. Must be a date before or equal to <code>2100-12-31</code>.'
+                unit_price:
+                  type: string
+                  description: ''
+                base_fee_monthly:
+                  type:
+                    - string
+                    - 'null'
+                  description: ''
+                advance_payment_monthly:
+                  type:
+                    - string
+                    - 'null'
+                  description: ''
+                note:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must not be greater than 2000 characters.'
+                version:
+                  type: string
+                  description: ''
+              required:
+                - valid_from
+                - unit_price
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: utilities
+        capability: edit
+    delete:
+      summary: 'Delete utilities meters tariffs'
+      operationId: deleteApiUtilitiesMetersMeterTariffsId
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - Utilities
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: utilities
+        capability: edit
+    parameters:
+      -
+        in: path
+        name: meter
+        required: true
+      -
+        in: path
+        name: id
+        required: true
+  '/api/utilities/meters/{meter}/cost-summary':
+    get:
+      summary: 'Get utilities meters cost summary'
+      operationId: getApiUtilitiesMetersMeterCostSummary
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+      tags:
+        - Utilities
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                from:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>2000-01-01</code>. Must be a date before or equal to <code>2100-12-31</code>.'
+                to:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must be a valid date in the format <code>Y-m-d</code>. Must be a date after or equal to <code>from</code>. Must be a date after or equal to <code>2000-01-01</code>. Must be a date before or equal to <code>2100-12-31</code>.'
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: utilities
+        capability: view
+    parameters:
+      -
+        in: path
+        name: meter
+        required: true
   '/api/utilities/meters/{meter}/readings':
     post:
       summary: 'Create utilities meters readings'
@@ -2717,6 +3005,77 @@ paths:
       x-metricove-module:
         key: vehicles
         capability: resource-checked
+  /api/vehicles/cost-comparison:
+    get:
+      summary: 'Get vehicles cost comparison'
+      operationId: getApiVehiclesCostComparison
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+      tags:
+        - Vehicles
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                year:
+                  type: integer
+                  description: 'Must be between 1900 and 2200.'
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: vehicles
+        capability: view
+  '/api/vehicles/{vehicle}/cost-summary':
+    get:
+      summary: 'Get vehicles cost summary'
+      operationId: getApiVehiclesVehicleCostSummary
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+      tags:
+        - Vehicles
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                year:
+                  type: integer
+                  description: 'Must be between 1900 and 2200.'
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: vehicles
+        capability: view
+    parameters:
+      -
+        in: path
+        name: vehicle
+        required: true
   '/api/vehicles/{vehicle_id}/odometer-readings':
     get:
       summary: 'Get vehicles odometer readings'
@@ -3125,6 +3484,7 @@ paths:
                   description: ''
                   enum:
                     - fuel
+                    - charging
                     - maintenance
                     - insurance
                     - tax
@@ -3178,6 +3538,53 @@ paths:
                 fuel_full_tank:
                   type: boolean
                   description: ''
+                charging_kwh:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'This field is required when <code>category</code> is <code>charging</code>. Must match the regex /\A\d{1,11}(?:\.\d{1,3})?\z/.'
+                charging_unit_price:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must match the regex /\A\d{1,10}(?:\.\d{1,4})?\z/.'
+                charging_odometer_value:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must match the regex /\A\d{1,17}(?:\.\d{1,3})?\z/.'
+                charging_charger_type:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'This field is required when <code>category</code> is <code>charging</code>.'
+                  enum:
+                    - home
+                    - ac
+                    - dc
+                charging_start_soc:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Must be between 0 and 100.'
+                charging_end_soc:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Must be between 0 and 100.'
+                charging_full_charge:
+                  type: boolean
+                  description: ''
+                charging_location:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must not be greater than 160 characters.'
+                external_session_id:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must not be greater than 160 characters.'
                 invoice:
                   type:
                     - string
@@ -3412,6 +3819,7 @@ paths:
                   description: ''
                   enum:
                     - fuel
+                    - charging
                     - maintenance
                     - insurance
                     - tax
@@ -3465,6 +3873,53 @@ paths:
                 fuel_full_tank:
                   type: boolean
                   description: ''
+                charging_kwh:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'This field is required when <code>category</code> is <code>charging</code>. Must match the regex /\A\d{1,11}(?:\.\d{1,3})?\z/.'
+                charging_unit_price:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must match the regex /\A\d{1,10}(?:\.\d{1,4})?\z/.'
+                charging_odometer_value:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must match the regex /\A\d{1,17}(?:\.\d{1,3})?\z/.'
+                charging_charger_type:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'This field is required when <code>category</code> is <code>charging</code>.'
+                  enum:
+                    - home
+                    - ac
+                    - dc
+                charging_start_soc:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Must be between 0 and 100.'
+                charging_end_soc:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Must be between 0 and 100.'
+                charging_full_charge:
+                  type: boolean
+                  description: ''
+                charging_location:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must not be greater than 160 characters.'
+                external_session_id:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must not be greater than 160 characters.'
                 invoice:
                   type:
                     - string
@@ -3549,6 +4004,7 @@ paths:
                   description: ''
                   enum:
                     - fuel
+                    - charging
                     - maintenance
                     - insurance
                     - tax
@@ -3602,6 +4058,53 @@ paths:
                 fuel_full_tank:
                   type: boolean
                   description: ''
+                charging_kwh:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'This field is required when <code>category</code> is <code>charging</code>. Must match the regex /\A\d{1,11}(?:\.\d{1,3})?\z/.'
+                charging_unit_price:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must match the regex /\A\d{1,10}(?:\.\d{1,4})?\z/.'
+                charging_odometer_value:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must match the regex /\A\d{1,17}(?:\.\d{1,3})?\z/.'
+                charging_charger_type:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'This field is required when <code>category</code> is <code>charging</code>.'
+                  enum:
+                    - home
+                    - ac
+                    - dc
+                charging_start_soc:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Must be between 0 and 100.'
+                charging_end_soc:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Must be between 0 and 100.'
+                charging_full_charge:
+                  type: boolean
+                  description: ''
+                charging_location:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must not be greater than 160 characters.'
+                external_session_id:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must not be greater than 160 characters.'
                 invoice:
                   type:
                     - string
@@ -3983,7 +4486,7 @@ paths:
                   type:
                     - string
                     - 'null'
-                  description: 'Must match the regex /\Avehicle:(?:fuel|maintenance|insurance|tax|registration|finance|other)\z/.'
+                  description: 'Must match the regex /\Avehicle:(?:fuel|charging|maintenance|insurance|tax|registration|finance|other)\z/.'
                 sharing_status:
                   type:
                     - string
@@ -4169,6 +4672,7 @@ paths:
                   description: 'This field is required when <code>target_type</code> is <code>vehicle</code>.'
                   enum:
                     - fuel
+                    - charging
                     - maintenance
                     - insurance
                     - tax
@@ -4220,6 +4724,43 @@ paths:
                     - 'null'
                   description: 'Must match the regex /\A\d{1,17}(?:\.\d{1,3})?\z/.'
                 fuel_full_tank:
+                  type: boolean
+                  description: ''
+                charging_kwh:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must match the regex /\A\d{1,11}(?:\.\d{1,3})?\z/.'
+                charging_unit_price:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must match the regex /\A\d{1,10}(?:\.\d{1,4})?\z/.'
+                charging_odometer_value:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must match the regex /\A\d{1,17}(?:\.\d{1,3})?\z/.'
+                charging_charger_type:
+                  type:
+                    - string
+                    - 'null'
+                  description: ''
+                  enum:
+                    - home
+                    - ac
+                    - dc
+                charging_start_soc:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Must be between 0 and 100.'
+                charging_end_soc:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Must be between 0 and 100.'
+                charging_full_charge:
                   type: boolean
                   description: ''
                 reviewed_fields:
@@ -4388,6 +4929,7 @@ paths:
                   description: 'This field is required when <code>target_type</code> is <code>vehicle</code>.'
                   enum:
                     - fuel
+                    - charging
                     - maintenance
                     - insurance
                     - tax
@@ -4894,6 +5436,109 @@ paths:
         in: path
         name: id
         required: true
+  '/api/recipes/{recipe}/cook/preview':
+    post:
+      summary: 'Create recipes cook preview'
+      operationId: postApiRecipesRecipeCookPreview
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+        429:
+          $ref: '#/components/responses/TooManyRequests'
+      tags:
+        - Recipes
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                servings:
+                  type: integer
+                  description: 'Must be at least 1. Must not be greater than 1000.'
+                meal_plan_slot_id:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Must be at least 1.'
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: recipes
+        capability: view
+    parameters:
+      -
+        in: path
+        name: recipe
+        required: true
+  '/api/recipes/{recipe}/cook':
+    post:
+      summary: 'Create recipes cook'
+      operationId: postApiRecipesRecipeCook
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+        429:
+          $ref: '#/components/responses/TooManyRequests'
+      tags:
+        - Recipes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                servings:
+                  type: integer
+                  description: 'Must be at least 1. Must not be greater than 1000.'
+                meal_plan_slot_id:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Must be at least 1.'
+                idempotency_key:
+                  type: string
+                  description: 'Must be a valid UUID.'
+              required:
+                - idempotency_key
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: recipes
+        capability: view
+    parameters:
+      -
+        in: path
+        name: recipe
+        required: true
   '/api/recipes/{recipe}/favorite':
     put:
       summary: 'Replace recipes favorite'
@@ -5310,6 +5955,11 @@ paths:
                 quantity:
                   type: string
                   description: 'Must match the regex /\A(?:0|[1-9]\d{0,10})(?:\.\d{1,3})?\z/.'
+                min_quantity:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must match the regex /\A(?:0|[1-9]\d{0,10})(?:\.\d{1,3})?\z/.'
                 unit:
                   type: string
                   description: 'Must not be greater than 40 characters.'
@@ -5340,6 +5990,50 @@ paths:
       x-metricove-module:
         key: pantry
         capability: resource-checked
+  '/api/pantry/{item}/shopping-suggestion':
+    post:
+      summary: 'Create pantry shopping suggestion'
+      operationId: postApiPantryItemShoppingSuggestion
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - Pantry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                list_id:
+                  type: integer
+                  description: 'Must be at least 1.'
+              required:
+                - list_id
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: pantry
+        capability: resource-checked
+    parameters:
+      -
+        in: path
+        name: item
+        required: true
   '/api/pantry/{item}/movements':
     get:
       summary: 'Get pantry movements'
@@ -5407,6 +6101,11 @@ paths:
                     - integer
                     - 'null'
                   description: 'Must match an existing stored value.'
+                min_quantity:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must match the regex /\A(?:0|[1-9]\d{0,10})(?:\.\d{1,3})?\z/.'
                 location:
                   type:
                     - string

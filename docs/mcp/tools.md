@@ -33,7 +33,7 @@ Bounded summaries backed by the same registry as the in-app assistant. Each requ
 | `summarize_visible_vehicle_odometer_readings` | Vehicles |
 | `list_visible_recipes` | Recipes |
 | `show_visible_meal_plans` | Meal Planning |
-| `list_visible_pantry_items` | Pantry |
+| `list_visible_pantry_items` | Pantry (visible items include optional `min_quantity` and `is_low_stock`) |
 | `list_visible_shopping_lists` | Shopping |
 | `show_visible_analytics` | Analytics |
 | `list_visible_tasks` | Tasks |
@@ -53,8 +53,10 @@ Bounded summaries backed by the same registry as the in-app assistant. Each requ
 | `show_current_member_profile` | Core | `core:profile:view` | Show the authenticated token owner’s basic profile and preferences. It never returns credentials or other members’ data. |
 | `list_visible_reminders` | Core | `core:reminders:view` | List the token owner’s open reminders for visible tasks and records, honoring their reminder preferences. It never returns other members’ reminders. |
 | `list_visible_vehicles` | Vehicles | `vehicles:view` | List vehicles currently visible to the member, including the ids needed by other vehicle tools. |
+| `show_visible_vehicle_cost_summary` | Vehicles | `vehicles:view` | Show one visible vehicle's annual costs by category and currency, plus visible distance and cost per kilometer. |
+| `show_visible_vehicle_cost_comparison` | Vehicles | `vehicles:view` | Compare annual costs across only the vehicles the member can view; currencies remain separate. |
 | `list_visible_vehicle_odometer_readings` | Vehicles | `vehicles:view` | List a bounded, cursor-based page of odometer readings for one authorized vehicle, newest first. |
-| `list_visible_vehicle_records` | Vehicles | `vehicles:view` | List a bounded, cursor-based page of maintenance records, insurance policies or costs for one authorized vehicle. Invoice files are not returned. |
+| `list_visible_vehicle_records` | Vehicles | `vehicles:view` | List a bounded, cursor-based page of maintenance records, insurance policies or costs, including fuel and charging details, for one authorized vehicle. Invoice files are not returned. |
 | `list_visible_utility_meters` | Utilities | `utilities:view` | List utility meters currently visible to the member, including the ids needed by other utility tools. |
 | `show_visible_recipe` | Recipes | `recipes:view` | Show one authorized recipe with its ingredient list and preparation steps. |
 | `list_visible_notes` | Notes | `notes:view` | List a bounded page of notes currently visible to the member, with optional search and filters. |
@@ -66,6 +68,8 @@ Bounded summaries backed by the same registry as the in-app assistant. Each requ
 | `show_visible_tracker_schema` | Tracking | `tracking:view` | Show one authorized tracker definition and its bounded schema revision history. |
 | `list_visible_tracker_entries` | Tracking | `tracking:view` | List a bounded page of authorized entries using the current typed tracker schema. |
 | `show_visible_utility_meter` | Utilities | `utilities:view` | Show one authorized meter with its bounded readings and usage summary. |
+| `list_utility_tariffs` | Utilities | `utilities:view` | List tariffs for one meter the member can view. |
+| `show_utility_cost_summary` | Utilities | `utilities:view` | Calculate period costs, yearly forecast and advance comparison from visible readings. |
 | `list_visible_utility_reading_revisions` | Utilities | `utilities:view` | List the bounded audit history for one authorized reading. |
 | `show_visible_vehicle` | Vehicles | `vehicles:view` | Show one authorized vehicle with bounded odometer, maintenance, insurance and cost records. |
 | `list_visible_vehicle_odometer_revisions` | Vehicles | `vehicles:view` | List the bounded audit history for one authorized odometer reading. |
@@ -87,15 +91,18 @@ Every tool below only prepares a change. Completion goes through `complete_appro
 | `preview_add_vehicle_maintenance` | Vehicles | `create` | Prepare a maintenance record for a visible vehicle for member approval. |
 | `preview_add_vehicle_insurance` | Vehicles | `create` | Prepare an insurance policy for a visible vehicle for member approval. |
 | `preview_add_vehicle_cost` | Vehicles | `create` | Prepare a cost entry for a visible vehicle for member approval. |
+| `preview_add_vehicle_charging` | Vehicles | `create` | Prepare one charging record with kWh, total cost, charger and optional mileage/state-of-charge details for member approval. |
+| `preview_import_vehicle_charging_sessions` | Vehicles | `create` | Prepare up to 100 exported charging sessions for member approval; external session ids are de-duplicated per vehicle. |
 | `preview_create_utility_meter` | Utilities | `create` | Prepare a private or shared utility meter for member approval. |
 | `preview_update_utility_meter` | Utilities | `manage` | Prepare a utility meter detail update for member approval. |
 | `preview_create_recipe` | Recipes | `create` | Prepare a recipe for member approval. The recipe is saved only after approval in Metricove. |
+| `preview_cook_recipe` | Recipes | `view` | Preview scaled recipe ingredient quantities, then deduct permitted pantry stock only after member approval. Requires a UUID idempotency key. |
 | `preview_favorite_recipe` | Recipes | `edit` | Prepare a personal recipe favorite for member approval. |
 | `preview_unfavorite_recipe` | Recipes | `edit` | Prepare removal of a personal recipe favorite for member approval. |
 | `preview_create_meal_plan_slot` | Meal Planning | `create` | Prepare a free-text dish or recipe-linked meal for member approval. |
 | `preview_update_meal_plan_slot` | Meal Planning | `edit` | Prepare changes to a meal plan slot for member approval. |
-| `preview_create_pantry_item` | Pantry | `create` | Prepare a pantry item for member approval. |
-| `preview_update_pantry_item` | Pantry | `edit` | Prepare a version-checked pantry detail update for approval. |
+| `preview_create_pantry_item` | Pantry | `create` | Prepare a pantry item, including an optional minimum quantity in its unit, for member approval. |
+| `preview_update_pantry_item` | Pantry | `edit` | Prepare a version-checked pantry detail update, including its optional minimum quantity, for approval. |
 | `preview_create_shopping_list` | Shopping | `create` | Prepare a shopping list for member approval. |
 | `preview_update_shopping_list` | Shopping | `edit` | Prepare a version-checked shopping list rename for member approval. |
 | `preview_add_tracker_entry` | Tracking | `create` | Prepare a typed tracker entry for member approval. |
@@ -123,6 +130,8 @@ Every tool below only prepares a change. Completion goes through `complete_appro
 | `preview_delete_analytics_widget` | Analytics | `edit` | Prepare removal of a personal analytics widget for member approval. |
 | `preview_complete_household_task` | Tasks | `edit` | Prepare task completion for member approval. |
 | `preview_correct_utility_reading` | Utilities | `edit` | Prepare a dated meter reading correction for member approval. |
+| `preview_create_utility_tariff` | Utilities | `create` | Prepare a dated tariff on an authorized meter for member approval. |
+| `preview_update_utility_tariff` | Utilities | `edit` | Prepare a version-checked tariff update for member approval. |
 | `preview_create_note` | Notes | `create` | Prepare a private note for member approval. |
 | `preview_update_note` | Notes | `edit` | Prepare a version-checked note update for member approval. Sharing requires notes manage access. |
 | `preview_archive_note` | Notes | `edit` | Prepare a version-checked archive or restore for member approval. |

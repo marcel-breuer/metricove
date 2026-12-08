@@ -26,12 +26,16 @@
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import { Tabs } from 'bits-ui';
 	import { PROFILE_TABS, profileTabUrl, selectedProfileTab, type ProfileTab } from './profile-tabs';
+	import { exportDownloadUrl, type ExportFormat } from './export-utils';
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 
 	let user: AuthUser | null = $state(null);
 	let name = $state('');
 	let email = $state('');
 	let profileTab = $state<ProfileTab>('account');
+	type ExportDataset = { id: string; label: string; module: string };
+	let exportDatasets = $state<ExportDataset[]>([]);
+	let exportError = $state('');
 	let loading = $state(true);
 	let busy = $state(false);
 	let message = $state('');
@@ -65,6 +69,7 @@
 		profileTab = selectedProfileTab(page.url);
 		void loadProfile();
 		void loadMcpAccess();
+		if (profileTab === 'exports') void loadExports();
 	});
 
 	const scopeLabels: Record<string, string> = {
@@ -140,6 +145,20 @@
 		}
 	}
 
+	async function loadExports(): Promise<void> {
+		try {
+			const response = await fetch('/api/exports', { headers: { Accept: 'application/json' } });
+			if (response.status === 401) {
+				await goto('/login');
+				return;
+			}
+			if (!response.ok) throw new Error('Data export is unavailable.');
+			exportDatasets = ((await response.json()) as { datasets: ExportDataset[] }).datasets;
+		} catch {
+			exportError = 'Data export is unavailable. Check your connection and try again.';
+		}
+	}
+
 	function changeLanguage(language: 'en' | 'de'): void {
 		$uiLanguage = language;
 		$numberLocale = language === 'de' ? 'de-DE' : 'en-US';
@@ -198,6 +217,7 @@
 		if (!PROFILE_TABS.includes(value as ProfileTab)) return;
 		profileTab = value as ProfileTab;
 		void goto(profileTabUrl(page.url, profileTab), { replace: true, reset: false });
+		if (profileTab === 'exports') void loadExports();
 	}
 
 	async function changePassword(event: SubmitEvent): Promise<void> {
@@ -354,6 +374,7 @@
 				<Tabs.Trigger value="account" class="min-h-11 shrink-0 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Account')}</Tabs.Trigger>
 				<Tabs.Trigger value="region" class="min-h-11 shrink-0 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Appearance & region')}</Tabs.Trigger>
 				<Tabs.Trigger value="security" class="min-h-11 shrink-0 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Security')}</Tabs.Trigger>
+				<Tabs.Trigger value="exports" class="min-h-11 shrink-0 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Data export')}</Tabs.Trigger>
 				<Tabs.Trigger value="integrations" class="flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Integrations')}{#if pendingActionCount > 0}<Badge tone="accent">{pendingActionCount}</Badge>{/if}</Tabs.Trigger>
 			</Tabs.List>
 		{#if loading}
@@ -496,6 +517,27 @@
 				</div>
 			</Card>
 		</section>
+			</Tabs.Content>
+		{:else if profileTab === 'exports'}
+			<Tabs.Content value="exports" tabindex={0}>
+			<Panel padding="large" class="mt-5 sm:p-8">
+				<h2 class="text-xl font-semibold">{$t('Data export')}</h2>
+				<p class="mt-2 text-sm leading-6 text-ink-secondary">{$t('Export the records you can view. Private records stay private, including for administrators.')}</p>
+				{#if exportError}<Notice class="mt-5" tone="error" message={$t(exportError)} />{/if}
+				{#if exportDatasets.length === 0}<p class="mt-5 text-sm text-ink-muted">{$t('No exportable datasets are available for your account.')}</p>{/if}
+				<div class="mt-5 divide-y divide-line">
+					{#each exportDatasets as dataset}
+						<div class="flex flex-wrap items-center justify-between gap-3 py-4">
+							<div><h3 class="font-medium text-ink">{$t(dataset.label)}</h3><p class="mt-1 text-xs text-ink-muted">{$t(moduleScopeLabels[dataset.module] ?? dataset.module)}</p></div>
+							<div class="flex gap-2">
+								{#each ['csv', 'json'] as format}
+									<Button href={exportDownloadUrl(dataset.id, format as ExportFormat)} variant="secondary" size="small">{$t('Download {format}', { format: format.toUpperCase() })}</Button>
+								{/each}
+							</div>
+						</div>
+					{/each}
+				</div>
+			</Panel>
 			</Tabs.Content>
 		{/if}
 		{:else}

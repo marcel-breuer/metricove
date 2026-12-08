@@ -40,6 +40,22 @@ final class PantryQuantity
         return self::format($result);
     }
 
+    public static function subtract(string $quantity, string $delta): ?string
+    {
+        return self::add($quantity, '-'.$delta);
+    }
+
+    public static function compare(string $first, string $second): int
+    {
+        $left = self::parse($first, true);
+        $right = self::parse($second, true);
+        if ($left === null || $right === null) {
+            throw new \InvalidArgumentException('Cannot compare invalid pantry quantities.');
+        }
+
+        return $left <=> $right;
+    }
+
     private static function parse(mixed $value, bool $allowNegative): ?int
     {
         if (! is_string($value) && ! is_int($value)) {
