@@ -7,6 +7,7 @@ use App\Models\ModuleUserPermission;
 use App\Models\User;
 use App\Services\Modules\ModuleManagementService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -45,6 +46,66 @@ class McpOperationalCoverageTest extends TestCase
         $result = $this->structured($this->mcp($secret, 'tools/call', ['name' => 'list_visible_reminders', 'arguments' => (object) []])->assertOk());
         $this->assertSame([], $result['reminders']);
         $this->assertSame(0, $result['unread_count']);
+    }
+
+    public function test_vehicle_charging_mcp_previews_require_approval_and_batch_import_deduplicates_sessions(): void
+    {
+        $admin = $this->admin();
+        $this->grant($admin, 'vehicles', ['view' => true, 'create' => true, 'manage' => true]);
+        $this->enable($admin, 'vehicles');
+        $vehicleId = (int) $this->actingAs($admin, 'web')->postJson('/api/vehicles', [
+            'name' => 'EV', 'make' => 'Volvo', 'model' => 'EX30', 'fuel_type' => 'electric', 'odometer_unit' => 'km', 'visibility' => 'private',
+        ])->assertCreated()->json('vehicle.id');
+        $secret = $this->createToken($admin, ['vehicles:view', 'vehicles:create']);
+        $names = $this->toolNames($secret);
+        $this->assertContains('preview_add_vehicle_charging', $names);
+        $this->assertContains('preview_import_vehicle_charging_sessions', $names);
+
+        $single = $this->preview($secret, 'preview_add_vehicle_charging', [
+            'vehicle_id' => $vehicleId, 'date' => '2026-10-01', 'kwh' => '20.000', 'total_cost' => '8.00',
+            'currency' => 'EUR', 'charger_type' => 'home', 'odometer' => '10000', 'full_charge' => true,
+        ]);
+        $this->assertSame('pending', DB::table('mcp_action_previews')->where('id', $single)->value('state'));
+        $this->approve($admin, $single);
+        $this->complete($secret, $single)->assertOk();
+
+        $sessions = [
+            ['date' => '2026-10-02', 'kwh' => '12.5', 'total_cost' => '4.00', 'charger_type' => 'ac', 'location' => 'Home', 'external_session_id' => 'session-1'],
+            ['date' => '2026-10-03', 'kwh' => '10', 'total_cost' => '3.20', 'external_session_id' => 'session-2'],
+        ];
+        $batch = $this->preview($secret, 'preview_import_vehicle_charging_sessions', [
+            'vehicle_id' => $vehicleId, 'currency' => 'EUR', 'sessions' => $sessions,
+        ]);
+        $this->approve($admin, $batch);
+        $this->complete($secret, $batch)->assertOk();
+        $retry = $this->preview($secret, 'preview_import_vehicle_charging_sessions', [
+            'vehicle_id' => $vehicleId, 'currency' => 'EUR', 'sessions' => [$sessions[0], ['date' => '2026-10-04', 'kwh' => '5', 'total_cost' => '1.60', 'external_session_id' => 'session-3']],
+        ]);
+        $this->approve($admin, $retry);
+        $this->complete($secret, $retry)->assertOk();
+        $this->assertDatabaseCount('vehicle_costs', 4);
+        $this->assertDatabaseHas('vehicle_costs', ['vehicle_id' => $vehicleId, 'external_session_id' => 'session-1']);
+
+        $read = $this->structured($this->tool($secret, 'list_visible_vehicle_records', ['vehicle_id' => $vehicleId, 'type' => 'costs']));
+        $charging = collect($read['costs'])->where('category', 'charging')->firstWhere('charging_kwh', '20.000');
+        $this->assertSame('20.000', $charging['charging_kwh']);
+        $this->assertSame('home', $charging['charging_charger_type']);
+
+        $invalid = $this->tool($secret, 'preview_add_vehicle_charging', [
+            'vehicle_id' => $vehicleId, 'date' => '2026-10-05', 'kwh' => '3', 'total_cost' => '1.00',
+            'currency' => 'EUR', 'charger_type' => 'dc', 'start_soc' => 80, 'end_soc' => 20,
+        ]);
+        $this->assertToolRejected($invalid);
+        $tooMany = array_fill(0, 101, ['date' => '2026-10-06', 'kwh' => '1', 'total_cost' => '0.40']);
+        $this->assertToolRejected($this->tool($secret, 'preview_import_vehicle_charging_sessions', [
+            'vehicle_id' => $vehicleId, 'currency' => 'EUR', 'sessions' => $tooMany,
+        ]));
+
+        app(ModuleManagementService::class)->setEnabled($admin, 'vehicles', false);
+        $this->assertToolRejected($this->tool($secret, 'preview_add_vehicle_charging', [
+            'vehicle_id' => $vehicleId, 'date' => '2026-10-07', 'kwh' => '1', 'total_cost' => '0.40',
+            'currency' => 'EUR', 'charger_type' => 'home',
+        ]));
     }
 
     public function test_discovery_reads_respect_privacy_scope_and_pagination_limits(): void

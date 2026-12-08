@@ -531,6 +531,59 @@ class VehiclesModuleTest extends TestCase
         ])->assertCreated();
     }
 
+    public function test_electric_charging_costs_update_mileage_and_calculate_consumption_and_cost_per_kilometer(): void
+    {
+        $admin = $this->admin();
+        app(ModuleManagementService::class)->setEnabled($admin, 'vehicles', true);
+        $member = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $this->grant($member, ['view' => true]);
+        $vehicleId = (int) $this->actingAs($admin, 'web')->postJson('/api/vehicles', [
+            'name' => 'Electric car', 'make' => 'Volvo', 'model' => 'EX30', 'fuel_type' => 'electric',
+            'odometer_unit' => 'km', 'visibility' => 'household',
+        ])->assertCreated()->json('vehicle.id');
+
+        $this->actingAs($member, 'web')->postJson("/api/vehicles/{$vehicleId}/costs", [
+            'category' => 'charging', 'amount' => '8.00', 'currency' => 'EUR', 'period_start' => '2026-10-01', 'period' => 'once',
+            'charging_kwh' => '20', 'charging_charger_type' => 'home', 'charging_odometer_value' => '10000',
+            'charging_start_soc' => 20, 'charging_end_soc' => 80, 'charging_full_charge' => true,
+        ])->assertForbidden();
+        $this->grant($member, ['view' => true, 'create' => true]);
+
+        $this->actingAs($member, 'web')->postJson("/api/vehicles/{$vehicleId}/costs", [
+            'category' => 'charging', 'amount' => '8.00', 'currency' => 'EUR', 'period_start' => '2026-10-01', 'period' => 'once',
+            'charging_kwh' => '20', 'charging_charger_type' => 'home', 'charging_odometer_value' => '10000', 'charging_full_charge' => true,
+        ])->assertCreated()->assertJsonPath('cost.charging_unit_price', '0.4000')
+            ->assertJsonPath('cost.charging_consumption_unavailable_reason', 'missing_previous_full_charge');
+
+        $this->actingAs($member, 'web')->postJson("/api/vehicles/{$vehicleId}/costs", [
+            'category' => 'charging', 'amount' => '12.00', 'currency' => 'EUR', 'period_start' => '2026-10-10', 'period' => 'once',
+            'charging_kwh' => '30', 'charging_unit_price' => '0.4', 'charging_charger_type' => 'dc', 'charging_odometer_value' => '10500', 'charging_full_charge' => true,
+        ])->assertCreated()->assertJsonPath('cost.charging_consumption_kwh_per_100km', '6.000')
+            ->assertJsonPath('cost.charging_cost_per_km', '0.0240');
+
+        $this->actingAs($member, 'web')->getJson("/api/vehicles/{$vehicleId}")->assertOk()
+            ->assertJsonPath('latest_odometer.source', 'charging')
+            ->assertJsonPath('latest_odometer.value', '10500.000');
+
+        $this->actingAs($member, 'web')->postJson("/api/vehicles/{$vehicleId}/costs", [
+            'category' => 'charging', 'amount' => '1.00', 'currency' => 'EUR', 'period_start' => '2026-10-11', 'period' => 'once',
+            'charging_kwh' => '2', 'charging_charger_type' => 'ac', 'charging_start_soc' => 90, 'charging_end_soc' => 20,
+        ])->assertUnprocessable()->assertJsonValidationErrors('charging_end_soc');
+
+        $dieselId = $this->createVehicle($member, 'private');
+        $this->actingAs($member, 'web')->postJson("/api/vehicles/{$dieselId}/costs", [
+            'category' => 'charging', 'amount' => '1.00', 'currency' => 'EUR', 'period_start' => '2026-10-12', 'period' => 'once',
+            'charging_kwh' => '2', 'charging_charger_type' => 'ac',
+        ])->assertUnprocessable()->assertJsonValidationErrors('category');
+
+        app(ModuleManagementService::class)->setEnabled($admin, 'vehicles', false);
+        $this->actingAs($member, 'web')->postJson("/api/vehicles/{$vehicleId}/costs", [
+            'category' => 'charging', 'amount' => '1.00', 'currency' => 'EUR', 'period_start' => '2026-10-13', 'period' => 'once',
+            'charging_kwh' => '2', 'charging_charger_type' => 'ac',
+        ])->assertNotFound();
+        $this->assertDatabaseCount('vehicle_costs', 2);
+    }
+
     public function test_fuel_cost_can_be_saved_with_only_the_total_amount_through_multipart_form_data(): void
     {
         $admin = $this->admin();

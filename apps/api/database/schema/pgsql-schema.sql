@@ -1235,11 +1235,19 @@ CREATE TABLE public.receipt_documents (
     created_at timestamp(0) with time zone,
     updated_at timestamp(0) with time zone,
     fuel_full_tank boolean DEFAULT false NOT NULL,
+    charging_kwh numeric(14,3),
+    charging_unit_price numeric(14,4),
+    charging_odometer_value numeric(20,3),
+    charging_charger_type character varying(8),
+    charging_start_soc smallint,
+    charging_end_soc smallint,
+    charging_full_charge boolean DEFAULT false NOT NULL,
     CONSTRAINT receipt_documents_amount_check CHECK (((amount >= (0)::numeric) AND ((tax_amount IS NULL) OR (tax_amount >= (0)::numeric)))),
     CONSTRAINT receipt_documents_currency_check CHECK ((currency ~ '^[A-Z]{3}$'::text)),
     CONSTRAINT receipt_documents_fuel_full_tank_check CHECK (((NOT fuel_full_tank) OR ((fuel_liters IS NOT NULL) AND (fuel_odometer_value IS NOT NULL)))),
     CONSTRAINT receipt_documents_fuel_pair_check CHECK (((fuel_liters IS NULL) = (fuel_unit_price IS NULL))),
     CONSTRAINT receipt_documents_fuel_values_check CHECK ((((fuel_liters IS NULL) OR (fuel_liters > (0)::numeric)) AND ((fuel_unit_price IS NULL) OR (fuel_unit_price > (0)::numeric)) AND ((fuel_odometer_value IS NULL) OR (fuel_odometer_value >= (0)::numeric)))),
+    CONSTRAINT receipt_documents_charging_values_check CHECK (((charging_kwh IS NULL) OR (charging_kwh > (0)::numeric)) AND ((charging_unit_price IS NULL) OR (charging_unit_price > (0)::numeric)) AND ((charging_odometer_value IS NULL) OR (charging_odometer_value >= (0)::numeric)) AND ((charging_charger_type IS NULL) OR ((charging_charger_type)::text = ANY (ARRAY['home'::text, 'ac'::text, 'dc'::text]))) AND ((charging_start_soc IS NULL) OR ((charging_start_soc >= 0) AND (charging_start_soc <= 100))) AND ((charging_end_soc IS NULL) OR ((charging_end_soc >= 0) AND (charging_end_soc <= 100)))),
     CONSTRAINT receipt_documents_mime_type_check CHECK (((mime_type)::text = ANY (ARRAY[('application/pdf'::character varying)::text, ('image/jpeg'::character varying)::text, ('image/png'::character varying)::text]))),
     CONSTRAINT receipt_documents_target_check CHECK (((financial_transaction_id IS NULL) OR (vehicle_cost_id IS NULL)))
 );
@@ -1903,6 +1911,15 @@ CREATE TABLE public.vehicle_costs (
     fuel_unit_price numeric(14,4),
     fuel_odometer_value numeric(20,3),
     fuel_full_tank boolean DEFAULT false NOT NULL,
+    charging_kwh numeric(14,3),
+    charging_unit_price numeric(14,4),
+    charging_odometer_value numeric(20,3),
+    charging_charger_type character varying(8),
+    charging_start_soc smallint,
+    charging_end_soc smallint,
+    charging_full_charge boolean DEFAULT false NOT NULL,
+    charging_location character varying(160),
+    external_session_id character varying(160),
     invoice_path character varying(255),
     invoice_name character varying(255),
     invoice_mime character varying(120),
@@ -1914,6 +1931,9 @@ CREATE TABLE public.vehicle_costs (
     CONSTRAINT vehicle_costs_fuel_full_tank_check CHECK (((NOT fuel_full_tank) OR (((category)::text = 'fuel'::text) AND (fuel_liters IS NOT NULL) AND (fuel_odometer_value IS NOT NULL)))),
     CONSTRAINT vehicle_costs_fuel_pair_check CHECK (((fuel_liters IS NULL) = (fuel_unit_price IS NULL))),
     CONSTRAINT vehicle_costs_fuel_values_check CHECK ((((fuel_liters IS NULL) OR (fuel_liters > (0)::numeric)) AND ((fuel_unit_price IS NULL) OR (fuel_unit_price > (0)::numeric)) AND ((fuel_odometer_value IS NULL) OR (fuel_odometer_value >= (0)::numeric)))),
+    CONSTRAINT vehicle_costs_charging_category_check CHECK ((((category)::text = 'charging'::text) OR ((charging_kwh IS NULL) AND (charging_unit_price IS NULL) AND (charging_odometer_value IS NULL) AND (charging_charger_type IS NULL) AND (charging_start_soc IS NULL) AND (charging_end_soc IS NULL) AND (NOT charging_full_charge) AND (charging_location IS NULL) AND (external_session_id IS NULL)))),
+    CONSTRAINT vehicle_costs_charging_values_check CHECK (((charging_kwh IS NULL) OR (charging_kwh > (0)::numeric)) AND ((charging_unit_price IS NULL) OR (charging_unit_price > (0)::numeric)) AND ((charging_odometer_value IS NULL) OR (charging_odometer_value >= (0)::numeric)) AND ((charging_charger_type IS NULL) OR ((charging_charger_type)::text = ANY (ARRAY['home'::text, 'ac'::text, 'dc'::text]))) AND ((charging_start_soc IS NULL) OR ((charging_start_soc >= 0) AND (charging_start_soc <= 100))) AND ((charging_end_soc IS NULL) OR ((charging_end_soc >= 0) AND (charging_end_soc <= 100)))),
+    CONSTRAINT vehicle_costs_charging_full_check CHECK (((NOT charging_full_charge) OR (((category)::text = 'charging'::text) AND (charging_kwh IS NOT NULL) AND (charging_odometer_value IS NOT NULL)))),
     CONSTRAINT vehicle_costs_owner_visibility_check CHECK (((is_private AND (owner_user_id IS NOT NULL)) OR ((NOT is_private) AND (owner_user_id IS NULL)))),
     CONSTRAINT vehicle_costs_period_check CHECK (((period)::text = ANY (ARRAY[('once'::character varying)::text, ('monthly'::character varying)::text, ('quarterly'::character varying)::text, ('yearly'::character varying)::text]))),
     CONSTRAINT vehicle_costs_period_dates_check CHECK (((period_end IS NULL) OR (period_end >= period_start)))
@@ -3724,6 +3744,8 @@ CREATE INDEX utility_readings_owner_user_id_index ON public.utility_readings USI
 --
 
 CREATE INDEX vehicle_costs_currency_category_index ON public.vehicle_costs USING btree (currency, category);
+
+CREATE UNIQUE INDEX vehicle_costs_vehicle_id_external_session_id_unique ON public.vehicle_costs USING btree (vehicle_id, external_session_id);
 
 
 --

@@ -511,6 +511,15 @@ CREATE TABLE IF NOT EXISTS "vehicle_costs"(
   "fuel_unit_price" numeric,
   "fuel_odometer_value" numeric,
   "fuel_full_tank" tinyint(1) not null default '0',
+  "charging_kwh" numeric,
+  "charging_unit_price" numeric,
+  "charging_odometer_value" numeric,
+  "charging_charger_type" varchar,
+  "charging_start_soc" integer,
+  "charging_end_soc" integer,
+  "charging_full_charge" tinyint(1) not null default '0',
+  "charging_location" varchar,
+  "external_session_id" varchar,
   "invoice_path" varchar,
   "invoice_name" varchar,
   "invoice_mime" varchar,
@@ -530,6 +539,10 @@ CREATE INDEX "vehicle_costs_is_private_owner_user_id_index" on "vehicle_costs"(
 CREATE INDEX "vehicle_costs_currency_category_index" on "vehicle_costs"(
   "currency",
   "category"
+);
+CREATE UNIQUE INDEX "vehicle_costs_vehicle_id_external_session_id_unique" on "vehicle_costs"(
+  "vehicle_id",
+  "external_session_id"
 );
 CREATE TABLE IF NOT EXISTS "finance_categories"(
   "id" integer primary key autoincrement not null,
@@ -1051,6 +1064,13 @@ CREATE TABLE IF NOT EXISTS "receipt_documents"(
   "created_at" datetime,
   "updated_at" datetime,
   "fuel_full_tank" tinyint(1) not null default '0',
+  "charging_kwh" numeric,
+  "charging_unit_price" numeric,
+  "charging_odometer_value" numeric,
+  "charging_charger_type" varchar,
+  "charging_start_soc" integer,
+  "charging_end_soc" integer,
+  "charging_full_charge" tinyint(1) not null default '0',
   foreign key("owner_user_id") references "users"("id") on delete cascade,
   foreign key("financial_transaction_id") references "financial_transactions"("id") on delete set null,
   foreign key("vehicle_cost_id") references "vehicle_costs"("id") on delete set null
@@ -1362,3 +1382,4 @@ INSERT INTO migrations VALUES(47,'2026_11_23_000002_add_pantry_received_marker_t
 INSERT INTO migrations VALUES(48,'2026_11_23_000003_add_analytics_chart_columns',1);
 INSERT INTO migrations VALUES(49,'2026_11_23_000004_remove_finance_and_import_module_access',1);
 INSERT INTO migrations VALUES(50,'2026_11_30_000001_create_ingredient_catalog',1);
+INSERT INTO migrations VALUES(51,'2026_12_08_000001_add_electric_charging_to_vehicle_costs',1);

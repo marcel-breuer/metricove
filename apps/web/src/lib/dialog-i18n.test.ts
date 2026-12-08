@@ -16,7 +16,7 @@ const unchangedGerman = new Set([
 	'AI', 'CHF', 'EUR', 'GBP', 'USD', 'LPG', 'Volvo', 'Diesel', 'Hybrid', 'Metricove', 'Metricove MCP', '· Metricove',
 	'Core', 'Tracking', 'Status', 'Details', 'Name', 'Text', 'Service', 'Gas',
 	'Optional', 'optional', '(optional)', '(optional,', 'Moment', 'Start', 'Total',
-	'Admin', 'Version', 'Transport', 'Minimum', 'Maximum', 'Name A–Z', 'Schema v',
+	'Admin', 'Version', 'Transport', 'Minimum', 'Maximum', 'Name A–Z', 'Schema v', 'kWh',
 	'Claude', 'Gemini', 'OpenRouter', 'https://provider.example/v1'
 ]);
 

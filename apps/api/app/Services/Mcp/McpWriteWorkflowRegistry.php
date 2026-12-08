@@ -114,6 +114,33 @@ class McpWriteWorkflowRegistry
                     return $this->container->make(VehicleService::class)->addCost($actor, $id, $data);
                 },
             ],
+            'add_vehicle_charging' => [
+                'module' => 'vehicles', 'capability' => 'create', 'title' => 'Add vehicle charging', 'description' => 'Prepare an electric charging session for a visible vehicle for member approval.',
+                'schema' => ['type' => 'object', 'properties' => ['vehicle_id' => ['type' => 'integer', 'minimum' => 1], 'date' => ['type' => 'string', 'format' => 'date'], 'kwh' => ['type' => 'string', 'maxLength' => 24], 'total_cost' => ['type' => 'string', 'maxLength' => 24], 'unit_price' => ['type' => 'string', 'maxLength' => 24], 'currency' => ['type' => 'string', 'pattern' => '^[A-Z]{3}$'], 'charger_type' => ['type' => 'string', 'enum' => ['home', 'ac', 'dc']], 'odometer' => ['type' => 'string', 'maxLength' => 24], 'start_soc' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 100], 'end_soc' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 100], 'full_charge' => ['type' => 'boolean'], 'location' => ['type' => 'string', 'maxLength' => 160], 'external_session_id' => ['type' => 'string', 'maxLength' => 160]], 'required' => ['vehicle_id', 'date', 'kwh', 'total_cost', 'currency', 'charger_type'], 'additionalProperties' => false],
+                'rules' => ['vehicle_id' => ['required', 'integer', 'min:1'], 'date' => ['required', 'date_format:Y-m-d'], 'kwh' => ['required', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,3})?\\z/'], 'total_cost' => ['required', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,15})(?:\\.\\d{1,2})?\\z/'], 'unit_price' => ['nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,9})(?:\\.\\d{1,4})?\\z/'], 'currency' => ['required', 'string', 'regex:/\\A[A-Z]{3}\\z/'], 'charger_type' => ['required', 'in:home,ac,dc'], 'odometer' => ['nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,16})(?:\\.\\d{1,3})?\\z/'], 'start_soc' => ['nullable', 'integer', 'between:0,100'], 'end_soc' => ['nullable', 'integer', 'between:0,100'], 'full_charge' => ['nullable', 'boolean'], 'location' => ['nullable', 'string', 'max:160'], 'external_session_id' => ['nullable', 'string', 'max:160']],
+                'execute' => function (User $actor, array $data): array {
+                    $id = (int) $data['vehicle_id'];
+                    unset($data['vehicle_id']);
+                    $cost = $this->container->make(VehicleService::class)->addCost($actor, $id, [
+                        'category' => 'charging', 'amount' => $data['total_cost'], 'currency' => $data['currency'],
+                        'period_start' => $data['date'], 'period' => 'once', 'charging_kwh' => $data['kwh'],
+                        'charging_unit_price' => $data['unit_price'] ?? null, 'charging_charger_type' => $data['charger_type'],
+                        'charging_odometer_value' => $data['odometer'] ?? null, 'charging_start_soc' => $data['start_soc'] ?? null,
+                        'charging_end_soc' => $data['end_soc'] ?? null, 'charging_full_charge' => $data['full_charge'] ?? false,
+                        'charging_location' => $data['location'] ?? null, 'external_session_id' => $data['external_session_id'] ?? null,
+                    ]);
+
+                    return ['charging_record' => $cost];
+                },
+            ],
+            'import_vehicle_charging_sessions' => [
+                'module' => 'vehicles', 'capability' => 'create', 'title' => 'Import vehicle charging sessions', 'description' => 'Prepare up to 100 exported charging sessions for a visible vehicle for member approval. External session ids are de-duplicated.',
+                'schema' => ['type' => 'object', 'properties' => ['vehicle_id' => ['type' => 'integer', 'minimum' => 1], 'currency' => ['type' => 'string', 'pattern' => '^[A-Z]{3}$'], 'sessions' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 100, 'items' => ['type' => 'object', 'properties' => ['date' => ['type' => 'string', 'format' => 'date'], 'kwh' => ['type' => 'string', 'maxLength' => 24], 'total_cost' => ['type' => 'string', 'maxLength' => 24], 'odometer' => ['type' => 'string', 'maxLength' => 24], 'charger_type' => ['type' => 'string', 'enum' => ['home', 'ac', 'dc']], 'start_soc' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 100], 'end_soc' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 100], 'full_charge' => ['type' => 'boolean'], 'location' => ['type' => 'string', 'maxLength' => 160], 'external_session_id' => ['type' => 'string', 'maxLength' => 160]], 'required' => ['date', 'kwh', 'total_cost'], 'additionalProperties' => false]]], 'required' => ['vehicle_id', 'currency', 'sessions'], 'additionalProperties' => false],
+                'rules' => ['vehicle_id' => ['required', 'integer', 'min:1'], 'currency' => ['required', 'string', 'regex:/\\A[A-Z]{3}\\z/'], 'sessions' => ['required', 'array', 'min:1', 'max:100'], 'sessions.*' => ['required', 'array:date,kwh,total_cost,odometer,charger_type,start_soc,end_soc,full_charge,location,external_session_id'], 'sessions.*.date' => ['required', 'date_format:Y-m-d'], 'sessions.*.kwh' => ['required', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,3})?\\z/'], 'sessions.*.total_cost' => ['required', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,15})(?:\\.\\d{1,2})?\\z/'], 'sessions.*.odometer' => ['nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,16})(?:\\.\\d{1,3})?\\z/'], 'sessions.*.charger_type' => ['nullable', 'in:home,ac,dc'], 'sessions.*.start_soc' => ['nullable', 'integer', 'between:0,100'], 'sessions.*.end_soc' => ['nullable', 'integer', 'between:0,100'], 'sessions.*.full_charge' => ['nullable', 'boolean'], 'sessions.*.location' => ['nullable', 'string', 'max:160'], 'sessions.*.external_session_id' => ['nullable', 'string', 'max:160']],
+                'execute' => function (User $actor, array $data): array {
+                    return $this->container->make(VehicleService::class)->importChargingSessions($actor, (int) $data['vehicle_id'], $data['sessions'], $data['currency']);
+                },
+            ],
             'create_utility_meter' => [
                 'module' => 'utilities', 'capability' => 'create', 'title' => 'Create a utility meter', 'description' => 'Prepare a private or shared utility meter for member approval.',
                 'schema' => ['type' => 'object', 'properties' => ['name' => ['type' => 'string', 'maxLength' => 120], 'meter_type' => ['type' => 'string', 'enum' => ['electricity', 'gas', 'water']], 'visibility' => ['type' => 'string', 'enum' => ['private', 'household']], 'description' => ['type' => 'string', 'maxLength' => 2000], 'alert_threshold' => ['type' => 'string', 'maxLength' => 24]], 'required' => ['name', 'meter_type', 'visibility'], 'additionalProperties' => false],
@@ -713,7 +740,7 @@ class McpWriteWorkflowRegistry
             'update_meal_plan_slot', 'delete_meal_plan_slot' => MealPlanSlot::query()->find($arguments['slot_id'] ?? null),
             'update_utility_meter' => UtilityMeter::query()->find($arguments['meter_id'] ?? null),
             'update_vehicle' => Vehicle::query()->find($arguments['vehicle_id'] ?? null),
-            'add_vehicle_maintenance', 'add_vehicle_insurance', 'add_vehicle_cost' => Vehicle::query()->find($arguments['vehicle_id'] ?? null),
+            'add_vehicle_maintenance', 'add_vehicle_insurance', 'add_vehicle_cost', 'add_vehicle_charging', 'import_vehicle_charging_sessions' => Vehicle::query()->find($arguments['vehicle_id'] ?? null),
             'update_pantry_item', 'adjust_pantry_stock' => PantryItem::query()->find($arguments['item_id'] ?? null),
             'update_shopping_item', 'move_shopping_item', 'set_shopping_item_checked', 'delete_shopping_item' => ShoppingItem::query()->with('shoppingList')->find($arguments['item_id'] ?? null)?->shoppingList,
             default => null,
@@ -739,6 +766,26 @@ class McpWriteWorkflowRegistry
         }
 
         $validated = Validator::make($arguments, $workflow['rules'])->validate();
+        if ($name === 'add_vehicle_charging') {
+            VehicleDecimalValue::calculateChargingValues($validated['total_cost'], $validated['kwh'], $validated['unit_price'] ?? null);
+            if (($validated['full_charge'] ?? false) && ! isset($validated['odometer'])) {
+                throw ValidationException::withMessages(['odometer' => 'A full-charge record needs an odometer reading.']);
+            }
+            if (isset($validated['start_soc'], $validated['end_soc']) && $validated['end_soc'] < $validated['start_soc']) {
+                throw ValidationException::withMessages(['end_soc' => 'The ending state of charge cannot be below the starting state of charge.']);
+            }
+        }
+        if ($name === 'import_vehicle_charging_sessions') {
+            foreach ($validated['sessions'] as $index => $session) {
+                VehicleDecimalValue::calculateChargingValues($session['total_cost'], $session['kwh'], null);
+                if (($session['full_charge'] ?? false) && ! isset($session['odometer'])) {
+                    throw ValidationException::withMessages(["sessions.{$index}.odometer" => 'A full-charge record needs an odometer reading.']);
+                }
+                if (isset($session['start_soc'], $session['end_soc']) && $session['end_soc'] < $session['start_soc']) {
+                    throw ValidationException::withMessages(["sessions.{$index}.end_soc" => 'The ending state of charge cannot be below the starting state of charge.']);
+                }
+            }
+        }
         if (in_array($name, ['add_tracker_entry', 'update_tracker_entry'], true)) {
             foreach ($validated['values'] as $value) {
                 if (! is_scalar($value) && $value !== null) {
@@ -830,7 +877,7 @@ class McpWriteWorkflowRegistry
             'add_tracker_entry' => $this->authorizeResource($actor, 'tracking', 'create', TrackerDefinition::class, (int) $arguments['tracker_id']),
             'add_vehicle_odometer_reading' => $this->authorizeResource($actor, 'vehicles', 'create', Vehicle::class, (int) $arguments['vehicle_id']),
             'update_vehicle' => $this->authorizeResource($actor, 'vehicles', 'manage', Vehicle::class, (int) $arguments['vehicle_id']),
-            'add_vehicle_maintenance', 'add_vehicle_insurance', 'add_vehicle_cost' => $this->authorizeResource($actor, 'vehicles', 'create', Vehicle::class, (int) $arguments['vehicle_id']),
+            'add_vehicle_maintenance', 'add_vehicle_insurance', 'add_vehicle_cost', 'add_vehicle_charging', 'import_vehicle_charging_sessions' => $this->authorizeResource($actor, 'vehicles', 'create', Vehicle::class, (int) $arguments['vehicle_id']),
             'create_shopping_item' => $this->authorizeResource($actor, 'shopping', 'create', ShoppingList::class, (int) $arguments['list_id']),
             'update_recipe', 'delete_recipe' => $this->authorizeResource($actor, 'recipes', 'edit', Recipe::class, (int) $arguments['recipe_id']),
             'update_note', 'archive_note', 'delete_note' => $this->authorizeOwnedNote($actor, (int) $arguments['note_id']),

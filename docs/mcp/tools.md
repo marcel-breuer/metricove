@@ -54,7 +54,7 @@ Bounded summaries backed by the same registry as the in-app assistant. Each requ
 | `list_visible_reminders` | Core | `core:reminders:view` | List the token owner’s open reminders for visible tasks and records, honoring their reminder preferences. It never returns other members’ reminders. |
 | `list_visible_vehicles` | Vehicles | `vehicles:view` | List vehicles currently visible to the member, including the ids needed by other vehicle tools. |
 | `list_visible_vehicle_odometer_readings` | Vehicles | `vehicles:view` | List a bounded, cursor-based page of odometer readings for one authorized vehicle, newest first. |
-| `list_visible_vehicle_records` | Vehicles | `vehicles:view` | List a bounded, cursor-based page of maintenance records, insurance policies or costs for one authorized vehicle. Invoice files are not returned. |
+| `list_visible_vehicle_records` | Vehicles | `vehicles:view` | List a bounded, cursor-based page of maintenance records, insurance policies or costs, including fuel and charging details, for one authorized vehicle. Invoice files are not returned. |
 | `list_visible_utility_meters` | Utilities | `utilities:view` | List utility meters currently visible to the member, including the ids needed by other utility tools. |
 | `show_visible_recipe` | Recipes | `recipes:view` | Show one authorized recipe with its ingredient list and preparation steps. |
 | `list_visible_notes` | Notes | `notes:view` | List a bounded page of notes currently visible to the member, with optional search and filters. |
@@ -87,6 +87,8 @@ Every tool below only prepares a change. Completion goes through `complete_appro
 | `preview_add_vehicle_maintenance` | Vehicles | `create` | Prepare a maintenance record for a visible vehicle for member approval. |
 | `preview_add_vehicle_insurance` | Vehicles | `create` | Prepare an insurance policy for a visible vehicle for member approval. |
 | `preview_add_vehicle_cost` | Vehicles | `create` | Prepare a cost entry for a visible vehicle for member approval. |
+| `preview_add_vehicle_charging` | Vehicles | `create` | Prepare one charging record with kWh, total cost, charger and optional mileage/state-of-charge details for member approval. |
+| `preview_import_vehicle_charging_sessions` | Vehicles | `create` | Prepare up to 100 exported charging sessions for member approval; external session ids are de-duplicated per vehicle. |
 | `preview_create_utility_meter` | Utilities | `create` | Prepare a private or shared utility meter for member approval. |
 | `preview_update_utility_meter` | Utilities | `manage` | Prepare a utility meter detail update for member approval. |
 | `preview_create_recipe` | Recipes | `create` | Prepare a recipe for member approval. The recipe is saved only after approval in Metricove. |

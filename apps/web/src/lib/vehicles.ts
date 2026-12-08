@@ -17,7 +17,7 @@ export type Vehicle = {
 
 export type VehicleOdometerReading = {
 	id: number;
-	source?: 'odometer' | 'fuel' | 'maintenance';
+	source?: 'odometer' | 'fuel' | 'charging' | 'maintenance';
 	reading_date: string;
 	value: string;
 	unit: string;
@@ -121,6 +121,18 @@ export type VehicleCost = {
 	fuel_full_tank: boolean;
 	fuel_consumption_l_per_100km: string | null;
 	fuel_consumption_unavailable_reason: 'not_full_to_full' | 'missing_previous_full_tank' | 'missing_odometer' | 'non_comparable' | null;
+	charging_kwh: string | null;
+	charging_unit_price: string | null;
+	charging_odometer_value: string | null;
+	charging_charger_type: 'home' | 'ac' | 'dc' | null;
+	charging_start_soc: number | null;
+	charging_end_soc: number | null;
+	charging_full_charge: boolean;
+	charging_location: string | null;
+	charging_consumption_kwh_per_100km: string | null;
+	charging_consumption_unavailable_reason: 'not_full_to_full' | 'missing_previous_full_charge' | 'non_comparable' | null;
+	fuel_cost_per_km: string | null;
+	charging_cost_per_km: string | null;
 	can_edit: boolean;
 	invoice_url: string | null;
 	invoice_name: string | null;
@@ -131,7 +143,7 @@ export type VehicleResponse = {
 	message?: string;
 	vehicle?: Vehicle;
 	distance_trend?: VehicleDistanceTrend;
-	latest_odometer?: { value: string; date: string; source: 'odometer' | 'maintenance' | 'fuel' } | null;
+	latest_odometer?: { value: string; date: string; source: 'odometer' | 'maintenance' | 'fuel' | 'charging' } | null;
 	active_insurance_count?: number;
 	vehicles?: Vehicle[];
 	reading?: VehicleOdometerReading;
@@ -160,7 +172,8 @@ export const vehicleFuelTypes: Array<{ value: VehicleFuelType; label: string }> 
 ];
 
 export const vehicleCostCategories = [
-	{ value: 'fuel', label: 'Fuel / charging' },
+	{ value: 'fuel', label: 'Fuel' },
+	{ value: 'charging', label: 'Electric charging' },
 	{ value: 'maintenance', label: 'Maintenance' },
 	{ value: 'insurance', label: 'Insurance' },
 	{ value: 'tax', label: 'Tax' },

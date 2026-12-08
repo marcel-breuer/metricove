@@ -24,7 +24,7 @@ class StoreVehicleCostRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'category' => ['required', 'in:fuel,maintenance,insurance,tax,registration,finance,other'],
+            'category' => ['required', 'in:fuel,charging,maintenance,insurance,tax,registration,finance,other'],
             'amount' => ['nullable'],
             'currency' => ['required', 'string', 'regex:/\A[A-Z]{3}\z/'],
             'period_start' => ['required', 'date_format:Y-m-d'],
@@ -35,6 +35,15 @@ class StoreVehicleCostRequest extends FormRequest
             'fuel_unit_price' => ['nullable', 'regex:/\A\d{1,10}(?:\.\d{1,4})?\z/'],
             'fuel_odometer_value' => ['nullable', 'regex:/\A\d{1,17}(?:\.\d{1,3})?\z/'],
             'fuel_full_tank' => ['sometimes', 'boolean'],
+            'charging_kwh' => ['required_if:category,charging', 'nullable', 'regex:/\A\d{1,11}(?:\.\d{1,3})?\z/'],
+            'charging_unit_price' => ['nullable', 'regex:/\A\d{1,10}(?:\.\d{1,4})?\z/'],
+            'charging_odometer_value' => ['nullable', 'regex:/\A\d{1,17}(?:\.\d{1,3})?\z/'],
+            'charging_charger_type' => ['required_if:category,charging', 'nullable', 'in:home,ac,dc'],
+            'charging_start_soc' => ['nullable', 'integer', 'between:0,100'],
+            'charging_end_soc' => ['nullable', 'integer', 'between:0,100'],
+            'charging_full_charge' => ['sometimes', 'boolean'],
+            'charging_location' => ['nullable', 'string', 'max:160'],
+            'external_session_id' => ['nullable', 'string', 'max:160'],
             'invoice' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'mimetypes:application/pdf,image/jpeg,image/png', 'max:10240'],
             'remove_invoice' => ['sometimes', 'boolean'],
         ];
@@ -51,6 +60,13 @@ class StoreVehicleCostRequest extends FormRequest
                 $validator->errors()->add('category', 'Fuel details are only available for fuel costs.');
             }
 
+            $chargingFields = ['charging_kwh', 'charging_unit_price', 'charging_odometer_value', 'charging_charger_type', 'charging_start_soc', 'charging_end_soc', 'charging_full_charge', 'charging_location', 'external_session_id'];
+            $hasChargingDetails = collect($chargingFields)->contains(fn (string $field): bool => $this->input($field) !== null && $this->input($field) !== '')
+                || filter_var($this->input('charging_full_charge', false), FILTER_VALIDATE_BOOL);
+            if ($this->input('category') !== 'charging' && $hasChargingDetails) {
+                $validator->errors()->add('category', 'Charging details are only available for charging costs.');
+            }
+
             if ($this->boolean('remove_invoice') && $this->hasFile('invoice')) {
                 $validator->errors()->add('invoice', 'Choose an invoice file or remove the existing one, not both.');
             }
@@ -65,6 +81,22 @@ class StoreVehicleCostRequest extends FormRequest
                             $validator->errors()->add($field, $message);
                         }
                     }
+                }
+            } elseif ($this->input('category') === 'charging') {
+                try {
+                    VehicleDecimalValue::calculateChargingValues($amount, $this->input('charging_kwh'), $this->input('charging_unit_price'));
+                } catch (ValidationException $exception) {
+                    foreach ($exception->errors() as $field => $messages) {
+                        foreach ($messages as $message) {
+                            $validator->errors()->add($field, $message);
+                        }
+                    }
+                }
+                if ($this->boolean('charging_full_charge') && ($this->input('charging_kwh') === null || $this->input('charging_odometer_value') === null)) {
+                    $validator->errors()->add('charging_full_charge', 'A full-charge record needs energy and an odometer reading.');
+                }
+                if ($this->input('charging_start_soc') !== null && $this->input('charging_end_soc') !== null && (int) $this->input('charging_end_soc') < (int) $this->input('charging_start_soc')) {
+                    $validator->errors()->add('charging_end_soc', 'The ending state of charge cannot be below the starting state of charge.');
                 }
             } elseif (VehicleDecimalValue::money($amount) === null) {
                 $validator->errors()->add('amount', 'Enter a non-negative amount with up to 16 whole and 2 fractional digits.');
