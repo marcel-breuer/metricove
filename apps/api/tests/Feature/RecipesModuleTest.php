@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\ModuleCapability;
 use App\Models\HouseholdSettings;
+use App\Models\MealPlanSlot;
 use App\Models\MeasurementUnit;
 use App\Models\ModuleUserPermission;
 use App\Models\Recipe;
@@ -105,6 +106,124 @@ class RecipesModuleTest extends TestCase
         $this->assertDatabaseCount('recipes', 0);
         $this->assertDatabaseCount('recipe_ingredients', 0);
         $this->assertDatabaseCount('recipe_favorites', 0);
+    }
+
+    public function test_cooking_scales_deducts_available_stock_and_replays_idempotently(): void
+    {
+        $admin = $this->member('Cooking Admin', true);
+        $this->grant($admin, ['view' => true, 'create' => true, 'edit' => true, 'manage' => true]);
+        $this->enableRecipes($admin);
+        app(ModuleManagementService::class)->setEnabled($admin, 'pantry', true);
+        ModuleUserPermission::query()->updateOrCreate(['user_id' => $admin->id, 'module_key' => 'pantry'], [
+            'can_view' => true, 'can_create' => true, 'can_edit' => true, 'can_manage' => true,
+        ]);
+        $recipeId = (int) $this->actingAs($admin, 'web')->postJson('/api/recipes', $this->payload())->assertCreated()->json('recipe.id');
+        $pantry = $this->actingAs($admin, 'web')->postJson('/api/pantry', [
+            'name' => 'Pasta', 'quantity' => '0.050', 'unit' => 'kg', 'visibility' => 'private',
+        ])->assertCreated();
+        $itemId = (int) $pantry->json('item.id');
+        $key = (string) \Illuminate\Support\Str::uuid();
+
+        $this->actingAs($admin, 'web')->postJson("/api/recipes/{$recipeId}/cook/preview", ['servings' => 2])
+            ->assertOk()->assertJsonPath('preview.ingredients.1.deducted', '0.050')
+            ->assertJsonPath('preview.ingredients.1.shortfall', '0.075');
+        $this->assertDatabaseHas('pantry_items', ['id' => $itemId, 'quantity' => '0.050', 'version' => 1]);
+        $this->assertDatabaseCount('pantry_stock_movements', 1);
+
+        $first = $this->actingAs($admin, 'web')->postJson("/api/recipes/{$recipeId}/cook", [
+            'servings' => 2, 'idempotency_key' => $key,
+        ])->assertOk()->assertJsonPath('result.pantry_skipped', false)
+            ->assertJsonPath('result.ingredients.1.deducted', '0.125')
+            ->assertJsonPath('result.ingredients.1.shortfall', '0.075')
+            ->assertJsonPath('result.ingredients.1.unit', 'kg');
+        $this->actingAs($admin, 'web')->postJson("/api/recipes/{$recipeId}/cook", [
+            'servings' => 2, 'idempotency_key' => $key,
+        ])->assertOk()->assertExactJson($first->json());
+        $this->assertDatabaseHas('pantry_items', ['id' => $itemId, 'quantity' => '0.000', 'version' => 2]);
+        $this->assertDatabaseHas('pantry_stock_movements', ['pantry_item_id' => $itemId, 'movement_type' => 'cooked', 'quantity_delta' => '-0.050']);
+    }
+
+    public function test_cooking_still_marks_recipe_when_pantry_is_unavailable(): void
+    {
+        $admin = $this->member('Pantry Skipped Admin', true);
+        $this->grant($admin, ['view' => true, 'create' => true, 'edit' => true, 'manage' => true]);
+        $this->enableRecipes($admin);
+        $recipeId = (int) $this->actingAs($admin, 'web')->postJson('/api/recipes', $this->payload())->assertCreated()->json('recipe.id');
+
+        $this->actingAs($admin, 'web')->postJson("/api/recipes/{$recipeId}/cook", [
+            'idempotency_key' => (string) \Illuminate\Support\Str::uuid(),
+        ])->assertOk()->assertJsonPath('result.pantry_skipped', true)
+            ->assertJsonPath('result.ingredients.1.deducted', '0.000')
+            ->assertJsonPath('result.ingredients.1.shortfall', '250.000');
+    }
+
+    public function test_meal_plan_slot_is_cooked_once_and_retry_returns_the_original_result(): void
+    {
+        $admin = $this->member('Slot Cooking Admin', true);
+        $this->grant($admin, ['view' => true, 'create' => true, 'edit' => true, 'manage' => true]);
+        $this->enableRecipes($admin);
+        app(ModuleManagementService::class)->setEnabled($admin, 'meal_planning', true);
+        $recipeId = (int) $this->actingAs($admin, 'web')->postJson('/api/recipes', $this->payload())->assertCreated()->json('recipe.id');
+        $slot = MealPlanSlot::query()->create([
+            'owner_user_id' => $admin->id, 'created_by_user_id' => $admin->id, 'recipe_id' => $recipeId,
+            'is_private' => true, 'scope_key' => 'member:'.$admin->id, 'planned_for' => now()->toDateString(),
+            'meal_type' => 'dinner', 'dish_type' => 'recipe', 'servings' => 2,
+        ]);
+        $key = (string) \Illuminate\Support\Str::uuid();
+        $url = "/api/recipes/{$recipeId}/cook";
+        $first = $this->actingAs($admin, 'web')->postJson($url, [
+            'meal_plan_slot_id' => $slot->id, 'idempotency_key' => $key,
+        ])->assertOk()->assertJsonPath('result.pantry_skipped', true);
+        $this->actingAs($admin, 'web')->postJson($url, [
+            'meal_plan_slot_id' => $slot->id, 'idempotency_key' => $key,
+        ])->assertOk()->assertExactJson($first->json());
+        $this->actingAs($admin, 'web')->postJson($url, [
+            'meal_plan_slot_id' => $slot->id, 'idempotency_key' => (string) \Illuminate\Support\Str::uuid(),
+        ])->assertConflict();
+        $this->assertNotNull($slot->fresh()->cooked_at);
+        $this->assertDatabaseCount('recipe_cookings', 1);
+    }
+
+    public function test_cooking_never_reads_or_deducts_another_members_private_pantry_item(): void
+    {
+        $admin = $this->member('Private Pantry Admin', true);
+        $cook = $this->member('Private Pantry Cook');
+        $stockOwner = $this->member('Private Pantry Owner');
+        $this->grant($admin, ['manage' => true]);
+        $this->enableRecipes($admin);
+        app(ModuleManagementService::class)->setEnabled($admin, 'pantry', true);
+        $recipeId = (int) $this->actingAs($cook, 'web')->postJson('/api/recipes', $this->payload())->assertCreated()->json('recipe.id');
+        $stock = $this->actingAs($stockOwner, 'web')->postJson('/api/pantry', [
+            'name' => 'Pasta', 'quantity' => '5', 'unit' => 'kg', 'visibility' => 'private',
+        ])->assertCreated();
+        $itemId = (int) $stock->json('item.id');
+
+        $this->actingAs($cook, 'web')->postJson("/api/recipes/{$recipeId}/cook", [
+            'idempotency_key' => (string) \Illuminate\Support\Str::uuid(),
+        ])->assertOk()->assertJsonPath('result.ingredients.1.reason', 'no_match')
+            ->assertJsonPath('result.ingredients.1.deducted', '0.000');
+        $this->assertDatabaseHas('pantry_items', ['id' => $itemId, 'quantity' => '5.000', 'version' => 1]);
+    }
+
+    public function test_cooking_reports_no_permission_for_visible_stock_that_member_cannot_edit(): void
+    {
+        $admin = $this->member('Read Only Pantry Admin', true);
+        $cook = $this->member('Read Only Pantry Cook');
+        $this->grant($admin, ['manage' => true]);
+        $this->enableRecipes($admin);
+        app(ModuleManagementService::class)->setEnabled($admin, 'pantry', true);
+        $recipeId = (int) $this->actingAs($cook, 'web')->postJson('/api/recipes', $this->payload())->assertCreated()->json('recipe.id');
+        $this->actingAs($admin, 'web')->postJson('/api/pantry', [
+            'name' => 'Pasta', 'quantity' => '5', 'unit' => 'kg', 'visibility' => 'household',
+        ])->assertCreated();
+        ModuleUserPermission::query()->where('user_id', $cook->id)->where('module_key', 'pantry')->update([
+            'can_view' => true, 'can_create' => false, 'can_edit' => false, 'can_manage' => false,
+        ]);
+
+        $this->actingAs($cook, 'web')->postJson("/api/recipes/{$recipeId}/cook", [
+            'idempotency_key' => (string) \Illuminate\Support\Str::uuid(),
+        ])->assertOk()->assertJsonPath('result.ingredients.1.reason', 'no_permission')
+            ->assertJsonPath('result.ingredients.1.shortfall', '250.000');
     }
 
     public function test_recipe_quantities_and_servings_are_validated_while_incomplete_records_are_supported(): void

@@ -22,6 +22,7 @@
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import { parseMealPlanDate, type MealDishType, type MealPlanSlot, type MealPlanVisibility, type MealPlanWeek, type MealType } from '#lib/meal-planning';
 	import type { Recipe, RecipeResponse } from '#lib/recipes';
+import { newCookIdempotencyKey, type CookResult } from '#lib/cook-recipe';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	const access = $derived(shell.modules.find((module) => module.key === 'meal_planning'));
@@ -67,6 +68,14 @@
 	let servings = $state('2');
 	let notes = $state('');
 	let visibility = $state<MealPlanVisibility>('private');
+	let cookingSlot = $state<MealPlanSlot | null>(null);
+	let cookOpen = $state(false);
+	let cookBusy = $state(false);
+	let cookError = $state('');
+	let cookResult = $state<CookResult | null>(null);
+	let cookPreview = $state<CookResult | null>(null);
+	let cookPreviewLoading = $state(false);
+	let cookKey = $state('');
 
 	const days = $derived(Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)));
 	const recipeChoices = $derived(recipes);
@@ -309,6 +318,46 @@
 		draggedSlotId = null;
 	}
 
+	async function openCookSlot(slot: MealPlanSlot): Promise<void> {
+		cookingSlot = slot;
+		cookResult = null;
+		cookPreview = null;
+		cookError = '';
+		cookKey = newCookIdempotencyKey();
+		cookOpen = true;
+		cookPreviewLoading = true;
+		try {
+			const response = await api<{ preview: CookResult }>(`/api/recipes/${slot.recipe!.id}/cook/preview`, 'POST', { servings: slot.servings, meal_plan_slot_id: slot.id });
+			cookPreview = response.preview;
+		} catch (cause) {
+			cookError = cause instanceof Error ? cause.message : 'The meal could not be previewed.';
+		} finally {
+			cookPreviewLoading = false;
+		}
+	}
+
+	async function confirmCookSlot(): Promise<void> {
+		if (!cookingSlot?.recipe) return;
+		cookBusy = true;
+		cookError = '';
+		try {
+			const response = await api<{ result: CookResult }>(`/api/recipes/${cookingSlot.recipe.id}/cook`, 'POST', { servings: cookingSlot.servings, meal_plan_slot_id: cookingSlot.id, idempotency_key: cookKey });
+			cookResult = response.result;
+			await loadWeek();
+		} catch (cause) {
+			cookError = cause instanceof Error ? cause.message : 'The meal could not be marked as cooked.';
+		} finally {
+			cookBusy = false;
+		}
+	}
+
+	function addCookedSlotShortfalls(): void {
+		if (!cookingSlot || !cookResult) return;
+		const missing = cookResult.ingredients.filter((item) => item.shortfall !== '0.000');
+		void goto('/modules/shopping?new=item', { state: { recipeShoppingDraft: { recipeTitle: cookingSlot.dish_label, servings: cookResult.servings, items: missing.map((item) => ({ name: item.name, ingredientId: null, quantity: item.shortfall, unit: item.unit })) } } });
+		cookOpen = false;
+	}
+
 	function slotsFor(day: string): MealPlanSlot[] {
 		return (week?.slots ?? []).filter((slot) => slot.planned_for === day);
 	}
@@ -372,6 +421,7 @@
 						<Ellipsis class="size-4" aria-hidden="true" />
 					</DropdownMenu.Trigger>
 					<DropdownMenu.Content variant="glass" align="end" sideOffset={4}>
+						{#if slot.recipe && !slot.cooked_at && canViewRecipes}<DropdownMenu.Item onSelect={() => void openCookSlot(slot)}>{$t('Mark as cooked')}</DropdownMenu.Item>{/if}
 						<DropdownMenu.Item onSelect={() => openEdit(slot)}>{$t('Move')}</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={() => openEdit(slot)}>{$t(ACTION_LABELS.edit)}</DropdownMenu.Item>
 						<DropdownMenu.Item variant="destructive" onSelect={() => { slotToRemove = slot; removeOpen = true; }}>
@@ -385,6 +435,7 @@
 		{#if slot}
 			<p class="mt-1 min-w-0 break-words text-sm font-medium leading-5 text-ink">{slot.dish_label}</p>
 			<p class="mt-1 min-w-0 break-words text-xs text-ink-subtle">{$t(slot.servings === 1 ? '{count} person' : '{count} people', { count: slot.servings })}{#if slot.notes}<span> · {slot.notes}</span>{/if}</p>
+			{#if slot.cooked_at}<Badge class="mt-2">{$t('Cooked')}</Badge>{/if}
 		{:else if canAdd}
 			<Button variant="ghost" type="button" onclick={() => openNewSlot(day, type)} class="mt-1 min-h-8 w-full min-w-0 justify-start gap-1 rounded-md px-1 text-xs font-medium text-ink-muted hover:bg-hover hover:text-accent-ink"><span aria-hidden="true">+</span>{$t(ACTION_LABELS.add)}</Button>
 		{:else}
@@ -526,4 +577,8 @@
 	</Card>
 	{#if slotToRemove}<ConfirmModal bind:open={removeOpen} title={$t('Remove meal from the plan?')} message={$t('This removes the meal from your plan. The linked recipe stays unchanged.')} confirmLabel={$t(ACTION_LABELS.remove)} busy={removingSlot} onConfirm={() => void removeSlot(slotToRemove!)} />{/if}
 	{#if copyPreviousWeekOpen}<ConfirmModal bind:open={copyPreviousWeekOpen} title={$t('Copy previous week?')} message={$t('Copy visible meals from last week into empty slots this week? Existing meals will stay unchanged. Copied meals will be saved to your private plan.')} confirmLabel={$t('Copy previous week')} busy={copyingWeek} onConfirm={() => void copyPreviousWeek()} />{/if}
+	{#if cookingSlot}<Modal bind:open={cookOpen} title={$t('Mark as cooked')} description={cookingSlot.dish_label}>
+		{#if !cookResult}{#if cookPreviewLoading}<p class="text-sm text-ink-muted" role="status">{$t('Loading pantry preview…')}</p>{:else if cookPreview}{#if cookPreview.pantry_skipped}<Notice tone="info" message="Pantry was skipped because it is disabled or not available to your account." />{/if}<ul class="mt-3 divide-y divide-line text-sm">{#each cookPreview.ingredients as item, index (index)}<li class="py-2">{item.name}: {$t('Deducted')} {item.deducted} {item.unit}; {$t('Missing')} {item.shortfall}{#if item.reason && !cookPreview.pantry_skipped}<span class="block text-xs text-ink-muted">{$t(item.reason === 'no_match' ? 'No matching pantry item' : item.reason === 'unit_mismatch' ? 'Pantry unit is incompatible' : 'You cannot edit this pantry item')}</span>{/if}</li>{/each}</ul>{/if}{#if cookError}<Notice tone="error" message={cookError} class="mt-3" />{/if}<Button class="mt-4" fullWidth disabled={cookBusy || cookPreviewLoading || !cookPreview} onclick={() => void confirmCookSlot()}>{$t(cookBusy ? 'Saving…' : 'Confirm cooked')}</Button>
+		{:else}{#if cookResult.pantry_skipped}<Notice tone="info" message="Pantry was skipped because it is disabled or not available to your account." />{/if}<ul class="mt-3 divide-y divide-line text-sm">{#each cookResult.ingredients as item, index (index)}<li class="py-2">{item.name}: {$t('Deducted')} {item.deducted} {item.unit}; {$t('Missing')} {item.shortfall}{#if item.reason && !cookResult.pantry_skipped}<span class="block text-xs text-ink-muted">{$t(item.reason === 'no_match' ? 'No matching pantry item' : item.reason === 'unit_mismatch' ? 'Pantry unit is incompatible' : 'You cannot edit this pantry item')}</span>{/if}</li>{/each}</ul>{#if canAddShoppingItems && cookResult.ingredients.some((item) => item.shortfall !== '0.000')}<Button class="mt-4" fullWidth onclick={addCookedSlotShortfalls}>{$t('Add missing to shopping list')}</Button>{/if}{/if}
+	</Modal>{/if}
 </div>

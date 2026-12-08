@@ -96,6 +96,7 @@ Every tool below only prepares a change. Completion goes through `complete_appro
 | `preview_create_utility_meter` | Utilities | `create` | Prepare a private or shared utility meter for member approval. |
 | `preview_update_utility_meter` | Utilities | `manage` | Prepare a utility meter detail update for member approval. |
 | `preview_create_recipe` | Recipes | `create` | Prepare a recipe for member approval. The recipe is saved only after approval in Metricove. |
+| `preview_cook_recipe` | Recipes | `view` | Preview scaled recipe ingredient quantities, then deduct permitted pantry stock only after member approval. Requires a UUID idempotency key. |
 | `preview_favorite_recipe` | Recipes | `edit` | Prepare a personal recipe favorite for member approval. |
 | `preview_unfavorite_recipe` | Recipes | `edit` | Prepare removal of a personal recipe favorite for member approval. |
 | `preview_create_meal_plan_slot` | Meal Planning | `create` | Prepare a free-text dish or recipe-linked meal for member approval. |

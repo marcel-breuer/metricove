@@ -213,6 +213,99 @@ class PantryService
         ];
     }
 
+    /** @param list<array{ingredient_id: ?int, name: string, quantity: string, unit: string}> $ingredients
+     * @return list<array{ingredient_id: ?int, name: string, quantity: string, unit: string, deducted: string, shortfall: string, reason: ?string}>
+     */
+    public function deductForCooking(User $actor, array $ingredients, bool $apply = true): array
+    {
+        $this->access->authorize($actor, self::MODULE, ModuleCapability::View);
+
+        return array_map(function (array $ingredient) use ($actor, $apply): array {
+            $base = $ingredient + ['deducted' => '0.000', 'shortfall' => $ingredient['quantity'], 'reason' => null];
+            $items = $this->visibleItems($actor, [ModuleCapability::Edit, ModuleCapability::Manage], PantryItem::query())
+                ->where(function (Builder $query) use ($ingredient): void {
+                    if ($ingredient['ingredient_id'] !== null) {
+                        $query->where('ingredient_id', $ingredient['ingredient_id']);
+                    }
+                    $query->orWhereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower(trim($ingredient['name']))]);
+                })->orderBy('id')->lockForUpdate()->get();
+            $matching = $items->filter(fn (PantryItem $candidate): bool => $ingredient['ingredient_id'] !== null && $candidate->ingredient_id === $ingredient['ingredient_id']);
+            if ($matching->isEmpty()) {
+                $matching = $items->filter(fn (PantryItem $candidate): bool => mb_strtolower(trim($candidate->name)) === mb_strtolower(trim($ingredient['name'])));
+            }
+            $item = $matching->first(fn (PantryItem $candidate): bool => self::convertCookingQuantity($ingredient['quantity'], $ingredient['unit'], $candidate->unit) !== null)
+                ?? $matching->first();
+
+            if (! $item instanceof PantryItem) {
+                $visible = $this->visibleItems($actor, [ModuleCapability::View], PantryItem::query())
+                    ->where(function (Builder $query) use ($ingredient): void {
+                        if ($ingredient['ingredient_id'] !== null) {
+                            $query->where('ingredient_id', $ingredient['ingredient_id']);
+                        }
+                        $query->orWhereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower(trim($ingredient['name']))]);
+                    })->exists();
+                $base['reason'] = $visible ? 'no_permission' : 'no_match';
+
+                return $base;
+            }
+
+            try {
+                $this->authorizeMutation($actor, $item);
+            } catch (AuthorizationException) {
+                $base['reason'] = 'no_permission';
+
+                return $base;
+            }
+
+            $amount = self::convertCookingQuantity($ingredient['quantity'], $ingredient['unit'], $item->unit);
+            if ($amount === null) {
+                $base['reason'] = 'unit_mismatch';
+
+                return $base;
+            }
+            $deducted = PantryQuantity::compare((string) $item->quantity, $amount) >= 0 ? $amount : (string) $item->quantity;
+            if ($apply && PantryQuantity::compare($deducted, '0.000') > 0) {
+                $before = (string) $item->quantity;
+                $after = PantryQuantity::subtract($before, $deducted);
+                $delta = '-'.$deducted;
+                if ($after === null) {
+                    throw new \LogicException('A pantry cooking deduction cannot make stock negative.');
+                }
+                $nextVersion = $item->version + 1;
+                $updated = PantryItem::query()->whereKey($item->id)->where('version', $item->version)->update([
+                    'quantity' => $after,
+                    'version' => $nextVersion,
+                    'updated_at' => now(),
+                ]);
+                if ($updated !== 1) {
+                    throw new ConflictHttpException('This pantry item changed while cooking. Refresh it and retry.');
+                }
+                $this->recordMovement($item, $actor, 'cooked', $before, $delta, $after, $item->unit, 'Used for a cooked recipe.');
+            }
+            $base['unit'] = $item->unit;
+            $base['deducted'] = $deducted;
+            $base['shortfall'] = PantryQuantity::subtract($amount, $deducted) ?? '0.000';
+
+            return $base;
+        }, $ingredients);
+    }
+
+    private static function convertCookingQuantity(string $quantity, string $from, string $to): ?string
+    {
+        $factors = ['g' => ['mass', 1], 'kg' => ['mass', 1000], 'pf' => ['mass', 500], 'dag' => ['mass', 10], 'oz' => ['mass', 28.349523125], 'lb' => ['mass', 453.59237], 'ml' => ['volume', 1], 'cl' => ['volume', 10], 'dl' => ['volume', 100], 'l' => ['volume', 1000], 'tsp' => ['volume', 5], 'tbsp' => ['volume', 15]];
+        if (preg_match('/\A(?:0|[1-9]\d{0,10})(?:\.\d{1,4})?\z/', $quantity) !== 1) {
+            return null;
+        }
+        if ($from === $to) {
+            return PantryQuantity::quantity($quantity);
+        }
+        if (! isset($factors[$from], $factors[$to]) || $factors[$from][0] !== $factors[$to][0]) {
+            return null;
+        }
+
+        return PantryQuantity::quantity(number_format((float) $quantity * $factors[$from][1] / $factors[$to][1], 3, '.', ''));
+    }
+
     /** @return list<array<string, mixed>> */
     public function movements(User $actor, int $itemId): array
     {

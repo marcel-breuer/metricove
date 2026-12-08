@@ -30,6 +30,7 @@ use App\Services\Modules\ModuleAccessService;
 use App\Services\Notes\NoteService;
 use App\Services\Pantry\PantryQuantity;
 use App\Services\Pantry\PantryService;
+use App\Services\Recipes\RecipeCookingService;
 use App\Services\Recipes\RecipeQuantity;
 use App\Services\Recipes\RecipeService;
 use App\Services\Settings\MeasurementUnitLabelMapper;
@@ -180,6 +181,23 @@ class McpWriteWorkflowRegistry
                 'rules' => ['recipe_id' => ['required', 'integer', 'min:1']],
                 'execute' => function (User $actor, array $data): array {
                     return $this->container->make(RecipeService::class)->favorite($actor, (int) $data['recipe_id']);
+                },
+            ],
+            'cook_recipe' => [
+                'module' => 'recipes', 'capability' => 'view', 'title' => 'Mark a recipe as cooked',
+                'description' => 'Prepare a recipe cooking and pantry stock deduction for member approval.',
+                'schema' => ['type' => 'object', 'properties' => ['recipe_id' => ['type' => 'integer', 'minimum' => 1], 'servings' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 1000], 'idempotency_key' => ['type' => 'string', 'format' => 'uuid']], 'required' => ['recipe_id', 'idempotency_key'], 'additionalProperties' => false],
+                'rules' => ['recipe_id' => ['required', 'integer', 'min:1'], 'servings' => ['nullable', 'integer', 'between:1,1000'], 'idempotency_key' => ['required', 'uuid']],
+                'preview' => function (User $actor, array $data): array {
+                    return $this->container->make(RecipeCookingService::class)->preview($actor, (int) $data['recipe_id'], $data['servings'] ?? null);
+                },
+                'execute' => function (User $actor, array $data): array {
+                    $recipeId = (int) $data['recipe_id'];
+                    $key = $data['idempotency_key'];
+                    unset($data['recipe_id'], $data['idempotency_key']);
+                    $result = $this->container->make(RecipeCookingService::class)->cook($actor, $recipeId, [...$data, 'idempotency_key' => $key]);
+
+                    return ['result' => $result];
                 },
             ],
             'unfavorite_recipe' => [
@@ -757,6 +775,10 @@ class McpWriteWorkflowRegistry
             return ['manage'];
         }
 
+        if ($name === 'cook_recipe') {
+            return ['view'];
+        }
+
         $target = match ($name) {
             'create_shopping_item', 'update_shopping_list' => ShoppingList::query()->find($arguments['list_id'] ?? null),
             'update_recipe', 'delete_recipe' => Recipe::query()->find($arguments['recipe_id'] ?? null),
@@ -905,6 +927,7 @@ class McpWriteWorkflowRegistry
             'add_vehicle_maintenance', 'add_vehicle_insurance', 'add_vehicle_cost', 'add_vehicle_charging', 'import_vehicle_charging_sessions' => $this->authorizeResource($actor, 'vehicles', 'create', Vehicle::class, (int) $arguments['vehicle_id']),
             'create_shopping_item' => $this->authorizeResource($actor, 'shopping', 'create', ShoppingList::class, (int) $arguments['list_id']),
             'update_recipe', 'delete_recipe' => $this->authorizeResource($actor, 'recipes', 'edit', Recipe::class, (int) $arguments['recipe_id']),
+            'cook_recipe' => $this->authorizeResource($actor, 'recipes', 'view', Recipe::class, (int) $arguments['recipe_id']),
             'update_note', 'archive_note', 'delete_note' => $this->authorizeOwnedNote($actor, (int) $arguments['note_id']),
             'update_note_folder', 'delete_note_folder' => $this->authorizeNoteFolder($actor, (int) $arguments['folder_id'], 'edit'),
             'update_meal_plan_slot', 'delete_meal_plan_slot' => $this->authorizeResource($actor, 'meal_planning', 'edit', MealPlanSlot::class, (int) $arguments['slot_id']),

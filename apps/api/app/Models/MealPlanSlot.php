@@ -14,6 +14,7 @@ class MealPlanSlot extends Model implements ModuleResource
     protected $fillable = [
         'owner_user_id', 'created_by_user_id', 'recipe_id', 'is_private', 'scope_key',
         'planned_for', 'meal_type', 'dish_type', 'dish_name', 'servings', 'notes',
+        'cooked_at',
     ];
 
     protected function casts(): array
@@ -22,6 +23,7 @@ class MealPlanSlot extends Model implements ModuleResource
             'is_private' => 'boolean',
             'planned_for' => 'date:Y-m-d',
             'servings' => 'integer',
+            'cooked_at' => 'datetime',
         ];
     }
 
