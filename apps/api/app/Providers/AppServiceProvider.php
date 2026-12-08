@@ -154,6 +154,12 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        RateLimiter::for('data-export', function (Request $request): Limit {
+            $userId = $request->user('web')?->id ?? 'guest';
+
+            return Limit::perMinute(10)->by('data-export-user:'.$userId);
+        });
+
         RateLimiter::for('mcp', function (Request $request): Limit {
             return Limit::perMinute(60)->by('mcp-ip:'.$request->ip());
         });
