@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -85,6 +86,7 @@ class VehicleService
             [VehicleOdometerReading::class, 'vehicle_odometer_readings', 'reading_date', 'value', VehicleOdometerReading::query()->where('vehicle_id', $vehicle->id)],
             [VehicleMaintenanceRecord::class, 'vehicle_maintenance_records', 'occurred_on', 'odometer_value', VehicleMaintenanceRecord::query()->where('vehicle_id', $vehicle->id)->whereNotNull('odometer_value')],
             [VehicleCost::class, 'vehicle_costs', 'period_start', 'fuel_odometer_value', VehicleCost::query()->where('vehicle_id', $vehicle->id)->whereNotNull('fuel_odometer_value')],
+            [VehicleCost::class, 'vehicle_costs', 'period_start', 'charging_odometer_value', VehicleCost::query()->where('vehicle_id', $vehicle->id)->whereNotNull('charging_odometer_value')],
         ];
         $points = [];
 
@@ -188,6 +190,7 @@ class VehicleService
             'odometer' => [VehicleOdometerReading::class, 'vehicle_odometer_readings', 'reading_date', 'value', $vehicle->odometerReadings()->getQuery()],
             'maintenance' => [VehicleMaintenanceRecord::class, 'vehicle_maintenance_records', 'occurred_on', 'odometer_value', $vehicle->maintenanceRecords()->getQuery()->whereNotNull('odometer_value')],
             'fuel' => [VehicleCost::class, 'vehicle_costs', 'period_start', 'fuel_odometer_value', $vehicle->costs()->getQuery()->whereNotNull('fuel_odometer_value')],
+            'charging' => [VehicleCost::class, 'vehicle_costs', 'period_start', 'charging_odometer_value', $vehicle->costs()->getQuery()->whereNotNull('charging_odometer_value')],
         ];
         $latest = null;
 
@@ -218,6 +221,7 @@ class VehicleService
         $sources = [
             'maintenance' => [VehicleMaintenanceRecord::class, 'vehicle_maintenance_records', 'occurred_on', 'odometer_value', $vehicle->maintenanceRecords()->getQuery()],
             'fuel' => [VehicleCost::class, 'vehicle_costs', 'period_start', 'fuel_odometer_value', $vehicle->costs()->getQuery()],
+            'charging' => [VehicleCost::class, 'vehicle_costs', 'period_start', 'charging_odometer_value', $vehicle->costs()->getQuery()],
         ];
         $entries = [];
 
@@ -689,6 +693,7 @@ class VehicleService
             $cost = DB::transaction(function () use ($actor, $vehicleId, $attributes, $data, $invoicePath): VehicleCost {
                 $vehicle = Vehicle::query()->whereKey($vehicleId)->lockForUpdate()->firstOrFail();
                 $this->access->authorize($actor, self::MODULE, ModuleCapability::Create, $vehicle);
+                $this->assertCostPowertrain($vehicle, $attributes['category']);
                 $cost = $vehicle->costs()->create([
                     'owner_user_id' => $vehicle->owner_user_id,
                     'created_by_user_id' => $actor->id,
@@ -703,6 +708,9 @@ class VehicleService
         } catch (Throwable $exception) {
             if ($invoicePath !== null) {
                 Storage::disk('local')->delete($invoicePath);
+            }
+            if ($exception instanceof UniqueConstraintViolationException) {
+                throw ValidationException::withMessages(['external_session_id' => 'A charging session with this ID already exists for this vehicle.']);
             }
 
             throw $exception;
@@ -730,6 +738,9 @@ class VehicleService
                 $cost = VehicleCost::query()->whereKey($costId)->lockForUpdate()->firstOrFail();
                 $this->access->authorize($actor, self::MODULE, ModuleCapability::Edit, $vehicle);
                 $this->access->authorize($actor, self::MODULE, ModuleCapability::Edit, $cost);
+                if ($cost->category !== $attributes['category']) {
+                    $this->assertCostPowertrain($vehicle, $attributes['category']);
+                }
                 if ($newInvoicePath !== null) {
                     $oldPath = $cost->invoice_path;
                     $cost->fill($this->invoiceAttributes($data['invoice'] ?? null, $newInvoicePath));
@@ -747,6 +758,9 @@ class VehicleService
         } catch (Throwable $exception) {
             if ($newInvoicePath !== null) {
                 Storage::disk('local')->delete($newInvoicePath);
+            }
+            if ($exception instanceof UniqueConstraintViolationException) {
+                throw ValidationException::withMessages(['external_session_id' => 'A charging session with this ID already exists for this vehicle.']);
             }
 
             throw $exception;
@@ -769,6 +783,14 @@ class VehicleService
         $rawFuelUnitPrice = $data['fuel_unit_price'] ?? null;
         $rawFuelOdometerValue = $data['fuel_odometer_value'] ?? null;
         $fuelFullTank = filter_var($data['fuel_full_tank'] ?? false, FILTER_VALIDATE_BOOL);
+        $hasFuelDetails = $rawFuelLiters !== null && $rawFuelLiters !== '' || $rawFuelUnitPrice !== null && $rawFuelUnitPrice !== '' || $rawFuelOdometerValue !== null && $rawFuelOdometerValue !== '' || $fuelFullTank;
+        $rawChargingKwh = $data['charging_kwh'] ?? null;
+        $rawChargingUnitPrice = $data['charging_unit_price'] ?? null;
+        $rawChargingOdometer = $data['charging_odometer_value'] ?? null;
+        $chargingFullCharge = filter_var($data['charging_full_charge'] ?? false, FILTER_VALIDATE_BOOL);
+        $chargingKwh = $rawChargingKwh === null || $rawChargingKwh === '' ? null : VehicleDecimalValue::chargingEnergy($rawChargingKwh);
+        $chargingUnitPrice = $rawChargingUnitPrice === null || $rawChargingUnitPrice === '' ? null : VehicleDecimalValue::chargingUnitPrice($rawChargingUnitPrice);
+        $chargingOdometer = $rawChargingOdometer === null || $rawChargingOdometer === '' ? null : VehicleDecimalValue::distance($rawChargingOdometer);
         $fuelLiters = $rawFuelLiters === null || $rawFuelLiters === '' ? null : VehicleDecimalValue::fuelQuantity($rawFuelLiters);
         $fuelUnitPrice = $rawFuelUnitPrice === null || $rawFuelUnitPrice === '' ? null : VehicleDecimalValue::fuelUnitPrice($rawFuelUnitPrice);
         $fuelOdometerValue = $rawFuelOdometerValue === null || $rawFuelOdometerValue === '' ? null : VehicleDecimalValue::distance($rawFuelOdometerValue);
@@ -785,6 +807,9 @@ class VehicleService
         if ($data['category'] !== 'fuel' && ($fuelLiters !== null || $fuelUnitPrice !== null || $fuelOdometerValue !== null || $fuelFullTank)) {
             throw ValidationException::withMessages(['category' => 'Fuel details are only available for fuel costs.']);
         }
+        if ($data['category'] !== 'fuel' && $hasFuelDetails) {
+            throw ValidationException::withMessages(['category' => 'Fuel details are only available for fuel costs.']);
+        }
         if ($data['category'] === 'fuel') {
             $calculated = VehicleDecimalValue::calculateFuelValues($data['amount'] ?? null, $rawFuelLiters, $rawFuelUnitPrice);
             $amount = $calculated['amount'];
@@ -793,8 +818,27 @@ class VehicleService
             if ($fuelFullTank && ($fuelLiters === null || $fuelOdometerValue === null)) {
                 throw ValidationException::withMessages(['fuel_full_tank' => 'A full-tank refueling record needs fuel quantity and an odometer reading.']);
             }
+        } elseif ($data['category'] === 'charging') {
+            $calculated = VehicleDecimalValue::calculateChargingValues($data['amount'] ?? null, $rawChargingKwh, $rawChargingUnitPrice);
+            $amount = $calculated['amount'];
+            $chargingKwh = $calculated['kwh'];
+            $chargingUnitPrice = $calculated['unit_price'];
+            if ($rawChargingOdometer !== null && $rawChargingOdometer !== '' && $chargingOdometer === null) {
+                throw ValidationException::withMessages(['charging_odometer_value' => 'Enter a non-negative odometer value with up to 17 whole and 3 fractional digits.']);
+            }
+            if ($chargingFullCharge && ($chargingKwh === null || $chargingOdometer === null)) {
+                throw ValidationException::withMessages(['charging_full_charge' => 'A full-charge record needs energy and an odometer reading.']);
+            }
+            if (($data['charging_start_soc'] ?? null) !== null && ($data['charging_end_soc'] ?? null) !== null && (int) $data['charging_end_soc'] < (int) $data['charging_start_soc']) {
+                throw ValidationException::withMessages(['charging_end_soc' => 'The ending state of charge cannot be below the starting state of charge.']);
+            }
         } elseif ($amount === null) {
             throw ValidationException::withMessages(['amount' => 'Enter a non-negative amount with up to 16 whole and 2 fractional digits.']);
+        }
+
+        $hasChargingDetails = $chargingKwh !== null || $chargingUnitPrice !== null || $chargingOdometer !== null || ($data['charging_charger_type'] ?? null) !== null || ($data['charging_start_soc'] ?? null) !== null || ($data['charging_end_soc'] ?? null) !== null || $chargingFullCharge || ($data['charging_location'] ?? null) !== null || ($data['external_session_id'] ?? null) !== null;
+        if ($data['category'] !== 'charging' && $hasChargingDetails) {
+            throw ValidationException::withMessages(['category' => 'Charging details are only available for charging costs.']);
         }
 
         return [
@@ -809,7 +853,70 @@ class VehicleService
             'fuel_unit_price' => $fuelUnitPrice,
             'fuel_odometer_value' => $fuelOdometerValue,
             'fuel_full_tank' => $fuelFullTank,
+            'charging_kwh' => $chargingKwh,
+            'charging_unit_price' => $chargingUnitPrice,
+            'charging_odometer_value' => $chargingOdometer,
+            'charging_charger_type' => $data['charging_charger_type'] ?? null,
+            'charging_start_soc' => $data['charging_start_soc'] ?? null,
+            'charging_end_soc' => $data['charging_end_soc'] ?? null,
+            'charging_full_charge' => $chargingFullCharge,
+            'charging_location' => $this->nullableTrim($data['charging_location'] ?? null),
+            'external_session_id' => $this->nullableTrim($data['external_session_id'] ?? null),
         ];
+    }
+
+    /** @param list<array<string, mixed>> $sessions
+     * @return array{vehicle_id: int, imported_count: int, duplicate_count: int, records: list<array<string, mixed>>}
+     */
+    public function importChargingSessions(User $actor, int $vehicleId, array $sessions, string $currency): array
+    {
+        $this->findVisibleVehicle($actor, $vehicleId, ModuleCapability::Create);
+        $records = DB::transaction(function () use ($actor, $vehicleId, $sessions, $currency): array {
+            $vehicle = Vehicle::query()->whereKey($vehicleId)->lockForUpdate()->firstOrFail();
+            $this->access->authorize($actor, self::MODULE, ModuleCapability::Create, $vehicle);
+            $this->assertCostPowertrain($vehicle, 'charging');
+            $records = [];
+            $duplicates = 0;
+
+            foreach ($sessions as $session) {
+                $externalId = $this->nullableTrim($session['external_session_id'] ?? null);
+                if ($externalId !== null && $vehicle->costs()->where('external_session_id', $externalId)->exists()) {
+                    $duplicates++;
+
+                    continue;
+                }
+
+                $attributes = $this->costAttributes([
+                    'category' => 'charging', 'amount' => $session['total_cost'], 'currency' => $currency,
+                    'period_start' => $session['date'], 'period' => 'once',
+                    'charging_kwh' => $session['kwh'], 'charging_odometer_value' => $session['odometer'] ?? null,
+                    'charging_charger_type' => $session['charger_type'] ?? null,
+                    'charging_start_soc' => $session['start_soc'] ?? null, 'charging_end_soc' => $session['end_soc'] ?? null,
+                    'charging_location' => $session['location'] ?? null, 'external_session_id' => $externalId,
+                    'charging_full_charge' => $session['full_charge'] ?? false,
+                ]);
+                $cost = $vehicle->costs()->create([
+                    'owner_user_id' => $vehicle->owner_user_id, 'created_by_user_id' => $actor->id,
+                    'is_private' => $vehicle->is_private, ...$attributes,
+                ]);
+                $this->access->authorize($actor, self::MODULE, ModuleCapability::Create, $cost);
+                $records[] = $this->presentCost($actor, $cost, $vehicle);
+            }
+
+            return ['records' => $records, 'duplicates' => $duplicates];
+        }, 3);
+
+        return ['vehicle_id' => $vehicleId, 'imported_count' => count($records['records']), 'duplicate_count' => $records['duplicates'], 'records' => $records['records']];
+    }
+
+    private function assertCostPowertrain(Vehicle $vehicle, string $category): void
+    {
+        if ($category === 'charging' && ! in_array($vehicle->fuel_type, ['electric', 'hybrid'], true)) {
+            throw ValidationException::withMessages(['category' => 'Charging costs require an electric or hybrid vehicle.']);
+        }
+        if ($category === 'fuel' && $vehicle->fuel_type === 'electric') {
+            throw ValidationException::withMessages(['category' => 'Fuel costs are not available for electric vehicles.']);
+        }
     }
 
     public function deleteRecord(User $actor, string $type, int $recordId): void
@@ -1095,6 +1202,18 @@ class VehicleService
             'fuel_odometer_value' => $cost->fuel_odometer_value === null ? null : (string) $cost->fuel_odometer_value,
             'fuel_full_tank' => (bool) $cost->fuel_full_tank,
             ...$this->fuelConsumptionForCost($actor, $cost, $vehicle),
+            ...$this->chargingConsumptionForCost($actor, $cost, $vehicle),
+            'fuel_cost_per_km' => $this->costPerKilometer($actor, $cost, $vehicle, 'fuel'),
+            'charging_cost_per_km' => $this->costPerKilometer($actor, $cost, $vehicle, 'charging'),
+            'charging_kwh' => $cost->charging_kwh === null ? null : (string) $cost->charging_kwh,
+            'charging_unit_price' => $cost->charging_unit_price === null ? null : (string) $cost->charging_unit_price,
+            'charging_odometer_value' => $cost->charging_odometer_value === null ? null : (string) $cost->charging_odometer_value,
+            'charging_charger_type' => $cost->charging_charger_type,
+            'charging_start_soc' => $cost->charging_start_soc,
+            'charging_end_soc' => $cost->charging_end_soc,
+            'charging_full_charge' => (bool) $cost->charging_full_charge,
+            'charging_location' => $cost->charging_location,
+            'external_session_id' => $cost->external_session_id,
             'can_edit' => $this->canEditRecord($actor, $cost, $vehicle),
             'invoice_url' => $cost->invoice_path === null ? null : '/api/vehicles/costs/'.$cost->id.'/invoice',
             'invoice_name' => $cost->invoice_name,
@@ -1152,6 +1271,69 @@ class VehicleService
             ->__toString();
 
         return ['fuel_consumption_l_per_100km' => $consumption, 'fuel_consumption_unavailable_reason' => null];
+    }
+
+    /** @return array{charging_consumption_kwh_per_100km: ?string, charging_consumption_unavailable_reason: ?string} */
+    private function chargingConsumptionForCost(User $actor, VehicleCost $cost, Vehicle $vehicle): array
+    {
+        if ($cost->category !== 'charging' || ! $cost->charging_full_charge) {
+            return ['charging_consumption_kwh_per_100km' => null, 'charging_consumption_unavailable_reason' => 'not_full_to_full'];
+        }
+
+        $records = $this->visibleResources($actor, VehicleCost::class, 'vehicle_costs', ModuleCapability::View, VehicleCost::query()->where('vehicle_id', $vehicle->id))
+            ->where('category', 'charging')->reorder('period_start')->orderBy('id')->get();
+        $previousFull = null;
+        foreach ($records as $record) {
+            if ((int) $record->getKey() === (int) $cost->getKey()) {
+                break;
+            }
+            $previousFull = $record->charging_full_charge ? $record : null;
+        }
+
+        if ($previousFull === null || $previousFull->charging_odometer_value === null || $cost->charging_odometer_value === null || $cost->charging_kwh === null) {
+            return ['charging_consumption_kwh_per_100km' => null, 'charging_consumption_unavailable_reason' => 'missing_previous_full_charge'];
+        }
+        $distance = BigDecimal::of((string) $cost->charging_odometer_value)->minus((string) $previousFull->charging_odometer_value);
+        if ($distance->isLessThanOrEqualTo(BigDecimal::zero())) {
+            return ['charging_consumption_kwh_per_100km' => null, 'charging_consumption_unavailable_reason' => 'non_comparable'];
+        }
+        $distanceInKilometers = $vehicle->odometer_unit === 'mi' ? $distance->multipliedBy('1.609344') : $distance;
+        $consumption = BigDecimal::of((string) $cost->charging_kwh)->dividedBy($distanceInKilometers, 3, RoundingMode::HalfUp)->multipliedBy('100')->toScale(3, RoundingMode::HalfUp)->__toString();
+
+        return ['charging_consumption_kwh_per_100km' => $consumption, 'charging_consumption_unavailable_reason' => null];
+    }
+
+    private function costPerKilometer(User $actor, VehicleCost $cost, Vehicle $vehicle, string $category): ?string
+    {
+        $isFuel = $category === 'fuel';
+        $isFull = $isFuel ? $cost->fuel_full_tank : $cost->charging_full_charge;
+        $odometer = $isFuel ? $cost->fuel_odometer_value : $cost->charging_odometer_value;
+        if ($cost->category !== $category || ! $isFull || $odometer === null) {
+            return null;
+        }
+        $records = $this->visibleResources($actor, VehicleCost::class, 'vehicle_costs', ModuleCapability::View, VehicleCost::query()->where('vehicle_id', $vehicle->id))
+            ->where('category', $category)->reorder('period_start')->orderBy('id')->get();
+        $previous = null;
+        foreach ($records as $record) {
+            if ((int) $record->getKey() === (int) $cost->getKey()) {
+                break;
+            }
+            $previous = ($isFuel ? $record->fuel_full_tank : $record->charging_full_charge) ? $record : null;
+        }
+        if ($previous === null) {
+            return null;
+        }
+        $previousOdometer = $isFuel ? $previous->fuel_odometer_value : $previous->charging_odometer_value;
+        if ($previousOdometer === null) {
+            return null;
+        }
+        $distance = BigDecimal::of((string) $odometer)->minus((string) $previousOdometer);
+        if ($distance->isLessThanOrEqualTo(BigDecimal::zero())) {
+            return null;
+        }
+        $kilometers = $vehicle->odometer_unit === 'mi' ? $distance->multipliedBy('1.609344') : $distance;
+
+        return BigDecimal::of((string) $cost->amount)->dividedBy($kilometers, 4, RoundingMode::HalfUp)->toScale(4, RoundingMode::HalfUp)->__toString();
     }
 
     private function canEditRecord(User $actor, Model $record, Vehicle $vehicle): bool

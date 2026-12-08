@@ -317,6 +317,13 @@ class ReceiptService
                                 'fuel_unit_price' => $normalized['vehicle_category'] === 'fuel' ? $normalized['fuel_unit_price'] : null,
                                 'fuel_odometer_value' => $normalized['vehicle_category'] === 'fuel' ? $normalized['fuel_odometer_value'] : null,
                                 'fuel_full_tank' => $normalized['vehicle_category'] === 'fuel' && $normalized['fuel_full_tank'],
+                                'charging_kwh' => $normalized['vehicle_category'] === 'charging' ? $normalized['charging_kwh'] : null,
+                                'charging_unit_price' => $normalized['vehicle_category'] === 'charging' ? $normalized['charging_unit_price'] : null,
+                                'charging_odometer_value' => $normalized['vehicle_category'] === 'charging' ? $normalized['charging_odometer_value'] : null,
+                                'charging_charger_type' => $normalized['vehicle_category'] === 'charging' ? ($normalized['charging_charger_type'] ?? 'ac') : null,
+                                'charging_start_soc' => $normalized['vehicle_category'] === 'charging' ? $normalized['charging_start_soc'] : null,
+                                'charging_end_soc' => $normalized['vehicle_category'] === 'charging' ? $normalized['charging_end_soc'] : null,
+                                'charging_full_charge' => $normalized['vehicle_category'] === 'charging' && $normalized['charging_full_charge'],
                             ]);
                             $targetId = (int) $target['id'];
                             $financialTransactionId = null;
@@ -354,6 +361,13 @@ class ReceiptService
                     'fuel_unit_price' => $normalized['fuel_unit_price'],
                     'fuel_odometer_value' => $normalized['fuel_odometer_value'],
                     'fuel_full_tank' => $normalized['fuel_full_tank'],
+                    'charging_kwh' => $normalized['charging_kwh'],
+                    'charging_unit_price' => $normalized['charging_unit_price'],
+                    'charging_odometer_value' => $normalized['charging_odometer_value'],
+                    'charging_charger_type' => $normalized['charging_charger_type'],
+                    'charging_start_soc' => $normalized['charging_start_soc'],
+                    'charging_end_soc' => $normalized['charging_end_soc'],
+                    'charging_full_charge' => $normalized['charging_full_charge'],
                     'idempotency_key' => $normalized['idempotency_key'],
                     'file_digest' => $digest,
                     'request_fingerprint' => $fingerprint,
@@ -535,6 +549,13 @@ class ReceiptService
                     'fuel_unit_price' => $data['vehicle_category'] === 'fuel' ? $receipt->fuel_unit_price : null,
                     'fuel_odometer_value' => $data['vehicle_category'] === 'fuel' ? $receipt->fuel_odometer_value : null,
                     'fuel_full_tank' => $data['vehicle_category'] === 'fuel' && $receipt->fuel_full_tank,
+                    'charging_kwh' => $data['vehicle_category'] === 'charging' ? $receipt->charging_kwh : null,
+                    'charging_unit_price' => $data['vehicle_category'] === 'charging' ? $receipt->charging_unit_price : null,
+                    'charging_odometer_value' => $data['vehicle_category'] === 'charging' ? $receipt->charging_odometer_value : null,
+                    'charging_charger_type' => $data['vehicle_category'] === 'charging' ? ($receipt->charging_charger_type ?? 'ac') : null,
+                    'charging_start_soc' => $data['vehicle_category'] === 'charging' ? $receipt->charging_start_soc : null,
+                    'charging_end_soc' => $data['vehicle_category'] === 'charging' ? $receipt->charging_end_soc : null,
+                    'charging_full_charge' => $data['vehicle_category'] === 'charging' && $receipt->charging_full_charge,
                 ]);
                 $receipt->vehicle_cost_id = (int) $target['id'];
                 $targetType = 'vehicle';
@@ -624,7 +645,7 @@ class ReceiptService
     }
 
     /** @param array<string, mixed> $data
-     * @return array{target_type: string, finance_category_id: ?int, vehicle_id: ?int, vehicle_category: ?string, description: string, merchant: ?string, invoice_number: ?string, invoice_date: string, amount: string, currency: string, tax_amount: ?string, fuel_liters: ?string, fuel_unit_price: ?string, fuel_odometer_value: ?string, fuel_full_tank: bool, reviewed_fields: list<string>, duplicate_acknowledged: bool, idempotency_key: string}
+     * @return array{target_type: string, finance_category_id: ?int, vehicle_id: ?int, vehicle_category: ?string, description: string, merchant: ?string, invoice_number: ?string, invoice_date: string, amount: string, currency: string, tax_amount: ?string, fuel_liters: ?string, fuel_unit_price: ?string, fuel_odometer_value: ?string, fuel_full_tank: bool, charging_kwh: ?string, charging_unit_price: ?string, charging_odometer_value: ?string, charging_charger_type: ?string, charging_start_soc: ?int, charging_end_soc: ?int, charging_full_charge: bool, reviewed_fields: list<string>, duplicate_acknowledged: bool, idempotency_key: string}
      */
     private function normalizeConfirmation(array $data): array
     {
@@ -645,6 +666,13 @@ class ReceiptService
         $fuelUnitPrice = $rawFuelUnitPrice === null || $rawFuelUnitPrice === '' ? null : VehicleDecimalValue::fuelUnitPrice($rawFuelUnitPrice);
         $fuelOdometerValue = $rawFuelOdometerValue === null || $rawFuelOdometerValue === '' ? null : VehicleDecimalValue::distance($rawFuelOdometerValue);
         $fuelFullTank = filter_var($data['fuel_full_tank'] ?? false, FILTER_VALIDATE_BOOL);
+        $rawChargingKwh = $data['charging_kwh'] ?? null;
+        $rawChargingUnitPrice = $data['charging_unit_price'] ?? null;
+        $rawChargingOdometer = $data['charging_odometer_value'] ?? null;
+        $chargingFullCharge = filter_var($data['charging_full_charge'] ?? false, FILTER_VALIDATE_BOOL);
+        $chargingKwh = $rawChargingKwh === null || $rawChargingKwh === '' ? null : VehicleDecimalValue::chargingEnergy($rawChargingKwh);
+        $chargingUnitPrice = $rawChargingUnitPrice === null || $rawChargingUnitPrice === '' ? null : VehicleDecimalValue::chargingUnitPrice($rawChargingUnitPrice);
+        $chargingOdometer = $rawChargingOdometer === null || $rawChargingOdometer === '' ? null : VehicleDecimalValue::distance($rawChargingOdometer);
         if ($fuelFullTank && ($data['target_type'] !== 'vehicle' || $data['vehicle_category'] !== 'fuel')) {
             throw ValidationException::withMessages(['fuel_full_tank' => 'Full-tank details are only available for vehicle fuel costs.']);
         }
@@ -661,6 +689,21 @@ class ReceiptService
         }
         if ($fuelFullTank && ($fuelLiters === null || $fuelOdometerValue === null)) {
             throw ValidationException::withMessages(['fuel_full_tank' => 'A full-tank refueling record needs fuel quantity and an odometer reading.']);
+        }
+        if (($data['vehicle_category'] ?? null) === 'charging') {
+            $calculated = VehicleDecimalValue::calculateChargingValues($amount, $rawChargingKwh, $rawChargingUnitPrice);
+            $amount = $calculated['amount'];
+            $chargingKwh = $calculated['kwh'];
+            $chargingUnitPrice = $calculated['unit_price'];
+            if ($rawChargingOdometer !== null && $rawChargingOdometer !== '' && $chargingOdometer === null) {
+                throw ValidationException::withMessages(['charging_odometer_value' => 'Enter a valid non-negative odometer value.']);
+            }
+            if ($chargingFullCharge && ($chargingKwh === null || $chargingOdometer === null)) {
+                throw ValidationException::withMessages(['charging_full_charge' => 'A full-charge record needs energy and an odometer reading.']);
+            }
+            if (($data['charging_start_soc'] ?? null) !== null && ($data['charging_end_soc'] ?? null) !== null && (int) $data['charging_end_soc'] < (int) $data['charging_start_soc']) {
+                throw ValidationException::withMessages(['charging_end_soc' => 'The ending state of charge cannot be below the starting state of charge.']);
+            }
         }
 
         $reviewedFields = $data['reviewed_fields'] ?? [];
@@ -682,6 +725,13 @@ class ReceiptService
             'fuel_unit_price' => $fuelUnitPrice,
             'fuel_odometer_value' => $fuelOdometerValue,
             'fuel_full_tank' => $fuelFullTank,
+            'charging_kwh' => $chargingKwh,
+            'charging_unit_price' => $chargingUnitPrice,
+            'charging_odometer_value' => $chargingOdometer,
+            'charging_charger_type' => $data['charging_charger_type'] ?? null,
+            'charging_start_soc' => isset($data['charging_start_soc']) ? (int) $data['charging_start_soc'] : null,
+            'charging_end_soc' => isset($data['charging_end_soc']) ? (int) $data['charging_end_soc'] : null,
+            'charging_full_charge' => $chargingFullCharge,
             'reviewed_fields' => $reviewedFields,
             'duplicate_acknowledged' => filter_var($data['duplicate_acknowledged'] ?? false, FILTER_VALIDATE_BOOL),
             'idempotency_key' => (string) $data['idempotency_key'],
@@ -863,7 +913,7 @@ class ReceiptService
 
         try {
             $this->access->authorize($actor, 'vehicles', ModuleCapability::View);
-            foreach (['fuel' => 'Fuel / charging', 'maintenance' => 'Maintenance', 'insurance' => 'Insurance', 'tax' => 'Tax', 'registration' => 'Registration', 'finance' => 'Finance', 'other' => 'Other'] as $category => $label) {
+            foreach (['fuel' => 'Fuel', 'charging' => 'Electric charging', 'maintenance' => 'Maintenance', 'insurance' => 'Insurance', 'tax' => 'Tax', 'registration' => 'Registration', 'finance' => 'Finance', 'other' => 'Other'] as $category => $label) {
                 $options[] = ['value' => 'vehicle:'.$category, 'label' => 'Vehicle · '.$label];
             }
         } catch (AuthorizationException|ModuleDisabled|ModuleNotFound) {

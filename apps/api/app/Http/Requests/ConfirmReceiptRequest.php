@@ -39,7 +39,7 @@ class ConfirmReceiptRequest extends FormRequest
             'idempotency_key' => ['required', 'uuid'],
             'target_type' => ['required', 'in:archive,vehicle'],
             'vehicle_id' => ['required_if:target_type,vehicle', 'nullable', 'integer', 'min:1'],
-            'vehicle_category' => ['required_if:target_type,vehicle', 'nullable', 'in:fuel,maintenance,insurance,tax,registration,finance,other'],
+            'vehicle_category' => ['required_if:target_type,vehicle', 'nullable', 'in:fuel,charging,maintenance,insurance,tax,registration,finance,other'],
             'description' => ['required', 'string', 'max:200'],
             'merchant' => ['nullable', 'string', 'max:200'],
             'invoice_number' => ['nullable', 'string', 'max:100'],
@@ -51,6 +51,13 @@ class ConfirmReceiptRequest extends FormRequest
             'fuel_unit_price' => ['nullable', 'regex:/\A\d{1,10}(?:\.\d{1,4})?\z/'],
             'fuel_odometer_value' => ['nullable', 'regex:/\A\d{1,17}(?:\.\d{1,3})?\z/'],
             'fuel_full_tank' => ['sometimes', 'boolean'],
+            'charging_kwh' => ['nullable', 'regex:/\A\d{1,11}(?:\.\d{1,3})?\z/'],
+            'charging_unit_price' => ['nullable', 'regex:/\A\d{1,10}(?:\.\d{1,4})?\z/'],
+            'charging_odometer_value' => ['nullable', 'regex:/\A\d{1,17}(?:\.\d{1,3})?\z/'],
+            'charging_charger_type' => ['nullable', 'in:home,ac,dc'],
+            'charging_start_soc' => ['nullable', 'integer', 'between:0,100'],
+            'charging_end_soc' => ['nullable', 'integer', 'between:0,100'],
+            'charging_full_charge' => ['sometimes', 'boolean'],
             'reviewed_fields' => ['sometimes', 'array', 'max:9'],
             'reviewed_fields.*' => ['string', 'distinct', 'in:merchant,invoice_number,invoice_date,amount,currency,tax_amount,fuel_liters,fuel_unit_price,fuel_odometer_value'],
             'duplicate_acknowledged' => ['sometimes', 'boolean'],
@@ -69,6 +76,7 @@ class ConfirmReceiptRequest extends FormRequest
             $fuelUnitPrice = $this->input('fuel_unit_price');
             $fuelOdometerValue = $this->input('fuel_odometer_value');
             $fuelFullTank = filter_var($this->input('fuel_full_tank', false), FILTER_VALIDATE_BOOL);
+            $chargingFull = filter_var($this->input('charging_full_charge', false), FILTER_VALIDATE_BOOL);
             if ($fuelFullTank && ($this->input('target_type') !== 'vehicle' || $this->input('vehicle_category') !== 'fuel')) {
                 $validator->errors()->add('fuel_full_tank', 'Full-tank details are only available for vehicle fuel costs.');
             }
@@ -80,6 +88,23 @@ class ConfirmReceiptRequest extends FormRequest
                     foreach ($exception->errors() as $field => $messages) {
                         foreach ($messages as $message) {
                             $validator->errors()->add($field, $message);
+                        }
+                    }
+                    if ($this->input('vehicle_category') === 'charging') {
+                        try {
+                            VehicleDecimalValue::calculateChargingValues($this->input('amount'), $this->input('charging_kwh'), $this->input('charging_unit_price'));
+                        } catch (ValidationException $exception) {
+                            foreach ($exception->errors() as $field => $messages) {
+                                foreach ($messages as $message) {
+                                    $validator->errors()->add($field, $message);
+                                }
+                            }
+                        }
+                        if ($chargingFull && ($this->input('charging_odometer_value') === null || $this->input('charging_odometer_value') === '')) {
+                            $validator->errors()->add('charging_full_charge', 'A full-charge record needs an odometer reading.');
+                        }
+                        if ($this->input('charging_start_soc') !== null && $this->input('charging_end_soc') !== null && (int) $this->input('charging_end_soc') < (int) $this->input('charging_start_soc')) {
+                            $validator->errors()->add('charging_end_soc', 'The ending state of charge cannot be below the starting state of charge.');
                         }
                     }
                 }

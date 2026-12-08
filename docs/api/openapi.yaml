@@ -3125,6 +3125,7 @@ paths:
                   description: ''
                   enum:
                     - fuel
+                    - charging
                     - maintenance
                     - insurance
                     - tax
@@ -3178,6 +3179,53 @@ paths:
                 fuel_full_tank:
                   type: boolean
                   description: ''
+                charging_kwh:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'This field is required when <code>category</code> is <code>charging</code>. Must match the regex /\A\d{1,11}(?:\.\d{1,3})?\z/.'
+                charging_unit_price:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must match the regex /\A\d{1,10}(?:\.\d{1,4})?\z/.'
+                charging_odometer_value:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must match the regex /\A\d{1,17}(?:\.\d{1,3})?\z/.'
+                charging_charger_type:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'This field is required when <code>category</code> is <code>charging</code>.'
+                  enum:
+                    - home
+                    - ac
+                    - dc
+                charging_start_soc:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Must be between 0 and 100.'
+                charging_end_soc:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Must be between 0 and 100.'
+                charging_full_charge:
+                  type: boolean
+                  description: ''
+                charging_location:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must not be greater than 160 characters.'
+                external_session_id:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must not be greater than 160 characters.'
                 invoice:
                   type:
                     - string
@@ -3412,6 +3460,7 @@ paths:
                   description: ''
                   enum:
                     - fuel
+                    - charging
                     - maintenance
                     - insurance
                     - tax
@@ -3465,6 +3514,53 @@ paths:
                 fuel_full_tank:
                   type: boolean
                   description: ''
+                charging_kwh:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'This field is required when <code>category</code> is <code>charging</code>. Must match the regex /\A\d{1,11}(?:\.\d{1,3})?\z/.'
+                charging_unit_price:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must match the regex /\A\d{1,10}(?:\.\d{1,4})?\z/.'
+                charging_odometer_value:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must match the regex /\A\d{1,17}(?:\.\d{1,3})?\z/.'
+                charging_charger_type:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'This field is required when <code>category</code> is <code>charging</code>.'
+                  enum:
+                    - home
+                    - ac
+                    - dc
+                charging_start_soc:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Must be between 0 and 100.'
+                charging_end_soc:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Must be between 0 and 100.'
+                charging_full_charge:
+                  type: boolean
+                  description: ''
+                charging_location:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must not be greater than 160 characters.'
+                external_session_id:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must not be greater than 160 characters.'
                 invoice:
                   type:
                     - string
@@ -3549,6 +3645,7 @@ paths:
                   description: ''
                   enum:
                     - fuel
+                    - charging
                     - maintenance
                     - insurance
                     - tax
@@ -3602,6 +3699,53 @@ paths:
                 fuel_full_tank:
                   type: boolean
                   description: ''
+                charging_kwh:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'This field is required when <code>category</code> is <code>charging</code>. Must match the regex /\A\d{1,11}(?:\.\d{1,3})?\z/.'
+                charging_unit_price:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must match the regex /\A\d{1,10}(?:\.\d{1,4})?\z/.'
+                charging_odometer_value:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must match the regex /\A\d{1,17}(?:\.\d{1,3})?\z/.'
+                charging_charger_type:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'This field is required when <code>category</code> is <code>charging</code>.'
+                  enum:
+                    - home
+                    - ac
+                    - dc
+                charging_start_soc:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Must be between 0 and 100.'
+                charging_end_soc:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Must be between 0 and 100.'
+                charging_full_charge:
+                  type: boolean
+                  description: ''
+                charging_location:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must not be greater than 160 characters.'
+                external_session_id:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must not be greater than 160 characters.'
                 invoice:
                   type:
                     - string
@@ -3983,7 +4127,7 @@ paths:
                   type:
                     - string
                     - 'null'
-                  description: 'Must match the regex /\Avehicle:(?:fuel|maintenance|insurance|tax|registration|finance|other)\z/.'
+                  description: 'Must match the regex /\Avehicle:(?:fuel|charging|maintenance|insurance|tax|registration|finance|other)\z/.'
                 sharing_status:
                   type:
                     - string
@@ -4169,6 +4313,7 @@ paths:
                   description: 'This field is required when <code>target_type</code> is <code>vehicle</code>.'
                   enum:
                     - fuel
+                    - charging
                     - maintenance
                     - insurance
                     - tax
@@ -4220,6 +4365,43 @@ paths:
                     - 'null'
                   description: 'Must match the regex /\A\d{1,17}(?:\.\d{1,3})?\z/.'
                 fuel_full_tank:
+                  type: boolean
+                  description: ''
+                charging_kwh:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must match the regex /\A\d{1,11}(?:\.\d{1,3})?\z/.'
+                charging_unit_price:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must match the regex /\A\d{1,10}(?:\.\d{1,4})?\z/.'
+                charging_odometer_value:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must match the regex /\A\d{1,17}(?:\.\d{1,3})?\z/.'
+                charging_charger_type:
+                  type:
+                    - string
+                    - 'null'
+                  description: ''
+                  enum:
+                    - home
+                    - ac
+                    - dc
+                charging_start_soc:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Must be between 0 and 100.'
+                charging_end_soc:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Must be between 0 and 100.'
+                charging_full_charge:
                   type: boolean
                   description: ''
                 reviewed_fields:
@@ -4388,6 +4570,7 @@ paths:
                   description: 'This field is required when <code>target_type</code> is <code>vehicle</code>.'
                   enum:
                     - fuel
+                    - charging
                     - maintenance
                     - insurance
                     - tax

@@ -16,7 +16,7 @@ class ReceiptCreateTargetRequest extends FormRequest
         return [
             'target_type' => ['required', 'in:vehicle'],
             'vehicle_id' => ['required_if:target_type,vehicle', 'nullable', 'integer', 'min:1'],
-            'vehicle_category' => ['required_if:target_type,vehicle', 'nullable', 'in:fuel,maintenance,insurance,tax,registration,finance,other'],
+            'vehicle_category' => ['required_if:target_type,vehicle', 'nullable', 'in:fuel,charging,maintenance,insurance,tax,registration,finance,other'],
         ];
     }
 }
