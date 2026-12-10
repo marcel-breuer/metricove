@@ -12,6 +12,8 @@ jobs:
   build:
     name: Validate Compose and build images
     runs-on: ubuntu-24.04
+    # Successful runs take about 12 minutes; fail fast instead of hanging for hours.
+    timeout-minutes: 45
     env:
       APP_ENV: testing
       APP_DEBUG: 'false'
@@ -100,6 +102,7 @@ jobs:
 
       - name: Validate release images for AMD64 and ARM64 without publishing
         if: github.event_name == 'push'
+        timeout-minutes: 25
         run: |
           docker buildx build --platform linux/amd64,linux/arm64 --file apps/api/Dockerfile --target runtime --output "type=oci,dest=$RUNNER_TEMP/metricove-api.oci.tar" .
           docker buildx build --platform linux/amd64,linux/arm64 --file apps/web/Dockerfile --target runtime --output "type=oci,dest=$RUNNER_TEMP/metricove-web.oci.tar" .

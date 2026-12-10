@@ -1,4 +1,6 @@
-FROM serversideup/php:8.6-cli-bookworm AS vendor
+# Vendor sources are platform-independent PHP (no scripts, no autoloader), so
+# resolve them on the native builder platform instead of under QEMU.
+FROM --platform=$BUILDPLATFORM serversideup/php:8.6-cli-bookworm AS vendor
 
 WORKDIR /var/www/html
 
