@@ -44,6 +44,7 @@ jobs:
             }
 
             const workflows = ["quality-gates.yml", "compose-build.yml"];
+            const expectedEvent = context.eventName === "workflow_dispatch" ? "workflow_dispatch" : "push";
             const deadline = Date.now() + 55 * 60 * 1000;
 
             while (true) {
@@ -55,14 +56,14 @@ jobs:
                   repo: context.repo.repo,
                   workflow_id,
                   branch: "main",
-                  event: "push",
+                  event: expectedEvent,
                   head_sha: process.env.EXPECTED_SHA,
                   per_page: 100,
                 });
                 const run = data.workflow_runs
                   .filter((item) => item.head_sha === process.env.EXPECTED_SHA
                     && item.head_branch === "main"
-                    && item.event === "push")
+                    && item.event === expectedEvent)
                   .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
 
                 if (!run || run.status !== "completed") {
