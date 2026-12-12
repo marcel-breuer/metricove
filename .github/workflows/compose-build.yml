@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -71,7 +72,7 @@ jobs:
         run: docker compose --env-file .env.example config --quiet
 
       - name: Set up QEMU for release image validation
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: docker/setup-qemu-action@v4
 
       - name: Prepare base-commit source for rollback smoke
@@ -101,7 +102,7 @@ jobs:
         run: APP_IMAGE_TAG=candidate docker compose --env-file .env.example build --parallel
 
       - name: Validate release images for AMD64 and ARM64 without publishing
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         timeout-minutes: 25
         run: |
           docker buildx build --platform linux/amd64,linux/arm64 --file apps/api/Dockerfile --target runtime --output "type=oci,dest=$RUNNER_TEMP/metricove-api.oci.tar" .
@@ -109,11 +110,11 @@ jobs:
           docker buildx build --platform linux/amd64,linux/arm64 --file docker/gateway/Dockerfile --target runtime --output "type=oci,dest=$RUNNER_TEMP/metricove-gateway.oci.tar" .
 
       - name: Verify upgrade, health, data persistence and rollback
-        if: github.event_name == 'push' || steps.checks.outputs.upgrade == 'true'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || steps.checks.outputs.upgrade == 'true'
         run: scripts/smoke-compose-upgrade-rollback.sh
 
       - name: Verify PostgreSQL and app_storage backup and restore
-        if: github.event_name == 'push' || steps.checks.outputs.backup == 'true'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || steps.checks.outputs.backup == 'true'
         env:
           APP_IMAGE_TAG: candidate
           BUILD_IMAGES: '0'
