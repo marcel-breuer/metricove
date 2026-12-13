@@ -23,7 +23,12 @@ class McpWriteToolHandler implements ToolHandlerInterface
     {
         try {
             return $this->workflows->preview($this->token, $this->workflowName, json_decode(json_encode($arguments, JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR));
-        } catch (AuthorizationException|ModuleDisabled|ModelNotFoundException|ValidationException) {
+        } catch (AuthorizationException $exception) {
+            if (str_contains($exception->getMessage(), 'read-only')) {
+                throw new ToolCallException('This module is configured as read-only. Change its MCP permission in Profile settings to use write tools.');
+            }
+            throw new ToolCallException('The requested change is unavailable. Check current Metricove permissions and the supplied details.');
+        } catch (ModuleDisabled|ModelNotFoundException|ValidationException) {
             throw new ToolCallException('The requested change is unavailable. Check current Metricove permissions and the supplied details.');
         }
     }

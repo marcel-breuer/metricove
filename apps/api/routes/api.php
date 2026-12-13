@@ -100,6 +100,7 @@ Route::middleware('web')->group(function (): void {
             ->middleware('throttle:password-change')
             ->name('profile.password');
         Route::get('/profile/mcp', [McpAccessController::class, 'index'])->name('profile.mcp.index');
+        Route::patch('/profile/mcp/permissions', [McpAccessController::class, 'updatePermissions'])->middleware('throttle:member-manage')->name('profile.mcp.permissions.update');
         Route::post('/profile/mcp/tokens', [McpAccessController::class, 'store'])->middleware('throttle:member-manage')->name('profile.mcp.tokens.store');
         Route::delete('/profile/mcp/tokens/{token}', [McpAccessController::class, 'destroy'])->whereNumber('token')->name('profile.mcp.tokens.destroy');
         Route::post('/profile/mcp/actions/{preview}/approve', [McpAccessController::class, 'approve'])->whereUuid('preview')->name('profile.mcp.actions.approve');

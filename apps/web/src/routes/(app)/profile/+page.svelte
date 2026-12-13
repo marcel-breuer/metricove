@@ -47,9 +47,12 @@
 	let passwordMessage = $state('');
 	let passwordError = $state('');
 	type McpToken = { id: number; name: string; scopes: string[]; expires_at: string | null; revoked_at: string | null; last_used_at: string | null; created_at: string | null };
+	type McpModulePermission = { level: 'no_access' | 'read_only' | 'write_with_approval' | 'write_without_approval'; approvals: { create?: boolean; update?: boolean; delete?: boolean } };
 	type McpAction = { id: string; action: string; state: string; details?: Record<string, unknown>; meter?: string; reading_date?: string; value?: string; unit?: string; note?: string | null; token_name: string; expires_at: string };
 	let mcpEndpoint = $state('');
 	let allowedScopes = $state<string[]>([]);
+	const mcpModules = ['recipes', 'meal_planning', 'pantry', 'shopping', 'vehicles', 'notes', 'tasks', 'tracking', 'utilities', 'receipts', 'reminders', 'analytics'];
+	let modulePermissions = $state<Record<string, McpModulePermission>>(Object.fromEntries(mcpModules.map((module) => [module, { level: 'write_with_approval', approvals: { delete: true } }])));
 	let selectedScopes = $state<string[]>([]);
 	let mcpTokens = $state<McpToken[]>([]);
 	let mcpActions = $state<McpAction[]>([]);
@@ -278,12 +281,36 @@
 			if (!response.ok) throw new Error('MCP access settings are unavailable.');
 			mcpEndpoint = result.endpoint;
 			allowedScopes = result.allowed_scopes;
+			modulePermissions = result.module_permissions;
 			mcpTokens = result.tokens;
 			mcpActions = result.actions;
 			selectedScopes = selectedScopes.filter((scope) => allowedScopes.includes(scope));
 		} catch {
 			mcpError = 'MCP access settings are unavailable. Reload and try again.';
 		}
+	}
+
+	async function saveMcpPermissions(event: SubmitEvent): Promise<void> {
+		event.preventDefault();
+		mcpError = '';
+		mcpMessage = '';
+		mcpBusy = true;
+		try {
+			const response = await submitMcp('PATCH', '/api/profile/mcp/permissions', { module_permissions: modulePermissions });
+			const result = await response.json();
+			if (!response.ok) throw new Error(firstError(result) || 'MCP permissions could not be saved.');
+			modulePermissions = result.module_permissions;
+			mcpMessage = 'MCP permissions saved.';
+			await loadMcpAccess();
+		} catch (cause) {
+			mcpError = cause instanceof Error ? cause.message : 'MCP permissions could not be saved.';
+		} finally {
+			mcpBusy = false;
+		}
+	}
+
+	function setDeleteApproval(module: string, requiresApproval: boolean): void {
+		modulePermissions = { ...modulePermissions, [module]: { ...modulePermissions[module], approvals: { ...modulePermissions[module].approvals, delete: requiresApproval } } };
 	}
 
 	async function submitMcp(method: string, path: string, body?: Record<string, unknown>): Promise<Response> {
@@ -435,6 +462,28 @@
 		{:else if profileTab === 'integrations'}
 			<Tabs.Content value="integrations" tabindex={0}>
 		<section class="mt-8 mb-12 grid gap-8 lg:grid-cols-2">
+			<Card variant="glass" class="p-6 sm:p-8">
+				<p class="text-sm font-medium text-ink-muted">{$t('MCP permissions')}</p>
+				<h2 class="mt-2 text-2xl font-semibold">{$t('Module access and approvals')}</h2>
+				<p class="mt-3 text-sm leading-6 text-ink-secondary">{$t('Choose what MCP tokens may do in each module. Your existing module grants still apply. Writes require approval by default; deletes keep approval unless you turn it off.')}</p>
+				<form class="mt-5 space-y-3" onsubmit={saveMcpPermissions}>
+					{#each mcpModules as module}
+						<div class="grid gap-3 rounded-lg border border-line p-3 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,0.8fr)] sm:items-center">
+							<label for="mcp-permission-{module}" class="text-sm font-medium text-ink">{$t(moduleScopeLabels[module] ?? module)}</label>
+							<NativeSelect.Root variant="glass" id="mcp-permission-{module}" class="w-full" bind:value={modulePermissions[module].level}>
+								<NativeSelect.Option value="no_access">{$t('No access')}</NativeSelect.Option>
+								<NativeSelect.Option value="read_only">{$t('Read only')}</NativeSelect.Option>
+								<NativeSelect.Option value="write_with_approval">{$t('Write with approval')}</NativeSelect.Option>
+								<NativeSelect.Option value="write_without_approval">{$t('Write without approval')}</NativeSelect.Option>
+							</NativeSelect.Root>
+							{#if modulePermissions[module].level === 'write_without_approval'}
+								<label class="flex items-center gap-2 text-xs text-ink-secondary sm:col-span-2"><Checkbox checked={modulePermissions[module].approvals.delete !== false} onCheckedChange={(checked) => setDeleteApproval(module, checked === true)} />{$t('Require approval for deletes')}</label>
+							{/if}
+						</div>
+					{/each}
+					<Button size="medium" variant="primary" type="submit" disabled={mcpBusy}>{mcpBusy ? $t('Saving…') : $t('Save MCP permissions')}</Button>
+				</form>
+			</Card>
 			<Card variant="glass" class="p-6 sm:p-8">
 				<p class="text-sm font-medium text-ink-muted">{$t('External access')}</p>
 				<h2 class="mt-2 text-2xl font-semibold">{$t('MCP access tokens')}</h2>

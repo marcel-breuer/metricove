@@ -22,7 +22,12 @@ class UtilityReadingPreviewToolHandler implements ToolHandlerInterface
     {
         try {
             return $this->actions->preview($this->token, $arguments);
-        } catch (AuthorizationException|ModuleDisabled|ModelNotFoundException|ValidationException) {
+        } catch (AuthorizationException $exception) {
+            if (str_contains($exception->getMessage(), 'read-only')) {
+                throw new ToolCallException('This module is configured as read-only. Change its MCP permission in Profile settings to use write tools.');
+            }
+            throw new ToolCallException('The utility reading preview is unavailable. Check current Metricove permissions and reading details.');
+        } catch (ModuleDisabled|ModelNotFoundException|ValidationException) {
             throw new ToolCallException('The utility reading preview is unavailable. Check current Metricove permissions and reading details.');
         }
     }

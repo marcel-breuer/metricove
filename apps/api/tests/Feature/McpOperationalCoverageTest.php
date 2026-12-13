@@ -46,6 +46,11 @@ class McpOperationalCoverageTest extends TestCase
         $result = $this->structured($this->mcp($secret, 'tools/call', ['name' => 'list_visible_reminders', 'arguments' => (object) []])->assertOk());
         $this->assertSame([], $result['reminders']);
         $this->assertSame(0, $result['unread_count']);
+
+        $this->actingAs($admin, 'web')->patchJson('/api/profile/mcp/permissions', [
+            'module_permissions' => ['reminders' => ['level' => 'no_access']],
+        ])->assertOk();
+        $this->assertNotContains('list_visible_reminders', $this->toolNames($secret));
     }
 
     public function test_vehicle_charging_mcp_previews_require_approval_and_batch_import_deduplicates_sessions(): void

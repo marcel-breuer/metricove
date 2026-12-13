@@ -13,6 +13,9 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
 
+/**
+ * @property array<string, array{level: string, approvals: array<string, bool>}>|null $mcp_module_permissions
+ */
 #[Fillable(['name', 'email', 'password', 'language', 'number_locale', 'default_currency', 'currency_display'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
@@ -42,6 +45,7 @@ class User extends Authenticatable
             'reminder_email_enabled' => 'boolean',
             'reminder_lead_days' => 'integer',
             'reminder_sources' => 'array',
+            'mcp_module_permissions' => 'array',
             'password' => 'hashed',
         ];
     }

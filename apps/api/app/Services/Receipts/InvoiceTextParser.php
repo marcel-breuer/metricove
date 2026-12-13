@@ -208,7 +208,7 @@ class InvoiceTextParser
             $value = str_replace($thousandsSeparator, '', $value);
         } elseif ($decimalSeparator !== null) {
             $fractionLength = strlen($value) - (int) strrpos($value, $decimalSeparator) - 1;
-            if ($fractionLength > $fractionDigits || $fractionLength === 3 && $fractionDigits < 3) {
+            if ($fractionLength > $fractionDigits) {
                 $value = str_replace($decimalSeparator, '', $value);
                 $decimalSeparator = null;
             }

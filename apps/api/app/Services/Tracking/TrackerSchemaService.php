@@ -27,7 +27,7 @@ class TrackerSchemaService
         $this->access->authorize($actor, 'tracking', ModuleCapability::View);
 
         return $this->visibleDefinitions($actor, ModuleCapability::View)
-            ->with(['fields' => fn (HasMany $query) => $query->whereNull('retired_version')->orderBy('sort_order')])
+            ->with(['fields' => fn ($query) => $query->whereNull('retired_version')->orderBy('sort_order')])
             ->orderByDesc('updated_at')
             ->get()
             ->map(fn (TrackerDefinition $definition): array => $this->present($actor, $definition))

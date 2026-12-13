@@ -74,18 +74,25 @@ class McpAccessService
         'tasks:manage' => ['module' => 'tasks', 'capability' => ModuleCapability::Manage],
     ];
 
-    public function __construct(private readonly ModuleAccessService $access) {}
+    public function __construct(
+        private readonly ModuleAccessService $access,
+        private readonly McpModulePermissionService $modulePermissions,
+    ) {}
 
     /** @return list<string> */
-    public function allowedScopes(User $user): array
+    public function allowedScopes(User $user, ?McpAccessToken $token = null): array
     {
         if (! $user->is_active) {
             return [];
         }
 
-        $allowed = self::CORE_SCOPES;
+        $allowed = [self::CORE_PROFILE_SCOPE];
+        if ($this->modulePermissions->canListScope($user, self::CORE_REMINDERS_SCOPE, $token)) {
+            $allowed[] = self::CORE_REMINDERS_SCOPE;
+        }
         foreach (self::MCP_VIEW_MODULES as $module) {
             try {
+                $this->modulePermissions->authorizeScope($user, $module.':view', $token);
                 $this->access->authorize($user, $module, ModuleCapability::View);
                 $allowed[] = $module.':view';
             } catch (AuthorizationException|ModuleDisabled) {
@@ -98,6 +105,9 @@ class McpAccessService
                 continue;
             }
             try {
+                if (! $this->modulePermissions->canListScope($user, $scope, $token)) {
+                    continue;
+                }
                 $this->access->authorize($user, $definition['module'], $definition['capability']);
                 $allowed[] = $scope;
             } catch (AuthorizationException|ModuleDisabled) {
@@ -106,9 +116,11 @@ class McpAccessService
         }
 
         try {
-            $this->access->authorize($user, 'utilities', ModuleCapability::Create);
-            $this->access->authorize($user, 'utilities', ModuleCapability::View);
-            $allowed[] = 'utilities:create';
+            if ($this->modulePermissions->canListScope($user, 'utilities:create', $token)) {
+                $this->access->authorize($user, 'utilities', ModuleCapability::Create);
+                $this->access->authorize($user, 'utilities', ModuleCapability::View);
+                $allowed[] = 'utilities:create';
+            }
         } catch (AuthorizationException|ModuleDisabled) {
             // Write scopes are exposed only when an approved MCP operation exists.
         }
@@ -116,10 +128,16 @@ class McpAccessService
         return $allowed;
     }
 
+    /** @return array<string, array{level: string, approvals: array<string, bool>}> */
+    public function modulePermissionsFor(User $user): array
+    {
+        return $this->modulePermissions->settings($user);
+    }
+
     /** @param list<string> $scopes
      * @return array{token: McpAccessToken, secret: string}
      */
-    public function createToken(User $user, string $name, array $scopes, ?int $expiresInDays): array
+    public function createToken(User $user, string $name, array $scopes, ?int $expiresInDays, array $permissionOverrides = []): array
     {
         $scopes = array_values(array_unique($scopes));
         $allowed = $this->allowedScopes($user);
@@ -138,7 +156,7 @@ class McpAccessService
 
         $secret = 'mtv_'.bin2hex(random_bytes(32));
 
-        $token = DB::transaction(function () use ($user, $name, $scopes, $expiresInDays, $secret): McpAccessToken {
+        $token = DB::transaction(function () use ($user, $name, $scopes, $expiresInDays, $secret, $permissionOverrides): McpAccessToken {
             HouseholdSettings::query()->whereKey(1)->lockForUpdate()->firstOrFail();
             $actor = User::query()->whereKey($user->id)->lockForUpdate()->first();
             abort_unless($actor instanceof User && $actor->is_active, 403);
@@ -153,6 +171,7 @@ class McpAccessService
                 'name' => trim($name),
                 'token_hash' => hash('sha256', $secret),
                 'scopes' => $scopes,
+                'permission_overrides' => $permissionOverrides === [] ? null : $permissionOverrides,
                 'expires_at' => $expiresInDays === null ? null : now()->addDays($expiresInDays),
             ]);
 
@@ -167,6 +186,19 @@ class McpAccessService
         }, 3);
 
         return ['token' => $token, 'secret' => $secret];
+    }
+
+    /** @param array<string, array{level?: string, approvals?: array<string, bool>}> $settings */
+    public function updateModulePermissions(User $user, array $settings): void
+    {
+        DB::transaction(function () use ($user, $settings): void {
+            HouseholdSettings::query()->whereKey(1)->lockForUpdate()->firstOrFail();
+            $actor = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $actor->forceFill(['mcp_module_permissions' => array_replace_recursive(
+                $this->modulePermissions->settings($actor),
+                $settings,
+            )])->save();
+        }, 3);
     }
 
     public function revokeToken(User $user, int $tokenId): void
@@ -201,6 +233,8 @@ class McpAccessService
         if (! $token->isUsable() || ! $actor instanceof User || ! in_array($scope, $token->scopes ?? [], true)) {
             throw new AuthorizationException('The MCP action is unavailable.');
         }
+
+        $this->modulePermissions->authorizeScope($actor, $scope, $token);
 
         $definition = self::SCOPES[$scope] ?? null;
         if (in_array($scope, self::CORE_SCOPES, true)) {
@@ -241,18 +275,19 @@ class McpAccessService
     public function sdkAccessToken(McpAccessToken $token, User $actor): AccessToken
     {
         return new AccessToken(
-            array_values(array_intersect($token->scopes ?? [], $this->allowedScopes($actor))),
+            array_values(array_intersect($token->scopes ?? [], $this->allowedScopes($actor, $token))),
             ['sub' => (string) $actor->id, 'client_id' => 'metricove-mcp', 'mcp_token_id' => $token->id],
         );
     }
 
-    /** @return array{id: int, name: string, scopes: list<string>, expires_at: ?string, revoked_at: ?string, last_used_at: ?string, created_at: ?string} */
+    /** @return array{id: int, name: string, scopes: list<string>, permission_overrides: array<string, mixed>|null, expires_at: ?string, revoked_at: ?string, last_used_at: ?string, created_at: ?string} */
     public function presentToken(McpAccessToken $token): array
     {
         return [
             'id' => (int) $token->id,
             'name' => $token->name,
             'scopes' => $token->scopes ?? [],
+            'permission_overrides' => $token->permission_overrides,
             'expires_at' => $token->expires_at?->toISOString(),
             'revoked_at' => $token->revoked_at?->toISOString(),
             'last_used_at' => $token->last_used_at?->toISOString(),

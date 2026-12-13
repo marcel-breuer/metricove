@@ -1,6 +1,6 @@
 # MCP server guide
 
-Metricove ships a [Model Context Protocol](https://modelcontextprotocol.io) server so AI agents can read and, with human approval, change household data. It is a thin layer over the same domain services, policies and module gates as the web UI and the [REST API](../api/README.md). There is no parallel business logic and no privilege shortcut.
+Metricove ships a [Model Context Protocol](https://modelcontextprotocol.io) server so MCP clients can read and change household data under the member's module settings. It is a thin layer over the same domain services, policies and module gates as the web UI and the [REST API](../api/README.md). There is no parallel business logic and no privilege shortcut.
 
 - Endpoint: `POST /api/mcp` (stateless Streamable HTTP, JSON-RPC). `OPTIONS` answers CORS preflight.
 - Authentication: a user-managed bearer token (`mtv_...`). OAuth discovery is not provided.
@@ -8,9 +8,11 @@ Metricove ships a [Model Context Protocol](https://modelcontextprotocol.io) serv
 
 ## Create a token
 
-1. Sign in, open **Profile**, then **MCP access tokens**.
+1. Sign in, open **Profile → Integrations**, and set the module access and approval policy next to token management.
 2. Choose a name, the scopes the agent needs and an expiry (1 to 365 days, or none).
 3. Copy the secret immediately. It is shown once and only its SHA-256 hash is stored.
+
+Each module defaults to **Write with approval**. **No access** removes its tools and **Read only** rejects write tools. **Write without approval** runs writes immediately and records the token, module, action and the names of the submitted fields in the audit log. Deletes still require approval unless explicitly disabled in the member or token settings. Member capabilities and enabled modules always remain required. Token creation accepts an optional `permission_overrides` map; omitted modules inherit the member's settings.
 
 Scopes are `{module}:{view|create|edit|manage}` plus `core:profile:view` and `core:reminders:view`. Offer the minimum: read-only scopes for reporting agents, `create` or `edit` only where the agent should propose changes. Revoke a token at any time in the same place.
 
@@ -65,12 +67,12 @@ The exact protocol headers depend on the MCP revision your client negotiates; th
 
 ## Write approval flow
 
-Writes never apply directly.
+Writes use member approval by default. A module or token configured for direct writes executes within the same authorization transaction and returns the operation result immediately.
 
 1. **Preview.** The agent calls a `preview_*` tool. The server validates the typed arguments, rechecks access and visibility, and stores an encrypted preview that expires after 10 minutes.
-2. **Approval.** The token owner reviews the complete proposed change in Metricove (Profile, MCP access) and approves or rejects it. The agent cannot approve.
+2. **Approval.** For approval-required writes, the token owner reviews the complete proposed change in Metricove (Profile → Integrations) and approves or rejects it. The agent cannot approve.
 3. **Completion.** The agent calls `complete_approved_mcp_change` (or `complete_approved_utility_reading`) with the `preview_id` and a fresh UUID `idempotency_key`. Retrying with the same key returns the original result; a different key cannot replay it.
-4. **Audit.** Previews and executions are written to the household audit log with token id and module, without payload content such as note text.
+4. **Audit.** Preview executions are written to the household audit log with token id and module. Direct executions additionally record the action type and the names of the submitted fields; field values are not stored.
 
 Records that members can edit concurrently use `expected_version`; a stale version fails at completion. Access is re-verified at preview, approval and completion.
 
@@ -79,7 +81,7 @@ Records that members can edit concurrently use `expected_version`; a stale versi
 - No raw SQL, no arbitrary commands: only typed, registered operations with strict schemas.
 - Rate limit: 60 requests per minute per client IP.
 - Responses never include credentials. Receipt and invoice files, meter photos and attachments are not retrievable. Tool descriptions contain no secrets or household data.
-- Token secrets and action payloads are not logged.
+- Token secrets are never logged. Audit events for writes without approval store field names only, never field values.
 - Treat everything an agent reads as untrusted input for that agent: stored notes or descriptions can contain text that tries to steer it. The approval step exists so a human sees every change.
 
 ## Troubleshooting
