@@ -108,6 +108,61 @@ class McpOperationalCoverageTest extends TestCase
         ]));
     }
 
+    public function test_vehicle_cost_mcp_supports_optional_fuel_details_for_add_and_update(): void
+    {
+        $admin = $this->admin();
+        $this->grant($admin, 'vehicles', ['view' => true, 'create' => true, 'edit' => true, 'manage' => true]);
+        $this->enable($admin, 'vehicles');
+        $vehicleId = $this->createVehicle($admin, 'private', 'Fuel car');
+        $this->actingAs($admin, 'web')->postJson("/api/vehicles/{$vehicleId}/costs", [
+            'category' => 'fuel', 'amount' => '100.00', 'currency' => 'EUR', 'period_start' => '2026-10-01',
+            'period' => 'once', 'fuel_liters' => '50', 'fuel_unit_price' => '2', 'fuel_odometer_value' => '1000', 'fuel_full_tank' => true,
+        ])->assertCreated();
+
+        $secret = $this->createToken($admin, ['vehicles:view', 'vehicles:create', 'vehicles:edit']);
+        $created = $this->preview($secret, 'preview_add_vehicle_cost', [
+            'vehicle_id' => $vehicleId, 'category' => 'fuel', 'amount' => '80.00', 'currency' => 'EUR',
+            'period_start' => '2026-10-02', 'period' => 'once', 'fuel_liters' => '40', 'fuel_unit_price' => '2',
+            'fuel_odometer_value' => '1500', 'fuel_full_tank' => true,
+        ]);
+        $this->assertDatabaseCount('vehicle_costs', 1);
+        $this->approve($admin, $created);
+        $this->complete($secret, $created);
+
+        $records = $this->structured($this->tool($secret, 'list_visible_vehicle_records', ['vehicle_id' => $vehicleId, 'type' => 'costs']));
+        $fuel = collect($records['costs'])->firstWhere('fuel_odometer_value', '1500.000');
+        $this->assertSame('40.000', $fuel['fuel_liters']);
+        $this->assertSame('8.000', $fuel['fuel_consumption_l_per_100km']);
+        $this->assertSame('0.1600', $fuel['fuel_cost_per_km']);
+
+        $costId = (int) $fuel['id'];
+        $updated = $this->preview($secret, 'preview_update_vehicle_cost', [
+            'cost_id' => $costId, 'category' => 'fuel', 'amount' => '60.00', 'currency' => 'EUR',
+            'period_start' => '2026-10-02', 'period' => 'once', 'fuel_liters' => '30', 'fuel_unit_price' => '2',
+            'fuel_odometer_value' => '2000', 'fuel_full_tank' => true,
+        ]);
+        $this->approve($admin, $updated);
+        $this->complete($secret, $updated);
+        $records = $this->structured($this->tool($secret, 'list_visible_vehicle_records', ['vehicle_id' => $vehicleId, 'type' => 'costs']));
+        $fuel = collect($records['costs'])->firstWhere('id', $costId);
+        $this->assertSame('30.000', $fuel['fuel_liters']);
+        $this->assertSame('3.000', $fuel['fuel_consumption_l_per_100km']);
+        $this->assertSame('0.0600', $fuel['fuel_cost_per_km']);
+
+        $withoutFuelDetails = $this->preview($secret, 'preview_add_vehicle_cost', [
+            'vehicle_id' => $vehicleId, 'category' => 'fuel', 'amount' => '10.00', 'currency' => 'EUR',
+            'period_start' => '2026-10-03', 'period' => 'once',
+        ]);
+        $this->approve($admin, $withoutFuelDetails);
+        $this->complete($secret, $withoutFuelDetails);
+        $this->assertDatabaseHas('vehicle_costs', ['category' => 'fuel', 'fuel_liters' => null, 'fuel_unit_price' => null, 'fuel_full_tank' => false]);
+
+        $this->assertToolRejected($this->tool($secret, 'preview_add_vehicle_cost', [
+            'vehicle_id' => $vehicleId, 'category' => 'tax', 'amount' => '20.00', 'currency' => 'EUR',
+            'period_start' => '2026-10-04', 'period' => 'once', 'fuel_liters' => '10',
+        ]));
+    }
+
     public function test_discovery_reads_respect_privacy_scope_and_pagination_limits(): void
     {
         $admin = $this->admin();

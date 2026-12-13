@@ -90,7 +90,7 @@ Every tool below only prepares a change. Completion goes through `complete_appro
 | `preview_update_vehicle` | Vehicles | `manage` | Prepare a vehicle detail change for member approval. |
 | `preview_add_vehicle_maintenance` | Vehicles | `create` | Prepare a maintenance record for a visible vehicle for member approval. |
 | `preview_add_vehicle_insurance` | Vehicles | `create` | Prepare an insurance policy for a visible vehicle for member approval. |
-| `preview_add_vehicle_cost` | Vehicles | `create` | Prepare a cost entry for a visible vehicle for member approval. |
+| `preview_add_vehicle_cost` | Vehicles | `create` | Prepare a cost entry for a visible vehicle for member approval. Fuel costs may include liters, unit price, odometer and a full-tank marker; consumption and cost per kilometer use consecutive full-tank records. |
 | `preview_add_vehicle_charging` | Vehicles | `create` | Prepare one charging record with kWh, total cost, charger and optional mileage/state-of-charge details for member approval. |
 | `preview_import_vehicle_charging_sessions` | Vehicles | `create` | Prepare up to 100 exported charging sessions for member approval; external session ids are de-duplicated per vehicle. |
 | `preview_create_utility_meter` | Utilities | `create` | Prepare a private or shared utility meter for member approval. |
@@ -148,7 +148,7 @@ Every tool below only prepares a change. Completion goes through `complete_appro
 | `preview_delete_utility_reading` | Utilities | `edit` | Prepare deletion of one authorized meter reading for member approval. |
 | `preview_delete_vehicle_odometer_reading` | Vehicles | `edit` | Prepare deletion of one authorized odometer reading for member approval. |
 | `preview_delete_vehicle_record` | Vehicles | `edit` | Prepare deletion of a maintenance record, insurance policy or cost entry for member approval. Attached invoice files are removed with a cost. |
-| `preview_update_vehicle_cost` | Vehicles | `edit` | Prepare a full replacement of a cost entry’s fields for member approval. Invoice files cannot be changed through MCP. |
+| `preview_update_vehicle_cost` | Vehicles | `edit` | Prepare a full replacement of a cost entry’s fields for member approval. Fuel costs may include liters, unit price, odometer and a full-tank marker; consumption and cost per kilometer use consecutive full-tank records. Invoice files cannot be changed through MCP. |
 
 ## Examples
 

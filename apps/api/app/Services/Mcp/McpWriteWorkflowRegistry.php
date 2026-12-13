@@ -107,8 +107,8 @@ class McpWriteWorkflowRegistry
             ],
             'add_vehicle_cost' => [
                 'module' => 'vehicles', 'capability' => 'create', 'title' => 'Add a vehicle cost', 'description' => 'Prepare a cost entry for a visible vehicle for member approval.',
-                'schema' => ['type' => 'object', 'properties' => ['vehicle_id' => ['type' => 'integer', 'minimum' => 1], 'category' => ['type' => 'string', 'enum' => ['fuel', 'maintenance', 'insurance', 'tax', 'registration', 'finance', 'other']], 'amount' => ['type' => 'string', 'maxLength' => 24], 'currency' => ['type' => 'string', 'pattern' => '^[A-Z]{3}$'], 'period_start' => ['type' => 'string', 'format' => 'date'], 'period_end' => ['type' => 'string', 'format' => 'date'], 'period' => ['type' => 'string', 'enum' => ['once', 'monthly', 'quarterly', 'yearly']], 'description' => ['type' => 'string', 'maxLength' => 500]], 'required' => ['vehicle_id', 'category', 'amount', 'currency', 'period_start', 'period'], 'additionalProperties' => false],
-                'rules' => ['vehicle_id' => ['required', 'integer', 'min:1'], 'category' => ['required', 'in:fuel,maintenance,insurance,tax,registration,finance,other'], 'amount' => ['required', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,15})(?:\\.\\d{1,2})?\\z/'], 'currency' => ['required', 'string', 'regex:/\\A[A-Z]{3}\\z/'], 'period_start' => ['required', 'date_format:Y-m-d'], 'period_end' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:period_start'], 'period' => ['required', 'in:once,monthly,quarterly,yearly'], 'description' => ['nullable', 'string', 'max:500']],
+                'schema' => ['type' => 'object', 'properties' => ['vehicle_id' => ['type' => 'integer', 'minimum' => 1], 'category' => ['type' => 'string', 'enum' => ['fuel', 'maintenance', 'insurance', 'tax', 'registration', 'finance', 'other']], 'amount' => ['type' => 'string', 'maxLength' => 24], 'currency' => ['type' => 'string', 'pattern' => '^[A-Z]{3}$'], 'period_start' => ['type' => 'string', 'format' => 'date'], 'period_end' => ['type' => 'string', 'format' => 'date'], 'period' => ['type' => 'string', 'enum' => ['once', 'monthly', 'quarterly', 'yearly']], 'description' => ['type' => 'string', 'maxLength' => 500], 'fuel_liters' => ['type' => 'string', 'maxLength' => 24], 'fuel_unit_price' => ['type' => 'string', 'maxLength' => 24], 'fuel_odometer_value' => ['type' => 'string', 'maxLength' => 24], 'fuel_full_tank' => ['type' => 'boolean']], 'required' => ['vehicle_id', 'category', 'amount', 'currency', 'period_start', 'period'], 'additionalProperties' => false],
+                'rules' => ['vehicle_id' => ['required', 'integer', 'min:1'], 'category' => ['required', 'in:fuel,maintenance,insurance,tax,registration,finance,other'], 'amount' => ['required', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,15})(?:\\.\\d{1,2})?\\z/'], 'currency' => ['required', 'string', 'regex:/\\A[A-Z]{3}\\z/'], 'period_start' => ['required', 'date_format:Y-m-d'], 'period_end' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:period_start'], 'period' => ['required', 'in:once,monthly,quarterly,yearly'], 'description' => ['nullable', 'string', 'max:500'], 'fuel_liters' => ['nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,10})(?:\\.\\d{1,3})?\\z/'], 'fuel_unit_price' => ['nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,9})(?:\\.\\d{1,4})?\\z/'], 'fuel_odometer_value' => ['nullable', 'string', 'regex:/\\A(?:0|[1-9]\\d{0,16})(?:\\.\\d{1,3})?\\z/'], 'fuel_full_tank' => ['nullable', 'boolean']],
                 'execute' => function (User $actor, array $data): array {
                     $id = (int) $data['vehicle_id'];
                     unset($data['vehicle_id']);
@@ -813,6 +813,23 @@ class McpWriteWorkflowRegistry
         }
 
         $validated = Validator::make($arguments, $workflow['rules'])->validate();
+        if (in_array($name, ['add_vehicle_cost', 'update_vehicle_cost'], true)) {
+            $fuelDetails = ['fuel_liters', 'fuel_unit_price', 'fuel_odometer_value'];
+            $hasFuelDetails = collect($fuelDetails)->contains(fn (string $field): bool => isset($validated[$field]) && $validated[$field] !== '')
+                || filter_var($validated['fuel_full_tank'] ?? false, FILTER_VALIDATE_BOOL);
+
+            if ($validated['category'] !== 'fuel' && $hasFuelDetails) {
+                throw ValidationException::withMessages(['category' => 'Fuel details are only available for fuel costs.']);
+            }
+
+            if ($validated['category'] === 'fuel') {
+                VehicleDecimalValue::calculateFuelValues($validated['amount'], $validated['fuel_liters'] ?? null, $validated['fuel_unit_price'] ?? null);
+                if (filter_var($validated['fuel_full_tank'] ?? false, FILTER_VALIDATE_BOOL)
+                    && (! isset($validated['fuel_liters']) || ! isset($validated['fuel_odometer_value']))) {
+                    throw ValidationException::withMessages(['fuel_full_tank' => 'A full-tank refueling record needs fuel quantity and an odometer reading.']);
+                }
+            }
+        }
         if ($name === 'add_vehicle_charging') {
             VehicleDecimalValue::calculateChargingValues($validated['total_cost'], $validated['kwh'], $validated['unit_price'] ?? null);
             if (($validated['full_charge'] ?? false) && ! isset($validated['odometer'])) {
