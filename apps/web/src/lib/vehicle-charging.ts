@@ -9,6 +9,10 @@ export type ChargingCalculationInput = {
 };
 export type ChargingCalculation = { field: ChargingCalculationField; value: string };
 
+export function joinDetailParts(parts: (string | false | null | undefined)[]): string {
+	return parts.filter((part): part is string => Boolean(part)).join(' · ');
+}
+
 const TEN = 10n;
 
 function parseScaled(value: string, locale: string, scale: number): bigint | null {
