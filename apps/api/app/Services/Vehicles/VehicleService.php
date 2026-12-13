@@ -957,7 +957,13 @@ class VehicleService
             throw ValidationException::withMessages(['amount' => 'Enter a non-negative amount with up to 16 whole and 2 fractional digits.']);
         }
 
-        $hasChargingDetails = $chargingKwh !== null || $chargingUnitPrice !== null || $chargingOdometer !== null || ($data['charging_charger_type'] ?? null) !== null || ($data['charging_start_soc'] ?? null) !== null || ($data['charging_end_soc'] ?? null) !== null || $chargingFullCharge || ($data['charging_location'] ?? null) !== null || ($data['external_session_id'] ?? null) !== null;
+        $hasChargingDetails = $chargingKwh !== null || $chargingUnitPrice !== null || $chargingOdometer !== null
+            || $this->hasOptionalValue($data['charging_charger_type'] ?? null)
+            || $this->hasOptionalValue($data['charging_start_soc'] ?? null)
+            || $this->hasOptionalValue($data['charging_end_soc'] ?? null)
+            || $chargingFullCharge
+            || $this->nullableTrim($data['charging_location'] ?? null) !== null
+            || $this->nullableTrim($data['external_session_id'] ?? null) !== null;
         if ($data['category'] !== 'charging' && $hasChargingDetails) {
             throw ValidationException::withMessages(['category' => 'Charging details are only available for charging costs.']);
         }
@@ -1509,5 +1515,10 @@ class VehicleService
         $trimmed = trim($value ?? '');
 
         return $trimmed === '' ? null : $trimmed;
+    }
+
+    private function hasOptionalValue(mixed $value): bool
+    {
+        return $value !== null && (! is_string($value) || trim($value) !== '');
     }
 }

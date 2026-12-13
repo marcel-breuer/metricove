@@ -497,6 +497,54 @@ class VehiclesModuleTest extends TestCase
         $this->assertDatabaseMissing('vehicle_costs', ['id' => $costId]);
     }
 
+    public function test_cost_updates_ignore_blank_charging_fields_for_non_charging_categories(): void
+    {
+        $admin = $this->admin();
+        $this->grant($admin, ['view' => true, 'create' => true, 'edit' => true, 'manage' => true]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'vehicles', true);
+        $vehicleId = $this->createVehicle($admin, 'household');
+
+        $fuelId = (int) $this->actingAs($admin, 'web')->postJson("/api/vehicles/{$vehicleId}/costs", [
+            'category' => 'fuel', 'amount' => '80.00', 'currency' => 'EUR', 'period_start' => '2026-10-02', 'period' => 'once',
+            'fuel_liters' => '40', 'fuel_unit_price' => '2', 'fuel_odometer_value' => '12000', 'fuel_full_tank' => true,
+        ])->assertCreated()->json('cost.id');
+
+        $this->actingAs($admin, 'web')->patchJson("/api/vehicles/costs/{$fuelId}", [
+            'category' => 'fuel', 'amount' => '81.00', 'currency' => 'EUR', 'period_start' => '2026-10-03', 'period' => 'once',
+            'fuel_liters' => '40.5', 'fuel_unit_price' => '2', 'fuel_odometer_value' => '12020', 'fuel_full_tank' => true,
+            'charging_kwh' => '', 'charging_unit_price' => null, 'charging_odometer_value' => '',
+            'charging_charger_type' => '', 'charging_start_soc' => null, 'charging_end_soc' => '',
+            'charging_full_charge' => false, 'charging_location' => ' ', 'external_session_id' => '',
+        ])->assertOk()->assertJsonPath('cost.fuel_liters', '40.500')
+            ->assertJsonPath('cost.fuel_unit_price', '2.0000')
+            ->assertJsonPath('cost.fuel_odometer_value', '12020.000')
+            ->assertJsonPath('cost.fuel_full_tank', true);
+
+        $otherId = (int) $this->actingAs($admin, 'web')->postJson("/api/vehicles/{$vehicleId}/costs", [
+            'category' => 'other', 'amount' => '12.00', 'currency' => 'EUR', 'period_start' => '2026-10-04', 'period' => 'once',
+        ])->assertCreated()->json('cost.id');
+        $this->actingAs($admin, 'web')->patchJson("/api/vehicles/costs/{$otherId}", [
+            'category' => 'other', 'amount' => '13.00', 'currency' => 'EUR', 'period_start' => '2026-10-04', 'period' => 'once',
+            'charging_location' => '', 'external_session_id' => ' ',
+        ])->assertOk()->assertJsonPath('cost.amount', '13.00');
+
+        $this->actingAs($admin, 'web')->patchJson("/api/vehicles/costs/{$otherId}", [
+            'category' => 'other', 'amount' => '13.00', 'currency' => 'EUR', 'period_start' => '2026-10-04', 'period' => 'once',
+            'charging_location' => 'Home charger',
+        ])->assertUnprocessable()->assertJsonValidationErrors('category');
+
+        Vehicle::query()->whereKey($vehicleId)->update(['fuel_type' => 'hybrid']);
+        $chargingId = (int) $this->actingAs($admin, 'web')->postJson("/api/vehicles/{$vehicleId}/costs", [
+            'category' => 'charging', 'amount' => '8.00', 'currency' => 'EUR', 'period_start' => '2026-10-05', 'period' => 'once',
+            'charging_kwh' => '20', 'charging_charger_type' => 'ac',
+        ])->assertCreated()->json('cost.id');
+        $this->actingAs($admin, 'web')->patchJson("/api/vehicles/costs/{$chargingId}", [
+            'category' => 'charging', 'amount' => '9.00', 'currency' => 'EUR', 'period_start' => '2026-10-06', 'period' => 'once',
+            'charging_kwh' => '22.5', 'charging_charger_type' => 'dc',
+        ])->assertOk()->assertJsonPath('cost.charging_kwh', '22.500')
+            ->assertJsonPath('cost.charging_charger_type', 'dc');
+    }
+
     public function test_vehicle_cost_invoices_are_private_and_follow_vehicle_access(): void
     {
         Storage::fake('local');
