@@ -1,4 +1,7 @@
-FROM oven/bun:1.4.5-slim AS dependencies
+# The SvelteKit build output is platform-independent JavaScript. Build it on the
+# native builder platform so multi-arch builds do not run Bun/Vite under QEMU,
+# where the ARM64 build intermittently hangs.
+FROM --platform=$BUILDPLATFORM oven/bun:1.4.5-slim AS dependencies
 
 WORKDIR /app
 

@@ -1,13 +1,11 @@
-# Weekly dependency checks for application, container and workflow manifests.
+# Daily dependency checks for application, container and workflow manifests.
 version: 2
 
 multi-ecosystem-groups:
   all-dependencies:
     schedule:
-      interval: weekly
-      day: monday
-      time: "08:00"
-      timezone: Europe/Berlin
+      interval: daily
+      time: "00:00"
     open-pull-requests-limit: 1
     assignees:
       - marcel-breuer
