@@ -88,7 +88,7 @@ jobs:
 
       - name: Create or update the release PR and publish merged releases
         id: release
-        uses: googleapis/release-please-action@v5.0.0
+        uses: googleapis/release-please-action@v5.0.1
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN_METRICOVE }}
           target-branch: main
