@@ -60,8 +60,8 @@ class StoreVehicleCostRequest extends FormRequest
                 $validator->errors()->add('category', 'Fuel details are only available for fuel costs.');
             }
 
-            $chargingFields = ['charging_kwh', 'charging_unit_price', 'charging_odometer_value', 'charging_charger_type', 'charging_start_soc', 'charging_end_soc', 'charging_full_charge', 'charging_location', 'external_session_id'];
-            $hasChargingDetails = collect($chargingFields)->contains(fn (string $field): bool => $this->input($field) !== null && $this->input($field) !== '')
+            $chargingFields = ['charging_kwh', 'charging_unit_price', 'charging_odometer_value', 'charging_charger_type', 'charging_start_soc', 'charging_end_soc', 'charging_location', 'external_session_id'];
+            $hasChargingDetails = collect($chargingFields)->contains(fn (string $field): bool => $this->hasOptionalValue($this->input($field)))
                 || filter_var($this->input('charging_full_charge', false), FILTER_VALIDATE_BOOL);
             if ($this->input('category') !== 'charging' && $hasChargingDetails) {
                 $validator->errors()->add('category', 'Charging details are only available for charging costs.');
@@ -102,5 +102,10 @@ class StoreVehicleCostRequest extends FormRequest
                 $validator->errors()->add('amount', 'Enter a non-negative amount with up to 16 whole and 2 fractional digits.');
             }
         });
+    }
+
+    private function hasOptionalValue(mixed $value): bool
+    {
+        return $value !== null && (! is_string($value) || trim($value) !== '');
     }
 }
