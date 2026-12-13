@@ -82,7 +82,7 @@ Bounded summaries backed by the same registry as the in-app assistant. Each requ
 
 ### Write tools (preview, human approval, completion)
 
-Every tool below only prepares a change. Completion goes through `complete_approved_mcp_change`. A token needs the module scope for the listed capability or `manage` for the same module.
+Each tool below prepares a change when its effective module setting requires approval. Completion then goes through `complete_approved_mcp_change`. A module or token set to write without approval executes supported operations immediately and returns their result. Delete operations require approval by default. A token needs the module scope for the listed capability or `manage` for the same module.
 
 | Tool | Module | Capability | Description |
 | --- | --- | --- | --- |

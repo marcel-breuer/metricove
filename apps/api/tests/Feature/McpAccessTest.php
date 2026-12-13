@@ -142,6 +142,70 @@ class McpAccessTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('expires_in_days');
     }
 
+    public function test_module_permission_levels_token_overrides_direct_execution_and_audit(): void
+    {
+        $admin = $this->admin();
+        $this->enableModule($admin, 'utilities');
+        $this->grant($admin, 'utilities', ['view' => true, 'create' => true]);
+        $meter = UtilityMeter::query()->create([
+            'owner_user_id' => null,
+            'created_by_user_id' => $admin->id,
+            'name' => 'Permission test meter',
+            'meter_type' => 'electricity',
+            'unit' => 'kWh',
+            'is_private' => false,
+        ]);
+
+        $this->actingAs($admin, 'web')->patchJson('/api/profile/mcp/permissions', [
+            'module_permissions' => ['utilities' => ['level' => 'read_only']],
+        ])->assertOk()->assertJsonPath('module_permissions.utilities.level', 'read_only');
+        $readOnlySecret = $this->createToken($admin, ['utilities:view', 'utilities:create']);
+        $this->assertContains('preview_utility_reading', array_column($this->mcp($readOnlySecret, 'tools/list')->assertOk()->json('result.tools'), 'name'));
+        $denied = $this->mcp($readOnlySecret, 'tools/call', [
+            'name' => 'preview_utility_reading',
+            'arguments' => ['meter_id' => $meter->id, 'reading_date' => '2026-12-01', 'value' => '42'],
+        ])->assertOk();
+        $this->assertTrue($denied->json('result.isError'));
+        $this->assertStringContainsString('read-only', $denied->json('result.content.0.text'));
+        $this->assertDatabaseCount('utility_readings', 0);
+
+        $this->actingAs($admin, 'web')->patchJson('/api/profile/mcp/permissions', [
+            'module_permissions' => ['utilities' => ['level' => 'write_with_approval']],
+        ])->assertOk();
+        $overrideResponse = $this->actingAs($admin, 'web')->postJson('/api/profile/mcp/tokens', [
+            'name' => 'Direct utility client',
+            'scopes' => ['utilities:view', 'utilities:create'],
+            'expires_in_days' => 30,
+            'permission_overrides' => ['utilities' => ['level' => 'write_without_approval']],
+        ])->assertCreated();
+        $directSecret = $overrideResponse->json('secret');
+        $direct = $this->mcp($directSecret, 'tools/call', [
+            'name' => 'preview_utility_reading',
+            'arguments' => ['meter_id' => $meter->id, 'reading_date' => '2026-12-01', 'value' => '42', 'note' => 'Direct entry'],
+        ])->assertOk();
+        $result = $direct->json('result.structuredContent');
+        if (! is_array($result)) {
+            $result = json_decode($direct->json('result.content.0.text'), true, flags: JSON_THROW_ON_ERROR);
+        }
+        $this->assertSame('executed', $result['state']);
+        $this->assertDatabaseCount('utility_readings', 1);
+        $this->assertDatabaseHas('household_audit_events', [
+            'action' => 'mcp.action.executed_without_approval',
+            'subject_user_id' => $admin->id,
+        ]);
+        $event = HouseholdAuditEvent::query()->where('action', 'mcp.action.executed_without_approval')->firstOrFail();
+        $this->assertSame($overrideResponse->json('token.id'), $event->details['token_id']);
+        $this->assertSame('utilities', $event->details['module']);
+        $this->assertSame('utility_reading.create', $event->details['action']);
+        $this->assertArrayNotHasKey('payload', $event->details);
+        $this->assertContains('value', $event->details['payload_fields']);
+
+        $this->actingAs($admin, 'web')->patchJson('/api/profile/mcp/permissions', [
+            'module_permissions' => ['utilities' => ['level' => 'no_access']],
+        ])->assertOk();
+        $this->assertNotContains('preview_utility_reading', array_column($this->mcp($readOnlySecret, 'tools/list')->assertOk()->json('result.tools'), 'name'));
+    }
+
     public function test_utility_write_requires_profile_approval_and_is_idempotent(): void
     {
         $admin = $this->admin();

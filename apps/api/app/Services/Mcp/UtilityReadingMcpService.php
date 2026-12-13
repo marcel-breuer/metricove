@@ -21,6 +21,7 @@ class UtilityReadingMcpService
     public function __construct(
         private readonly McpAccessService $access,
         private readonly UtilityService $utilities,
+        private readonly McpModulePermissionService $modulePermissions,
     ) {}
 
     /** @param array<string, mixed> $arguments
@@ -57,6 +58,23 @@ class UtilityReadingMcpService
             $actor = $this->access->assertTokenAllows($freshToken, 'utilities:create');
             $context = $this->utilities->importContext($actor, $arguments['meter_id'], true);
             $this->assertChronology($context['readings'], $date, $value);
+
+            if (! $this->modulePermissions->requiresApproval($actor, $freshToken, 'utilities', 'create')) {
+                $reading = $this->utilities->createReading($actor, (int) $context['meter']->id, [
+                    'reading_date' => $date,
+                    'value' => $value,
+                    'note' => $note === '' ? null : $note,
+                ]);
+                $this->audit($actor, 'mcp.action.executed_without_approval', [
+                    'token_id' => $freshToken->id,
+                    'module' => 'utilities',
+                    'action' => 'utility_reading.create',
+                    'action_type' => 'create',
+                    'payload_fields' => ['meter_id', 'reading_date', 'value', 'note'],
+                ]);
+
+                return ['state' => 'executed', 'action' => 'Create a utility reading', 'result' => $reading];
+            }
 
             $preview = McpActionPreview::query()->create([
                 'id' => (string) Str::uuid(),

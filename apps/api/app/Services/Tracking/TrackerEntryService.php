@@ -16,7 +16,6 @@ use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -57,7 +56,7 @@ class TrackerEntryService
         }
 
         $page = $query
-            ->with(['values' => fn (HasMany $query) => $query->orderBy('id')])
+            ->with(['values' => fn ($query) => $query->orderBy('id')])
             ->orderByDesc('recorded_at')
             ->orderByDesc('id')
             ->limit($limit + 1)
@@ -403,7 +402,7 @@ class TrackerEntryService
             'id' => $entry->id,
             'tracker_id' => $entry->tracker_definition_id,
             'schema_version' => $entry->schema_version,
-            'recorded_at' => $entry->recorded_at?->toISOString(),
+            'recorded_at' => $entry->recorded_at->toISOString(),
             'note' => $entry->note,
             'attachment' => $entry->attachment_path === null ? null : [
                 'name' => $entry->attachment_name,

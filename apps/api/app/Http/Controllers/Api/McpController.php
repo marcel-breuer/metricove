@@ -39,8 +39,8 @@ class McpController extends Controller
         # Metricove MCP write workflow
 
         1. Read the current record with a read tool. Use ids and version numbers from the result.
-        2. Call one `preview_*` tool. It validates the arguments, rechecks module access and record visibility, and stores an encrypted preview that expires after ten minutes. Nothing is changed yet.
-        3. The token owner reviews the complete proposed change in Metricove (Profile, MCP access) and approves or rejects it. An agent cannot approve its own preview.
+        2. Call one write tool. It validates the arguments and rechecks module access and record visibility. By default it stores an encrypted preview that expires after ten minutes. A module configured for direct writes executes immediately and records the token, module, action and payload in the audit log.
+        3. For previews, the token owner reviews the complete proposed change in Metricove (Profile, Integrations) and approves or rejects it. An agent cannot approve its own preview. Delete actions continue to require approval unless explicitly disabled in the profile or token settings.
         4. After approval call `complete_approved_mcp_change` (or `complete_approved_utility_reading` for utility readings) with the `preview_id` and a fresh UUID `idempotency_key`. Reuse the same key only to retry the same call.
         5. Access is checked again at every step. Revoked tokens, suspended members, disabled modules and changed permissions stop the operation.
 
@@ -83,7 +83,7 @@ class McpController extends Controller
         abort_unless($token instanceof McpAccessToken, 401);
         $actor = $token->user()->first();
         abort_unless($actor !== null && $actor->is_active, 401);
-        $scopes = array_values(array_intersect($token->scopes ?? [], $access->allowedScopes($actor)));
+        $scopes = array_values(array_intersect($token->scopes ?? [], $access->allowedScopes($actor, $token)));
 
         $server = Server::builder()
             ->setServerInfo(

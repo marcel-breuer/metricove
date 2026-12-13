@@ -19,6 +19,7 @@ class McpWriteWorkflowService
     public function __construct(
         private readonly McpAccessService $access,
         private readonly McpWriteWorkflowRegistry $registry,
+        private readonly McpModulePermissionService $modulePermissions,
     ) {}
 
     /** @param array<string, mixed> $arguments
@@ -37,6 +38,20 @@ class McpWriteWorkflowService
             $freshToken = McpAccessToken::query()->whereKey($token->id)->lockForUpdate()->firstOrFail();
             $actor = $this->authorizeWorkflowToken($freshToken, $workflowName, $definition, $validated);
             $this->registry->authorizeResources($workflowName, $actor, $validated);
+
+            $actionType = $this->modulePermissions->actionType($workflowName);
+            if (! $this->modulePermissions->requiresApproval($actor, $freshToken, $definition['module'], $actionType)) {
+                $this->registry->assertRecipeUnitNotesFit($actor, $workflowName, $validated);
+                $result = $this->registry->execute($workflowName, $actor, $validated);
+                HouseholdAuditEvent::query()->create([
+                    'actor_user_id' => $actor->id,
+                    'subject_user_id' => $actor->id,
+                    'action' => 'mcp.action.executed_without_approval',
+                    'details' => ['token_id' => $freshToken->id, 'module' => $definition['module'], 'action' => $workflowName, 'action_type' => $actionType, 'payload_fields' => array_keys($validated)],
+                ]);
+
+                return ['state' => 'executed', 'action' => $definition['title'], 'result' => $result];
+            }
 
             $preview = McpActionPreview::query()->create([
                 'id' => (string) Str::uuid(),
@@ -222,6 +237,12 @@ class McpWriteWorkflowService
     /** @param array{module: string, title: string, capabilities: list<string>, required_scopes?: list<string>} $definition */
     private function authorizeWorkflowToken(McpAccessToken $token, string $workflowName, array $definition, array $arguments): User
     {
+        $token->refresh();
+        $owner = User::query()->whereKey($token->user_id)->where('is_active', true)->first();
+        if ($owner instanceof User) {
+            $this->modulePermissions->authorizeScope($owner, $definition['module'].':write', $token);
+        }
+
         $actor = null;
         foreach ($this->registry->requiredCapabilities($workflowName, $arguments) as $capability) {
             try {
