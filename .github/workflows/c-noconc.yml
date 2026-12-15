@@ -1,8 +1,8 @@
-name: Dependabot auto-merge
+name: bisect-c-noconc
 
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize]
+  push:
+    branches: [tmp/wf-bisect]
 
 permissions:
   actions: write
@@ -10,20 +10,16 @@ permissions:
   contents: write
   pull-requests: write
 
-concurrency:
-  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
   merge:
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    if: false
     runs-on: ubuntu-latest
     steps:
       - name: Wait for all pull request checks, then merge
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ github.run_id }}
         run: |
           set -euo pipefail
 
