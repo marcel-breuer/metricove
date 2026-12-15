@@ -25,7 +25,7 @@
 	import RecipeEditor from '../RecipeEditor.svelte';
 	import { recipeRequest } from '#lib/api-client';
 	import Modal from '#lib/ui/Modal.svelte';
-	import { cookRecipe, newCookIdempotencyKey, previewCookRecipe, type CookResult } from '#lib/cook-recipe';
+	import { cookQuantityLabel, cookRecipe, newCookIdempotencyKey, previewCookRecipe, type CookResult } from '#lib/cook-recipe';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	const recipeId = $derived(Number(page.params.recipeId));
@@ -265,12 +265,12 @@
 		<Modal bind:open={cookOpen} title={$t('Mark as cooked')} description={$t('Review the ingredient amounts before updating pantry stock.')}>
 			{#if !cookResult}
 				<Label variant="field" class="block">{$t('Servings')}<Input variant="glass" type="number" min="1" max="1000" bind:value={cookServings} onchange={() => void refreshCookPreview()} /></Label>
-				{#if cookPreviewLoading}<p class="mt-4 text-sm text-ink-muted" role="status">{$t('Loading pantry preview…')}</p>{:else if cookPreview}{#if cookPreview.pantry_skipped}<Notice tone="info" message={$t("Pantry was skipped because it is disabled or not available to your account.")} class="mt-3" />{/if}<ul class={cookPreviewIngredientsClass}>{#each cookPreview.ingredients as item, index (index)}<li class="py-2">{item.name}: {$t('Deducted')} {item.deducted} {item.unit}; {$t('Missing')} {item.shortfall}{#if item.reason && !cookPreview.pantry_skipped}<span class="block text-xs text-ink-muted">{$t(item.reason === 'no_match' ? 'No matching pantry item' : item.reason === 'unit_mismatch' ? 'Pantry unit is incompatible' : 'You cannot edit this pantry item')}</span>{/if}</li>{/each}</ul>{/if}
+				{#if cookPreviewLoading}<p class="mt-4 text-sm text-ink-muted" role="status">{$t('Loading pantry preview…')}</p>{:else if cookPreview}{#if cookPreview.pantry_skipped}<Notice tone="info" message={$t("Pantry was skipped because it is disabled or not available to your account.")} class="mt-3" />{/if}<ul class={cookPreviewIngredientsClass}>{#each cookPreview.ingredients as item, index (index)}<li class="py-2">{item.name}: {$t('Deducted')} {cookQuantityLabel(item.deducted, item.unit, $uiLanguage)}; {$t('Missing')} {cookQuantityLabel(item.shortfall, item.unit, $uiLanguage)}{#if item.reason && !cookPreview.pantry_skipped}<span class="block text-xs text-ink-muted">{$t(item.reason === 'no_match' ? 'No matching pantry item' : item.reason === 'unit_mismatch' ? 'Pantry unit is incompatible' : 'You cannot edit this pantry item')}</span>{/if}</li>{/each}</ul>{/if}
 				{#if cookError}<Notice tone="error" message={cookError} class="mt-3" />{/if}
 				<Button class="mt-4" fullWidth disabled={cooking || cookPreviewLoading || !cookPreview || !Number.isInteger(Number(cookServings)) || Number(cookServings) < 1} onclick={() => void confirmCook()}>{$t(cooking ? 'Saving…' : 'Confirm cooked')}</Button>
 			{:else}
 				{#if cookResult.pantry_skipped}<Notice tone="info" message={$t("Pantry was skipped because it is disabled or not available to your account.")} />{/if}
-				<ul class={recipeIngredientsClass}>{#each cookResult.ingredients as item, index (index)}<li class="py-2">{item.name}: {$t('Deducted')} {item.deducted} {item.unit}; {$t('Missing')} {item.shortfall}{#if item.reason && !cookResult.pantry_skipped}<span class="block text-xs text-ink-muted">{$t(item.reason === 'no_match' ? 'No matching pantry item' : item.reason === 'unit_mismatch' ? 'Pantry unit is incompatible' : 'You cannot edit this pantry item')}</span>{/if}</li>{/each}</ul>
+				<ul class={recipeIngredientsClass}>{#each cookResult.ingredients as item, index (index)}<li class="py-2">{item.name}: {$t('Deducted')} {cookQuantityLabel(item.deducted, item.unit, $uiLanguage)}; {$t('Missing')} {cookQuantityLabel(item.shortfall, item.unit, $uiLanguage)}{#if item.reason && !cookResult.pantry_skipped}<span class="block text-xs text-ink-muted">{$t(item.reason === 'no_match' ? 'No matching pantry item' : item.reason === 'unit_mismatch' ? 'Pantry unit is incompatible' : 'You cannot edit this pantry item')}</span>{/if}</li>{/each}</ul>
 				{#if canShopRecipe && cookResult.ingredients.some((item) => item.shortfall !== '0.000')}<Button class="mt-4" fullWidth onclick={addCookShortfalls}>{$t('Add missing to shopping list')}</Button>{/if}
 			{/if}
 		</Modal>
