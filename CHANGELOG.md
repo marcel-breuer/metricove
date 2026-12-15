@@ -8,6 +8,54 @@ Metricove follows Semantic Versioning. Before 1.0.0, releases use `0.MINOR.PATCH
 
 * **import:** remove the Notion food import (the Notion section on `/modules/import`, `POST /api/import/notion/food/preview`, `POST /api/import/notion/food/import`, the `preview_import_notion_recipes` MCP tool and the `import:create` MCP token scope). Recipes and meal plans that were already imported from Notion are kept unchanged, including their `source_system`/`source_id` references and review flags, and stay editable in Recipes and Meal Planning. CSV, CAMT.053 and meter photo imports are unaffected.
 
+## [0.33.0](https://github.com/marcel-breuer/metricove/compare/metricove-v0.32.0...metricove-v0.33.0) (2026-12-15)
+
+
+### Features
+
+* add permission-filtered Today dashboard ([#398](https://github.com/marcel-breuer/metricove/issues/398)) ([e080b99](https://github.com/marcel-breuer/metricove/commit/e080b99730071c02acf5d0545aed2c41f8c06b7b))
+* **core:** export visible data as CSV or JSON ([#431](https://github.com/marcel-breuer/metricove/issues/431)) ([cbdcaf0](https://github.com/marcel-breuer/metricove/commit/cbdcaf0249aae5181242b0002e78b7afd5f2b2d5))
+* **food:** add permission gated module cross-links ([#408](https://github.com/marcel-breuer/metricove/issues/408)) ([f0edc34](https://github.com/marcel-breuer/metricove/commit/f0edc34b781166234bc4b2ca8fc48e6830f35445))
+* **food:** central ingredient editing with usage overview and single source of truth ([#378](https://github.com/marcel-breuer/metricove/issues/378)) ([c02005e](https://github.com/marcel-breuer/metricove/commit/c02005e7524fb2eee2bfd87df521eec750fa7c66)), closes [#377](https://github.com/marcel-breuer/metricove/issues/377)
+* **food:** filter ingredient catalog by category ([#392](https://github.com/marcel-breuer/metricove/issues/392)) ([c08e349](https://github.com/marcel-breuer/metricove/commit/c08e349a739335999a7f6cea592e4b7b367f7ee6))
+* **food:** filter ingredient catalog by usage and sort by name ([#395](https://github.com/marcel-breuer/metricove/issues/395)) ([5601459](https://github.com/marcel-breuer/metricove/commit/5601459ee93fda79af380bdac3fd8db62917014a))
+* **food:** scale and convert recipe shopping quantities ([#411](https://github.com/marcel-breuer/metricove/issues/411)) ([14f2af2](https://github.com/marcel-breuer/metricove/commit/14f2af24345e1e28470fb98af92abe1900b34bd8))
+* **mcp:** accept fuel details in vehicle cost tools ([#441](https://github.com/marcel-breuer/metricove/issues/441)) ([4cc3365](https://github.com/marcel-breuer/metricove/commit/4cc3365656dd3b31a8f8febec38c3de0a4bac856)), closes [#438](https://github.com/marcel-breuer/metricove/issues/438)
+* **mcp:** add per-module MCP permission levels ([#443](https://github.com/marcel-breuer/metricove/issues/443)) ([9d5aa53](https://github.com/marcel-breuer/metricove/commit/9d5aa5305c37ae2b4fe5334dede7420f19acb7a3)), closes [#439](https://github.com/marcel-breuer/metricove/issues/439)
+* paginate ingredient catalog ([#400](https://github.com/marcel-breuer/metricove/issues/400)) ([f7d37b2](https://github.com/marcel-breuer/metricove/commit/f7d37b2de691df9382cd317801e26f6a937fd523)), closes [#399](https://github.com/marcel-breuer/metricove/issues/399)
+* **pantry:** minimum stock with low-stock reminders and shopping suggestions ([#426](https://github.com/marcel-breuer/metricove/issues/426)) ([a873122](https://github.com/marcel-breuer/metricove/commit/a873122be7a2abc9e9cc41d70d9309d62523df42))
+* **receipts:** show linked expense details ([#410](https://github.com/marcel-breuer/metricove/issues/410)) ([42d576e](https://github.com/marcel-breuer/metricove/commit/42d576ecd7f80137abff293c104b87e5ee4a24ee))
+* **recipes:** mark as cooked deducts pantry stock and reports missing items ([#430](https://github.com/marcel-breuer/metricove/issues/430)) ([5efe3ed](https://github.com/marcel-breuer/metricove/commit/5efe3edc8c848d41380341ea37f2c5b316207087))
+* **search:** add permission-aware command palette ([#406](https://github.com/marcel-breuer/metricove/issues/406)) ([da808cc](https://github.com/marcel-breuer/metricove/commit/da808ccd43b88559fcc9cf0a7fe992212a71478c)), closes [#370](https://github.com/marcel-breuer/metricove/issues/370)
+* **utilities:** tariffs with cost, yearly forecast and advance-payment check ([#427](https://github.com/marcel-breuer/metricove/issues/427)) ([5f13585](https://github.com/marcel-breuer/metricove/commit/5f135851ae54b6842c8f4e25dc5b6b1447989c41))
+* **vehicles:** total cost of ownership per km and per year ([#428](https://github.com/marcel-breuer/metricove/issues/428)) ([50b67bf](https://github.com/marcel-breuer/metricove/commit/50b67bf07f0699eaec9da63f6638cf597fb63479))
+* **vehicles:** track electric charging costs ([#420](https://github.com/marcel-breuer/metricove/issues/420)) ([225c8ed](https://github.com/marcel-breuer/metricove/commit/225c8ed2f2057261ccc31a6302f3e5dc2810f854))
+* **web:** add context-aware create menu ([#362](https://github.com/marcel-breuer/metricove/issues/362)) ([#391](https://github.com/marcel-breuer/metricove/issues/391)) ([b4d2527](https://github.com/marcel-breuer/metricove/commit/b4d2527c8868f7b72c07f9f160941c18d1581fa5))
+* **web:** add mobile navigation bar and compact header ([#407](https://github.com/marcel-breuer/metricove/issues/407)) ([944f9ab](https://github.com/marcel-breuer/metricove/commit/944f9ab19b03398240395a0400cfeeed32a250ed))
+* **web:** add tabbed record detail pages ([#397](https://github.com/marcel-breuer/metricove/issues/397)) ([40a6fb1](https://github.com/marcel-breuer/metricove/commit/40a6fb13cd53e4d3befa4ce2cb2ffc7f3690a488))
+* **web:** add task filter presets and neutral pantry stats ([#396](https://github.com/marcel-breuer/metricove/issues/396)) ([8d35e8e](https://github.com/marcel-breuer/metricove/commit/8d35e8e4c272eafd82e2ca497bb055b2ebd7acb6))
+* **web:** compact meal planning view ([#401](https://github.com/marcel-breuer/metricove/issues/401)) ([eb9dcf7](https://github.com/marcel-breuer/metricove/commit/eb9dcf742b9a0f4bd2b6d7306e6aa55deeee7f26)), closes [#372](https://github.com/marcel-breuer/metricove/issues/372)
+* **web:** group admin modules by life area ([#365](https://github.com/marcel-breuer/metricove/issues/365)) ([#390](https://github.com/marcel-breuer/metricove/issues/390)) ([493407a](https://github.com/marcel-breuer/metricove/commit/493407aecc1f188c5fd9bf0b6cccf3ee59b9763a))
+* **web:** group sidebar navigation by life area ([#361](https://github.com/marcel-breuer/metricove/issues/361)) ([88d55f0](https://github.com/marcel-breuer/metricove/commit/88d55f04c8986c943035b25300efc845af8c578f))
+* **web:** unify receipt upload and archive filters ([#403](https://github.com/marcel-breuer/metricove/issues/403)) ([41443db](https://github.com/marcel-breuer/metricove/commit/41443dbedcc34f3e270c922fe8a2528fc8bdb70a)), closes [#368](https://github.com/marcel-breuer/metricove/issues/368)
+
+
+### Bug Fixes
+
+* **analytics:** include all vehicle mileage sources ([#415](https://github.com/marcel-breuer/metricove/issues/415)) ([b3f718b](https://github.com/marcel-breuer/metricove/commit/b3f718bb5129de91cec304c2479d328b4a6c95db))
+* **ci:** build platform-independent image stages natively to stop ARM64 hangs ([#434](https://github.com/marcel-breuer/metricove/issues/434)) ([68bf617](https://github.com/marcel-breuer/metricove/commit/68bf617c0af74f8aa50ab146a0182c50535ea7ad))
+* household-wide measurement units and unified settings structure ([#383](https://github.com/marcel-breuer/metricove/issues/383)) ([ea0d2c3](https://github.com/marcel-breuer/metricove/commit/ea0d2c356c41c533b0bb4eadbc516e97affe0f40))
+* **recipes:** format cook preview ingredient amounts and units ([f492472](https://github.com/marcel-breuer/metricove/commit/f492472805c76f18baf46e2d309672a7beff26da))
+* **recipes:** format ingredient amounts and units in mark-as-cooked dialog ([9a3c397](https://github.com/marcel-breuer/metricove/commit/9a3c397201b9f0e4a2a145467a876a4812ade6cd))
+* **vehicles:** allow editing fuel and other non-charging costs ([#442](https://github.com/marcel-breuer/metricove/issues/442)) ([e6810a1](https://github.com/marcel-breuer/metricove/commit/e6810a12be7ebc28bb7187028b12bfaf89086103)), closes [#440](https://github.com/marcel-breuer/metricove/issues/440)
+* **vehicles:** distribute mileage across calendar months ([#388](https://github.com/marcel-breuer/metricove/issues/388)) ([fe49635](https://github.com/marcel-breuer/metricove/commit/fe4963539a7740761c9667b4a12a93a049ba7842)), closes [#386](https://github.com/marcel-breuer/metricove/issues/386)
+* **web:** align pinned analytics card radius ([#413](https://github.com/marcel-breuer/metricove/issues/413)) ([e0515e9](https://github.com/marcel-breuer/metricove/commit/e0515e916aee4ee2b4e3bc08d1d19c9ea8960efd))
+* **web:** hide navigation scrollbars ([#417](https://github.com/marcel-breuer/metricove/issues/417)) ([060f29e](https://github.com/marcel-breuer/metricove/commit/060f29ef5854151b9af12b3719055b3aaffc3ce5))
+* **web:** polish charging cost line in vehicle costs list ([0270006](https://github.com/marcel-breuer/metricove/commit/02700065801d7f6a748c2b22817e552ee1ccac47)), closes [#432](https://github.com/marcel-breuer/metricove/issues/432)
+* **web:** remove ingredient catalog links ([#384](https://github.com/marcel-breuer/metricove/issues/384)) ([a40207c](https://github.com/marcel-breuer/metricove/commit/a40207c6ef30161b56167b77038deafb8aebbcd4))
+* **web:** remove ingredient catalog links from recipe details ([c1f2246](https://github.com/marcel-breuer/metricove/commit/c1f2246cb1545a3313e316778fe3d0e44b8a09f6))
+* **web:** show highest module access level ([#360](https://github.com/marcel-breuer/metricove/issues/360)) ([e8d0317](https://github.com/marcel-breuer/metricove/commit/e8d0317a479a1a1c0f6dbcecc1f18be93950a030))
+
 ## [0.32.0](https://github.com/marcel-breuer/metricove/compare/metricove-v0.31.2...metricove-v0.32.0) (2026-12-04)
 
 
