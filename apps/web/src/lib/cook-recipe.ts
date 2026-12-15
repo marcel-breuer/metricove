@@ -1,3 +1,6 @@
+import { unitLabel, type UnitLanguage } from './measurement-units';
+import { formatMeasurement } from './number-format';
+
 export type CookResult = {
 	recipe_id: number;
 	servings: number;
@@ -28,4 +31,10 @@ export async function cookRecipe(
 ): Promise<CookResult> {
 	const response = await request<{ result: CookResult }>(`/api/recipes/${recipeId}/cook`, 'POST', { servings, idempotency_key: idempotencyKey });
 	return response.result;
+}
+
+/** Localized amount for a cook preview/result row, e.g. "2 EL" instead of "2.000 tbsp". */
+export function cookQuantityLabel(quantity: string, unit: string, language: UnitLanguage): string {
+	const amount = formatMeasurement(quantity, unit);
+	return unit ? `${amount} ${unitLabel(unit, language)}` : amount;
 }
