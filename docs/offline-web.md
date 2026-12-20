@@ -30,3 +30,7 @@ Offline data is stored in the browser (IndexedDB) and is scoped to the signed-in
 - `apps/web/src/lib/offline-queue.ts`: storage-independent queue, replay and conflict rules (unit tested).
 - `apps/web/src/lib/offline.ts`: IndexedDB adapter, snapshots, account scoping, sync and conflict resolution.
 - `apps/web/src/service-worker.ts`: app shell caching.
+
+## Shared interface states
+
+Use `EmptyState` for missing records, `Skeleton` while content is loading, and `ErrorState` when a view can be retried. Keep state copy in the shared English and German translation catalog. Only pass an empty-state action when the current member has the matching create capability; the component does not infer permissions.

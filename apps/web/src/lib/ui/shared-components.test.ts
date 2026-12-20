@@ -7,6 +7,8 @@ import './test-rendering';
 
 const { default: Button } = await import('./Button.svelte');
 const { default: EmptyState } = await import('./EmptyState.svelte');
+const { default: Skeleton } = await import('./Skeleton.svelte');
+const { default: ErrorState } = await import('./ErrorState.svelte');
 const { default: Disclosure } = await import('./Disclosure.svelte');
 const { default: PageHeader } = await import('./PageHeader.svelte');
 const { default: PageHeading } = await import('./PageHeading.svelte');
@@ -81,6 +83,17 @@ describe('shared UI components', () => {
 		setUserPreferences({ language: 'de' });
 		expect(render(EmptyState, { props: { title: 'Nothing in the pantry yet' } }).body).toContain('Dein Vorrat ist noch leer');
 		expect(render(Disclosure, { props: { summary: 'Filter and sort', children: text('x') } }).body).toContain('Filtern und sortieren');
+	});
+
+	it('renders shared loading and retry states with localized accessible labels', () => {
+		setUserPreferences({ language: 'de' });
+		const loading = render(Skeleton, { props: { variant: 'list', count: 2 } }).body;
+		expect(loading).toContain('role="status"');
+		expect(loading).toContain('aria-busy="true"');
+		expect(loading).toContain('Inhalte werden geladen');
+		const failed = render(ErrorState, { props: { message: 'Today could not be loaded. Check your connection and try again.', retry: () => {} } }).body;
+		expect(failed).toContain('role="alert"');
+		expect(failed).toContain('Erneut versuchen');
 	});
 
 	it('renders page titles without trailing periods in both languages', () => {
