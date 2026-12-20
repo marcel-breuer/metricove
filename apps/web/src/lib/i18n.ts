@@ -334,7 +334,7 @@ const german: Record<string, string> = {
 	'The OpenAPI reference is generated from the current Laravel routes and validation rules. It documents the session-authenticated HTTP API. The MCP tools/list response is the live source of truth for MCP tool names, permissions and input schemas.': 'Die OpenAPI-Referenz wird aus den aktuellen Laravel-Routen und Validierungsregeln generiert. Sie dokumentiert die sitzungsbasierte HTTP-API. Die tools/list-Antwort ist die aktuelle Quelle für MCP-Werkzeugnamen, Berechtigungen und Eingabeschemas.',
 	'OpenAPI JSON': 'OpenAPI-JSON',
 	'MCP clients can read the generated OpenAPI contract at metricove://api/http/openapi.json. It describes the session-authenticated HTTP API; the MCP bearer token authorizes only the registered tools returned by tools/list.': 'MCP-Clients können den generierten OpenAPI-Vertrag unter metricove://api/http/openapi.json lesen. Er beschreibt die sitzungsbasierte HTTP-API; das MCP-Bearer-Token berechtigt nur die registrierten Werkzeuge aus tools/list.',
-	'Appearance': 'Darstellung', 'Use device setting': 'Geräteeinstellung verwenden', 'Metricove home': 'Metricove-Startseite', 'On': 'An', 'Off': 'Aus',
+	'Appearance': 'Darstellung', 'Use device setting': 'Geräteeinstellung verwenden', 'System, use device setting': 'System, Geräteeinstellung verwenden', 'Metricove home': 'Metricove-Startseite', 'On': 'An', 'Off': 'Aus',
 	'About Metricove': 'Über Metricove', 'Your household, in focus': 'Dein Haushalt im Blick',
 	'One private place for your household.': 'Ein privater Ort für deinen Haushalt.',
 	'A simpler way to keep the things that matter close at hand.': 'Ein einfacher Weg, Wichtiges griffbereit zu halten.',
