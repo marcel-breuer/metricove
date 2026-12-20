@@ -14,7 +14,7 @@ Metricove ships a [Model Context Protocol](https://modelcontextprotocol.io) serv
 
 Each module defaults to **Write with approval**. **No access** removes its tools and **Read only** rejects write tools. **Write without approval** runs writes immediately and records the token, module, action and the names of the submitted fields in the audit log. Deletes still require approval unless explicitly disabled in the member or token settings. Member capabilities and enabled modules always remain required. Token creation accepts an optional `permission_overrides` map; omitted modules inherit the member's settings. Select the `compact` MCP tool profile when creating a token to expose cross-module `search`, generic `get`, and authorized write tools; `full` remains the default and preserves the existing catalogue.
 
-Scopes are `{module}:{view|create|edit|manage}` plus `core:profile:view` and `core:reminders:view`. Offer the minimum: read-only scopes for reporting agents, `create` or `edit` only where the agent should propose changes. Revoke a token at any time in the same place.
+Scopes are `{module}:{view|create|edit|manage}` plus `core:profile:view`, `core:reminders:view` and `core:reminders:edit`. Reminder edits require both reminder visibility and the reminders module's write permission. `preview_dismiss_reminder` permanently removes an owned reminder from the inbox; `preview_mark_reminder_done` marks it read, clearing its unread status while leaving it in the inbox. Offer the minimum: read-only scopes for reporting agents, `create` or `edit` only where the agent should propose changes. Revoke a token at any time in the same place.
 
 ## Client setup
 

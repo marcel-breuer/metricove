@@ -35,7 +35,7 @@ class McpWriteWorkflowService
     {
         $validated = $this->registry->validate($workflowName, $arguments);
         $definition = $this->registry->get($workflowName);
-        $actor = $this->access->assertTokenAllows($token, $definition['module'].':'.$definition['capability']);
+        $actor = $this->access->assertTokenAllows($token, $definition['module'] === 'reminders' ? 'core:reminders:edit' : $definition['module'].':'.$definition['capability']);
         $this->registry->assertRecipeUnitNotesFit($actor, $workflowName, $validated);
         $summary = isset($definition['preview']) ? ($definition['preview'])($actor, $validated) : null;
 
@@ -413,13 +413,14 @@ class McpWriteWorkflowService
         $token->refresh();
         $owner = User::query()->whereKey($token->user_id)->where('is_active', true)->first();
         if ($owner instanceof User) {
-            $this->modulePermissions->authorizeScope($owner, $definition['module'].':write', $token);
+            $this->modulePermissions->authorizeScope($owner, $definition['module'] === 'reminders' ? 'core:reminders:edit' : $definition['module'].':write', $token);
         }
 
         $actor = null;
         foreach ($this->registry->requiredCapabilities($workflowName, $arguments) as $capability) {
             try {
-                $actor = $this->access->assertTokenAllows($token, $definition['module'].':'.$capability);
+                $scope = $definition['module'] === 'reminders' ? 'core:reminders:edit' : $definition['module'].':'.$capability;
+                $actor = $this->access->assertTokenAllows($token, $scope);
                 break;
             } catch (AuthorizationException|ModuleDisabled) {
                 // The domain service still checks the exact operation and resource capability.

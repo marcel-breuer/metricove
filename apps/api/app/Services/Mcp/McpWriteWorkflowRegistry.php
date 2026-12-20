@@ -6,6 +6,7 @@ use App\Contracts\ModuleResource;
 use App\Enums\ModuleCapability;
 use App\Exceptions\ModuleDisabled;
 use App\Models\AnalyticsWidget;
+use App\Models\HouseholdReminder;
 use App\Models\HouseholdTask;
 use App\Models\MealPlanSlot;
 use App\Models\NoteFolder;
@@ -33,6 +34,7 @@ use App\Services\Pantry\PantryService;
 use App\Services\Recipes\RecipeCookingService;
 use App\Services\Recipes\RecipeQuantity;
 use App\Services\Recipes\RecipeService;
+use App\Services\Reminders\ReminderService;
 use App\Services\Settings\MeasurementUnitLabelMapper;
 use App\Services\Settings\MeasurementUnitSettings;
 use App\Services\Shopping\ShoppingService;
@@ -610,6 +612,26 @@ class McpWriteWorkflowRegistry
                     return ['status' => 'deleted'];
                 },
             ],
+            'dismiss_reminder' => [
+                'module' => 'reminders', 'capability' => 'edit', 'title' => 'Dismiss a reminder', 'description' => 'Prepare dismissal of one of your own active reminders. Dismissed reminders leave your inbox permanently.',
+                'schema' => ['type' => 'object', 'properties' => ['reminder_id' => ['type' => 'integer', 'minimum' => 1]], 'required' => ['reminder_id'], 'additionalProperties' => false],
+                'rules' => ['reminder_id' => ['required', 'integer', 'min:1']],
+                'execute' => function (User $actor, array $data): array {
+                    $this->container->make(ReminderService::class)->update($actor, (int) $data['reminder_id'], 'dismiss');
+
+                    return ['status' => 'dismissed'];
+                },
+            ],
+            'mark_reminder_done' => [
+                'module' => 'reminders', 'capability' => 'edit', 'title' => 'Mark a reminder done', 'description' => 'Prepare marking one of your own reminders as read. This clears its unread status and keeps it in your inbox.',
+                'schema' => ['type' => 'object', 'properties' => ['reminder_id' => ['type' => 'integer', 'minimum' => 1]], 'required' => ['reminder_id'], 'additionalProperties' => false],
+                'rules' => ['reminder_id' => ['required', 'integer', 'min:1']],
+                'execute' => function (User $actor, array $data): array {
+                    $this->container->make(ReminderService::class)->update($actor, (int) $data['reminder_id'], 'read');
+
+                    return ['status' => 'done'];
+                },
+            ],
         ];
         $this->workflows += $this->operationalGapWorkflows();
     }
@@ -946,6 +968,7 @@ class McpWriteWorkflowRegistry
             'update_recipe', 'delete_recipe' => $this->authorizeResource($actor, 'recipes', 'edit', Recipe::class, (int) $arguments['recipe_id']),
             'cook_recipe' => $this->authorizeResource($actor, 'recipes', 'view', Recipe::class, (int) $arguments['recipe_id']),
             'update_note', 'archive_note', 'delete_note' => $this->authorizeOwnedNote($actor, (int) $arguments['note_id']),
+            'dismiss_reminder', 'mark_reminder_done' => HouseholdReminder::query()->where('recipient_user_id', $actor->id)->whereNull('dismissed_at')->findOrFail((int) $arguments['reminder_id']),
             'update_note_folder', 'delete_note_folder' => $this->authorizeNoteFolder($actor, (int) $arguments['folder_id'], 'edit'),
             'update_meal_plan_slot', 'delete_meal_plan_slot' => $this->authorizeResource($actor, 'meal_planning', 'edit', MealPlanSlot::class, (int) $arguments['slot_id']),
             'update_pantry_item', 'adjust_pantry_stock' => $this->authorizeResource($actor, 'pantry', 'edit', PantryItem::class, (int) $arguments['item_id']),

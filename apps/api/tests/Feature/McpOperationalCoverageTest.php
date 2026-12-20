@@ -2,10 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Models\HouseholdReminder;
 use App\Models\HouseholdSettings;
 use App\Models\ModuleUserPermission;
 use App\Models\User;
+use App\Models\Vehicle;
+use App\Models\VehicleMaintenanceRecord;
 use App\Services\Modules\ModuleManagementService;
+use App\Services\Reminders\ReminderService;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -577,6 +582,63 @@ class McpOperationalCoverageTest extends TestCase
 
         $readOnly = $this->createToken($admin, ['tasks:view']);
         $this->assertNotContains('preview_batch', $this->toolNames($readOnly));
+    }
+
+    public function test_reminder_actions_need_the_edit_scope_approval_and_stay_personal(): void
+    {
+        $admin = $this->admin();
+        $other = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        foreach ([$admin, $other] as $user) {
+            $this->grant($user, 'vehicles', ['view' => true, 'create' => true, 'edit' => true, 'manage' => true]);
+        }
+        $this->enable($admin, 'vehicles');
+        $this->travelTo(CarbonImmutable::parse('2026-10-24 08:00:00'));
+        foreach ([$admin, $other] as $user) {
+            $vehicle = Vehicle::query()->create([
+                'owner_user_id' => $user->id, 'created_by_user_id' => $user->id, 'name' => 'Car', 'make' => 'Example', 'model' => 'One',
+                'model_year' => 2022, 'fuel_type' => 'petrol', 'odometer_unit' => 'km', 'description' => null, 'is_private' => true,
+            ]);
+            VehicleMaintenanceRecord::query()->create([
+                'vehicle_id' => $vehicle->id, 'owner_user_id' => $user->id, 'created_by_user_id' => $user->id, 'is_private' => true,
+                'title' => 'Annual service', 'service_type' => 'service', 'occurred_on' => '2026-01-10', 'next_due_on' => '2026-10-28', 'odometer_value' => null, 'note' => null,
+            ]);
+            app(ReminderService::class)->updatePreferences($user, ['lead_days' => 7]);
+        }
+        app(ReminderService::class)->generate();
+        $mine = HouseholdReminder::query()->where('recipient_user_id', $admin->id)->firstOrFail();
+        $foreign = HouseholdReminder::query()->where('recipient_user_id', $other->id)->firstOrFail();
+
+        $viewOnly = $this->createToken($admin, ['core:reminders:view']);
+        $this->assertNotContains('preview_dismiss_reminder', $this->toolNames($viewOnly));
+        $secret = $this->createToken($admin, ['core:reminders:view', 'core:reminders:edit']);
+        $this->assertContains('preview_dismiss_reminder', $this->toolNames($secret));
+        $this->assertContains('preview_mark_reminder_done', $this->toolNames($secret));
+
+        $this->assertToolRejected($this->tool($secret, 'preview_dismiss_reminder', ['reminder_id' => $foreign->id]));
+        $this->assertNull($foreign->fresh()->dismissed_at);
+
+        $done = $this->preview($secret, 'preview_mark_reminder_done', ['reminder_id' => $mine->id]);
+        $this->assertNull($mine->fresh()->read_at);
+        $this->assertToolRejected($this->complete($secret, $done, expectSuccess: false));
+        $this->approve($admin, $done);
+        $this->complete($secret, $done);
+        $this->assertNotNull($mine->fresh()->read_at);
+        $this->assertNull($mine->fresh()->dismissed_at);
+
+        $dismiss = $this->preview($secret, 'preview_dismiss_reminder', ['reminder_id' => $mine->id]);
+        $this->approve($admin, $dismiss);
+        $this->complete($secret, $dismiss);
+        $this->assertNotNull($mine->fresh()->dismissed_at);
+        $this->assertToolRejected($this->tool($secret, 'preview_dismiss_reminder', ['reminder_id' => $mine->id]));
+
+        $this->actingAs($admin, 'web')->patchJson('/api/profile/mcp/permissions', [
+            'module_permissions' => ['reminders' => ['level' => 'read_only']],
+        ])->assertOk();
+        $this->assertToolRejected($this->tool($secret, 'preview_dismiss_reminder', ['reminder_id' => $foreign->id]));
+        $this->actingAs($admin, 'web')->patchJson('/api/profile/mcp/permissions', [
+            'module_permissions' => ['reminders' => ['level' => 'no_access']],
+        ])->assertOk();
+        $this->assertNotContains('preview_dismiss_reminder', $this->toolNames($secret));
     }
 
     private function admin(): User

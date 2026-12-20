@@ -44,6 +44,7 @@ class McpModulePermissionService
     {
         [$module, $capability] = match ($scope) {
             'core:reminders:view' => ['reminders', 'view'],
+            'core:reminders:edit' => ['reminders', 'edit'],
             default => array_pad(explode(':', $scope, 2), 2, null),
         };
         if (! in_array($module, self::MODULES, true)) {
@@ -60,7 +61,7 @@ class McpModulePermissionService
 
     public function canListScope(User $user, string $scope, ?McpAccessToken $token = null): bool
     {
-        $module = $scope === 'core:reminders:view' ? 'reminders' : explode(':', $scope, 2)[0];
+        $module = str_starts_with($scope, 'core:reminders:') ? 'reminders' : explode(':', $scope, 2)[0];
 
         return ! in_array($module, self::MODULES, true) || $this->settings($user, $token)[$module]['level'] !== 'no_access';
     }
@@ -81,7 +82,7 @@ class McpModulePermissionService
         if (str_starts_with($name, 'delete_') || str_starts_with($name, 'remove_') || str_starts_with($name, 'unfavorite_')) {
             return 'delete';
         }
-        foreach (['update_', 'complete_', 'cook_', 'favorite_', 'adjust_', 'correct_', 'move_', 'set_', 'archive_', 'reorder_'] as $prefix) {
+        foreach (['update_', 'complete_', 'cook_', 'favorite_', 'adjust_', 'correct_', 'move_', 'set_', 'archive_', 'reorder_', 'dismiss_', 'mark_'] as $prefix) {
             if (str_starts_with($name, $prefix)) {
                 return 'update';
             }
