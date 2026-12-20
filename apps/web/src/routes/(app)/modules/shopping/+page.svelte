@@ -9,6 +9,7 @@
 	import { Card } from '#lib/components/ui/card/index.js';
 	import Button from '#lib/ui/Button.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
+	import { showUndo } from '#lib/undo';
 	import Badge from '#lib/ui/Badge.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import { t, uiLanguage, visibilityLabel } from '#lib/i18n';
@@ -406,8 +407,21 @@
 				expected_version: item.version,
 				checked
 			});
-			message = checked ? 'Item checked off.' : 'Item restored to the list.';
+			message = '';
 			await refresh();
+			if (checked && result.item) {
+				const checkedVersion = result.item.version;
+				showUndo({
+					message: 'Item checked off.',
+					undo: async () => {
+						await api<ShoppingListsResponse>('/api/shopping/items/' + item.id + '/checked', 'PATCH', {
+							expected_version: checkedVersion,
+							checked: false
+						});
+						await refresh();
+					}
+				});
+			}
 		} catch (cause) {
 			if (isNetworkFailure(cause) && shell.currentUser && activeListId !== null) {
 				await queueChange({

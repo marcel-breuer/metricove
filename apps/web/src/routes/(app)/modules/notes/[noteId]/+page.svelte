@@ -2,6 +2,7 @@
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
+	import { showUndo } from '#lib/undo';
 	import { getContext } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -83,9 +84,19 @@
 		error = '';
 		message = '';
 		try {
-			await api<NotesResponse>('/api/notes/' + current.id + '/archive', 'PATCH', { archived, expected_version: current.version });
-			message = archived ? 'Note archived.' : 'Note restored.';
+			const result = await api<NotesResponse>('/api/notes/' + current.id + '/archive', 'PATCH', { archived, expected_version: current.version });
+			message = '';
 			await loadNote(current.id);
+			if (result.note) {
+				const version = result.note.version;
+				showUndo({
+					message: archived ? 'Note archived.' : 'Note restored.',
+					undo: async () => {
+						await api<NotesResponse>('/api/notes/' + current.id + '/archive', 'PATCH', { archived: !archived, expected_version: version });
+						await loadNote(current.id);
+					}
+				});
+			}
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'The note archive could not be updated.';
 		}

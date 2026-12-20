@@ -318,3 +318,9 @@ Sources: due reminders (`reminder`), due tasks (`task_due`), task assignments (`
 - **Privacy.** Entries are checked against the member's current module access and record visibility on every read. If access is lost, the module is disabled or the record is deleted, the entry disappears and cannot be read or marked read (`404`). A notification never contains record contents, only a generic title; the record is opened from the inbox. Creating a notification can never fail the action that triggered it.
 - **API.** `GET /api/notifications?page=` (items plus `unread_count` and `meta`), `GET /api/notifications/unread-count`, `POST /api/notifications/{id}/read`, `POST /api/notifications/read-all`, `GET`/`PUT /api/notifications/preferences` (`422` for unknown sources or channels).
 - **Retention.** Read entries are pruned after 30 days, all entries after 90 days (`notifications` are pruned together with `metricove:prune-reminders`). Reminder inbox rows are removed 90 days after creation and only once their due date has passed, so a dismissed reminder cannot return while it is still due.
+
+## Undo toast for reversible actions
+
+Reversible actions show a toast with an **Undo** button for about six seconds instead of asking for confirmation. The toast is announced through a polite live region, the button is keyboard reachable, and the timer pauses while the pointer or focus is on the toast. Undo calls the normal API with the `expected_version` returned by the original action, so permission and version checks apply again; a failed undo is reported instead of being retried.
+
+Converted: checking off a shopping item and archiving or restoring a note. Not converted: completing a task (there is no reopen endpoint), and permanent deletes of persistent records, which keep their confirmation dialog because they cannot be restored.
