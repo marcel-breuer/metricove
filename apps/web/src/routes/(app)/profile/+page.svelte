@@ -47,7 +47,7 @@
 	let passwordBusy = $state(false);
 	let passwordMessage = $state('');
 	let passwordError = $state('');
-	type McpToken = { id: number; name: string; scopes: string[]; expires_at: string | null; revoked_at: string | null; last_used_at: string | null; created_at: string | null };
+	type McpToken = { id: number; name: string; scopes: string[]; tool_profile: 'compact' | 'full'; expires_at: string | null; revoked_at: string | null; last_used_at: string | null; created_at: string | null };
 	type McpModulePermission = { level: 'no_access' | 'read_only' | 'write_with_approval' | 'write_without_approval'; approvals: { create?: boolean; update?: boolean; delete?: boolean } };
 	type McpAction = { id: string; action: string; state: string; details?: Record<string, unknown>; meter?: string; reading_date?: string; value?: string; unit?: string; note?: string | null; token_name: string; expires_at: string };
 	let mcpEndpoint = $state('');
@@ -61,6 +61,7 @@
 	let mcpActions = $state<McpAction[]>([]);
 	let tokenName = $state('');
 	let tokenExpiry = $state(90);
+	let tokenProfile = $state<'compact' | 'full'>('full');
 	let tokenNeverExpires = $state(false);
 	let newSecret = $state('');
 	let mcpMessage = $state('');
@@ -349,6 +350,7 @@
 				scopes: selectedScopes,
 				permission_overrides: tokenPermissionOverrides,
 				expires_in_days: tokenNeverExpires ? null : tokenExpiry
+				,tool_profile: tokenProfile
 			});
 			const result = await response.json();
 			if (!response.ok) {
@@ -356,6 +358,7 @@
 				return;
 			}
 			newSecret = result.secret;
+			tokenProfile = 'full';
 			tokenName = '';
 			mcpCreateOpen = false;
 			mcpMessage = result.message;
@@ -510,6 +513,7 @@
 							<label for="mcp-token-name" class="mb-2 block text-sm font-medium text-ink-secondary">{$t("Token name")}</label>
 							<Input variant="glass" id="mcp-token-name" bind:value={tokenName} required maxlength={100} autocomplete="off" class="rounded-[10px] border-line-strong bg-page px-3 py-2.5 text-ink focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20" />
 						</div>
+		<div><label for="mcp-token-profile" class="mb-2 block text-sm font-medium text-ink-secondary">{$t('MCP tool profile')}</label><NativeSelect.Root variant="glass" id="mcp-token-profile" class="w-full" bind:value={tokenProfile}><NativeSelect.Option value="full">{$t('Full tool profile')}</NativeSelect.Option><NativeSelect.Option value="compact">{$t('Compact tool profile')}</NativeSelect.Option></NativeSelect.Root><p class="mt-1 text-xs text-ink-muted">{$t('Compact exposes search, get, and available write tools.')}</p></div>
 						<fieldset class="space-y-2">
 							<legend class="mb-2 text-sm font-medium text-ink-secondary">{$t('Scope preset')}</legend>
 							<div class="grid gap-2 sm:grid-cols-2">

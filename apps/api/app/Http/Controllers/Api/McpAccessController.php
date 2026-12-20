@@ -41,6 +41,7 @@ class McpAccessController extends Controller
             'scopes.*' => ['required', 'string', 'distinct'],
             'expires_in_days' => ['present', 'nullable', 'integer', 'min:1', 'max:365'],
             'permission_overrides' => ['sometimes', 'array'],
+            'tool_profile' => ['sometimes', 'in:compact,full'],
             'permission_overrides.*' => ['array:level,approvals'],
             'permission_overrides.*.level' => ['sometimes', 'in:no_access,read_only,write_with_approval,write_without_approval'],
             'permission_overrides.*.approvals' => ['sometimes', 'array:create,update,delete'],
@@ -59,6 +60,7 @@ class McpAccessController extends Controller
             $validated['scopes'],
             $validated['expires_in_days'] === null ? null : (int) $validated['expires_in_days'],
             $validated['permission_overrides'] ?? [],
+            $validated['tool_profile'] ?? 'full',
         );
 
         return response()->json([

@@ -23,6 +23,6 @@ class HouseholdSearchController extends Controller
         $actor = $request->user('web');
         abort_unless($actor instanceof User && $actor->is_active, 401);
 
-        return response()->json(['results' => $search->search($actor, $validated['q'])]);
+        return response()->json(['results' => array_map(fn (array $record): array => array_diff_key($record, ['id' => true]), $search->search($actor, $validated['q']))]);
     }
 }

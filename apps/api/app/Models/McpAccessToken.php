@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $name
  * @property list<string>|null $scopes
  * @property array<string, array{level?: string, approvals?: array<string, bool>}>|null $permission_overrides
+ * @property string $tool_profile
  * @property string|null $expires_at
  * @property string|null $revoked_at
  * @property string|null $last_used_at
@@ -26,6 +27,7 @@ class McpAccessToken extends Model
         'revoked_at',
         'last_used_at',
         'permission_overrides',
+        'tool_profile',
     ];
 
     protected function casts(): array

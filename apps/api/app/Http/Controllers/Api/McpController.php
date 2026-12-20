@@ -8,6 +8,7 @@ use App\Services\AI\AssistantToolRegistry;
 use App\Services\Mcp\AssistantReadToolHandler;
 use App\Services\Mcp\McpAccessService;
 use App\Services\Mcp\McpApiReference;
+use App\Services\Mcp\McpCompactToolHandler;
 use App\Services\Mcp\McpDomainReadToolHandler;
 use App\Services\Mcp\McpDomainReadWorkflowRegistry;
 use App\Services\Mcp\McpWriteCompleteToolHandler;
@@ -17,6 +18,7 @@ use App\Services\Mcp\McpWriteWorkflowService;
 use App\Services\Mcp\UtilityReadingCompleteToolHandler;
 use App\Services\Mcp\UtilityReadingMcpService;
 use App\Services\Mcp\UtilityReadingPreviewToolHandler;
+use App\Services\Search\HouseholdSearchService;
 use Illuminate\Http\Request;
 use Mcp\Schema\Tool as McpToolSchema;
 use Mcp\Schema\ToolAnnotations;
@@ -56,6 +58,7 @@ class McpController extends Controller
         McpWriteWorkflowService $writeWorkflows,
         McpDomainReadWorkflowRegistry $domainReadRegistry,
         McpApiReference $apiReference,
+        HouseholdSearchService $householdSearch,
     ): Response {
         $psrFactory = new Psr17Factory;
         $requestFactory = new PsrHttpFactory($psrFactory, $psrFactory, $psrFactory, $psrFactory);
@@ -123,57 +126,71 @@ class McpController extends Controller
             'Guides an agent through the preview, human approval and completion flow for write tools.',
         );
 
-        foreach ($registry->definitionsFor($actor) as $definition) {
-            $function = $definition['function'] ?? [];
-            $name = $function['name'] ?? null;
-            if (! is_string($name)) {
-                continue;
-            }
-            $module = match ($name) {
-                'summarize_visible_utility_readings' => 'utilities',
-                'summarize_visible_vehicle_odometer_readings' => 'vehicles',
-                'summarize_visible_tracker_entries' => 'tracking',
-                'list_visible_recipes' => 'recipes',
-                'show_visible_meal_plans' => 'meal_planning',
-                'list_visible_pantry_items' => 'pantry',
-                'list_visible_shopping_lists' => 'shopping',
-                'show_visible_analytics' => 'analytics',
-                'list_visible_tasks' => 'tasks',
-                default => null,
-            };
-            if ($module === null || ! in_array($module.':view', $scopes, true)) {
-                continue;
-            }
+        if (($token->tool_profile ?? 'full') === 'full') {
+            foreach ($registry->definitionsFor($actor) as $definition) {
+                $function = $definition['function'] ?? [];
+                $name = $function['name'] ?? null;
+                if (! is_string($name)) {
+                    continue;
+                }
+                $module = match ($name) {
+                    'summarize_visible_utility_readings' => 'utilities',
+                    'summarize_visible_vehicle_odometer_readings' => 'vehicles',
+                    'summarize_visible_tracker_entries' => 'tracking',
+                    'list_visible_recipes' => 'recipes',
+                    'show_visible_meal_plans' => 'meal_planning',
+                    'list_visible_pantry_items' => 'pantry',
+                    'list_visible_shopping_lists' => 'shopping',
+                    'show_visible_analytics' => 'analytics',
+                    'list_visible_tasks' => 'tasks',
+                    default => null,
+                };
+                if ($module === null || ! in_array($module.':view', $scopes, true)) {
+                    continue;
+                }
 
-            $tool = $function;
-            $parameters = $tool['parameters'] ?? ['type' => 'object', 'properties' => new \stdClass];
-            $server->add(
-                new McpToolSchema(
-                    name: $name,
-                    title: null,
-                    inputSchema: $parameters,
-                    description: is_string($tool['description'] ?? null) ? $tool['description'] : null,
-                    annotations: new ToolAnnotations(readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false),
-                ),
-                new AssistantReadToolHandler($registry, $token, $module.':view', $name, $access),
-            );
-        }
-
-        foreach ($domainReadRegistry->all() as $read) {
-            if (array_diff($read['scopes'], $scopes) !== []) {
-                continue;
+                $tool = $function;
+                $parameters = $tool['parameters'] ?? ['type' => 'object', 'properties' => new \stdClass];
+                $server->add(
+                    new McpToolSchema(
+                        name: $name,
+                        title: null,
+                        inputSchema: $parameters,
+                        description: is_string($tool['description'] ?? null) ? $tool['description'] : null,
+                        annotations: new ToolAnnotations(readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false),
+                    ),
+                    new AssistantReadToolHandler($registry, $token, $module.':view', $name, $access),
+                );
             }
 
-            $server->add(
-                new McpToolSchema(
-                    name: $read['name'],
-                    title: $read['title'],
-                    inputSchema: $read['inputSchema'],
-                    description: $read['description'],
-                    annotations: new ToolAnnotations(readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false),
-                ),
-                new McpDomainReadToolHandler($domainReadRegistry, $access, $token, $read['name'], $read['scopes']),
-            );
+            foreach ($domainReadRegistry->all() as $read) {
+                if (array_diff($read['scopes'], $scopes) !== []) {
+                    continue;
+                }
+
+                $server->add(
+                    new McpToolSchema(
+                        name: $read['name'],
+                        title: $read['title'],
+                        inputSchema: $read['inputSchema'],
+                        description: $read['description'],
+                        annotations: new ToolAnnotations(readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false),
+                    ),
+                    new McpDomainReadToolHandler($domainReadRegistry, $access, $token, $read['name'], $read['scopes']),
+                );
+            }
+        } else {
+            $canSearch = count(array_intersect($scopes, ['tracking:view', 'vehicles:view', 'utilities:view', 'recipes:view', 'shopping:view', 'notes:view'])) > 0;
+            if ($canSearch) {
+                $server->add(new McpToolSchema(name: 'search', title: 'Search visible records', inputSchema: [
+                    'type' => 'object', 'properties' => ['query' => ['type' => 'string', 'minLength' => 2, 'maxLength' => 100]], 'required' => ['query'], 'additionalProperties' => false,
+                ], description: 'Search visible records across modules available to this token. Returns typed references for get.', annotations: new ToolAnnotations(readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false)),
+                    new McpCompactToolHandler($access, $token, 'search', $domainReadRegistry, $householdSearch));
+                $server->add(new McpToolSchema(name: 'get', title: 'Get a visible record', inputSchema: [
+                    'type' => 'object', 'properties' => ['type' => ['type' => 'string', 'enum' => ['recipes', 'notes', 'vehicles', 'utilities', 'shopping', 'tracking']], 'id' => ['type' => 'integer', 'minimum' => 1]], 'required' => ['type', 'id'], 'additionalProperties' => false,
+                ], description: 'Fetch one visible record using its typed reference from search.', annotations: new ToolAnnotations(readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false)),
+                    new McpCompactToolHandler($access, $token, 'get', $domainReadRegistry, $householdSearch));
+            }
         }
 
         if (in_array('utilities:create', $scopes, true)) {

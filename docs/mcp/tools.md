@@ -4,6 +4,19 @@ This is the complete list of tools, resources and prompts the Metricove MCP serv
 
 Tool annotations: read tools set `readOnlyHint: true`; write tools set `readOnlyHint: false` and only prepare a change (see [approval flow](README.md#write-approval-flow)).
 
+## Tool profiles and definition size
+
+Tokens default to the `full` profile, which keeps the catalogue below unchanged. A `compact` token lists only the generic `search` and `get` reads that its current module scopes permit, plus its authorized write and completion tools. The server rechecks token status, member grants, module state and record visibility for every call. `search` reuses HouseholdSearchService; `get` delegates to existing module show reads.
+
+Measured in `McpAccessTest` with nine modules (recipes, notes, shopping, tracking, utilities, vehicles, pantry, tasks, meal planning) and view plus create scopes: `full` is 27,351 bytes (about 6,840 tokens) of tool definitions, `compact` is 18,530 bytes (about 4,630 tokens), roughly 32 % smaller. The saving comes from replacing the per-module list and show reads with `search` and `get`; the write tools remain in both profiles, so the saving grows with the number of read-enabled modules and shrinks with the number of write scopes. Exact counts depend on active scopes and module grants.
+
+Compact reads:
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `search` | `query` (2–100 characters) | `records`: typed references with `type`, `id` and title, limited to visible records that have a supported `get` read |
+| `get` | `type`, `id` | Existing per-module show result for a currently visible record |
+
 ## Scopes
 
 A scope is `{module}:{capability}`: `view`, `create`, `edit` or `manage`. Core scopes are `core:profile:view` and `core:reminders:view`. A token can only be created with scopes its owner currently holds, and every call re-checks the owner's live grants.

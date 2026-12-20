@@ -137,7 +137,7 @@ class McpAccessService
     /** @param list<string> $scopes
      * @return array{token: McpAccessToken, secret: string}
      */
-    public function createToken(User $user, string $name, array $scopes, ?int $expiresInDays, array $permissionOverrides = []): array
+    public function createToken(User $user, string $name, array $scopes, ?int $expiresInDays, array $permissionOverrides = [], string $toolProfile = 'full'): array
     {
         $scopes = array_values(array_unique($scopes));
         $allowed = $this->allowedScopes($user);
@@ -156,7 +156,11 @@ class McpAccessService
 
         $secret = 'mtv_'.bin2hex(random_bytes(32));
 
-        $token = DB::transaction(function () use ($user, $name, $scopes, $expiresInDays, $secret, $permissionOverrides): McpAccessToken {
+        if (! in_array($toolProfile, ['compact', 'full'], true)) {
+            throw ValidationException::withMessages(['tool_profile' => 'Select a valid MCP tool profile.']);
+        }
+
+        $token = DB::transaction(function () use ($user, $name, $scopes, $expiresInDays, $secret, $permissionOverrides, $toolProfile): McpAccessToken {
             HouseholdSettings::query()->whereKey(1)->lockForUpdate()->firstOrFail();
             $actor = User::query()->whereKey($user->id)->lockForUpdate()->first();
             abort_unless($actor instanceof User && $actor->is_active, 403);
@@ -172,6 +176,7 @@ class McpAccessService
                 'token_hash' => hash('sha256', $secret),
                 'scopes' => $scopes,
                 'permission_overrides' => $permissionOverrides === [] ? null : $permissionOverrides,
+                'tool_profile' => $toolProfile,
                 'expires_at' => $expiresInDays === null ? null : now()->addDays($expiresInDays),
             ]);
 
@@ -280,7 +285,7 @@ class McpAccessService
         );
     }
 
-    /** @return array{id: int, name: string, scopes: list<string>, permission_overrides: array<string, mixed>|null, expires_at: ?string, revoked_at: ?string, last_used_at: ?string, created_at: ?string} */
+    /** @return array{id: int, name: string, scopes: list<string>, permission_overrides: array<string, mixed>|null, tool_profile: string, expires_at: ?string, revoked_at: ?string, last_used_at: ?string, created_at: ?string} */
     public function presentToken(McpAccessToken $token): array
     {
         return [
@@ -288,6 +293,7 @@ class McpAccessService
             'name' => $token->name,
             'scopes' => $token->scopes ?? [],
             'permission_overrides' => $token->permission_overrides,
+            'tool_profile' => $token->tool_profile ?? 'full',
             'expires_at' => $token->expires_at?->toISOString(),
             'revoked_at' => $token->revoked_at?->toISOString(),
             'last_used_at' => $token->last_used_at?->toISOString(),
