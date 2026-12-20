@@ -102,6 +102,10 @@ jobs:
         working-directory: apps/web
         run: bun run check
 
+      - name: Build frontend (catches removed SvelteKit modules such as the service worker manifest)
+        working-directory: apps/web
+        run: bun run --bun build
+
   postgresql:
     name: Backend tests (PostgreSQL)
     runs-on: ubuntu-24.04
