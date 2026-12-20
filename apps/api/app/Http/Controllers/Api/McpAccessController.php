@@ -136,6 +136,27 @@ class McpAccessController extends Controller
         return response()->json(['message' => 'The MCP action was rejected.'], 200, ['Cache-Control' => 'no-store']);
     }
 
+    public function bulkDecide(Request $request, McpHumanApprovalService $actions): JsonResponse
+    {
+        $validated = $request->validate([
+            'decision' => ['required', 'in:approve,reject'],
+            'preview_ids' => ['required', 'array', 'min:1', 'max:50'],
+            'preview_ids.*' => ['required', 'uuid', 'distinct'],
+        ]);
+        $user = $this->actor($request);
+        $results = [];
+        foreach ($validated['preview_ids'] as $previewId) {
+            try {
+                $actions->{$validated['decision']}($user, $previewId);
+                $results[] = ['id' => $previewId, 'status' => 'ok'];
+            } catch (\Throwable) {
+                $results[] = ['id' => $previewId, 'status' => 'unavailable'];
+            }
+        }
+
+        return response()->json(['results' => $results], 200, ['Cache-Control' => 'no-store']);
+    }
+
     private function actor(Request $request): User
     {
         $actor = $request->user('web');

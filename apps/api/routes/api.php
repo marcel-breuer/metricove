@@ -118,6 +118,7 @@ Route::middleware('web')->group(function (): void {
         Route::delete('/profile/mcp/tokens/{token}', [McpAccessController::class, 'destroy'])->whereNumber('token')->name('profile.mcp.tokens.destroy');
         Route::post('/profile/mcp/actions/{preview}/approve', [McpAccessController::class, 'approve'])->whereUuid('preview')->name('profile.mcp.actions.approve');
         Route::post('/profile/mcp/actions/{preview}/reject', [McpAccessController::class, 'reject'])->whereUuid('preview')->name('profile.mcp.actions.reject');
+        Route::post('/profile/mcp/actions/bulk', [McpAccessController::class, 'bulkDecide'])->name('profile.mcp.actions.bulk');
         Route::get('/modules', ModuleDiscoveryController::class)->name('modules.enabled');
         Route::get('/exports', [DataExportController::class, 'index'])->middleware('throttle:data-export')->name('exports.index');
         Route::get('/exports/{dataset}', [DataExportController::class, 'download'])
