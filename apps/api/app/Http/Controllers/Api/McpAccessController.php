@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\McpAccessToken;
+use App\Models\McpActivityLog;
 use App\Models\User;
 use App\Services\Mcp\McpAccessService;
 use App\Services\Mcp\McpHumanApprovalService;
@@ -13,6 +14,30 @@ use Illuminate\Http\Request;
 
 class McpAccessController extends Controller
 {
+    public function activity(Request $request): JsonResponse
+    {
+        $user = $this->actor($request);
+        $validated = $request->validate([
+            'token' => ['sometimes', 'integer', 'min:1'],
+            'module' => ['sometimes', 'string', 'max:64'],
+            'type' => ['sometimes', 'in:read,write'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+        ]);
+        $query = McpActivityLog::query()->where('user_id', $user->id)
+            ->select(['id', 'mcp_access_token_id', 'tool_name', 'module', 'type', 'result', 'created_at']);
+        if (isset($validated['token'])) {
+            $query->where('mcp_access_token_id', $validated['token']);
+        }
+        if (isset($validated['module'])) {
+            $query->where('module', $validated['module']);
+        }
+        if (isset($validated['type'])) {
+            $query->where('type', $validated['type']);
+        }
+
+        return response()->json($query->latest('created_at')->paginate(25), 200, ['Cache-Control' => 'no-store']);
+    }
+
     public function index(Request $request, McpAccessService $access, McpHumanApprovalService $actions): JsonResponse
     {
         $user = $this->actor($request);

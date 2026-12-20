@@ -7,6 +7,7 @@ use App\Models\McpAccessToken;
 use App\Services\AI\AssistantToolRegistry;
 use App\Services\Mcp\AssistantReadToolHandler;
 use App\Services\Mcp\McpAccessService;
+use App\Services\Mcp\McpActivityRecorder;
 use App\Services\Mcp\McpApiReference;
 use App\Services\Mcp\McpCompactToolHandler;
 use App\Services\Mcp\McpDomainReadToolHandler;
@@ -59,6 +60,7 @@ class McpController extends Controller
         McpDomainReadWorkflowRegistry $domainReadRegistry,
         McpApiReference $apiReference,
         HouseholdSearchService $householdSearch,
+        McpActivityRecorder $activityRecorder,
     ): Response {
         $psrFactory = new Psr17Factory;
         $requestFactory = new PsrHttpFactory($psrFactory, $psrFactory, $psrFactory, $psrFactory);
@@ -285,6 +287,31 @@ class McpController extends Controller
             middleware: $middleware,
         );
         $psrResponse = $transport->handle($psrRequest);
+
+        // Record only the registered tool name and outcome. Never retain MCP arguments or result payloads.
+        try {
+            $payload = json_decode((string) $request->getContent(), true);
+            $messages = is_array($payload) && array_is_list($payload) ? $payload : [$payload];
+            $responseBody = $psrResponse->getBody();
+            $responsePayload = json_decode((string) $responseBody, true);
+            if ($responseBody->isSeekable()) {
+                $responseBody->rewind();
+            }
+            $responseMessages = is_array($responsePayload) && array_is_list($responsePayload) ? $responsePayload : [$responsePayload];
+            foreach ($messages as $index => $message) {
+                if (! is_array($message) || ($message['method'] ?? null) !== 'tools/call') {
+                    continue;
+                }
+                $tool = $message['params']['name'] ?? null;
+                if (is_string($tool)) {
+                    $responseMessage = $responseMessages[$index] ?? $responsePayload;
+                    $result = is_array($responseMessage) && (isset($responseMessage['error']) || ($responseMessage['result']['isError'] ?? false)) ? 'error' : 'success';
+                    $activityRecorder->record($token, $tool, $result);
+                }
+            }
+        } catch (\Throwable) {
+            // Activity recording must not affect the MCP response.
+        }
 
         return $this->httpResponse($psrResponse);
     }

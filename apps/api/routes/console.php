@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\AiContextEntry;
+use App\Models\HouseholdSettings;
+use App\Models\McpActivityLog;
 use App\Services\Reminders\ReminderService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -16,6 +18,14 @@ Artisan::command('metricove:purge-ai-context', function (): void {
 })->purpose('Delete expired personal AI context entries');
 
 Schedule::command('metricove:purge-ai-context')->hourly();
+
+Artisan::command('metricove:purge-mcp-activity', function (): void {
+    $days = max(7, min(365, (int) HouseholdSettings::query()->value('mcp_activity_retention_days')));
+    $deleted = McpActivityLog::query()->where('created_at', '<', now()->subDays($days))->delete();
+    $this->info("Removed {$deleted} expired MCP activity entries.");
+})->purpose('Delete expired MCP activity metadata');
+
+Schedule::command('metricove:purge-mcp-activity')->daily()->withoutOverlapping();
 
 Artisan::command('metricove:generate-reminders', function (ReminderService $reminders): void {
     $result = $reminders->generate();
