@@ -96,6 +96,7 @@ const german: Record<string, string> = {
 	'MCP permissions saved.': 'MCP-Berechtigungen gespeichert.', 'MCP permissions could not be saved.': 'MCP-Berechtigungen konnten nicht gespeichert werden.',
 	'Pending MCP actions': 'Ausstehende MCP-Aktionen', 'Your tokens': 'Deine Token', 'No tokens created yet.': 'Noch keine Token erstellt.',
 	'Create MCP token': 'MCP-Token erstellen', 'Creating…': 'Wird erstellt…', 'Token name': 'Tokenname',
+	'MCP tool profile': 'MCP-Toolprofil', 'Full tool profile': 'Vollständiges Toolprofil', 'Compact tool profile': 'Kompaktes Toolprofil', 'Compact exposes search, get, and available write tools.': 'Kompakt stellt Suche, Abruf und verfügbare Schreibwerkzeuge bereit.',
 	'Available scopes': 'Verfügbare Berechtigungen', 'Expires in days': 'Läuft ab in Tagen', 'Never expires': 'Läuft nie ab',
 	'Scope preset': 'Berechtigungsvorlage', 'Not available: your account holds none of the scopes in this preset.': 'Nicht verfügbar: Dein Konto hat keine der Berechtigungen dieser Vorlage.', 'Kitchen assistant': 'Küchenassistenz', 'Household assistant': 'Haushaltsassistenz', 'Full with approval': 'Vollzugriff mit Freigabe',
 	'Presets select only scopes currently available to your account. You can adjust the selection below.': 'Vorlagen wählen nur Berechtigungen aus, die deinem Konto aktuell zur Verfügung stehen. Du kannst die Auswahl unten anpassen.',

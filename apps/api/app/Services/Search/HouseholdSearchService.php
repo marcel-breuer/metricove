@@ -34,7 +34,7 @@ class HouseholdSearchService
 
     public function __construct(private readonly ModuleAccessService $access) {}
 
-    /** @return list<array{type: string, title: string, url: string}> */
+    /** @return list<array{type: string, id: int, title: string, url: string}> */
     public function search(User $actor, string $query): array
     {
         $needle = addcslashes(mb_strtolower(trim($query)), '\\%_');
@@ -81,6 +81,7 @@ class HouseholdSearchService
             foreach ($records as $record) {
                 $results[] = [
                     'type' => $module,
+                    'id' => (int) $record->id,
                     'title' => (string) $record->getAttribute($titleColumn),
                     'url' => str_contains($url, '%d') ? sprintf($url, (int) $record->id) : $url,
                 ];

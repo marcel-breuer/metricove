@@ -75,6 +75,7 @@ class McpAccessTest extends TestCase
         $this->assertDatabaseMissing('mcp_access_tokens', ['token_hash' => $secret]);
         $stored = McpAccessToken::query()->findOrFail($created->json('token.id'));
         $this->assertSame(hash('sha256', $secret), $stored->token_hash);
+        $this->assertSame('full', $stored->tool_profile);
 
         $this->postJson('/api/mcp', [])->assertUnauthorized()->assertHeader('WWW-Authenticate', 'Bearer');
         $list = $this->mcp($secret, 'tools/list')->assertOk();
@@ -104,6 +105,45 @@ class McpAccessTest extends TestCase
         $this->mcp($secret, 'tools/list')->assertUnauthorized();
         $this->assertDatabaseHas('household_audit_events', ['action' => 'mcp.token.created']);
         $this->assertDatabaseHas('household_audit_events', ['action' => 'mcp.token.revoked']);
+    }
+
+    public function test_compact_profile_lists_generic_reads_and_keeps_only_authorized_writes(): void
+    {
+        $admin = $this->admin();
+        $this->enableModule($admin, 'recipes');
+        $this->grant($admin, 'recipes', ['view' => true, 'create' => true]);
+        $secret = $this->actingAs($admin, 'web')->postJson('/api/profile/mcp/tokens', [
+            'name' => 'Compact client', 'scopes' => ['recipes:view', 'recipes:create'], 'expires_in_days' => 30, 'tool_profile' => 'compact',
+        ])->assertCreated()->json('secret');
+        $tools = $this->mcp($secret, 'tools/list')->assertOk()->json('result.tools');
+        $names = array_column($tools, 'name');
+        $this->assertContains('search', $names);
+        $this->assertContains('get', $names);
+        $this->assertContains('preview_create_recipe', $names);
+        $this->assertNotContains('show_visible_recipe', $names);
+        $this->assertNotContains('list_visible_recipes', $names);
+        $modules = ['recipes', 'notes', 'shopping', 'tracking', 'utilities', 'vehicles', 'pantry', 'tasks', 'meal_planning'];
+        $broad = [];
+        foreach ($modules as $module) {
+            $this->enableModule($admin, $module);
+            $this->grant($admin, $module, ['view' => true, 'create' => true]);
+            array_push($broad, "{$module}:view", "{$module}:create");
+        }
+        $fullSecret = $this->createToken($admin, $broad);
+        $fullTools = $this->mcp($fullSecret, 'tools/list')->assertOk()->json('result.tools');
+        $compactSecret = $this->actingAs($admin, 'web')->postJson('/api/profile/mcp/tokens', [
+            'name' => 'Compact broad', 'scopes' => $broad, 'expires_in_days' => 30, 'tool_profile' => 'compact',
+        ])->assertCreated()->json('secret');
+        $tools = $this->mcp($compactSecret, 'tools/list')->assertOk()->json('result.tools');
+        $compactBytes = strlen(json_encode($tools, JSON_THROW_ON_ERROR));
+        $fullBytes = strlen(json_encode($fullTools, JSON_THROW_ON_ERROR));
+        $this->assertLessThan($fullBytes, $compactBytes);
+        fwrite(STDOUT, sprintf("MCP tool definitions: compact %d bytes (~%d tokens), full %d bytes (~%d tokens)\n", $compactBytes, (int) ceil($compactBytes / 4), $fullBytes, (int) ceil($fullBytes / 4)));
+        $this->assertSame('compact', McpAccessToken::query()->where('name', 'Compact client')->firstOrFail()->tool_profile);
+        $this->mcp($secret, 'tools/call', ['name' => 'get', 'arguments' => ['type' => 'recipes', 'id' => 999999]])->assertOk()
+            ->assertJsonPath('result.isError', true);
+        app(ModuleManagementService::class)->setEnabled($admin, 'recipes', false);
+        $this->assertSame([], $this->mcp($secret, 'tools/list')->assertOk()->json('result.tools'));
     }
 
     public function test_non_expiring_tokens_remain_usable_and_revocable(): void
@@ -616,6 +656,21 @@ class McpAccessTest extends TestCase
         $this->assertStringContainsString('Shared gas meter', $content);
         $this->assertStringNotContainsString('Private water meter', $content);
         $this->assertStringNotContainsString('This note is private', $content);
+
+        $compactSecret = $this->actingAs($owner, 'web')->postJson('/api/profile/mcp/tokens', [
+            'name' => 'Compact private check', 'scopes' => ['utilities:view'], 'expires_in_days' => 30, 'tool_profile' => 'compact',
+        ])->assertCreated()->json('secret');
+        $searchResult = $this->mcp($compactSecret, 'tools/call', ['name' => 'search', 'arguments' => ['query' => 'meter']])->assertOk();
+        $searchContent = json_encode($searchResult->json('result.structuredContent'), JSON_THROW_ON_ERROR);
+        $this->assertStringContainsString('Shared gas meter', $searchContent);
+        $this->assertStringNotContainsString('Private water meter', $searchContent);
+        $private = UtilityMeter::query()->where('name', 'Private water meter')->firstOrFail();
+        $this->mcp($compactSecret, 'tools/call', ['name' => 'get', 'arguments' => ['type' => 'utilities', 'id' => $private->id]])
+            ->assertOk()->assertJsonPath('result.isError', true);
+        $this->mcp($compactSecret, 'tools/call', ['name' => 'get', 'arguments' => ['type' => 'utilities', 'id' => $sharedMeter->id]])
+            ->assertOk()->assertJsonPath('result.isError', false);
+        $this->mcp($compactSecret, 'tools/call', ['name' => 'get', 'arguments' => ['type' => 'recipes', 'id' => 1]])
+            ->assertOk()->assertJsonPath('result.isError', true);
     }
 
     private function admin(): User

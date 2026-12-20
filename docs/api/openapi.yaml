@@ -1693,6 +1693,12 @@ paths:
                         description: ''
                         items:
                           type: boolean
+                tool_profile:
+                  type: string
+                  description: ''
+                  enum:
+                    - compact
+                    - full
               required:
                 - name
                 - scopes
