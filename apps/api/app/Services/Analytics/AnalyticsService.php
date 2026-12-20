@@ -9,6 +9,7 @@ use App\Models\AnalyticsWidget;
 use App\Models\HouseholdTask;
 use App\Models\MealPlanSlot;
 use App\Models\PantryItem;
+use App\Models\Recipe;
 use App\Models\User;
 use App\Models\UtilityMeter;
 use App\Models\UtilityReading;
@@ -141,7 +142,7 @@ class AnalyticsService
         $previousEnd = $start->subDay();
         $sections = [];
 
-        foreach (['utilities', 'vehicles', 'tasks', 'meal_planning', 'shopping', 'pantry'] as $module) {
+        foreach (['utilities', 'vehicles', 'tasks', 'meal_planning', 'recipes', 'shopping', 'pantry'] as $module) {
             try {
                 $this->access->authorize($actor, $module, ModuleCapability::View);
             } catch (AuthorizationException|ModuleDisabled|ModuleNotFound) {
@@ -176,7 +177,12 @@ class AnalyticsService
         }
         if (isset($sections['meal_planning'])) {
             $meals = $this->visibleResources($actor, MealPlanSlot::class, 'meal_plan_slots', MealPlanSlot::query());
-            $sections['meal_planning'] = ['current' => (clone $meals)->whereBetween('cooked_at', [$start, $end])->count(), 'previous' => (clone $meals)->whereBetween('cooked_at', [$previousStart, $previousEnd])->count()];
+            $sections['meal_planning'] = ['current' => (clone $meals)->whereBetween('cooked_at', [$start, $end])->whereNotNull('recipe_id')->count(), 'previous' => (clone $meals)->whereBetween('cooked_at', [$previousStart, $previousEnd])->whereNotNull('recipe_id')->count()];
+        }
+        if (isset($sections['recipes'])) {
+            $recipes = $this->visibleResources($actor, Recipe::class, 'recipes', Recipe::query())->select('recipes.id');
+            $cooks = DB::table('recipe_cookings')->whereIn('recipe_id', $recipes)->whereNull('meal_plan_slot_id');
+            $sections['recipes'] = ['current' => (clone $cooks)->whereBetween('created_at', [$start, $end])->count(), 'previous' => (clone $cooks)->whereBetween('created_at', [$previousStart, $previousEnd])->count()];
         }
         if (isset($sections['pantry'])) {
             $items = $this->visibleResources($actor, PantryItem::class, 'pantry_items', PantryItem::query())->select('pantry_items.id');
