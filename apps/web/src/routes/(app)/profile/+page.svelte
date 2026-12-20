@@ -29,6 +29,7 @@
 	import { Tabs } from 'bits-ui';
 	import { PROFILE_TABS, profileTabUrl, selectedProfileTab, type ProfileTab } from './profile-tabs';
 	import { exportDownloadUrl, type ExportFormat } from './export-utils';
+	import { getMcpActivity, type McpActivityPage, type McpActivityResult, type McpActivityType } from '#lib/mcp-activity';
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 
 	let user: AuthUser | null = $state(null);
@@ -68,6 +69,15 @@
 	let tokenPermissionOverrides = $state<Record<string, McpModulePermission>>({});
 	let selectedPreset = $state<McpPresetId | ''>('');
 	let mcpTokens = $state<McpToken[]>([]);
+	let activity = $state<McpActivityPage | null>(null);
+	let activityLoading = $state(false);
+	let activityError = $state('');
+	let activityType = $state<McpActivityType | ''>('');
+	let activityModule = $state('');
+	let activityToken = $state<number | undefined>(undefined);
+	let activityPage = $state(1);
+	const activityTypeLabels: Record<McpActivityType, string> = { read: 'Read', write: 'Write' };
+	const activityResultLabels: Record<McpActivityResult, string> = { success: 'Success', denied: 'Denied', error: 'Error' };
 	let mcpActions = $state<McpAction[]>([]);
 	let tokenName = $state('');
 	let tokenExpiry = $state(90);
@@ -86,6 +96,7 @@
 		profileTab = selectedProfileTab(page.url);
 		void loadProfile();
 		void loadMcpAccess();
+		if (profileTab === 'integrations') void loadActivity();
 		if (profileTab === 'exports') void loadExports();
 	});
 
@@ -241,6 +252,7 @@
 		profileTab = value as ProfileTab;
 		void goto(profileTabUrl(page.url, profileTab), { replace: true, reset: false });
 		if (profileTab === 'exports') void loadExports();
+		if (profileTab === 'integrations') void loadActivity();
 	}
 
 	async function changePassword(event: SubmitEvent): Promise<void> {
@@ -308,6 +320,16 @@
 		} catch {
 			mcpError = 'MCP access settings are unavailable. Reload and try again.';
 		}
+	}
+
+	async function loadActivity(pageNumber = 1): Promise<void> {
+		activityLoading = true;
+		activityError = '';
+		try {
+			activityPage = pageNumber;
+			activity = await getMcpActivity({ token: activityToken, module: activityModule, type: activityType || undefined, page: pageNumber });
+		} catch (cause) { activityError = cause instanceof Error ? cause.message : 'Activity could not be loaded.'; }
+		finally { activityLoading = false; }
 	}
 
 	async function saveMcpPermissions(event: SubmitEvent): Promise<void> {
@@ -598,6 +620,67 @@
 						</Card>
 					{/each}
 				</div>
+			</Card>
+		</section>
+		<section class="mb-12">
+			<Card variant="glass" class="p-6 sm:p-8">
+				<h2 class="text-xl font-semibold">{$t('Activity')}</h2>
+				<p class="mt-2 text-sm text-ink-secondary">{$t('MCP tool activity contains metadata only. Arguments and field values are never stored.')}</p>
+				<div class="mt-5 grid gap-3 sm:grid-cols-3">
+					<NativeSelect.Root variant="glass" bind:value={activityToken} onchange={() => void loadActivity(1)} aria-label={$t('Token')}>
+						<NativeSelect.Option value={undefined}>{$t('All tokens')}</NativeSelect.Option>
+						{#each mcpTokens as token}<NativeSelect.Option value={token.id}>{token.name}</NativeSelect.Option>{/each}
+					</NativeSelect.Root>
+					<NativeSelect.Root variant="glass" bind:value={activityModule} onchange={() => void loadActivity(1)} aria-label={$t('Module')}>
+						<NativeSelect.Option value="">{$t('All modules')}</NativeSelect.Option>
+						{#each mcpModules as module}<NativeSelect.Option value={module}>{$t(moduleScopeLabels[module] ?? module)}</NativeSelect.Option>{/each}
+					</NativeSelect.Root>
+					<NativeSelect.Root variant="glass" bind:value={activityType} onchange={() => void loadActivity(1)} aria-label={$t('Type')}>
+						<NativeSelect.Option value="">{$t('All types')}</NativeSelect.Option><NativeSelect.Option value="read">{$t('Read')}</NativeSelect.Option><NativeSelect.Option value="write">{$t('Write')}</NativeSelect.Option>
+					</NativeSelect.Root>
+				</div>
+				{#if activityError}
+					<Alert variant="warning" role="alert" class="mt-4">{$t(activityError)}</Alert>
+				{/if}
+				{#if activityLoading}
+					<p class="mt-5 text-sm text-ink-muted">{$t('Loading activity…')}</p>
+				{:else if activity && activity.data.length === 0}
+					<p class="mt-5 text-sm text-ink-muted">{$t('No MCP activity yet.')}</p>
+				{:else if activity}
+					<div class="mt-5 overflow-x-auto">
+						<table class="w-full min-w-[42rem] text-left text-sm">
+							<thead>
+								<tr class="border-b border-line text-ink-muted">
+									<th class="p-2">{$t('Time')}</th>
+									<th class="p-2">{$t('Token')}</th>
+									<th class="p-2">{$t('Tool')}</th>
+									<th class="p-2">{$t('Module')}</th>
+									<th class="p-2">{$t('Type')}</th>
+									<th class="p-2">{$t('Result')}</th>
+								</tr>
+							</thead>
+							<tbody>
+								{#each activity.data as row (row.id)}
+									<tr class="border-b border-line">
+										<td class="p-2">{formatDateTime(row.created_at)}</td>
+										<td class="p-2">{mcpTokens.find((token) => token.id === row.mcp_access_token_id)?.name ?? '—'}</td>
+										<td class="p-2">{row.tool_name}</td>
+										<td class="p-2">{$t(moduleScopeLabels[row.module] ?? row.module)}</td>
+										<td class="p-2">{$t(activityTypeLabels[row.type])}</td>
+										<td class="p-2">{$t(activityResultLabels[row.result])}</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
+					<div class="mt-4 flex items-center justify-between">
+						<span class="text-sm text-ink-muted">{$t('Page {page} of {pages}', { page: activity.current_page, pages: activity.last_page })}</span>
+						<div class="flex gap-2">
+							<Button variant="secondary" size="small" disabled={activityPage <= 1} onclick={() => void loadActivity(activityPage - 1)}>{$t('Previous')}</Button>
+							<Button variant="secondary" size="small" disabled={activityPage >= activity.last_page} onclick={() => void loadActivity(activityPage + 1)}>{$t('Next')}</Button>
+						</div>
+					</div>
+				{/if}
 			</Card>
 		</section>
 			</Tabs.Content>

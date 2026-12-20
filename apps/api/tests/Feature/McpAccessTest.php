@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\HouseholdAuditEvent;
 use App\Models\HouseholdSettings;
 use App\Models\McpAccessToken;
+use App\Models\McpActivityLog;
 use App\Models\MeasurementUnit;
 use App\Models\ModuleUserPermission;
 use App\Models\ReceiptDocument;
@@ -12,6 +13,7 @@ use App\Models\User;
 use App\Models\UtilityMeter;
 use App\Models\UtilityReading;
 use App\Services\Mcp\McpAccessService;
+use App\Services\Mcp\McpActivityRecorder;
 use App\Services\Modules\ModuleManagementService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +25,44 @@ use Tests\TestCase;
 class McpAccessTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_activity_list_is_owner_scoped_filtered_and_never_returns_arguments(): void
+    {
+        $owner = $this->admin();
+        $other = User::factory()->create(['is_admin' => true, 'is_active' => true]);
+        $token = McpAccessToken::query()->create(['user_id' => $owner->id, 'name' => 'Agent', 'token_hash' => hash('sha256', 'agent-secret'), 'scopes' => []]);
+        McpActivityLog::query()->create(['mcp_access_token_id' => $token->id, 'user_id' => $owner->id, 'tool_name' => 'search', 'module' => 'recipes', 'type' => 'read', 'result' => 'success']);
+        $response = $this->actingAs($owner, 'web')->getJson('/api/profile/mcp/activity?token='.$token->id.'&module=recipes&type=read')->assertOk();
+        $response->assertJsonPath('data.0.tool_name', 'search')->assertJsonMissing(['arguments' => '']);
+        $this->assertSame(1, $response->json('total'));
+        $this->actingAs($other, 'web')->getJson('/api/profile/mcp/activity?token='.$token->id)->assertOk()->assertJsonPath('total', 0);
+        $this->assertDatabaseMissing('mcp_activity_logs', ['tool_name' => 'sentinel-secret-value']);
+    }
+
+    public function test_mcp_tool_dispatch_records_metadata_without_arguments_and_recorder_failure_is_safe(): void
+    {
+        $owner = $this->admin();
+        $secret = $this->createToken($owner, ['core:profile:view']);
+        $this->mcp($secret, 'tools/call', ['name' => 'show_current_member_profile', 'arguments' => (object) []])->assertOk();
+        $this->assertDatabaseHas('mcp_activity_logs', ['tool_name' => 'show_current_member_profile', 'user_id' => $owner->id, 'result' => 'success']);
+        $this->mcp($secret, 'tools/call', ['name' => 'unknown_tool', 'arguments' => ['value' => 'activity-secret-sentinel']])->assertStatus(400);
+        $this->assertDatabaseHas('mcp_activity_logs', ['tool_name' => 'unknown_tool', 'result' => 'error']);
+        $columns = array_keys(get_object_vars(DB::selectOne('select * from mcp_activity_logs limit 1')));
+        $stored = DB::table('mcp_activity_logs')->first();
+        $this->assertNotNull($stored);
+        foreach ($columns as $column) {
+            $this->assertStringNotContainsString('activity-secret-sentinel', (string) $stored->{$column});
+        }
+
+        $this->app->instance(McpActivityRecorder::class, new class extends McpActivityRecorder
+        {
+            public function record(McpAccessToken $token, string $tool, string $module, string $type, string $result): void
+            {
+                throw new \RuntimeException('recorder unavailable');
+            }
+        });
+        $this->mcp($secret, 'tools/call', ['name' => 'show_current_member_profile', 'arguments' => (object) []])->assertOk();
+    }
 
     public function test_mcp_clients_can_read_the_generated_http_api_contract(): void
     {
@@ -671,6 +711,59 @@ class McpAccessTest extends TestCase
             ->assertOk()->assertJsonPath('result.isError', false);
         $this->mcp($compactSecret, 'tools/call', ['name' => 'get', 'arguments' => ['type' => 'recipes', 'id' => 1]])
             ->assertOk()->assertJsonPath('result.isError', true);
+    }
+
+    public function test_activity_attributes_module_and_type_from_the_tool_registry(): void
+    {
+        $admin = $this->admin();
+        $this->enableModule($admin, 'notes');
+        $this->grant($admin, 'notes', ['view' => true, 'create' => true, 'edit' => true]);
+        $secret = $this->createToken($admin, ['notes:view', 'notes:create', 'notes:edit']);
+
+        $this->mcp($secret, 'tools/call', ['name' => 'list_visible_notes', 'arguments' => (object) []])->assertOk();
+        $this->mcp($secret, 'tools/call', ['name' => 'preview_create_note', 'arguments' => ['title' => 'Activity probe', 'body' => 'activity-body-sentinel']])->assertOk();
+
+        $this->assertDatabaseHas('mcp_activity_logs', ['tool_name' => 'list_visible_notes', 'module' => 'notes', 'type' => 'read', 'result' => 'success']);
+        $this->assertDatabaseHas('mcp_activity_logs', ['tool_name' => 'preview_create_note', 'module' => 'notes', 'type' => 'write', 'result' => 'success']);
+        $this->assertDatabaseMissing('mcp_activity_logs', ['module' => 'list']);
+        $this->assertDatabaseMissing('mcp_activity_logs', ['module' => 'preview']);
+    }
+
+    public function test_activity_records_a_tool_the_token_may_not_use_without_storing_arguments(): void
+    {
+        $admin = $this->admin();
+        $this->enableModule($admin, 'notes');
+        $this->grant($admin, 'notes', ['view' => true, 'create' => true, 'edit' => true]);
+        $secret = $this->createToken($admin, ['notes:view']);
+
+        $this->mcp($secret, 'tools/call', ['name' => 'preview_create_note', 'arguments' => ['title' => 'denied-title-sentinel', 'body' => 'x']]);
+
+        $row = DB::table('mcp_activity_logs')->where('tool_name', 'preview_create_note')->first();
+        $this->assertNotNull($row);
+        $this->assertSame('denied', $row->result);
+        $this->assertStringNotContainsString('denied-title-sentinel', json_encode($row, JSON_THROW_ON_ERROR));
+    }
+
+    public function test_activity_list_paginates_combines_filters_and_ignores_foreign_tokens(): void
+    {
+        $owner = $this->admin();
+        $other = User::factory()->create(['is_admin' => true, 'is_active' => true]);
+        $token = McpAccessToken::query()->create(['user_id' => $owner->id, 'name' => 'Agent', 'token_hash' => hash('sha256', 'a'), 'scopes' => []]);
+        $foreign = McpAccessToken::query()->create(['user_id' => $other->id, 'name' => 'Other', 'token_hash' => hash('sha256', 'b'), 'scopes' => []]);
+        foreach (range(1, 30) as $i) {
+            McpActivityLog::query()->create(['mcp_access_token_id' => $token->id, 'user_id' => $owner->id, 'tool_name' => 'list_visible_notes', 'module' => 'notes', 'type' => 'read', 'result' => 'success', 'created_at' => now()->subMinutes($i)]);
+        }
+        McpActivityLog::query()->create(['mcp_access_token_id' => $token->id, 'user_id' => $owner->id, 'tool_name' => 'preview_create_note', 'module' => 'notes', 'type' => 'write', 'result' => 'success']);
+        McpActivityLog::query()->create(['mcp_access_token_id' => $foreign->id, 'user_id' => $other->id, 'tool_name' => 'list_visible_notes', 'module' => 'notes', 'type' => 'read', 'result' => 'success']);
+
+        $this->actingAs($owner, 'web');
+        $this->getJson('/api/profile/mcp/activity')->assertOk()->assertJsonPath('total', 31)->assertJsonCount(25, 'data');
+        $this->getJson('/api/profile/mcp/activity?page=2')->assertOk()->assertJsonCount(6, 'data');
+        $this->getJson('/api/profile/mcp/activity?module=notes&type=write')->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.tool_name', 'preview_create_note');
+        $this->getJson('/api/profile/mcp/activity?token='.$foreign->id)->assertOk()->assertJsonPath('total', 0);
+        $this->getJson('/api/profile/mcp/activity?type=bogus')->assertUnprocessable();
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/profile/mcp/activity')->assertUnauthorized();
     }
 
     private function admin(): User

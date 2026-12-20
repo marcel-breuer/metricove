@@ -103,6 +103,7 @@ Route::middleware('web')->group(function (): void {
             ->middleware('throttle:password-change')
             ->name('profile.password');
         Route::get('/profile/mcp', [McpAccessController::class, 'index'])->name('profile.mcp.index');
+        Route::get('/profile/mcp/activity', [McpAccessController::class, 'activity'])->name('profile.mcp.activity');
         Route::patch('/profile/mcp/permissions', [McpAccessController::class, 'updatePermissions'])->middleware('throttle:member-manage')->name('profile.mcp.permissions.update');
         Route::post('/profile/mcp/tokens', [McpAccessController::class, 'store'])->middleware('throttle:member-manage')->name('profile.mcp.tokens.store');
         Route::delete('/profile/mcp/tokens/{token}', [McpAccessController::class, 'destroy'])->whereNumber('token')->name('profile.mcp.tokens.destroy');
@@ -439,6 +440,7 @@ Route::middleware('web')->group(function (): void {
             Route::patch('/settings', [AdminSettingsController::class, 'update'])
                 ->middleware('throttle:module-manage')
                 ->name('settings.update');
+            Route::patch('/settings/mcp-activity-retention', [AdminSettingsController::class, 'updateMcpActivityRetention'])->middleware('throttle:module-manage')->name('settings.mcp-activity-retention.update');
             Route::patch('/settings/network-access', [AdminSettingsController::class, 'updateNetworkAccess'])
                 ->middleware('throttle:module-manage')
                 ->name('settings.network-access.update');

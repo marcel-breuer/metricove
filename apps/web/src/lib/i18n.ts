@@ -6,6 +6,9 @@ export type NumberLocale = 'de-DE' | 'en-US' | 'en-GB';
 export type CurrencyDisplay = 'code' | 'symbol';
 
 const german: Record<string, string> = {
+	'Success': 'Erfolgreich', 'Denied': 'Abgelehnt', 'Error': 'Fehler', 'Result': 'Ergebnis',
+	'Activity': 'Aktivität', 'MCP tool activity contains metadata only. Arguments and field values are never stored.': 'Die MCP-Aktivität enthält nur Metadaten. Argumente und Feldwerte werden nie gespeichert.', 'Token': 'Zugriffstoken', 'All tokens': 'Alle Tokens', 'All modules': 'Alle Module', 'All types': 'Alle Typen', 'Read': 'Lesen', 'Write': 'Schreiben', 'No MCP activity yet.': 'Noch keine MCP-Aktivität.', 'Time': 'Zeit', 'Tool': 'Werkzeug', 'Page {page} of {pages}': 'Seite {page} von {pages}', 'Activity could not be loaded.': 'Die Aktivität konnte nicht geladen werden.',
+	'MCP activity retention': 'Aufbewahrung der MCP-Aktivität', 'Retention period in days': 'Aufbewahrungsdauer in Tagen', 'Save retention period': 'Aufbewahrungsdauer speichern', 'Retention period saved.': 'Aufbewahrungsdauer gespeichert.', 'Retention period could not be saved.': 'Die Aufbewahrungsdauer konnte nicht gespeichert werden.',
 	'Settings': 'Einstellungen', 'General': 'Allgemein', 'Danger zone': 'Gefahrenbereich', 'Measurement units': 'Maßeinheiten',
 	'Units offered for ingredients in recipes, shopping lists and pantry for everyone in the household.': 'Einheiten für Zutaten in Rezepten, Einkaufslisten und Vorräten für alle im Haushalt.',
 	'Measurement units saved.': 'Maßeinheiten gespeichert.',

@@ -65,6 +65,10 @@ The exact protocol headers depend on the MCP revision your client negotiates; th
 - Private records stay private, including from administrators, unless a resource-level grant allows access. Tools return only what the token owner may see.
 - Network access restrictions (allowed IP ranges) apply to MCP like any other API request.
 
+## Activity history
+
+Profile → Integrations shows the signed-in member's MCP tool activity, including time, token, tool, module, operation type and outcome. Filters and pagination are available. The list is private to the token owner; administrators do not receive another member's activity. Activity records contain metadata only. Tool arguments, field values and results are never stored. Module and operation type come from the registered tool, never from arguments. Preview and completion tools count as `write`; all other tools count as `read`. The outcome is `success`, `denied` (the token may not call the tool) or `error` (the tool ran and failed, or the name is unknown). Active administrators configure retention in Admin → Settings from 7 to 365 days (default: 90); the daily `mcp:prune-activity` command removes older records.
+
 ## Write approval flow
 
 Writes use member approval by default. A module or token configured for direct writes executes within the same authorization transaction and returns the operation result immediately.
