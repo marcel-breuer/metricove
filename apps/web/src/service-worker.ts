@@ -3,13 +3,16 @@
 /// <reference lib="esnext" />
 /// <reference lib="webworker" />
 
-import { build, files, version } from '$service-worker';
+import { version } from '$app/env';
+import { assets as staticFiles, immutable } from '$app/manifest';
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
 const shell = `metricove-shell-${version}`;
 // Page HTML is rendered without household data (everything private is fetched from /api by the client), so it is safe to keep.
 const offlinePages = ['/', '/modules/shopping', '/modules/tasks'];
-const assets = new Set([...build, ...files]);
+// Manifest paths are relative to the base path; normalise to absolute pathnames.
+const toPath = (path: string): string => new URL(path, `${sw.location.origin}/`).pathname;
+const assets = new Set([...immutable, ...staticFiles].map((entry) => toPath(entry.path)));
 
 sw.addEventListener('install', (event) => {
 	event.waitUntil((async () => {
