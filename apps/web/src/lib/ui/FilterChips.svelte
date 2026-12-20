@@ -31,7 +31,7 @@
 			disabled={option.disabled}
 			onclick={() => onSelect(option.value)}
 			class={cn(
-				'shrink-0 rounded-full border px-3 text-xs font-medium',
+				'min-h-11 shrink-0 rounded-full border px-3 text-xs font-medium',
 				selected
 					? 'border-accent-ink/25 bg-accent/10 text-accent-ink'
 					: 'border-line bg-surface/[0.03] text-ink-muted hover:text-ink'
