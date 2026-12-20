@@ -1694,6 +1694,9 @@ paths:
                   enum:
                     - code
                     - symbol
+                monthly_digest_enabled:
+                  type: boolean
+                  description: ''
               required:
                 - name
                 - email

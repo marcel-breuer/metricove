@@ -20,6 +20,20 @@ class AnalyticsModuleTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_report_requires_analytics_access_and_valid_period(): void
+    {
+        $admin = $this->member(true);
+        $member = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $this->enable($admin, ['analytics']);
+        $this->grant($member, 'analytics', ['view' => false]);
+        $this->actingAs($member, 'web')->getJson('/api/analytics/reports?year=2026&month=12')->assertForbidden();
+        $this->grant($member, 'analytics', ['view' => true]);
+        $this->actingAs($member, 'web')->getJson('/api/analytics/reports?year=2026&month=13')->assertUnprocessable();
+        $this->getJson('/api/analytics/reports?year=2026&month=12')->assertOk()->assertJsonPath('sections', []);
+        auth()->guard('web')->logout();
+        $this->getJson('/api/analytics/reports?year=2026&month=12')->assertUnauthorized();
+    }
+
     public function test_utility_and_vehicle_values_are_grouped_by_unit_and_hidden_readings_break_intervals(): void
     {
         $admin = $this->member(true);

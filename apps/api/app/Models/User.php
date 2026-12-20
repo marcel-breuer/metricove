@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
 /**
  * @property array<string, array{level: string, approvals: array<string, bool>}>|null $mcp_module_permissions
  */
-#[Fillable(['name', 'email', 'password', 'language', 'number_locale', 'default_currency', 'currency_display'])]
+#[Fillable(['name', 'email', 'password', 'language', 'number_locale', 'default_currency', 'currency_display', 'monthly_digest_enabled'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -43,6 +43,7 @@ class User extends Authenticatable
             'is_active' => 'boolean',
             'ai_context_enabled' => 'boolean',
             'reminder_email_enabled' => 'boolean',
+            'monthly_digest_enabled' => 'boolean',
             'reminder_lead_days' => 'integer',
             'reminder_sources' => 'array',
             'notification_preferences' => 'array',
