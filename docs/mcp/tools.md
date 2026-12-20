@@ -163,6 +163,8 @@ Each tool below prepares a change when its effective module setting requires app
 | `preview_create_note_folder` | Notes | `create` | Prepare a private note folder for member approval. |
 | `preview_update_note_folder` | Notes | `edit` | Prepare a version-checked folder rename for member approval. |
 | `preview_delete_note_folder` | Notes | `edit` | Prepare deletion of an owned note folder for member approval. |
+| `preview_dismiss_reminder` | Reminders | `edit` | Prepare permanently dismissing one of your own active reminders. |
+| `preview_mark_reminder_done` | Reminders | `edit` | Prepare marking one of your own reminders as read; it remains in your inbox. |
 | `preview_add_task_checklist_item` | Tasks | `edit` | Prepare a checklist item on a visible task for member approval. Requires the task’s current version. |
 | `preview_update_task_checklist_item` | Tasks | `edit` | Prepare a version-checked checklist item change for member approval. |
 | `preview_set_task_checklist_item_completed` | Tasks | `edit` | Prepare checking or unchecking one task checklist item for member approval. |

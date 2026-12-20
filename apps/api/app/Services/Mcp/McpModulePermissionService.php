@@ -44,6 +44,7 @@ class McpModulePermissionService
     {
         [$module, $capability] = match ($scope) {
             'core:reminders:view' => ['reminders', 'view'],
+            'core:reminders:edit' => ['reminders', 'edit'],
             default => array_pad(explode(':', $scope, 2), 2, null),
         };
         if (! in_array($module, self::MODULES, true)) {
@@ -60,7 +61,7 @@ class McpModulePermissionService
 
     public function canListScope(User $user, string $scope, ?McpAccessToken $token = null): bool
     {
-        $module = $scope === 'core:reminders:view' ? 'reminders' : explode(':', $scope, 2)[0];
+        $module = str_starts_with($scope, 'core:reminders:') ? 'reminders' : explode(':', $scope, 2)[0];
 
         return ! in_array($module, self::MODULES, true) || $this->settings($user, $token)[$module]['level'] !== 'no_access';
     }

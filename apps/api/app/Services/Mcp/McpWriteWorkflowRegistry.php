@@ -33,6 +33,7 @@ use App\Services\Pantry\PantryService;
 use App\Services\Recipes\RecipeCookingService;
 use App\Services\Recipes\RecipeQuantity;
 use App\Services\Recipes\RecipeService;
+use App\Services\Reminders\ReminderService;
 use App\Services\Settings\MeasurementUnitLabelMapper;
 use App\Services\Settings\MeasurementUnitSettings;
 use App\Services\Shopping\ShoppingService;
@@ -608,6 +609,26 @@ class McpWriteWorkflowRegistry
                     $this->container->make(NoteService::class)->deleteFolder($actor, (int) $data['folder_id']);
 
                     return ['status' => 'deleted'];
+                },
+            ],
+            'dismiss_reminder' => [
+                'module' => 'reminders', 'capability' => 'edit', 'title' => 'Dismiss a reminder', 'description' => 'Prepare dismissal of one of your own active reminders. Dismissed reminders leave your inbox permanently.',
+                'schema' => ['type' => 'object', 'properties' => ['reminder_id' => ['type' => 'integer', 'minimum' => 1]], 'required' => ['reminder_id'], 'additionalProperties' => false],
+                'rules' => ['reminder_id' => ['required', 'integer', 'min:1']],
+                'execute' => function (User $actor, array $data): array {
+                    $this->container->make(ReminderService::class)->update($actor, (int) $data['reminder_id'], 'dismiss');
+
+                    return ['status' => 'dismissed'];
+                },
+            ],
+            'mark_reminder_done' => [
+                'module' => 'reminders', 'capability' => 'edit', 'title' => 'Mark a reminder done', 'description' => 'Prepare marking one of your own reminders as read. This clears its unread status and keeps it in your inbox.',
+                'schema' => ['type' => 'object', 'properties' => ['reminder_id' => ['type' => 'integer', 'minimum' => 1]], 'required' => ['reminder_id'], 'additionalProperties' => false],
+                'rules' => ['reminder_id' => ['required', 'integer', 'min:1']],
+                'execute' => function (User $actor, array $data): array {
+                    $this->container->make(ReminderService::class)->update($actor, (int) $data['reminder_id'], 'read');
+
+                    return ['status' => 'done'];
                 },
             ],
         ];
