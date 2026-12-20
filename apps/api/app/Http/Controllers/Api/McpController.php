@@ -13,6 +13,7 @@ use App\Services\Mcp\McpApiReference;
 use App\Services\Mcp\McpCompactToolHandler;
 use App\Services\Mcp\McpDomainReadToolHandler;
 use App\Services\Mcp\McpDomainReadWorkflowRegistry;
+use App\Services\Mcp\McpHouseholdOverview;
 use App\Services\Mcp\McpWriteCompleteToolHandler;
 use App\Services\Mcp\McpWriteStatusToolHandler;
 use App\Services\Mcp\McpWriteToolHandler;
@@ -63,6 +64,7 @@ class McpController extends Controller
         McpApiReference $apiReference,
         HouseholdSearchService $householdSearch,
         McpActivityRecorder $activityRecorder,
+        McpHouseholdOverview $overview,
     ): Response {
         $psrFactory = new Psr17Factory;
         $requestFactory = new PsrHttpFactory($psrFactory, $psrFactory, $psrFactory, $psrFactory);
@@ -128,11 +130,11 @@ class McpController extends Controller
                 continue;
             }
             $server->addResource(
-                function () use ($readName, $actor, $registry, $domainReadRegistry): string {
+                function () use ($readName, $actor, $scopes, $registry, $domainReadRegistry, $overview): string {
                     /** @var User $resourceActor */
                     $resourceActor = $actor;
                     if ($readName === 'household_overview') {
-                        return json_encode(['member' => ['name' => $resourceActor->name]], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
+                        return json_encode($overview->read($resourceActor, $scopes), JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
                     }
                     $args = $readName === 'list_meal_plan_week' ? ['week_start' => now()->startOfWeek()->toDateString()] : [];
                     try {

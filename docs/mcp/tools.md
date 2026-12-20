@@ -27,7 +27,7 @@ A scope is `{module}:{capability}`: `view`, `create`, `edit` or `manage`. Core s
 | --- | --- |
 | `metricove://api/http/openapi.json` | OpenAPI contract of the REST API (informational; the bearer token does not grant REST access) |
 | `metricove://mcp/approval-workflow` | Short guide to the preview, approval and completion flow |
-| `metricove://mcp/household-overview` | Token-owner profile overview, available with `core:profile:view` |
+| `metricove://mcp/household-overview` | Token owner, the enabled modules the token can view, and active members who can use at least one of those modules (id and name only); available with `core:profile:view` |
 | `metricove://mcp/current-meal-plan-week` | Current week meal plan, requires `meal_planning:view` and `recipes:view` |
 | `metricove://mcp/pantry-snapshot` | Visible pantry items, requires `pantry:view` |
 | `metricove://mcp/open-tasks` | Visible open tasks, requires `tasks:view` |

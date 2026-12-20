@@ -471,6 +471,54 @@ class McpOperationalCoverageTest extends TestCase
         return $this->structured($response->assertOk());
     }
 
+    public function test_household_resources_and_prompts_follow_scopes_and_module_gates(): void
+    {
+        $admin = $this->admin();
+        $other = User::factory()->create(['is_admin' => false, 'is_active' => true, 'name' => 'Other Member']);
+        foreach ([$admin, $other] as $user) {
+            $this->grant($user, 'tasks', ['view' => true, 'create' => true, 'edit' => true, 'manage' => true]);
+        }
+        $this->enable($admin, 'tasks');
+        $outsider = User::factory()->create(['is_admin' => false, 'is_active' => true, 'name' => 'Outsider']);
+        $this->actingAs($admin, 'web')->postJson('/api/tasks', [
+            'title' => 'Shared errand', 'visibility' => 'household', 'timezone' => 'UTC', 'priority' => 'low',
+        ])->assertCreated();
+        $this->actingAs($other, 'web')->postJson('/api/tasks', [
+            'title' => 'Hidden errand', 'visibility' => 'private', 'timezone' => 'UTC', 'priority' => 'low',
+        ])->assertCreated();
+
+        $profileOnly = $this->createToken($admin, ['core:profile:view']);
+        $uris = array_column($this->mcp($profileOnly, 'resources/list')->assertOk()->json('result.resources'), 'uri');
+        $this->assertContains('metricove://mcp/household-overview', $uris);
+        $this->assertNotContains('metricove://mcp/open-tasks', $uris);
+        $this->assertNotContains('metricove://mcp/pantry-snapshot', $uris);
+        $names = array_column($this->mcp($profileOnly, 'prompts/list')->assertOk()->json('result.prompts'), 'name');
+        $this->assertNotContains('vehicle_cost_check', $names);
+        $this->assertNotContains('plan_meals_and_shopping_list', $names);
+
+        $secret = $this->createToken($admin, ['core:profile:view', 'tasks:view']);
+        $uris = array_column($this->mcp($secret, 'resources/list')->assertOk()->json('result.resources'), 'uri');
+        $this->assertContains('metricove://mcp/open-tasks', $uris);
+
+        $tasks = $this->mcp($secret, 'resources/read', ['uri' => 'metricove://mcp/open-tasks'])->assertOk();
+        $text = (string) $tasks->json('result.contents.0.text');
+        $this->assertStringContainsString('Shared errand', $text);
+        $this->assertStringNotContainsString('Hidden errand', $text);
+
+        $overview = json_decode((string) $this->mcp($secret, 'resources/read', ['uri' => 'metricove://mcp/household-overview'])->assertOk()->json('result.contents.0.text'), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertContains('tasks', array_column($overview['modules'], 'key'));
+        $this->assertNotContains('pantry', array_column($overview['modules'], 'key'));
+        $this->assertEqualsCanonicalizing([$admin->id, $other->id], array_column($overview['members'], 'id'));
+        $this->assertNotContains($outsider->id, array_column($overview['members'], 'id'));
+
+        $this->actingAs($admin, 'web')->patchJson('/api/profile/mcp/permissions', [
+            'module_permissions' => ['tasks' => ['level' => 'no_access']],
+        ])->assertOk();
+        $uris = array_column($this->mcp($secret, 'resources/list')->assertOk()->json('result.resources'), 'uri');
+        $this->assertNotContains('metricove://mcp/open-tasks', $uris);
+        $this->assertNotContains('tasks', array_column(json_decode((string) $this->mcp($secret, 'resources/read', ['uri' => 'metricove://mcp/household-overview'])->json('result.contents.0.text'), true)['modules'], 'key'));
+    }
+
     private function admin(): User
     {
         HouseholdSettings::query()->whereKey(1)->update(['setup_completed_at' => now()]);
