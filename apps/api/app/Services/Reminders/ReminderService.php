@@ -28,12 +28,17 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
 class ReminderService
 {
+    public const SNOOZE_DATETIME_RULES = [
+        'string', 'date', 'regex:/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D',
+    ];
+
     private const SOURCES = ['vehicles', 'utilities', 'pantry', 'tasks'];
 
     public function __construct(
@@ -81,13 +86,33 @@ class ReminderService
     /** @return array{reminders: list<array<string, mixed>>, unread_count: int} */
     public function index(User $member): array
     {
-        $rows = HouseholdReminder::query()
+        $reminders = $this->inboxRows($member, snoozed: false);
+
+        return [
+            'reminders' => $reminders,
+            'unread_count' => count(array_filter($reminders, static fn (array $item): bool => ! $item['is_read'])),
+        ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function snoozed(User $member): array
+    {
+        return $this->inboxRows($member, snoozed: true);
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function inboxRows(User $member, bool $snoozed): array
+    {
+        $now = now();
+        $query = HouseholdReminder::query()
             ->where('recipient_user_id', $member->id)
-            ->whereNull('dismissed_at')
-            ->orderBy('due_on')
-            ->orderBy('id')
-            ->limit(100)
-            ->get();
+            ->whereNull('dismissed_at');
+        if ($snoozed) {
+            $query->where('snoozed_until', '>', $now)->orderBy('snoozed_until');
+        } else {
+            $query->where(fn ($query) => $query->whereNull('snoozed_until')->orWhere('snoozed_until', '<=', $now))->orderBy('due_on');
+        }
+        $rows = $query->orderBy('id')->limit(100)->get();
         $reminders = [];
 
         foreach ($rows as $row) {
@@ -112,13 +137,48 @@ class ReminderService
                 'href' => $resolved['href'],
                 'is_read' => $row->read_at !== null,
                 'created_at' => $row->created_at?->toISOString(),
+                ...($snoozed ? ['snoozed_until' => $row->snoozed_until?->toISOString()] : []),
             ];
         }
 
-        return [
-            'reminders' => $reminders,
-            'unread_count' => count(array_filter($reminders, static fn (array $item): bool => ! $item['is_read'])),
-        ];
+        return $reminders;
+    }
+
+    public static function snoozeDeadline(string $until): CarbonImmutable
+    {
+        $deadline = CarbonImmutable::parse($until)->setTimezone(config('app.timezone'))->startOfSecond();
+        $now = CarbonImmutable::now();
+        if ($deadline->lessThanOrEqualTo($now) || $deadline->greaterThan($now->utc()->addDays(90))) {
+            throw ValidationException::withMessages(['until' => 'Choose a snooze time in the future, at most 90 days away.']);
+        }
+
+        return $deadline;
+    }
+
+    public function availableForSnooze(User $member, int $reminderId, bool $lock = false): HouseholdReminder
+    {
+        $query = HouseholdReminder::query()->whereKey($reminderId)
+            ->where('recipient_user_id', $member->id)->whereNull('dismissed_at');
+        $reminder = ($lock ? $query->lockForUpdate() : $query)->first();
+        if (! $reminder instanceof HouseholdReminder
+            || ! ($this->sourcePreferences($member)[$reminder->source_module] ?? false)
+            || $this->resolve($member, $reminder) === null) {
+            throw new NotFoundHttpException('The reminder is unavailable.');
+        }
+
+        return $reminder;
+    }
+
+    public function snooze(User $member, int $reminderId, string $until): CarbonImmutable
+    {
+        return DB::transaction(function () use ($member, $reminderId, $until): CarbonImmutable {
+            $reminder = $this->availableForSnooze($member, $reminderId, lock: true);
+            $deadline = self::snoozeDeadline($until);
+            $reminder->snoozed_until = $deadline;
+            $reminder->save();
+
+            return $deadline;
+        }, 5);
     }
 
     public function update(User $member, int $reminderId, string $action): void
@@ -150,7 +210,31 @@ class ReminderService
     /** Prune dismissed and expired inbox entries. */
     public function prune(): int
     {
-        return HouseholdReminder::query()->where('created_at', '<', now()->subDays(90))->where('due_on', '<', today())->delete();
+        $cutoff = now()->subDays(90);
+
+        return HouseholdReminder::query()->where('created_at', '<', $cutoff)->where('due_on', '<', today())
+            ->where(fn ($query) => $query->whereNull('snoozed_until')->orWhere('snoozed_until', '<', $cutoff))
+            ->delete();
+    }
+
+    /** Deliver pending emails even when the original occurrence is outside the generation window. */
+    public function sendResumedEmails(): int
+    {
+        $sent = 0;
+        HouseholdReminder::query()->where('snoozed_until', '<=', now())
+            ->whereNull('dismissed_at')->whereNull('emailed_at')->whereNull('email_claimed_at')
+            ->whereHas('recipient', fn ($query) => $query->where('is_active', true)->where('reminder_email_enabled', true))
+            ->with('recipient')->chunkById(100, function ($reminders) use (&$sent): void {
+                foreach ($reminders as $reminder) {
+                    if ($reminder->recipient instanceof User
+                        && $this->syncPendingEmailRequest($reminder, $reminder->recipient->reminder_email_enabled)
+                        && $this->sendEmail($reminder->recipient, $reminder)) {
+                        $sent++;
+                    }
+                }
+            });
+
+        return $sent;
     }
 
     /** Generate one reminder per visible member/source occurrence and send opted-in email once. */
@@ -553,7 +637,8 @@ class ReminderService
         DB::transaction(function () use ($recipient, $reminder, &$delivery): void {
             $currentReminder = HouseholdReminder::query()->whereKey($reminder->id)->lockForUpdate()->first();
             if (! $currentReminder instanceof HouseholdReminder || $currentReminder->emailed_at !== null
-                || $currentReminder->email_claimed_at !== null || $currentReminder->dismissed_at !== null) {
+                || $currentReminder->email_claimed_at !== null || $currentReminder->dismissed_at !== null
+                || $currentReminder->isSnoozed()) {
                 return;
             }
 

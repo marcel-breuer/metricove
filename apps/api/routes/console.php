@@ -52,6 +52,11 @@ Artisan::command('metricove:generate-task-reminders', function (ReminderService 
 
 Schedule::command('metricove:generate-task-reminders')->everyMinute()->withoutOverlapping();
 
+Artisan::command('metricove:resume-reminder-emails', function (ReminderService $reminders): void {
+    $this->info('Sent '.$reminders->sendResumedEmails().' emails for resumed reminders.');
+})->purpose('Deliver pending emails once their reminders resume');
+Schedule::command('metricove:resume-reminder-emails')->everyMinute()->withoutOverlapping();
+
 Artisan::command('metricove:prune-reminders', function (ReminderService $reminders, NotificationService $notifications): void {
     $this->info('Pruned '.$reminders->prune().' expired reminders and '.$notifications->prune().' old notifications.');
 })->purpose('Prune expired household reminder and notification inbox entries');

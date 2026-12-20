@@ -8,6 +8,7 @@ use App\Models\HouseholdSettings;
 use App\Models\HouseholdTaskChecklistItem;
 use App\Models\HouseholdTaskChecklistOccurrence;
 use App\Models\ModuleUserPermission;
+use App\Models\Notification;
 use App\Models\User;
 use App\Models\UtilityMeter;
 use App\Models\Vehicle;
@@ -228,6 +229,50 @@ class ReminderModuleTest extends TestCase
         $this->assertSame(['created' => 0, 'sent' => 0], $service->generate());
         Mail::assertSent(UpcomingReminderMail::class, 1);
         $this->assertNotNull($reminder->fresh()->emailed_at);
+    }
+
+    public function test_snooze_suppresses_the_inbox_notification_and_pending_email_until_the_deadline(): void
+    {
+        [$admin, $owner] = $this->members();
+        $this->enableSources($admin);
+        $this->travelTo(CarbonImmutable::parse('2026-10-24 08:00:00'));
+        $this->createUpcomingSources($owner);
+        $service = app(ReminderService::class);
+        $service->updatePreferences($owner, ['sources' => ['utilities' => false]]);
+        Mail::fake();
+        $this->assertSame(['created' => 1, 'sent' => 0], $service->generate());
+        $reminder = HouseholdReminder::query()->where('recipient_user_id', $owner->id)->firstOrFail();
+        $url = '/api/reminders/'.$reminder->id;
+        $until = now()->addWeek();
+        $snooze = ['action' => 'snooze', 'until' => $until->toISOString()];
+
+        $this->actingAs($admin, 'web')->patchJson($url, $snooze)->assertNotFound();
+        $this->getJson('/api/reminders?include_snoozed=1')->assertOk()->assertJsonCount(0, 'snoozed_reminders');
+        $this->actingAs($owner, 'web')->getJson('/api/notifications/unread-count')->assertOk()->assertJsonPath('unread_count', 1);
+        $this->patchJson($url, ['action' => 'snooze'])->assertUnprocessable()->assertJsonValidationErrors('until');
+        $this->patchJson($url, $snooze)->assertOk()->assertJsonPath('snoozed_until', $until->toISOString());
+        $this->getJson('/api/reminders')->assertOk()->assertJsonCount(0, 'reminders')->assertJsonMissingPath('snoozed_reminders');
+        $this->getJson('/api/reminders?include_snoozed=1')->assertOk()->assertJsonPath('unread_count', 0)
+            ->assertJsonPath('snoozed_reminders.0.id', $reminder->id)
+            ->assertJsonPath('snoozed_reminders.0.snoozed_until', $until->toISOString());
+        $this->getJson('/api/notifications/unread-count')->assertOk()->assertJsonPath('unread_count', 0);
+
+        Notification::query()->where('dedupe_key', 'reminder:'.$reminder->id)->update(['created_at' => now()->subDays(91)]);
+        $this->assertSame(0, app(NotificationService::class)->prune());
+
+        $service->updatePreferences($owner, ['email_enabled' => true]);
+        $this->assertSame(['created' => 0, 'sent' => 0], $service->generate());
+        $this->travelTo($until->copy()->subSecond());
+        $this->assertSame(0, $service->sendResumedEmails());
+        Mail::assertNothingSent();
+
+        $this->travelTo($until);
+        $this->getJson('/api/reminders?include_snoozed=1')->assertOk()->assertJsonPath('unread_count', 1)
+            ->assertJsonPath('reminders.0.id', $reminder->id)->assertJsonCount(0, 'snoozed_reminders');
+        $this->getJson('/api/notifications/unread-count')->assertOk()->assertJsonPath('unread_count', 1);
+        $this->assertSame(1, $service->sendResumedEmails());
+        $this->assertSame(0, $service->sendResumedEmails());
+        Mail::assertSent(UpcomingReminderMail::class, 1);
     }
 
     public function test_preferences_are_member_scoped_and_validated(): void

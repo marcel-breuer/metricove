@@ -303,7 +303,8 @@ class McpWriteWorkflowService
         $operations = [];
         foreach ($stored as $operation) {
             $definition = $this->registry->get($operation['name']);
-            $arguments = $this->registry->validate($operation['name'], $operation['arguments']);
+            // Execution rechecks time-sensitive values. A completed action can still be replayed after its deadline.
+            $arguments = $this->registry->validate($operation['name'], $operation['arguments'], isStored: true);
             $actor = $this->authorizeWorkflowToken($token, $operation['name'], $definition, $arguments);
             $this->registry->authorizeResources($operation['name'], $actor, $arguments);
             $operations[] = ['name' => $operation['name'], 'definition' => $definition, 'arguments' => $arguments];
