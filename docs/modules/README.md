@@ -39,6 +39,14 @@ Every access change and removal is recorded in `household_audit_events` in the s
 
 If an operator must recover an existing account after out-of-band damage, run `php artisan metricove:recover-admin <user-id>` in the API container. This command can reactivate and promote only an existing member and records the recovery in the same audit table. It does not create accounts or expose an HTTP recovery endpoint.
 
+## Today dashboard layout
+
+On **Today**, select **Customize Today** to drag widgets into order or use their **Move up** and **Move down** buttons. Each widget can be shown or hidden and set to **Small** or **Large**. On a two-column dashboard, small widgets use one column and large widgets span both. On narrow screens, every widget uses the full column width. **Save changes** stores the layout for the signed-in member. **Cancel** discards the draft, and **Reset to defaults** immediately removes the saved preferences.
+
+The same-origin member profile API uses `GET`, `PUT`, and `DELETE` at `/api/profile/today-layout`. All three return an object with a `layout` array. `GET` reads the saved layout, `PUT` replaces it with the supplied ordered `layout`, and `DELETE` clears it and returns an empty array. Each entry has a unique `key` (`due`, `meals`, `shopping`, `pantry`, `readings`, or `analytics`), a boolean `hidden`, and a `size` of `small` or `large`. The client appends available widgets without a saved entry in the default order and uses their default sizes.
+
+Layout requests ignore widgets whose source modules are disabled or unavailable to the member. The dashboard also enforces module and record permissions when populating cards, including their individual sources when a card combines more than one module.
+
 ## Core household reminders
 
 `GET /api/reminders` returns up to 100 upcoming reminders for the signed-in member; `PATCH /api/reminders/{id}` accepts `action: read|dismiss`. Reminder source records are resolved live, and the same module capability and resource-visibility checks used by their source modules run before the title or record link is returned. A disabled source module, removed source record, changed due date or revoked resource grant hides and purges the reminder. Administrators do not receive access to another member's private reminders.
