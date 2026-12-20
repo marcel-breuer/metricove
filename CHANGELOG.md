@@ -8,6 +8,20 @@ Metricove follows Semantic Versioning. Before 1.0.0, releases use `0.MINOR.PATCH
 
 * **import:** remove the Notion food import (the Notion section on `/modules/import`, `POST /api/import/notion/food/preview`, `POST /api/import/notion/food/import`, the `preview_import_notion_recipes` MCP tool and the `import:create` MCP token scope). Recipes and meal plans that were already imported from Notion are kept unchanged, including their `source_system`/`source_id` references and review flags, and stay editable in Recipes and Meal Planning. CSV, CAMT.053 and meter photo imports are unaffected.
 
+## [0.37.0](https://github.com/marcel-breuer/metricove/compare/metricove-v0.36.0...metricove-v0.37.0) (2026-12-20)
+
+
+### Features
+
+* **core:** in-app notification center ([#480](https://github.com/marcel-breuer/metricove/issues/480)) ([8c29a36](https://github.com/marcel-breuer/metricove/commit/8c29a3657261e2157d8ca260fa21c0171d2e64d1))
+* **web:** installable PWA with offline shopping and tasks ([#481](https://github.com/marcel-breuer/metricove/issues/481)) ([69dc761](https://github.com/marcel-breuer/metricove/commit/69dc761be26dc1eac691cdecfd34297eede35b18))
+* **web:** undo toast for shopping check-off and note archive ([#488](https://github.com/marcel-breuer/metricove/issues/488)) ([06a530c](https://github.com/marcel-breuer/metricove/commit/06a530c4a58f723566ef46299b9ae410acaeee5f))
+
+
+### Bug Fixes
+
+* **web:** use $app/manifest in the service worker so the production build succeeds ([#487](https://github.com/marcel-breuer/metricove/issues/487)) ([e0f855f](https://github.com/marcel-breuer/metricove/commit/e0f855f75919081978f586220c6d882a5163267c))
+
 ## [0.36.0](https://github.com/marcel-breuer/metricove/compare/metricove-v0.35.0...metricove-v0.36.0) (2026-12-20)
 
 
