@@ -60,15 +60,9 @@ class AdminSettingsController extends Controller
         $actor = $request->user('web');
         abort_unless($actor instanceof User, 401);
 
-        $validated = $request->validated();
-        if (isset($validated['mcp_activity_retention_days'])) {
-            HouseholdSettings::query()->whereKey(1)->update(['mcp_activity_retention_days' => $validated['mcp_activity_retention_days']]);
-        }
-
         return response()->json([
             'message' => 'General settings saved.',
             'ai' => $configuration->update($actor, $request->validated()),
-            'mcp_activity_retention_days' => (int) HouseholdSettings::query()->value('mcp_activity_retention_days'),
         ]);
     }
 

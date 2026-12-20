@@ -280,6 +280,13 @@ class McpController extends Controller
 
         $psrRequest = $requestFactory->createRequest($request)
             ->withAttribute(AccessToken::class, $request->attributes->get(AccessToken::class));
+        $toolMetadata = ['show_current_member_profile' => ['core', 'read'], 'search' => ['core', 'read'], 'get' => ['core', 'read'], 'preview_utility_reading' => ['utilities', 'write'], 'complete_approved_utility_reading' => ['utilities', 'write'], 'complete_approved_mcp_change' => ['core', 'write']];
+        foreach ($domainReadRegistry->all() as $read) {
+            $toolMetadata[$read['name']] = [$read['module'], 'read'];
+        }
+        foreach ($writeRegistry->all() as $workflow) {
+            $toolMetadata[$workflow['name']] = [$workflow['module'], 'write'];
+        }
         $transport = new StatelessHttpTransport(
             $server->buildStateless(),
             $psrFactory,
@@ -305,8 +312,10 @@ class McpController extends Controller
                 $tool = $message['params']['name'] ?? null;
                 if (is_string($tool)) {
                     $responseMessage = $responseMessages[$index] ?? $responsePayload;
-                    $result = is_array($responseMessage) && (isset($responseMessage['error']) || ($responseMessage['result']['isError'] ?? false)) ? 'error' : 'success';
-                    $activityRecorder->record($token, $tool, $result);
+                    $error = is_array($responseMessage) && (isset($responseMessage['error']) || ($responseMessage['result']['isError'] ?? false));
+                    $result = ! isset($toolMetadata[$tool]) ? 'error' : ($error ? (in_array($psrResponse->getStatusCode(), [401, 403], true) ? 'denied' : 'error') : 'success');
+                    [$module, $type] = $toolMetadata[$tool] ?? ['core', 'read'];
+                    $activityRecorder->record($token, $tool, $module, $type, $result);
                 }
             }
         } catch (\Throwable) {

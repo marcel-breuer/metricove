@@ -56,7 +56,7 @@ class McpAccessTest extends TestCase
 
         $this->app->instance(McpActivityRecorder::class, new class extends McpActivityRecorder
         {
-            public function record(McpAccessToken $token, string $tool, string $result): void
+            public function record(McpAccessToken $token, string $tool, string $module, string $type, string $result): void
             {
                 throw new \RuntimeException('recorder unavailable');
             }

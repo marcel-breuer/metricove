@@ -9,16 +9,9 @@ use Throwable;
 
 class McpActivityRecorder
 {
-    public function record(McpAccessToken $token, string $tool, string $result): void
+    public function record(McpAccessToken $token, string $tool, string $module, string $type, string $result): void
     {
         try {
-            $type = str_starts_with($tool, 'preview_') || str_starts_with($tool, 'complete_') ? 'write' : 'read';
-            $module = match (true) {
-                str_contains($tool, 'utility_reading') => 'utilities',
-                preg_match('/^(?:preview_|complete_approved_)?([a-z]+)_/', $tool, $matches) === 1 => $matches[1],
-                default => 'core',
-            };
-
             McpActivityLog::query()->create([
                 'mcp_access_token_id' => $token->id,
                 'user_id' => $token->user_id,

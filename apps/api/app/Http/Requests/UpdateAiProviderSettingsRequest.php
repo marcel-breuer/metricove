@@ -23,7 +23,6 @@ class UpdateAiProviderSettingsRequest extends FormRequest
             'api_key' => ['sometimes', 'nullable', 'string', 'max:4096'],
             'clear_api_key' => ['sometimes', 'boolean'],
             'external_provider' => ['required', 'boolean'],
-            'mcp_activity_retention_days' => ['sometimes', 'integer', 'min:7', 'max:365'],
         ];
     }
 
