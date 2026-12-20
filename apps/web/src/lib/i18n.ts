@@ -212,7 +212,7 @@ const german: Record<string, string> = {
 	'Search with AI': 'Mit KI suchen', 'Search pages, records and actions': 'Seiten, Einträge und Aktionen suchen',
 	'Search your household': 'Haushalt durchsuchen', 'Find pages, actions and records you can access.': 'Finde Seiten, Aktionen und Einträge, auf die du zugreifen kannst.',
 	'Searching': 'Suche läuft', 'No results found': 'Keine Ergebnisse gefunden', 'Search is unavailable. Try again.': 'Die Suche ist nicht verfügbar. Versuche es erneut.',
-	'Ask assistant': 'Assistent fragen', 'Records': 'Einträge',
+	'Ask assistant': 'Assistent fragen', 'Records': 'Einträge', 'Filter results by module': 'Ergebnisse nach Modul filtern',
 	'Skip to content': 'Zum Inhalt springen', 'Try again': 'Erneut versuchen',
 	'Core': 'Kern', 'Finance': 'Finanzen', 'Recipes': 'Rezepte', 'Meal Planning': 'Essensplanung', 'Meal planning': 'Essensplanung', 'Tasks': 'Aufgaben',
 	'Shopping': 'Einkauf', 'Utilities': 'Versorger', 'Vehicles': 'Fahrzeuge', 'Analytics': 'Analysen',

@@ -78,6 +78,11 @@ class HouseholdSearchTest extends TestCase
         $this->actingAs($viewer, 'web')->getJson('/api/search?q=bicycle')->assertOk()
             ->assertJsonPath('results.0.title', 'Private blue bicycle');
         $this->actingAs($admin, 'web')->getJson('/api/search?q=bicycle')->assertOk()->assertExactJson(['results' => []]);
+        $this->actingAs($viewer, 'web')->getJson('/api/search?q=bicycle&module=vehicles')->assertOk()
+            ->assertJsonCount(1, 'results')
+            ->assertJsonPath('results.0.title', 'Private blue bicycle');
+        $this->actingAs($viewer, 'web')->getJson('/api/search?q=bicycle&module=notes')->assertOk()->assertExactJson(['results' => []]);
+        $this->actingAs($viewer, 'web')->getJson('/api/search?q=bicycle&module=unknown')->assertUnprocessable();
     }
 
     private function member(bool $admin = false): User

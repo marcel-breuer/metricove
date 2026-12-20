@@ -67,6 +67,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 	let searchQuery = $state('');
 	let commandValue = $state('');
 	let searchResults = $state<HouseholdSearchResult[]>([]);
+	let searchModule = $state('');
 	let searchBusy = $state(false);
 	let searchError = $state('');
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -315,7 +316,8 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 		}
 		searchBusy = true;
 		searchTimer = setTimeout(() => {
-			void apiRequest<{ results: HouseholdSearchResult[] }>(`/api/search?q=${encodeURIComponent(query.trim())}`)
+			const moduleParam = searchModule ? `&module=${encodeURIComponent(searchModule)}` : '';
+			void apiRequest<{ results: HouseholdSearchResult[] }>(`/api/search?q=${encodeURIComponent(query.trim())}${moduleParam}`)
 				.then((response) => {
 					if (request === searchRequest) searchResults = response.results;
 				})
@@ -342,8 +344,20 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 
 	function openCommandPalette(): void {
 		drawerOpen = false;
+		searchModule = '';
 		searchOpen = true;
 	}
+
+	function selectSearchModule(module: string): void {
+		searchModule = module;
+		if (searchQuery.trim().length >= 2) updateSearch(searchQuery);
+	}
+
+	let searchGroups = $derived.by(() => {
+		const groups = new Map<string, HouseholdSearchResult[]>();
+		for (const result of searchResults) groups.set(result.type, [...(groups.get(result.type) ?? []), result]);
+		return [...groups.entries()];
+	});
 
 	function askAssistant(): void {
 		const question = searchQuery.trim();
@@ -582,6 +596,14 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 			>
 				<Command.Input bind:value={searchQuery} oninput={(event) => updateSearch(event.currentTarget.value)} aria-label={$t('Search pages, records and actions')} placeholder={$t('Search pages, records and actions')} class="h-12 px-3 text-base" />
 				<Command.List class="max-h-[min(60dvh,28rem)] p-2">
+					{#if searchQuery.trim().length >= 2 && searchResults.length > 0}
+						<div class="flex flex-wrap gap-2 px-2 py-2" aria-label={$t('Filter results by module')}>
+							<button type="button" class="rounded-full border border-line px-3 py-1 text-xs text-ink-secondary hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-accent" aria-pressed={!searchModule} onclick={() => selectSearchModule('')}>{$t('All modules')}</button>
+							{#each searchGroups as [module, results] (module)}
+								<button type="button" class="rounded-full border border-line px-3 py-1 text-xs text-ink-secondary hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-accent" aria-pressed={searchModule === module} onclick={() => selectSearchModule(module)}>{$t(searchTypeLabels[module] ?? 'Records')} <span class="tabular-nums">{results.length}</span></button>
+							{/each}
+						</div>
+					{/if}
 					{#if searchBusy}<Command.Loading class="px-3 py-2 text-sm text-ink-muted">{$t('Searching')}</Command.Loading>{/if}
 					{#if searchError}<p role="alert" class="px-3 py-2 text-sm text-danger">{$t(searchError)}</p>{/if}
 					{#if !searchBusy}<Command.Empty class="px-3 py-6 text-center text-sm text-ink-muted">{$t('No results found')}</Command.Empty>{/if}
@@ -603,15 +625,15 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 							{/each}
 						</Command.Group>
 					{/each}
-					{#if searchResults.length > 0}
-						<Command.Group heading={$t('Records')}>
-							{#each searchResults as result (`${result.type}-${result.title}-${result.url}`)}
+					{#each searchGroups as [module, results] (module)}
+						<Command.Group heading={`${$t(searchTypeLabels[module] ?? 'Records')} · ${results.length}`}>
+							{#each results as result (`${result.type}-${result.title}-${result.url}`)}
 								<Command.Item value={`${$t(searchTypeLabels[result.type] ?? 'Records')} ${result.title}`} onSelect={() => openSearchResult(result.url)} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
 									<ModuleIcon name={result.type} class="size-4" /><span class="min-w-0 flex-1 truncate">{result.title}</span><span class="text-xs text-ink-muted">{$t(searchTypeLabels[result.type] ?? 'Records')}</span>
 								</Command.Item>
 							{/each}
 						</Command.Group>
-					{/if}
+					{/each}
 					{#if assistantAvailable && searchQuery.trim().length > 0}
 						<Command.Group heading={$t('Assistant')}>
 							<Command.Item value={`${$t('Ask assistant')} ${searchQuery}`} onSelect={askAssistant} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">

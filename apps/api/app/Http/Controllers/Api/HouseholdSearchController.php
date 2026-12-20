@@ -19,10 +19,21 @@ class HouseholdSearchController extends Controller
     {
         $input = $request->query('q');
         $query = is_string($input) ? trim($input) : $input;
-        $validated = validator(['q' => $query], ['q' => ['required', 'string', 'min:2', 'max:100']])->validate();
+        $validated = validator([
+            'q' => $query,
+            'module' => $request->query('module'),
+        ], [
+            'q' => ['required', 'string', 'min:2', 'max:100'],
+            'module' => ['nullable', 'string', 'in:tasks,notes,recipes,vehicles,utilities,tracking,shopping,pantry'],
+        ])->validate();
         $actor = $request->user('web');
         abort_unless($actor instanceof User && $actor->is_active, 401);
 
-        return response()->json(['results' => array_map(fn (array $record): array => array_diff_key($record, ['id' => true]), $search->search($actor, $validated['q']))]);
+        $results = $search->search($actor, $validated['q']);
+        if (isset($validated['module'])) {
+            $results = array_values(array_filter($results, fn (array $record): bool => $record['type'] === $validated['module']));
+        }
+
+        return response()->json(['results' => array_map(fn (array $record): array => array_diff_key($record, ['id' => true]), $results)]);
     }
 }
