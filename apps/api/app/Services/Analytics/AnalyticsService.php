@@ -6,6 +6,8 @@ use App\Enums\ModuleCapability;
 use App\Exceptions\ModuleDisabled;
 use App\Exceptions\ModuleNotFound;
 use App\Models\AnalyticsWidget;
+use App\Models\HouseholdTask;
+use App\Models\MealPlanSlot;
 use App\Models\User;
 use App\Models\UtilityMeter;
 use App\Models\UtilityReading;
@@ -123,6 +125,56 @@ class AnalyticsService
         }
 
         return ['catalog' => $catalog, 'widgets' => $result];
+    }
+
+    /** @return array<string, mixed> */
+    public function report(User $actor, int $year, ?int $month = null): array
+    {
+        $this->access->authorize($actor, 'analytics', ModuleCapability::View);
+        abort_if($year < 2000 || $year > 2100 || ($month !== null && ($month < 1 || $month > 12)), 422);
+        $start = CarbonImmutable::create($year, $month ?? 1, 1)->startOfMonth();
+        $end = $month === null ? $start->endOfYear() : $start->endOfMonth();
+        $length = $month === null ? 12 : 1;
+        $previousStart = $start->subMonths($length);
+        $previousEnd = $start->subDay();
+        $periods = [$start, $end, $previousStart, $previousEnd];
+        $keys = [$start->format('Y-m'), $end->format('Y-m'), $previousStart->format('Y-m'), $previousEnd->format('Y-m')];
+        $sections = [];
+
+        foreach (['utilities', 'vehicles', 'tasks', 'meal_planning', 'shopping', 'pantry'] as $module) {
+            try {
+                $this->access->authorize($actor, $module, ModuleCapability::View);
+            } catch (AuthorizationException|ModuleDisabled|ModuleNotFound) {
+                continue;
+            }
+            $sections[$module] = ['current' => 0, 'previous' => 0];
+        }
+
+        if (isset($sections['utilities'])) {
+            $meterIds = $this->visibleResources($actor, UtilityMeter::class, 'utility_meters', UtilityMeter::query())->pluck('id');
+            $sections['utilities'] = ['current' => DB::table('utility_readings')->whereIn('utility_meter_id', $meterIds)->whereBetween('reading_date', [$start->toDateString(), $end->toDateString()])->count(), 'previous' => DB::table('utility_readings')->whereIn('utility_meter_id', $meterIds)->whereBetween('reading_date', [$previousStart->toDateString(), $previousEnd->toDateString()])->count()];
+        }
+        if (isset($sections['vehicles'])) {
+            $vehicleIds = $this->visibleResources($actor, Vehicle::class, 'vehicles', Vehicle::query())->pluck('id');
+            $sections['vehicles'] = ['current' => DB::table('vehicle_costs')->whereIn('vehicle_id', $vehicleIds)->whereBetween('period_start', [$start->toDateString(), $end->toDateString()])->sum('amount'), 'previous' => DB::table('vehicle_costs')->whereIn('vehicle_id', $vehicleIds)->whereBetween('period_start', [$previousStart->toDateString(), $previousEnd->toDateString()])->sum('amount')];
+        }
+        if (isset($sections['tasks'])) {
+            $tasks = $this->visibleResources($actor, HouseholdTask::class, 'household_tasks', HouseholdTask::query())->select('household_tasks.id');
+            $sections['tasks'] = ['current' => DB::table('household_task_completions')->whereIn('task_id', $tasks)->whereBetween('completed_at', [$start, $end])->count(), 'previous' => DB::table('household_task_completions')->whereIn('task_id', $tasks)->whereBetween('completed_at', [$previousStart, $previousEnd])->count()];
+        }
+        if (isset($sections['meal_planning'])) {
+            $meals = $this->visibleResources($actor, MealPlanSlot::class, 'meal_plan_slots', MealPlanSlot::query());
+            $sections['meal_planning'] = ['current' => (clone $meals)->whereBetween('planned_for', [$start->toDateString(), $end->toDateString()])->count(), 'previous' => (clone $meals)->whereBetween('planned_for', [$previousStart->toDateString(), $previousEnd->toDateString()])->count()];
+        }
+        if (isset($sections['shopping'])) {
+            $sections['shopping'] = ['current' => DB::table('shopping_list_events')->join('shopping_lists', 'shopping_lists.id', '=', 'shopping_list_events.shopping_list_id')->where(function ($query) use ($actor): void {
+                $query->where('shopping_lists.is_private', false)->orWhere('shopping_lists.owner_user_id', $actor->id);
+            })->whereBetween('shopping_list_events.created_at', [$start, $end])->count(), 'previous' => DB::table('shopping_list_events')->join('shopping_lists', 'shopping_lists.id', '=', 'shopping_list_events.shopping_list_id')->where(function ($query) use ($actor): void {
+                $query->where('shopping_lists.is_private', false)->orWhere('shopping_lists.owner_user_id', $actor->id);
+            })->whereBetween('shopping_list_events.created_at', [$previousStart, $previousEnd])->count()];
+        }
+
+        return ['period' => ['year' => $year, 'month' => $month, 'from' => $start->toDateString(), 'to' => $end->toDateString()], 'comparison' => ['from' => $previousStart->toDateString(), 'to' => $previousEnd->toDateString()], 'sections' => $sections];
     }
 
     /** @param array{metric_key: string, title?: string|null, range_key: string, chart_type: string} $data

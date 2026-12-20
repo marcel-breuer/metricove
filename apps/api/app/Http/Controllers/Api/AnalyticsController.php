@@ -12,6 +12,13 @@ use Illuminate\Http\Request;
 
 class AnalyticsController extends Controller
 {
+    public function report(Request $request, AnalyticsService $analytics): JsonResponse
+    {
+        $validated = $request->validate(['year' => ['required', 'integer', 'between:2000,2100'], 'month' => ['nullable', 'integer', 'between:1,12']]);
+
+        return response()->json($analytics->report($this->actor($request), (int) $validated['year'], isset($validated['month']) ? (int) $validated['month'] : null));
+    }
+
     public function catalog(Request $request, AnalyticsService $analytics): JsonResponse
     {
         return response()->json(['metrics' => $analytics->catalog($this->actor($request))]);
