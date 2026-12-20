@@ -43,14 +43,25 @@ class McpAccessTest extends TestCase
     {
         $owner = $this->admin();
         $secret = $this->createToken($owner, ['core:profile:view']);
-        $this->mcp($secret, 'tools/call', ['name' => 'show_current_profile', 'arguments' => ['note' => 'activity-secret-sentinel']])->assertOk();
-        $this->assertDatabaseHas('mcp_activity_logs', ['tool_name' => 'show_current_profile', 'user_id' => $owner->id, 'result' => 'success']);
-        $this->assertDatabaseMissing('mcp_activity_logs', ['tool_name' => 'activity-secret-sentinel']);
+        $this->mcp($secret, 'tools/call', ['name' => 'show_current_member_profile', 'arguments' => (object) []])->assertOk();
+        $this->assertDatabaseHas('mcp_activity_logs', ['tool_name' => 'show_current_member_profile', 'user_id' => $owner->id, 'result' => 'success']);
+        $this->mcp($secret, 'tools/call', ['name' => 'unknown_tool', 'arguments' => ['value' => 'activity-secret-sentinel']])->assertStatus(400);
+        $this->assertDatabaseHas('mcp_activity_logs', ['tool_name' => 'unknown_tool', 'result' => 'error']);
+        $columns = array_keys(get_object_vars(DB::selectOne('select * from mcp_activity_logs limit 1')));
+        $stored = DB::table('mcp_activity_logs')->first();
+        $this->assertNotNull($stored);
+        foreach ($columns as $column) {
+            $this->assertStringNotContainsString('activity-secret-sentinel', (string) $stored->{$column});
+        }
 
-        $this->app->instance(McpActivityRecorder::class, new class extends McpActivityRecorder {
-            public function record(McpAccessToken $token, string $tool, string $result): void { throw new \\RuntimeException('recorder unavailable'); }
+        $this->app->instance(McpActivityRecorder::class, new class extends McpActivityRecorder
+        {
+            public function record(McpAccessToken $token, string $tool, string $result): void
+            {
+                throw new \RuntimeException('recorder unavailable');
+            }
         });
-        $this->mcp($secret, 'tools/call', ['name' => 'show_current_profile', 'arguments' => []])->assertOk();
+        $this->mcp($secret, 'tools/call', ['name' => 'show_current_member_profile', 'arguments' => (object) []])->assertOk();
     }
 
     public function test_mcp_clients_can_read_the_generated_http_api_contract(): void

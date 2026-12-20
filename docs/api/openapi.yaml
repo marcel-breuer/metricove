@@ -7715,6 +7715,43 @@ paths:
         -
           sessionCookie: {}
       x-metricove-admin-only: true
+  /api/admin/settings/mcp-activity-retention:
+    patch:
+      summary: 'Update admin settings mcp activity retention'
+      operationId: patchApiAdminSettingsMcpActivityRetention
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+        429:
+          $ref: '#/components/responses/TooManyRequests'
+      tags:
+        - Administration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                retention_days:
+                  type: integer
+                  description: 'Must be at least 7. Must not be greater than 365.'
+              required:
+                - retention_days
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-admin-only: true
   /api/admin/settings/network-access:
     patch:
       summary: 'Update admin settings network access'
