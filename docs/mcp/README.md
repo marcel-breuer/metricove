@@ -9,7 +9,7 @@ Metricove ships a [Model Context Protocol](https://modelcontextprotocol.io) serv
 ## Create a token
 
 1. Sign in, open **Profile → Integrations**, and set the module access and approval policy next to token management.
-2. Choose a name, the scopes the agent needs and an expiry (1 to 365 days, or none).
+2. Choose a scope preset (Read only, Kitchen assistant, Household assistant or Full with approval), then adjust the selected scopes and expiry (1 to 365 days, or none). Presets include only scopes currently available to your account. Read only selects view scopes; the other presets use write-with-approval settings for their included modules. The server validates every submitted scope against current owner access when creating the token.
 3. Copy the secret immediately. It is shown once and only its SHA-256 hash is stored.
 
 Each module defaults to **Write with approval**. **No access** removes its tools and **Read only** rejects write tools. **Write without approval** runs writes immediately and records the token, module, action and the names of the submitted fields in the audit log. Deletes still require approval unless explicitly disabled in the member or token settings. Member capabilities and enabled modules always remain required. Token creation accepts an optional `permission_overrides` map; omitted modules inherit the member's settings.

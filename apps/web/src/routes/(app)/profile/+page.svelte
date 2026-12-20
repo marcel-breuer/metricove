@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { MCP_SCOPE_PRESETS, presetPermissionOverrides, presetScopes, type McpPresetId } from '#lib/mcp-presets';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
@@ -54,6 +55,8 @@
 	const mcpModules = ['recipes', 'meal_planning', 'pantry', 'shopping', 'vehicles', 'notes', 'tasks', 'tracking', 'utilities', 'receipts', 'reminders', 'analytics'];
 	let modulePermissions = $state<Record<string, McpModulePermission>>(Object.fromEntries(mcpModules.map((module) => [module, { level: 'write_with_approval', approvals: { delete: true } }])));
 	let selectedScopes = $state<string[]>([]);
+	let tokenPermissionOverrides = $state<Record<string, McpModulePermission>>({});
+	let selectedPreset = $state<McpPresetId | ''>('');
 	let mcpTokens = $state<McpToken[]>([]);
 	let mcpActions = $state<McpAction[]>([]);
 	let tokenName = $state('');
@@ -98,6 +101,12 @@
 		const [module, capability] = scope.split(':');
 		const labels: Record<string, string> = { view: 'View access', create: 'Create access', edit: 'Edit access', manage: 'Manage access' };
 		return `${$t(labels[capability] || capability)} · ${$t(moduleScopeLabels[module] || module)}`;
+	}
+
+	function applyScopePreset(id: McpPresetId): void {
+		selectedPreset = id;
+		selectedScopes = presetScopes(id, allowedScopes);
+		tokenPermissionOverrides = presetPermissionOverrides(id, selectedScopes);
 	}
 
 	const approvalFieldLabels: Record<string, string> = {
@@ -338,6 +347,7 @@
 			const response = await submitMcp('POST', '/api/profile/mcp/tokens', {
 				name: tokenName,
 				scopes: selectedScopes,
+				permission_overrides: tokenPermissionOverrides,
 				expires_in_days: tokenNeverExpires ? null : tokenExpiry
 			});
 			const result = await response.json();
@@ -500,6 +510,15 @@
 							<label for="mcp-token-name" class="mb-2 block text-sm font-medium text-ink-secondary">{$t("Token name")}</label>
 							<Input variant="glass" id="mcp-token-name" bind:value={tokenName} required maxlength={100} autocomplete="off" class="rounded-[10px] border-line-strong bg-page px-3 py-2.5 text-ink focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20" />
 						</div>
+						<fieldset class="space-y-2">
+							<legend class="mb-2 text-sm font-medium text-ink-secondary">{$t('Scope preset')}</legend>
+							<div class="grid gap-2 sm:grid-cols-2">
+								{#each MCP_SCOPE_PRESETS as preset}
+									<Button type="button" variant={selectedPreset === preset.id ? 'secondary' : 'ghost'} disabled={presetScopes(preset.id, allowedScopes).length === 0} title={presetScopes(preset.id, allowedScopes).length === 0 ? $t('Not available: your account holds none of the scopes in this preset.') : undefined} onclick={() => applyScopePreset(preset.id)}>{$t(preset.label)}</Button>
+								{/each}
+							</div>
+							<p class="text-xs text-ink-muted">{$t('Presets select only scopes currently available to your account. You can adjust the selection below.')}</p>
+						</fieldset>
 						<fieldset class="space-y-2">
 							<legend class="mb-2 text-sm font-medium text-ink-secondary">{$t("Available scopes")}</legend>
 							{#each allowedScopes as scope}
