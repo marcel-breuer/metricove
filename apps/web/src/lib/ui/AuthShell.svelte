@@ -20,8 +20,8 @@
 	} = $props();
 </script>
 
-<main class="grid min-h-svh place-items-center atmospheric-page px-[clamp(0.75rem,3vw,2.5rem)] py-[clamp(1rem,4vh,2.5rem)] max-[760px]:items-start max-[760px]:p-3">
-	<div class="min-h-[min(46rem,calc(100svh-3rem))] w-full max-w-[70rem] overflow-hidden rounded-[24px] border glass-chrome max-[760px]:min-h-0 max-[760px]:max-w-[32rem] max-[760px]:rounded-[20px]">
+<main class="grid min-h-svh grid-cols-1 place-items-center atmospheric-page px-[clamp(0.75rem,3vw,2.5rem)] py-[clamp(1rem,4vh,2.5rem)] max-[760px]:items-start max-[760px]:p-3">
+	<div class="min-h-[min(46rem,calc(100svh-3rem))] w-full min-w-0 max-w-[70rem] overflow-hidden rounded-[24px] border glass-chrome max-[760px]:min-h-0 max-[760px]:max-w-[32rem] max-[760px]:rounded-[20px]">
 		<header class="flex items-center justify-between gap-6 border-b border-line px-[clamp(1.5rem,4vw,3rem)] py-5 max-[760px]:flex-wrap max-[760px]:gap-x-4 max-[760px]:gap-y-3.5 max-[760px]:px-5 max-[760px]:py-4 max-[360px]:px-4">
 			<a href="/" class="inline-flex items-center gap-3 text-base font-semibold text-ink no-underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-ink" aria-label={$t('Metricove home')}>
 				<span class="grid size-10 place-items-center rounded-xl bg-[#0f766e] text-[#f0fdfa]" aria-hidden="true">
@@ -61,7 +61,7 @@
 			<section class="flex min-w-0 items-center justify-center bg-transparent p-[clamp(2.5rem,6vw,5rem)] max-[900px]:px-10 max-[760px]:px-6 max-[760px]:pt-10 max-[760px]:pb-8 max-[360px]:px-5 {wide ? 'py-[clamp(1.75rem,4vh,3rem)] max-[760px]:pt-5 max-[760px]:pb-6' : ''}" aria-labelledby="auth-title">
 				<div class="w-full {wide ? 'max-w-[29rem]' : 'max-w-[25rem]'}">
 					<p class="text-xs font-medium text-accent-ink">{$t(eyebrow)}</p>
-					<h1 id="auth-title" class="mt-3 text-[clamp(2.5rem,5vw,3.5rem)] leading-[1.05] font-medium tracking-[-0.035em] text-ink max-[760px]:text-[2.75rem]">{$t(title)}</h1>
+					<h1 id="auth-title" class="mt-3 text-[clamp(2.5rem,5vw,3.5rem)] leading-[1.05] font-medium tracking-[-0.035em] text-ink [overflow-wrap:anywhere] max-[760px]:text-[2.75rem]">{$t(title)}</h1>
 					<p class="mt-4 text-[0.9375rem] leading-[1.7] text-ink-muted">{$t(description)}</p>
 					{@render children()}
 					{#if note}<p class="mt-8 flex items-center gap-[0.7rem] text-xs leading-normal text-ink-subtle max-[760px]:mt-6"><span class="size-[0.4rem] shrink-0 rounded-full bg-accent-ink"></span>{$t(note)}</p>{/if}

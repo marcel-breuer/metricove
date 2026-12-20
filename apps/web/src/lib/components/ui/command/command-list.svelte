@@ -5,6 +5,8 @@
 	let {
 		ref = $bindable(null),
 		class: className,
+		children,
+		"aria-label": label,
 		...restProps
 	}: CommandPrimitive.ListProps = $props();
 </script>
@@ -12,6 +14,14 @@
 <CommandPrimitive.List
 	bind:ref
 	data-slot="command-list"
-	class={cn("no-scrollbar max-h-72 scroll-py-1 outline-none overflow-x-hidden overflow-y-auto", className)}
+	class={cn("min-w-0", className)}
 	{...restProps}
-/>
+>
+	{#snippet child({ props })}
+		<div {...props} role={undefined} aria-label={undefined}>
+			<CommandPrimitive.Viewport role="listbox" aria-label={label} tabindex={0}>
+				{@render children?.()}
+			</CommandPrimitive.Viewport>
+		</div>
+	{/snippet}
+</CommandPrimitive.List>

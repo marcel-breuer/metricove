@@ -68,6 +68,8 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 	let signOutError = $state('');
 	let drawerOpen = $state(false);
 	let searchOpen = $state(false);
+	let drawerOpener: HTMLElement | null = null;
+	let searchOpener: HTMLElement | null = null;
 	let searchQuery = $state('');
 	let commandValue = $state('');
 	let searchResults = $state<HouseholdSearchResult[]>([]);
@@ -171,8 +173,15 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 		return pathname === path || pathname.startsWith(`${path}/`);
 	}
 
-	function openMobileNavigation(): void {
+	function openMobileNavigation(event: MouseEvent): void {
+		drawerOpener = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
 		drawerOpen = true;
+	}
+
+	function returnOverlayFocus(event: Event, opener: HTMLElement | null): void {
+		if (!opener?.isConnected || !opener.getClientRects().length) return;
+		event.preventDefault();
+		opener.focus({ preventScroll: true });
 	}
 
 	function navigationStorageKey(): string {
@@ -348,7 +357,10 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 		void goto(url);
 	}
 
-	function openCommandPalette(): void {
+	function openCommandPalette(event?: MouseEvent): void {
+		if (searchOpen) return;
+		const trigger = event?.currentTarget ?? document.activeElement;
+		searchOpener = trigger instanceof HTMLElement && trigger !== document.body ? trigger : null;
 		drawerOpen = false;
 		searchModule = '';
 		searchOpen = true;
@@ -433,7 +445,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 <svelte:window onkeydown={handleWindowKeydown} />
 
 {#snippet brand()}
-	<a href="/" class="flex items-center gap-3 px-2 text-lg font-semibold tracking-tight text-ink" aria-label={$t('Metricove overview')}>
+	<a href="/" class="flex items-center gap-3 px-2 text-lg font-semibold tracking-tight text-ink">
 		<span class="grid size-9 place-items-center rounded-xl bg-[color-mix(in_srgb,var(--color-accent)_12%,transparent)] text-lg text-accent-ink" aria-hidden="true">M</span>
 		<span>Metric<span class="text-accent-ink">ove</span></span>
 	</a>
@@ -500,6 +512,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 {/snippet}
 
 <div class="app-shell atmospheric-page min-h-screen text-ink lg:flex">
+	<a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-40 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-lg focus:bg-accent focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-accent">{$t('Skip to content')}</a>
 	<aside class="glass-chrome sticky top-0 hidden h-screen w-64 shrink-0 border-r px-4 py-6 lg:flex lg:flex-col">
 		<div class="mb-8">{@render brand()}</div>
 		{@render navigation('Main navigation')}
@@ -511,10 +524,12 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 			<div class="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-3 py-2 sm:flex-nowrap sm:py-3">
 				<div class="flex min-w-0 flex-1 items-center gap-3 sm:flex-none">
 					<Sheet.Root bind:open={drawerOpen}>
-						<Sheet.Trigger aria-label={$t('Open navigation')} class="{iconButton} lg:hidden">
+					<Sheet.Trigger aria-label={$t('Open navigation')} class="{iconButton} lg:hidden" onclick={(event) => {
+						drawerOpener = event.currentTarget;
+					}}>
 							<Menu aria-hidden="true" class="size-5" strokeWidth={1.7} />
 						</Sheet.Trigger>
-						<Sheet.Content variant="glass" side="left" showCloseButton={false} class="gap-0 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] data-[side=left]:w-[min(20rem,88vw)] motion-safe:animate-drawer-in">
+					<Sheet.Content variant="glass" side="left" showCloseButton={false} onCloseAutoFocus={(event) => returnOverlayFocus(event, drawerOpener)} class="gap-0 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] data-[side=left]:w-[min(20rem,88vw)] motion-safe:animate-drawer-in">
 							<Sheet.Title class="sr-only">{$t('Main navigation')}</Sheet.Title>
 							<div class="mb-6 flex items-center justify-between">
 								{@render brand()}
@@ -527,7 +542,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 						</Sheet.Content>
 					</Sheet.Root>
 					<div class="min-w-0">
-						<p class="truncate text-base font-semibold tracking-tight text-ink">{pageTitle}</p>
+						<p class="text-base font-semibold tracking-tight text-ink [overflow-wrap:anywhere]">{pageTitle}</p>
 						<p class="hidden text-xs text-ink-muted xl:block">{$t('Your household, in one private place')}</p>
 					</div>
 				<NotificationBell />
@@ -560,7 +575,6 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 				<button
 					type="button"
 					onclick={openCommandPalette}
-					aria-label={$t('Search pages, records and actions')}
 					aria-keyshortcuts="Meta+K Control+K"
 					class="hidden w-full min-w-0 items-center gap-2 rounded-xl border border-control-line bg-control py-1 pr-1 pl-3 focus-within:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink sm:mx-auto sm:w-auto sm:max-w-2xl sm:flex-1 lg:flex"
 				>
@@ -574,8 +588,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 			</div>
 		</header>
 
-		<main id="main-content" tabindex="-1" class="mx-auto w-full max-w-screen-2xl px-4 py-6 pb-28 sm:px-7 sm:py-8 sm:pb-8 lg:px-10 lg:py-10">
-			<a href="#main-content" class="sr-only focus:not-sr-only focus:mb-5 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-lg focus:bg-accent focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-accent">{$t('Skip to content')}</a>
+		<main id="main-content" tabindex="-1" class="mx-auto w-full max-w-screen-2xl px-4 pt-6 pb-[calc(10rem+env(safe-area-inset-bottom))] sm:px-7 sm:pt-8 lg:px-10 lg:py-10">
 			{#if !online}<p role="status" class="mb-4 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm">{$t('Offline')}</p>{/if}
 			{#if offlineConflicts.length}
 				<section role="alert" class="mb-4 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm">
@@ -603,12 +616,13 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 			<Command.Dialog
 				bind:open={searchOpen}
 				bind:value={commandValue}
+				onCloseAutoFocus={(event) => returnOverlayFocus(event, searchOpener)}
 				title={$t('Search your household')}
 				description={$t('Find pages, actions and records you can access.')}
 				class="w-[min(42rem,calc(100vw-2rem))] border border-line bg-surface text-ink shadow-xl"
 			>
 				<Command.Input bind:value={searchQuery} oninput={(event) => updateSearch(event.currentTarget.value)} aria-label={$t('Search pages, records and actions')} placeholder={$t('Search pages, records and actions')} class="h-12 px-3 text-base" />
-				<Command.List class="max-h-[min(60dvh,28rem)] p-2">
+				<div class="min-h-0 max-h-[min(60dvh,28rem)] overflow-y-auto p-2">
 					<QuickAddPreview
 						query={searchQuery}
 						{modules}
@@ -616,17 +630,8 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 						onOpenForm={openSearchResult}
 						onSaved={(target) => openSearchResult(quickAddModuleHref(target))}
 					/>
-					{#if searchQuery.trim().length < 2 && recentResults.length > 0}
-						<Command.Group heading={$t('Recently opened')}>
-							{#each recentResults as result (`recent-${result.type}-${result.url}`)}
-								<Command.Item value={`${$t(searchTypeLabels[result.type] ?? 'Records')} ${result.title}`} onSelect={() => openSearchResult(result.url)} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
-									<ModuleIcon name={result.type} class="size-4" /><span class="min-w-0 flex-1 truncate">{result.title}</span><span class="text-xs text-ink-muted">{$t(searchTypeLabels[result.type] ?? 'Records')}</span>
-								</Command.Item>
-							{/each}
-						</Command.Group>
-					{/if}
 					{#if searchQuery.trim().length >= 2 && searchResults.length > 0}
-						<div class="flex flex-wrap gap-2 px-2 py-2" aria-label={$t('Filter results by module')}>
+						<div class="flex flex-wrap gap-2 px-2 py-2" role="group" aria-label={$t('Filter results by module')}>
 							<button type="button" class="rounded-full border border-line px-3 py-1 text-xs text-ink-secondary hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-accent" aria-pressed={!searchModule} onclick={() => selectSearchModule('')}>{$t('All modules')}</button>
 							{#each searchGroups as [module, results] (module)}
 								<button type="button" class="rounded-full border border-line px-3 py-1 text-xs text-ink-secondary hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-accent" aria-pressed={searchModule === module} onclick={() => selectSearchModule(module)}>{$t(searchTypeLabels[module] ?? 'Records')} <span class="tabular-nums">{results.length}</span></button>
@@ -636,41 +641,52 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 					{#if searchBusy}<Command.Loading class="px-3 py-2 text-sm text-ink-muted">{$t('Searching')}</Command.Loading>{/if}
 					{#if searchError}<p role="alert" class="px-3 py-2 text-sm text-danger">{$t(searchError)}</p>{/if}
 					{#if !searchBusy}<Command.Empty class="px-3 py-6 text-center text-sm text-ink-muted">{$t('No results found')}</Command.Empty>{/if}
-					{#each navigationGroups as group (group.id)}
-						<Command.Group heading={$t(group.label)}>
-							{#each group.links as link (link.href)}
-								<Command.Item value={$t(link.label)} onSelect={() => openSearchResult(link.href)} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
-									<ModuleIcon name={link.icon} class="size-4" /><span>{$t(link.label)}</span>
+					<Command.List aria-label={$t('Search results')}>
+						{#if searchQuery.trim().length < 2 && recentResults.length > 0}
+							<Command.Group heading={$t('Recently opened')}>
+								{#each recentResults as result (`recent-${result.type}-${result.url}`)}
+									<Command.Item value={`${$t(searchTypeLabels[result.type] ?? 'Records')} ${result.title}`} onSelect={() => openSearchResult(result.url)} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
+										<ModuleIcon name={result.type} class="size-4" /><span class="min-w-0 flex-1 truncate">{result.title}</span><span class="text-xs text-ink-muted">{$t(searchTypeLabels[result.type] ?? 'Records')}</span>
+									</Command.Item>
+								{/each}
+							</Command.Group>
+						{/if}
+						{#each navigationGroups as group (group.id)}
+							<Command.Group heading={$t(group.label)}>
+								{#each group.links as link (link.href)}
+									<Command.Item value={$t(link.label)} onSelect={() => openSearchResult(link.href)} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
+										<ModuleIcon name={link.icon} class="size-4" /><span>{$t(link.label)}</span>
+									</Command.Item>
+								{/each}
+							</Command.Group>
+						{/each}
+						{#each quickCreateGroups as group (group.id)}
+							<Command.Group heading={$t(group.label)}>
+								{#each group.actions as action (action.id)}
+									<Command.Item value={$t(action.label)} onSelect={() => openSearchResult(quickCreateHref(action, pathname))} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
+										<ModuleIcon name={action.icon} class="size-4" /><span>{$t(action.label)}</span><Command.Shortcut>{$t('New')}</Command.Shortcut>
+									</Command.Item>
+								{/each}
+							</Command.Group>
+						{/each}
+						{#each visibleSearchGroups as [module, results] (module)}
+							<Command.Group heading={`${$t(searchTypeLabels[module] ?? 'Records')} · ${results.length}`}>
+								{#each results as result (`${result.type}-${result.title}-${result.url}`)}
+									<Command.Item value={`${$t(searchTypeLabels[result.type] ?? 'Records')} ${result.title}`} onSelect={() => openSearchResult(result.url)} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
+										<ModuleIcon name={result.type} class="size-4" /><span class="min-w-0 flex-1 truncate">{result.title}</span><span class="text-xs text-ink-muted">{$t(searchTypeLabels[result.type] ?? 'Records')}</span>
+									</Command.Item>
+								{/each}
+							</Command.Group>
+						{/each}
+						{#if assistantAvailable && searchQuery.trim().length > 0}
+							<Command.Group heading={$t('Assistant')}>
+								<Command.Item value={`${$t('Ask assistant')} ${searchQuery}`} onSelect={askAssistant} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
+									<ModuleIcon name="assistant" class="size-4" /><span>{$t('Ask assistant')}</span><Command.Shortcut>↵</Command.Shortcut>
 								</Command.Item>
-							{/each}
-						</Command.Group>
-					{/each}
-					{#each quickCreateGroups as group (group.id)}
-						<Command.Group heading={$t(group.label)}>
-							{#each group.actions as action (action.id)}
-								<Command.Item value={$t(action.label)} onSelect={() => openSearchResult(quickCreateHref(action, pathname))} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
-									<ModuleIcon name={action.icon} class="size-4" /><span>{$t(action.label)}</span><Command.Shortcut>{$t('New')}</Command.Shortcut>
-								</Command.Item>
-							{/each}
-						</Command.Group>
-					{/each}
-					{#each visibleSearchGroups as [module, results] (module)}
-						<Command.Group heading={`${$t(searchTypeLabels[module] ?? 'Records')} · ${results.length}`}>
-							{#each results as result (`${result.type}-${result.title}-${result.url}`)}
-								<Command.Item value={`${$t(searchTypeLabels[result.type] ?? 'Records')} ${result.title}`} onSelect={() => openSearchResult(result.url)} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
-									<ModuleIcon name={result.type} class="size-4" /><span class="min-w-0 flex-1 truncate">{result.title}</span><span class="text-xs text-ink-muted">{$t(searchTypeLabels[result.type] ?? 'Records')}</span>
-								</Command.Item>
-							{/each}
-						</Command.Group>
-					{/each}
-					{#if assistantAvailable && searchQuery.trim().length > 0}
-						<Command.Group heading={$t('Assistant')}>
-							<Command.Item value={`${$t('Ask assistant')} ${searchQuery}`} onSelect={askAssistant} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
-								<ModuleIcon name="assistant" class="size-4" /><span>{$t('Ask assistant')}</span><Command.Shortcut>↵</Command.Shortcut>
-							</Command.Item>
-						</Command.Group>
-					{/if}
-				</Command.List>
+							</Command.Group>
+						{/if}
+					</Command.List>
+				</div>
 			</Command.Dialog>
 			{#if loading}
 				<p role="status" class="text-sm text-ink-muted">{$t('Loading account')}…</p>

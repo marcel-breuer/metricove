@@ -1,31 +1,41 @@
 # Web accessibility audit
 
-## Method and scope
+## Scope
 
-This is a source review of the shared SvelteKit shell and reusable UI components, with a token contrast calculation from the light and dark values in `apps/web/src/app.css`. The review checked landmarks and skip navigation, keyboard focus styling and interaction patterns, form semantics, status announcements, responsive target sizes, motion preferences, icon names and table primitives. It did not include a rendered desktop/mobile walkthrough of every route or assistive technology testing; those checks remain open.
+The audit covers the shared SvelteKit shell, shadcn controls and representative route states. Issue #461 tracks the all-page WCAG 2.1 AA review. PR #505 introduced the skip link and increased filter chip targets to 44px.
 
-Contrast values below use the WCAG relative luminance formula and the opaque token colors in the theme CSS. Ratios are rounded to two decimals. Text requires 4.5:1; non-text controls and boundaries require 3:1 where their appearance is needed to identify the control.
+| Area | Finding and change |
+| --- | --- |
+| Landmarks and keyboard order | The skip link now comes before the desktop sidebar and mobile header. It targets the focusable main landmark. |
+| Control contrast | Inputs, selects, textareas and unchecked checkboxes use the existing ink-subtle colors as their control boundary. The glass inset keeps its translucent fill and specular edge. Decorative separators and the disclosure rim retain their original colors. Approval selection and profile settings use the shared checkbox primitive. |
+| Focus visibility | A two-color focus indicator uses the theme's ink and surface tokens. Two opaque bands remain visible on light, dark and accented backgrounds, including controls whose component defaults suppressed the native outline. Forced-colors mode uses the system highlight. |
+| Overlay names and focus | The command palette's name and description live inside the mounted dialog. The mobile drawer and command palette remember their opening controls, including the bottom navigation and Quick add. Dialogs and alert dialogs use Bits UI's focus scope and Escape behavior. |
+| Reflow | Removed the 320px document minimum that caused overflow when scrollbars reduced the usable width. Authentication cards, mobile navigation, profile tabs and record tabs can shrink or wrap. Mobile pages reserve space for fixed navigation and Quick add. |
+| Labels and names | Icon-sized buttons with explicit sizes are checked for a label in frontend tests. The desktop search trigger and brand link take their names from their visible text. |
+| Live regions and motion | Existing shell status messages, alerts and undo announcements remain in use. The global reduced-motion stylesheet suppresses animation, transitions and smooth scrolling. Screen-reader announcement timing still needs manual verification. |
 
-## Findings and changes
+## Non-text contrast
 
-| Area | Finding | Change / status |
-| --- | --- | --- |
-| Landmarks and skip link | The skip link was inside the main landmark, after status messages, so it was not the first useful keyboard destination. | Moved it to the start of main content, made the destination programmatically focusable, and preserved a 44px minimum target. |
-| Focus visibility and order | A global `:focus-visible` outline exists and the shell uses logical DOM order. The command palette and dialogs use shared Bits UI primitives. | No source evidence of a shared focus trap defect was found. Focus return and full keyboard order still need rendered interaction checks. |
-| Forms | Shared shell fields have 44px minimum height and 16px text. Several forms associate helper/error copy with `aria-describedby` and use `aria-invalid`; coverage varies by route. | No broad automatic rewrite was safe from this source review. Route-by-route label and validation association checks remain open. |
-| Live regions | Shared shell connectivity/loading states use `role="status"`; errors use `role="alert"`; undo feedback has a polite live region. | Existing patterns retained. Validate dynamic announcements in the rendered app. |
-| Contrast, light | `ink` on page: 13.42:1; `ink-secondary` on page: 7.45:1; `ink-muted` on page: 6.12:1; `accent-ink` on page: 5.33:1; white on accent: 4.82:1. `line` on white surface: 1.25:1 and `control-line` on white: 1.88:1. | Text pairs pass. The default subtle border tokens do not meet 3:1 when used as the only control boundary; control boundary contrast remains a follow-up. |
-| Contrast, dark | `ink` on page: 14.14:1; `ink-secondary` on page: 9.84:1; `ink-muted` on page: 7.56:1; `accent-ink` on page: 9.89:1; dark text on accent: 8.86:1. `line` on surface: 1.53:1 and `control-line` on page: 2.71:1. | Text pairs pass. Subtle line tokens remain below 3:1 where used as essential boundaries. |
-| Target size | Navigation actions generally use 44px targets. Filter chip buttons had compact sizing below the project’s 24px minimum on some fonts. | Filter chips now have a 44px minimum height. Other route-specific controls need a rendered size audit. |
-| Zoom, spacing, tables | Main content is fluid and table primitives preserve native table semantics. | 200% zoom and narrow viewport clipping have not been verified across routes; keep this open for browser QA. |
-| Reduced motion | The global stylesheet disables animations, transitions and smooth scrolling under `prefers-reduced-motion: reduce`. | Existing support retained. |
-| Icon names | Shell icon-only actions inspected have accessible labels; decorative icons are hidden from assistive technology. | No shared shell issue found. Route-specific icon buttons remain to be checked. |
-| Automated checks | The current frontend test setup has no route-level accessibility scanner. | Automated axe coverage for key pages remains open and should be added with browser test infrastructure. |
+The WCAG relative luminance calculation uses the opaque sRGB theme values. Ratios are rounded to two decimals. Interactive boundaries and focus indicators require at least 3:1. The values describe the token pairs. The rendered contrast of glass varies with the composited backdrop.
 
-## Remaining work and severity
+| Token pair | Light | Dark |
+| --- | ---: | ---: |
+| Input boundary on page | 6.11:1 | 7.64:1 |
+| Input boundary on surface | 6.56:1 | 6.63:1 |
+| Input boundary on subtle surface | 5.88:1 | 5.70:1 |
+| Input boundary on opaque control fill | 6.56:1 | 7.64:1 |
+| Checked control fill on page | 4.66:1 | 8.13:1 |
+| Checked control fill on surface | 5.01:1 | 7.05:1 |
+| Checked control fill on subtle surface | 4.49:1 | 6.07:1 |
+| Checkbox mark on checked control fill | 5.01:1 | 8.07:1 |
+| Outer focus band on page | 14.03:1 | 14.67:1 |
+| Outer focus band on subtle surface | 13.51:1 | 10.94:1 |
+| Outer focus band against inner focus band | 15.07:1 | 12.72:1 |
 
-- **Serious, needs design review:** increase contrast of borders used as the sole input/control boundary in both themes while preserving the existing palette. The global line token also styles nonessential separators, so changing it globally without rendered review could unnecessarily alter the visual hierarchy.
-- **Moderate, needs browser QA:** walk key routes at desktop/mobile sizes and 200% zoom; verify dialog and command palette focus containment, Escape behavior and focus return; verify labels, error descriptions and icon names on route forms; test table navigation and live updates with a screen reader.
-- **Moderate, follow-up implementation:** add automated axe checks for representative authenticated and unauthenticated pages when browser-based frontend checks are available in CI.
+Light uses `#516158` and dark uses `#a2b5aa` for `control-line`. The two focus bands have more than 9:1 contrast with each other, so at least one band meets 3:1 against a uniform neighboring color.
 
-This source audit does not establish full WCAG 2.1 AA conformance. The remaining items should be resolved and retested before making that claim.
+## Validation and remaining work
+
+- `bun test` exercises both themes' control and focus token pairs, the names of explicitly icon-sized Button components, and localized dialog actions. These checks run in the existing frontend CI job.
+- The Bun suite renders Svelte components to HTML through `svelte/server` and has no happy-dom, jsdom or browser harness. Adding axe to that suite would require a DOM runtime. Rendered axe coverage in CI remains open.
+- Finish the all-page keyboard and assistive-technology walkthrough, including populated detail routes, validation errors, live announcements and separate browser/device zoom checks. Wide data tables and charts can still require scrolling inside their own container.

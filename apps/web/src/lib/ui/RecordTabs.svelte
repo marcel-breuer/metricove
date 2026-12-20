@@ -28,11 +28,11 @@
 </script>
 
 <Tabs.Root value={activeTab} onValueChange={selectTab} class={className}>
-	<Tabs.List variant="line" class="no-scrollbar h-auto w-full justify-start gap-1 overflow-x-auto border-b border-line pb-1 text-ink-muted sm:gap-2">
+	<Tabs.List variant="line" class="h-auto w-full flex-wrap justify-start gap-1 border-b border-line p-1 text-ink-muted sm:gap-2">
 		{#each tabs as tab (tab.value)}
 			<Tabs.Trigger
 				value={tab.value}
-				class="min-h-11 flex-none rounded-lg px-3 text-sm text-ink-muted data-active:text-ink after:bg-accent-ink focus-visible:ring-accent-ink/50 sm:px-4"
+				class="min-h-11 max-w-full flex-none rounded-lg px-3 text-sm whitespace-normal text-ink-muted data-active:text-ink after:bg-accent-ink sm:px-4"
 			>
 				{$t(tab.label)}
 			</Tabs.Trigger>

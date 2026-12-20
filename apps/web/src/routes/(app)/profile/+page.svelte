@@ -474,7 +474,7 @@
 		<div class="flex flex-wrap items-center gap-3"><h1 class="text-2xl font-semibold tracking-tight">{$t('Profile & account')}</h1>{#if user?.is_admin}<Badge tone="accent">{$t('Administrator')}</Badge>{/if}<Button type="button" variant="ghost" onclick={() => void reopenChecklist()}>{$t('Show setup checklist')}</Button></div>
 		{#if onboardingError}<Notice tone="error" message={$t(onboardingError)} />{/if}
 		<Tabs.Root value={profileTab} onValueChange={selectProfileTab} class="mt-6">
-			<Tabs.List class="no-scrollbar flex gap-1 overflow-x-auto border-b border-line" aria-label={$t('Profile & account')}>
+			<Tabs.List class="flex flex-wrap gap-1 border-b border-line p-1" aria-label={$t('Profile & account')}>
 				<Tabs.Trigger value="account" class="min-h-11 shrink-0 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Account')}</Tabs.Trigger>
 				<Tabs.Trigger value="region" class="min-h-11 shrink-0 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Appearance & region')}</Tabs.Trigger>
 				<Tabs.Trigger value="security" class="min-h-11 shrink-0 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Security')}</Tabs.Trigger>
@@ -527,13 +527,13 @@
 						<div class="grid gap-2"><label class="text-sm font-[550] text-ink-secondary" for="default-currency">{$t('Currency')}</label><NativeSelect.Root variant="glass" id="default-currency" class="w-full" bind:value={$defaultCurrency}><NativeSelect.Option value="EUR">EUR</NativeSelect.Option><NativeSelect.Option value="USD">USD</NativeSelect.Option><NativeSelect.Option value="GBP">GBP</NativeSelect.Option><NativeSelect.Option value="CHF">CHF</NativeSelect.Option></NativeSelect.Root></div>
 						<div class="grid gap-2"><label class="text-sm font-[550] text-ink-secondary" for="currency-display">{$t('Currency display')}</label><NativeSelect.Root variant="glass" id="currency-display" class="w-full" bind:value={$currencyDisplay}><NativeSelect.Option value="code">{$t('Currency code (EUR)')}</NativeSelect.Option><NativeSelect.Option value="symbol">{$t('Currency symbol (€)')}</NativeSelect.Option></NativeSelect.Root></div>
 					</div>
-					<label class="flex items-start gap-3 text-sm text-ink-secondary">
-						<input type="checkbox" bind:checked={monthlyDigestEnabled} class="mt-1 size-4 accent-accent-ink" />
-						<span>
+					<div class="flex items-start gap-3 text-sm text-ink-secondary">
+						<Checkbox id="monthly-digest" bind:checked={monthlyDigestEnabled} class="mt-1" />
+						<label for="monthly-digest">
 							<span class="block font-medium text-ink">{$t('Monthly analytics email')}</span>
 							<span class="block">{$t('Send me a monthly summary of records visible to my account.')}</span>
-						</span>
-					</label>
+						</label>
+					</div>
 					{#if message}<Notice tone="success" message={$t(message)} />{/if}{#if error}<Notice tone="error" message={$t(error)} />{/if}
 					<Button size="medium" variant="primary" type="submit" disabled={busy}>{busy ? $t('Saving…') : $t(ACTION_LABELS.save)}</Button>
 				</form>
@@ -605,7 +605,7 @@
 							<Input variant="glass" id="mcp-token-name" bind:value={tokenName} required maxlength={100} autocomplete="off" class="rounded-[10px] border-line-strong bg-page px-3 py-2.5 text-ink focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20" />
 						</div>
 		<div><label for="mcp-token-profile" class="mb-2 block text-sm font-medium text-ink-secondary">{$t('MCP tool profile')}</label><NativeSelect.Root variant="glass" id="mcp-token-profile" class="w-full" bind:value={tokenProfile}><NativeSelect.Option value="full">{$t('Full tool profile')}</NativeSelect.Option><NativeSelect.Option value="compact">{$t('Compact tool profile')}</NativeSelect.Option></NativeSelect.Root><p class="mt-1 text-xs text-ink-muted">{$t('Compact exposes search, get, and available write tools.')}</p></div>
-		<label class="flex items-start gap-3 text-sm text-ink-secondary"><input type="checkbox" class="mt-1 size-4" bind:checked={tokenCompleteOnApproval} /><span><span class="font-medium text-ink">{$t('Complete on approval')}</span><span class="mt-1 block text-xs text-ink-muted">{$t('Metricove saves an approved change itself. The client can read the result with get_approved_mcp_change_status.')}</span></span></label>
+		<div class="flex items-start gap-3 text-sm text-ink-secondary"><Checkbox id="token-complete-on-approval" class="mt-1" bind:checked={tokenCompleteOnApproval} /><label for="token-complete-on-approval"><span class="font-medium text-ink">{$t('Complete on approval')}</span><span class="mt-1 block text-xs text-ink-muted">{$t('Metricove saves an approved change itself. The client can read the result with get_approved_mcp_change_status.')}</span></label></div>
 						<fieldset class="space-y-2">
 							<legend class="mb-2 text-sm font-medium text-ink-secondary">{$t('Scope preset')}</legend>
 							<div class="grid gap-2 sm:grid-cols-2">
