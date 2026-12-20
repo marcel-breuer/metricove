@@ -66,7 +66,8 @@ class HouseholdAutomationTest extends TestCase
         $this->assertDatabaseHas('shopping_items', ['shopping_list_id' => $list, 'created_by_user_id' => $owner->id, 'name' => 'Oats', 'quantity' => 3]);
         $this->getJson("/api/automations/{$rule}/runs")->assertJsonCount(1, 'runs')
             ->assertJsonPath('runs.0.result', 'succeeded');
-        ShoppingItem::query()->update(['is_checked' => true]);
+        $shoppingItem = ShoppingItem::query()->sole();
+        $this->patchJson("/api/shopping/items/{$shoppingItem->id}/checked", ['checked' => true, 'expected_version' => 1])->assertOk();
 
         $this->travel(61)->minutes();
         $this->scan();
