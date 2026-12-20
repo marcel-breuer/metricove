@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
@@ -51,6 +52,8 @@
 	let items = $state<PantryItem[]>([]);
 	let loading = $state(true);
 	let saving = $state(false);
+	let loadError = $state('');
+	let historyError = $state('');
 	let error = $state('');
 	let message = $state('');
 	let filter = $state<ExpiryFilter>('all');
@@ -120,7 +123,7 @@
 
 	async function loadItems(): Promise<void> {
 		loading = true;
-		error = '';
+		loadError = '';
 		try {
 			const query = filter === 'all' ? '' : `?expiry=${filter}`;
 			const result = await api(`/api/pantry${query}`);
@@ -129,8 +132,8 @@
 				historyItemId = null;
 				history = [];
 			}
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'The pantry could not be loaded.';
+		} catch {
+			loadError = 'The pantry could not be loaded.';
 		} finally {
 			loading = false;
 		}
@@ -302,13 +305,14 @@
 	}
 
 	async function loadHistory(itemId: number): Promise<void> {
+		historyError = '';
 		historyItemId = itemId;
 		historyLoading = true;
 		try {
 			const result = await api(`/api/pantry/${itemId}/movements`);
 			history = result.movements ?? [];
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Movement history could not be loaded.';
+		} catch {
+			historyError = 'Movement history could not be loaded.';
 		} finally {
 			historyLoading = false;
 		}
@@ -433,8 +437,10 @@
 		</Modal>
 
 		<Modal bind:open={suggestionOpen} title={$t('Add to shopping list')} description={suggestionItem && pantryMissingQuantity(suggestionItem.quantity, suggestionItem.min_quantity) ? `${$t('Missing amount')}: ${formatMeasurement(pantryMissingQuantity(suggestionItem.quantity, suggestionItem.min_quantity)!, suggestionItem.unit)} ${suggestionItem ? displayUnit(suggestionItem.unit) : ''}` : ''}>
-			{#if shoppingLists.length === 0}
-				<p class="text-sm text-ink-muted">{$t('No shopping lists allow you to add items.')}</p>
+			{#if loadingShoppingLists}
+				<Skeleton variant="line" label={$t("Loading your shopping lists…")} />
+			{:else if shoppingLists.length === 0}
+				<EmptyState variant="compact" title={$t('No shopping lists allow you to add items.')} />
 			{:else}
 				<label class={field}>
 					<span class={fieldLabel}>{$t('Shopping list')}</span>
@@ -464,12 +470,17 @@
 
 			{#if loading}
 				<Skeleton variant="list" label={$t("Loading pantry…")} />
+			{:else if loadError}
+				<ErrorState message={loadError} retry={() => void loadItems()} />
 			{:else if items.length === 0}
-				<Card variant="glass" class="border-dashed px-6 py-12 text-center">
-					<p class="text-base font-medium text-ink">{$t(filter === 'all' ? 'Nothing in the pantry yet' : 'No items match this date filter')}</p>
-					<p class="mt-2 text-sm text-ink-muted">{$t(filter === 'all' ? 'Add a food item to keep its quantity, location and best-before date in one place.' : 'Try another best-before filter to see more of your stock.')}</p>
-					{#if filter === 'all' && canAdd}<Button size="medium" variant="secondary" type="button" onclick={openNewItem} class="mt-5">{$t(ACTION_LABELS.create)}</Button>{/if}
-				</Card>
+				<EmptyState
+				title={filter === 'all' ? 'Nothing in the pantry yet' : 'No items match this date filter'}
+				description={filter === 'all' ? 'Add a food item to keep its quantity, location and best-before date in one place.' : 'Try another best-before filter to see more of your stock.'}
+				>
+					{#snippet actions()}
+						{#if filter === 'all' && canAdd}<Button size="medium" variant="secondary" type="button" onclick={openNewItem}>{$t(ACTION_LABELS.create)}</Button>{/if}
+					{/snippet}
+				</EmptyState>
 			{:else}
 				<div class="grid gap-3 lg:grid-cols-2">
 					{#each items as item (item.id)}
@@ -511,8 +522,10 @@
 										<h4 class="text-sm font-semibold text-ink">{$t("Stock history")}</h4>
 										{#if historyLoading}
 											<Skeleton variant="list" label={$t("Loading movements…")} class="mt-3" />
+										{:else if historyError}
+											<ErrorState message={historyError} retry={() => void loadHistory(item.id)} class="mt-3" />
 										{:else if history.length === 0}
-											<EmptyState title="No stock movements recorded." class="mt-3" />
+											<EmptyState variant="compact" title={$t('No stock movements recorded.')} class="mt-3" />
 										{:else}
 											<ol class="mt-3 space-y-3">
 												{#each history as movement (movement.id)}

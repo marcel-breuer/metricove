@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
@@ -46,6 +47,9 @@
 	let visibleAssignees = $state<TaskAssignee[]>([]);
 	let loading = $state(true);
 	let saving = $state(false);
+	let loadError = $state('');
+	let historyLoading = $state<Record<number, boolean>>({});
+	let historyErrors = $state<Record<number, boolean>>({});
 	let error = $state('');
 	let message = $state('');
 	const initialTaskFilters = taskFiltersFromSearchParams(new URLSearchParams(page.url.searchParams.toString()));
@@ -150,7 +154,7 @@
 
 	async function loadTasks(): Promise<void> {
 		loading = true;
-		error = '';
+		loadError = '';
 		const query = taskFiltersToQuery(taskFilters);
 		try {
 			const result = await api<TasksResponse>('/api/tasks' + (query ? '?' + query : ''));
@@ -158,7 +162,7 @@
 			if (shell.currentUser && !query) await saveSnapshot(shell.currentUser.id, 'tasks', tasks);
 			if (!taskFilters.assigneeId) visibleAssignees = visibleTaskAssignees(tasks);
 		} catch (cause) {
-			if (!(isNetworkFailure(cause) && await showSavedTasks())) error = cause instanceof Error ? cause.message : 'Tasks could not be loaded.';
+			if (!(isNetworkFailure(cause) && await showSavedTasks())) loadError = 'Tasks could not be loaded.';
 		} finally {
 			loading = false;
 		}
@@ -392,12 +396,16 @@
 	}
 
 	async function loadHistory(taskId: number, force = false): Promise<void> {
-		if (!force && histories[taskId]) return;
+		if (!force && (histories[taskId] || historyLoading[taskId])) return;
+		historyLoading[taskId] = true;
+		historyErrors[taskId] = false;
 		try {
 			const result = await api<TasksResponse>('/api/tasks/' + taskId + '/history');
 			histories = { ...histories, [taskId]: result.completions ?? [] };
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Completion history could not be loaded.';
+		} catch {
+			historyErrors[taskId] = true;
+		} finally {
+			historyLoading[taskId] = false;
 		}
 	}
 
@@ -534,6 +542,8 @@
 
 			{#if loading}
 				<Skeleton variant="list" label={$t('Loading tasks…')} class="mt-6" />
+			{:else if loadError}
+				<ErrorState message={loadError} retry={() => void loadTasks()} class="mt-6" />
 			{:else if tasks.length === 0}
 				<EmptyState
 					class="mt-6"
@@ -568,7 +578,7 @@
 									<Button variant="ghost" size="small" aria-expanded={checklistOpenId === task.id} onclick={() => (checklistOpenId = checklistOpenId === task.id ? null : task.id)}>{$t(checklistOpenId === task.id ? 'Hide checklist' : 'Show checklist')}</Button>
 								</div>
 								{#if checklistOpenId === task.id}
-									{#if task.checklist_items.length === 0}<p class="mt-2 text-sm text-ink-muted">{$t('No checklist items yet.')}</p>{/if}
+									{#if task.checklist_items.length === 0}<EmptyState variant="compact" title={$t('No checklist items yet.')} class="mt-2" />{/if}
 									<ol class="mt-3 space-y-3">
 										{#each task.checklist_items as item, index (item.id)}
 											<Card as="li" variant="glass" id="task-{task.id}-checklist-item-{item.id}" class="rounded-xl p-3">
@@ -603,7 +613,9 @@
 							</div>
 							{#if historyOpen === task.id}
 								<div class="mt-4 border-t border-line pt-4"><p class="text-xs font-semibold text-ink-muted">{$t('Completion history')}</p>
-									{#if (histories[task.id] ?? []).length === 0}<p class="mt-2 text-sm text-ink-muted">{$t('No completed occurrences yet.')}</p>{:else}<ol class="mt-3 space-y-3">{#each histories[task.id] as completion (completion.id)}<Card as="li" variant="inset" class="rounded-xl p-3"><div class="flex flex-wrap justify-between gap-2 text-sm text-ink-secondary"><span>{$t('Occurrence')} {completion.occurrence_number} · {completion.completed_by ?? $t('Former member')}</span><time datetime={completion.completed_at}>{formatDateTime(completion.completed_at)}</time></div>{#if completion.checklist_items.length > 0}<ul class="mt-2 space-y-1 text-xs text-ink-muted">{#each completion.checklist_items as item, itemIndex (`${completion.id}-${itemIndex}`)}<li>{item.is_completed ? '✓' : '○'} {item.title}{#if item.completed_by} · {item.completed_by}{/if}</li>{/each}</ul>{/if}</Card>{/each}</ol>{/if}
+									{#if historyLoading[task.id]}<Skeleton variant="line" label={$t('Loading completion history…')} class="mt-2" />
+								{:else if historyErrors[task.id]}<ErrorState message={$t('Completion history could not be loaded.')} retry={() => void loadHistory(task.id, true)} class="mt-2" />
+								{:else if (histories[task.id] ?? []).length === 0}<EmptyState variant="compact" title={$t('No completed occurrences yet.')} class="mt-2" />{:else}<ol class="mt-3 space-y-3">{#each histories[task.id] as completion (completion.id)}<Card as="li" variant="inset" class="rounded-xl p-3"><div class="flex flex-wrap justify-between gap-2 text-sm text-ink-secondary"><span>{$t('Occurrence')} {completion.occurrence_number} · {completion.completed_by ?? $t('Former member')}</span><time datetime={completion.completed_at}>{formatDateTime(completion.completed_at)}</time></div>{#if completion.checklist_items.length > 0}<ul class="mt-2 space-y-1 text-xs text-ink-muted">{#each completion.checklist_items as item, itemIndex (`${completion.id}-${itemIndex}`)}<li>{item.is_completed ? '✓' : '○'} {item.title}{#if item.completed_by} · {item.completed_by}{/if}</li>{/each}</ul>{/if}</Card>{/each}</ol>{/if}
 								</div>
 							{/if}
 						</Card>

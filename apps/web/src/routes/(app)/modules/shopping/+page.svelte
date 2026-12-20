@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
@@ -60,6 +61,10 @@
 	let loading = $state(true);
 	let listLoading = $state(false);
 	let saving = $state(false);
+	let loadError = $state('');
+	let failedListId = $state<number | null>(null);
+	let historyError = $state('');
+	let suggestionLoadError = $state('');
 	let error = $state('');
 	let message = $state('');
 	let listName = $state('');
@@ -248,7 +253,7 @@
 
 	async function loadLists(preferredId: number | null = activeListId): Promise<void> {
 		loading = true;
-		error = '';
+		loadError = '';
 		try {
 			const result = await api<ShoppingListsResponse>('/api/shopping/lists');
 			lists = result.lists ?? [];
@@ -270,7 +275,7 @@
 				activity = [];
 			}
 		} catch (cause) {
-			if (!(isNetworkFailure(cause) && await showSavedLists(preferredId))) error = cause instanceof Error ? cause.message : 'Shopping lists could not be loaded.';
+			if (!(isNetworkFailure(cause) && await showSavedLists(preferredId))) loadError = 'Shopping lists could not be loaded.';
 		} finally {
 			loading = false;
 		}
@@ -278,7 +283,7 @@
 
 	async function loadList(id: number): Promise<void> {
 		listLoading = true;
-		error = '';
+		failedListId = null;
 		try {
 			const result = await api<ShoppingListsResponse>('/api/shopping/lists/' + id);
 			activeList = result.list ?? null;
@@ -287,7 +292,7 @@
 			if (shell.currentUser) await saveSnapshot(shell.currentUser.id, `shopping:list:${id}`, { list: activeList, items });
 			editingItemId = null;
 		} catch (cause) {
-			if (!(isNetworkFailure(cause) && await showSavedList(id))) error = cause instanceof Error ? cause.message : 'This shopping list could not be loaded.';
+			if (!(isNetworkFailure(cause) && await showSavedList(id))) failedListId = id;
 		} finally {
 			listLoading = false;
 		}
@@ -361,10 +366,10 @@
 		}
 	}
 
-	async function previewMealSuggestions(event: SubmitEvent): Promise<void> {
-		event.preventDefault();
+	async function previewMealSuggestions(event?: SubmitEvent): Promise<void> {
+		event?.preventDefault();
 		if (!activeListId) return;
-		error = '';
+		suggestionLoadError = '';
 		message = '';
 		suggestionLoading = true;
 		suggestionPreview = null;
@@ -384,8 +389,8 @@
 					formatQuantityInput(suggestion.quantity, $numberLocale)
 				])
 			);
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Meal suggestions could not be prepared.';
+		} catch {
+			suggestionLoadError = 'Meal suggestions could not be prepared.';
 		} finally {
 			suggestionLoading = false;
 		}
@@ -611,12 +616,12 @@
 	async function loadActivity(): Promise<void> {
 		if (!activeList) return;
 		historyLoading = true;
-		error = '';
+		historyError = '';
 		try {
 			const result = await api<ShoppingListsResponse>('/api/shopping/lists/' + activeList.id + '/history');
 			activity = result.events ?? [];
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'List history could not be loaded.';
+		} catch {
+			historyError = 'List history could not be loaded.';
 		} finally {
 			historyLoading = false;
 		}
@@ -735,6 +740,8 @@
 
 	{#if shell.loading || loading}
 		<Skeleton variant="list" label={$t("Loading your shopping lists…")} />
+	{:else if loadError}
+		<ErrorState message={loadError} retry={() => void loadLists()} />
 	{:else if !canView}
 		<Card as="section" variant="warning" class="p-6 sm:p-8">
 			<p class="text-sm font-medium text-warning">{$t("Read-only permission for Shopping is required.")}</p>
@@ -743,10 +750,10 @@
 		</Card>
 	{:else}
 		{#if lists.length === 0}
-			<Card as="section" variant="glass" class="flex min-h-64 flex-col items-center justify-center rounded-[20px] px-4 py-8 text-center sm:px-6" aria-labelledby="shopping-list-heading">
-				<h2 id="shopping-list-heading" class="text-lg font-semibold text-ink">{$t("Your lists")}</h2>
-				<p class="mt-2 max-w-md text-sm leading-6 text-ink-muted">{$t(canCreateList ? 'No lists yet. Create one to start collecting what you need.' : 'Ask a household administrator to create a shared list or give you permission to create one.')}</p>
-			</Card>
+			<EmptyState
+				title={$t('Your lists')}
+				description={canCreateList ? 'No lists yet. Create one to start collecting what you need.' : 'Ask a household administrator to create a shared list or give you permission to create one.'}
+			/>
 		{:else}
 		<div class="grid gap-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
 			<aside class="space-y-4">
@@ -773,12 +780,12 @@
 
 			</aside>
 
-			{#if !activeList}
-				<Card as="section" variant="glass" class="flex min-h-64 flex-col items-center justify-center rounded-[20px] px-6 py-10 text-center">
-					<p class="text-xs font-semibold text-accent-ink">{$t("Ready when you are")}</p>
-					<h2 class="mt-3 text-2xl font-semibold text-ink">{$t("Start with one thing.")}</h2>
-					<p class="mt-2 max-w-md text-sm leading-6 text-ink-muted">{$t("Select a list to view its items.")}</p>
-				</Card>
+			{#if listLoading}
+				<Skeleton variant="list" label={$t('Loading items…')} />
+			{:else if failedListId !== null}
+				<ErrorState message={$t('This shopping list could not be loaded.')} retry={() => { if (failedListId !== null) void loadList(failedListId); }} />
+			{:else if !activeList}
+				<EmptyState title={$t('Select a list to view its items.')} />
 			{:else}
 				<section class="min-w-0 space-y-4">
 					{#if activeList.can_add_items}
@@ -821,13 +828,17 @@
 								<Button variant="ghost" type="submit" disabled={suggestionLoading || suggestionImporting} class="min-h-11 rounded-xl border border-accent-ink/40 px-4 text-sm font-semibold text-accent-ink hover:bg-accent/10 disabled:opacity-60">{$t(suggestionLoading ? 'Preparing…' : 'Review suggestions')}</Button>
 							</form>
 
-							{#if suggestionPreview}
+							{#if suggestionLoading}
+								<Skeleton variant="line" label={$t("Preparing…")} class="mt-4" />
+							{:else if suggestionLoadError}
+								<ErrorState class="mt-4" message={suggestionLoadError} retry={() => void previewMealSuggestions()} />
+							{:else if suggestionPreview}
 								<div class="mt-4 space-y-3 border-t border-line pt-4" aria-live="polite">
 									{#if !suggestionPreview.availability.meal_planning}
 										<Alert variant="warning" role="status" class="border-warning/20 bg-warning/5 px-3 py-3">{$t("Meal Planning is disabled or unavailable to your account. No plan data was loaded.")}</Alert>
 									{:else}
 										{#if suggestionPreview.suggestions.length === 0}
-											<Alert variant="plain" role="status" class="rounded-xl border border-line px-3 py-3 text-sm text-ink-muted">{$t("No importable recipe ingredients were found for this week.")}</Alert>
+											<EmptyState variant="compact" title={$t('No importable recipe ingredients were found for this week.')} />
 										{:else}
 										<div class="grid grid-cols-[auto_minmax(0,1fr)_5.5rem_3.5rem] items-center gap-3 border-b border-line pb-2 text-xs font-medium text-ink-muted">
 											<Checkbox checked={allSuggestionsSelected} indeterminate={someSuggestionsSelected} onCheckedChange={toggleSuggestionSelection} aria-label={$t('Select all')} class="size-4" />
@@ -888,9 +899,7 @@
 						</header>
 						{#if activeList.can_edit}<Modal bind:open={renameModalOpen} title={$t('Rename shopping list')}><form onsubmit={renameList} class="space-y-4"><label class="block text-sm font-medium text-ink-secondary" for="shopping-list-name">{$t('List name')}<Input variant="glass" id="shopping-list-name" bind:value={activeList.name} maxlength={160} required class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink max-sm:text-base" /></label><Button variant="ghost" type="submit" disabled={saving} class="min-h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent">{$t('Rename')}</Button></form></Modal>{/if}
 
-						{#if listLoading}
-							<Skeleton variant="list" label={$t("Loading items…")} />
-						{:else if visibleItems.length}
+						{#if visibleItems.length}
 							<ul aria-label={$t("Shopping items")} class="divide-y divide-line">
 								{#each visibleItems as item (item.id)}
 									<li use:swipeActions={{ complete: item.can_edit ? () => void setChecked(item, !item.is_checked) : undefined, delete: item.can_edit ? () => { itemToRemove = item; removeModalOpen = true; } : undefined }} class="flex min-h-14 min-w-0 items-start gap-3 px-4 py-4 sm:items-center sm:px-5 {shoppingMode ? 'text-lg' : ''}">
@@ -944,10 +953,12 @@
 								{/if}
 							</ul>
 						{:else}
-							<div class="px-5 py-10 text-center">
-											<p class="text-sm font-medium text-ink">{$t(items.length === 0 ? 'This list is ready for its first item.' : filter === 'open' ? 'Everything is checked off.' : 'No items match this view.')}</p>
-								<p class="mt-1 text-xs text-ink-subtle">{$t(filter === 'checked' && checkedItems.length ? 'Checked items can be put back on the list at any time.' : 'Use Quick add above to keep the list current.')}</p>
-							</div>
+							<EmptyState
+								variant="compact"
+								class="p-5"
+								title={items.length === 0 ? 'This list is ready for its first item.' : filter === 'open' ? 'Everything is checked off.' : 'No items match this view.'}
+								description={filter === 'checked' && checkedItems.length ? 'Checked items can be put back on the list at any time.' : 'Use Quick add above to keep the list current.'}
+							/>
 						{/if}
 					</Card>
 
@@ -959,6 +970,8 @@
 							<div class="border-t border-line px-4 py-3 sm:px-5">
 								{#if historyLoading}
 									<Skeleton variant="list" label={$t("Loading activity…")} />
+								{:else if historyError}
+									<ErrorState message={historyError} retry={() => void loadActivity()} />
 								{:else if activity.length}
 									<ol class="divide-y divide-line">
 										{#each activity as entry (entry.id)}
@@ -969,7 +982,7 @@
 										{/each}
 									</ol>
 								{:else}
-									<EmptyState title="No list activity yet." />
+									<EmptyState variant="compact" title={$t('No list activity yet.')} />
 								{/if}
 							</div>
 						{/if}

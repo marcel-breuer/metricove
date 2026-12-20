@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
@@ -42,6 +43,7 @@
 	let deleteModalOpen = $state(false);
 	let createOpen = $state(false);
 	let entryPickerOpen = $state(false);
+	let loadError = $state('');
 	let error = $state('');
 	let message = $state('');
 	let visibility = $state<'private' | 'household'>('private');
@@ -69,7 +71,7 @@
 
 	async function loadTrackers(): Promise<void> {
 		loading = true;
-		error = '';
+		loadError = '';
 
 		if (!canView) {
 			trackers = [];
@@ -89,8 +91,8 @@
 			const result = (await response.json()) as TrackerResponse;
 			if (!response.ok) throw new Error(result.message ?? 'Trackers are unavailable. Check your access and try again.');
 			trackers = result.trackers ?? [];
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Trackers are unavailable. Check your connection and try again.';
+		} catch {
+			loadError = 'Trackers are unavailable. Check your connection and try again.';
 		} finally {
 			loading = false;
 		}
@@ -222,8 +224,10 @@
 			</div>
 			{#if loading}
 				<Skeleton variant="list" label={$t("Loading trackers…")} class="mt-5" />
+			{:else if loadError}
+				<ErrorState message={loadError} retry={() => void loadTrackers()} class="mt-5" />
 			{:else if trackers.length === 0}
-				<EmptyState title="No trackers yet." description="Create a private tracker for yourself, or ask an administrator to create a household template. Existing measurements are never visible to administrators unless their owner shares them." class="mt-5" />
+				<EmptyState title={$t('No trackers yet.')} description="Create a private tracker for yourself, or ask an administrator to create a household template. Existing measurements are never visible to administrators unless their owner shares them." class="mt-5" />
 			{:else}
 				<Card as="ul" variant="glass" class="mt-5 divide-y divide-line rounded-[20px]">
 					{#each trackers as tracker (tracker.id)}
@@ -324,5 +328,5 @@
 	{:else}
 		<Card as="p" variant="glass" class="mt-8 rounded-xl px-4 py-5 text-sm leading-6 text-ink-muted">{$t("Your account does not have permission to create a tracker. Ask an administrator to grant it.")}</Card>
 	{/if}
-	<QuickRecordPicker bind:open={entryPickerOpen} title={$t('Choose a tracker')} description={$t('Choose a tracker you can access to add an entry.')} emptyMessage={$t('No trackers are available to read. Create one or ask for read-only access.')} busy={loading} records={trackers.map((tracker) => ({ id: tracker.id, label: tracker.name }))} onSelect={(id) => void goto(`/modules/tracking/${id}?new=entry`)} />
+	<QuickRecordPicker bind:open={entryPickerOpen} title={$t('Choose a tracker')} description={$t('Choose a tracker you can access to add an entry.')} emptyMessage={$t('No trackers are available to read. Create one or ask for read-only access.')} busy={loading} {loadError} onRetry={() => void loadTrackers()} records={trackers.map((tracker) => ({ id: tracker.id, label: tracker.name }))} onSelect={(id) => void goto(`/modules/tracking/${id}?new=entry`)} />
 </section>

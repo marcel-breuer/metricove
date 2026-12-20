@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import RowActions from '#lib/ui/RowActions.svelte';
@@ -64,6 +65,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 	let costSummary = $state<VehicleCostSummary | null>(null);
 	let costSummaryYear = $state(String(new Date().getFullYear()));
 	let costSummaryLoading = $state(false);
+	let costSummaryError = $state(false);
 	let odometerReadings = $state<VehicleOdometerReading[]>([]);
 	let hasMoreOdometerReadings = $state(false);
 	let loadingMoreOdometerReadings = $state(false);
@@ -82,6 +84,8 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 	let insuranceModalOpen = $state(false);
 	let costModalOpen = $state(false);
 	let editingCostId = $state<number | null>(null);
+	let loadError = $state('');
+	let moreOdometerError = $state('');
 	let error = $state('');
 	let message = $state('');
 	let deleteTarget = $state<{ id: number; type: 'odometer' | 'maintenance' | 'insurance' | 'costs' } | null>(null);
@@ -105,6 +109,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 	let correctionReason = $state('');
 	let revisionsByReading = $state<Record<number, VehicleOdometerRevision[]>>({});
 	let revisionsLoading = $state<number | null>(null);
+	let revisionErrors = $state<Record<number, boolean>>({});
 	let maintenanceTitle = $state('');
 	let maintenanceType = $state('service');
 	let maintenanceDate = $state(localDate());
@@ -223,7 +228,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 	}
 
 	async function loadVehicle(): Promise<void> {
-		loading = true; error = '';
+		loading = true; loadError = '';
 		if (!canView || !Number.isInteger(vehicleId) || vehicleId < 1) {
 			vehicle = null; distanceTrend = null; odometerReadings = []; hasMoreOdometerReadings = false; maintenanceRecords = []; insurancePolicies = []; costs = []; moreHistory = { maintenance: false, insurance: false, costs: false }; activeInsuranceCount = 0; loading = false; return;
 		}
@@ -250,19 +255,21 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 			vehicleName = vehicle.name; make = vehicle.make; model = vehicle.model;
 			modelYear = vehicle.model_year === null ? '' : String(vehicle.model_year);
 			fuelType = vehicle.fuel_type; odometerUnit = vehicle.odometer_unit; description = vehicle.description ?? '';
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'The vehicle could not be loaded. Check your connection and try again.';
+		} catch {
+			loadError = 'The vehicle could not be loaded. Check your connection and try again.';
 		} finally { loading = false; }
 	}
 
 	async function loadCostSummary(): Promise<void> {
 		costSummaryLoading = true;
+		costSummaryError = false;
 		try {
 			const response = await fetch(`/api/vehicles/${vehicleId}/cost-summary?year=${encodeURIComponent(costSummaryYear)}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
 			const result = (await response.json()) as VehicleCostSummary & ApiResponse;
 			if (!response.ok) throw new Error(result.message ?? 'Cost summary unavailable.');
 			costSummary = result;
 		} catch {
+			costSummaryError = true;
 			costSummary = null;
 		} finally {
 			costSummaryLoading = false;
@@ -273,6 +280,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 		const oldestReading = odometerReadings.find((entry) => (entry.source ?? 'odometer') === 'odometer');
 		if (!oldestReading || !hasMoreOdometerReadings || loadingMoreOdometerReadings) return;
 		loadingMoreOdometerReadings = true;
+		moreOdometerError = '';
 		try {
 			const cursor = new URLSearchParams({
 				limit: '5',
@@ -288,14 +296,15 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 			if (!response.ok) throw new Error(result.message ?? 'Older odometer readings could not be loaded.');
 			odometerReadings = [...(result.odometer_readings ?? []), ...odometerReadings];
 			hasMoreOdometerReadings = result.has_more_odometer_readings ?? false;
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Older odometer readings could not be loaded. Check your connection and try again.';
+		} catch {
+			moreOdometerError = 'Older odometer readings could not be loaded. Check your connection and try again.';
 		} finally {
 			loadingMoreOdometerReadings = false;
 		}
 	}
 
 	type VehicleHistoryType = 'maintenance' | 'insurance' | 'costs';
+	let historyErrors = $state<Partial<Record<VehicleHistoryType, boolean>>>({});
 
 	async function deleteRecord(): Promise<void> {
 		if (!deleteTarget) return;
@@ -329,6 +338,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 				? (oldest as VehicleInsurancePolicy).valid_from
 				: (oldest as VehicleCost).period_start;
 		loadingHistory = { ...loadingHistory, [type]: true };
+		historyErrors[type] = false;
 		try {
 			const cursor = new URLSearchParams({ limit: '5', before_date: beforeDate, before_id: String(oldest.id) });
 			const response = await fetch(`/api/vehicles/${vehicleId}/history/${type}?${cursor.toString()}`, {
@@ -347,8 +357,8 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 					? result.has_more_insurance_policies
 					: result.has_more_costs;
 			moreHistory = { ...moreHistory, [type]: hasMore ?? false };
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Older vehicle records could not be loaded.';
+		} catch {
+			historyErrors[type] = true;
 		} finally {
 			loadingHistory = { ...loadingHistory, [type]: false };
 		}
@@ -428,13 +438,14 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 	async function loadRevisions(readingId: number): Promise<void> {
 		if (revisionsByReading[readingId]) { revisionsByReading = { ...revisionsByReading, [readingId]: [] }; return; }
 		revisionsLoading = readingId;
+		revisionErrors[readingId] = false;
 		try {
 			const response = await fetch(`/api/vehicles/odometer-readings/${readingId}/revisions`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
 			if (response.status === 401) { await goto('/login'); return; }
 			const result = (await response.json()) as VehicleResponse;
 			if (!response.ok) throw new Error(result.message ?? 'Correction history is unavailable.');
 			revisionsByReading = { ...revisionsByReading, [readingId]: result.revisions ?? [] };
-		} catch (cause) { error = cause instanceof Error ? cause.message : 'Correction history is unavailable.'; }
+		} catch { revisionErrors[readingId] = true; }
 		finally { revisionsLoading = null; }
 	}
 
@@ -592,6 +603,18 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 	}
 </script>
 
+{#snippet vehicleHistoryState(type: VehicleHistoryType)}
+	{#if loadingHistory[type]}
+		<Skeleton variant="line" label={$t('Loading older records…')} class="mt-3" />
+	{:else if historyErrors[type]}
+		<ErrorState message={$t('Older vehicle records could not be loaded.')} retry={() => void loadMoreHistory(type)} class="mt-3" />
+	{:else if moreHistory[type]}
+		<div class="mt-3 flex justify-center">
+			<Button type="button" size="small" variant="secondary" onclick={() => void loadMoreHistory(type)}>{$t('Load older vehicle records')}</Button>
+		</div>
+	{/if}
+{/snippet}
+
 <svelte:head>
 	<title>{vehicle ? `${vehicle.name} · Vehicles · Metricove` : 'Vehicles · Metricove'}</title>
 	<meta name="description" content={$t("Vehicle details, odometer timeline, insurance, maintenance and costs.")} />
@@ -601,9 +624,9 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 	<Skeleton variant="list" label={$t("Loading vehicle…")} />
 {:else if !canView}
 	<Card as="section" variant="warning" class="mx-auto max-w-2xl p-6 sm:p-8"><p class="text-sm font-medium text-warning">{$t("Read-only permission for Vehicles is required.")}</p><h1 class="mt-2 text-2xl font-semibold text-ink">{$t("This vehicle is private to its authorized members.")}</h1><p class="mt-3 text-sm leading-6 text-ink-muted">{$t("An administrator can enable Vehicles and grant the specific module permission. Private vehicle records still require an explicit record grant.")}</p><Button href="/modules/vehicles" variant="secondary" class="mt-6 border-line-strong bg-transparent text-ink-secondary hover:not-disabled:border-accent-ink hover:not-disabled:bg-transparent">{$t("Back to Vehicles")}</Button></Card>
-{:else if vehicle}
+{:else if vehicle && !loadError}
 	<section class="mx-auto max-w-screen-xl">
-		<BackLink href="/modules/vehicles" label="All vehicles" />
+		<BackLink href="/modules/vehicles" label={$t('All vehicles')} />
 		<PageHeading class="mt-5 border-b border-line pb-6" area="Home & mobility" title={vehicle?.name ?? ''} translateTitle={false}>
 			{#snippet details()}{#if vehicle}<p class="mt-2 text-sm text-ink-muted">{vehicle.make} {vehicle.model}{vehicle.model_year ? ` · ${vehicle.model_year}` : ''} · {$t(visibilityLabel(vehicle.visibility))}</p><Markdown class="mt-2 max-w-2xl text-sm leading-6 text-ink-muted" value={vehicle.description ?? `${$t(fuelLabel(vehicle.fuel_type))} · ${$t("Odometer in {unit}", { unit: vehicle.odometer_unit })}`} />{/if}{/snippet}
 			{#snippet actions()}
@@ -647,10 +670,12 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 				<div class="w-32"><Label variant="field" for="vehicle-cost-summary-year" class="text-xs text-ink-muted">{$t("Year")}</Label><NativeSelect.Root variant="glass" id="vehicle-cost-summary-year" bind:value={costSummaryYear} class="mt-1" onchange={() => void loadCostSummary()}>{#each Array.from({ length: 6 }, (_, index) => new Date().getFullYear() - index) as year}<NativeSelect.Option value={String(year)}>{year}</NativeSelect.Option>{/each}</NativeSelect.Root></div>
 			</div>
 			{#if costSummaryLoading}
-				<p class="mt-4 text-sm text-ink-muted" role="status">{$t("Loading cost summary…")}</p>
+				<Skeleton variant="line" label={$t("Loading cost summary…")} class="mt-4" />
+			{:else if costSummaryError}
+				<ErrorState message={$t("Cost summary unavailable.")} retry={() => void loadCostSummary()} class="mt-4" />
 			{:else if costSummary}
 				<div class="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-ink-secondary"><span>{$t("Distance driven")}</span><span class="font-medium text-ink">{formatMeasurement(costSummary.distance, costSummary.distance_unit, $numberLocale)} {costSummary.distance_unit}</span>{#if costSummary.unavailable_reason}<span class="text-ink-muted">{$t(costSummary.unavailable_reason === 'zero_distance' ? 'Cost per kilometer is unavailable because distance is zero.' : 'Cost per kilometer is unavailable because distance is unknown.')}</span>{/if}</div>
-				{#if costSummary.currencies.length === 0}<p class="mt-4 text-sm text-ink-muted">{$t("No costs recorded for this year.")}</p>{:else}
+				{#if costSummary.currencies.length === 0}<EmptyState variant="compact" title={$t('No costs recorded for this year.')} class="mt-4" />{:else}
 					<div class="mt-4 grid gap-3 lg:grid-cols-2">{#each costSummary.currencies as currency (currency.currency)}
 						<section class="rounded-xl border border-line bg-page/70 p-4" aria-label={$t("Annual costs in {currency}", { currency: currency.currency })}>
 							<div class="grid gap-4 sm:grid-cols-2"><div><p class="text-xs text-ink-muted">{$t("Cost per kilometer")}</p><p class="mt-1 text-xl font-semibold tabular-nums text-accent-ink">{currency.cost_per_km === null ? '—' : `${formatCurrency(currency.cost_per_km, currency.currency, $numberLocale, 'code')} / ${costSummary.distance_unit}`}</p></div><div><p class="text-xs text-ink-muted">{$t("Annual total")} · {currency.currency}</p><p class="mt-1 text-lg font-medium tabular-nums text-ink">{formatCurrency(currency.total, currency.currency, $numberLocale, 'code')}</p><p class="mt-1 text-xs tabular-nums text-ink-muted">{formatCurrency(currency.monthly_average, currency.currency, $numberLocale, 'code')} {$t("per month on average")}</p></div></div>
@@ -744,7 +769,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 
 			<section aria-labelledby="odometer-history-heading">
 				<div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-sm font-medium text-accent-ink">{$t("Odometer history")}</p><h2 id="odometer-history-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Chronological timeline")}</h2></div><span class="text-xs text-ink-subtle">{odometerReadings.length} {$t("recent readings")}</span></div>
-				{#if odometerReadings.length === 0}<EmptyState title="No odometer readings yet." description="Record the current odometer to begin the vehicle timeline." class="mt-4" />
+				{#if odometerReadings.length === 0}<EmptyState title={$t('No odometer readings yet.')} description="Record the current odometer to begin the vehicle timeline." class="mt-4" />
 				{:else}<ol class="mt-4 space-y-3">{#each [...odometerReadings].reverse() as reading (`${reading.source ?? 'odometer'}-${reading.id}`)}<Card as="li" variant="glass" class="p-4 sm:p-5"><div class="flex flex-wrap items-start justify-between gap-4"><div><time datetime={reading.reading_date} class="font-semibold text-ink">{formatDate(reading.reading_date)}</time><p class="mt-2 text-2xl font-semibold tracking-tight text-ink">{formatMeasurement(reading.value, reading.unit)} <span class="text-sm font-medium text-ink-muted">{reading.unit}</span></p>{#if reading.source === 'fuel' || reading.source === 'charging' || reading.source === 'maintenance'}<p class="mt-1 text-xs text-ink-subtle">{$t(reading.source === 'fuel' ? 'From a fuel entry' : reading.source === 'charging' ? 'From a charging entry' : 'From a service record')}</p>{/if}{#if reading.note}<Markdown class="mt-2 text-sm text-ink-muted" value={reading.note} />{/if}</div><div class="min-w-36 text-left sm:text-right"><span class="block text-xs text-ink-subtle">{$t("Since previous")}</span><span class="mt-1 block text-base font-semibold text-accent-ink">{formatMeasurement(reading.distance_since_previous, reading.unit)} {reading.distance_since_previous === null ? '' : reading.unit}</span>{#if reading.days_since_previous !== null}<span class="mt-1 block text-xs text-ink-subtle">{$t('{count} days since the previous reading', { count: reading.days_since_previous })}</span>{/if}</div></div>
 							<div class="mt-4 flex flex-wrap gap-3 border-t border-line pt-3">{#if reading.can_edit}<RowActions onEdit={() => beginCorrection(reading)} onDelete={() => { deleteTarget = { id: reading.id, type: 'odometer' }; deleteOpen = true; }} />{/if}{#if reading.revision_count > 0}<Button type="button" onclick={() => void loadRevisions(reading.id)} variant="ghost" size="small" class="rounded-lg px-2 text-sm font-medium text-ink-secondary">{$t(revisionsByReading[reading.id]?.length ? 'Hide correction history' : 'Correction history')}</Button>{/if}</div>
 							{#if editingReadingId === reading.id}
@@ -763,9 +788,14 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 									{/snippet}
 								</Modal>
 							{/if}
-							{#if revisionsByReading[reading.id]?.length}<ol class="mt-3 space-y-2 rounded-xl bg-page p-3" aria-label={$t("Odometer correction history")}>{#each revisionsByReading[reading.id] as revision (revision.id)}<li class="border-l-2 border-line-strong pl-3 text-sm"><p class="font-medium text-ink-secondary">{formatDate(revision.old_reading_date)}: {formatMeasurement(revision.old_value, reading.unit)} → {formatDate(revision.new_reading_date)}: {formatMeasurement(revision.new_value, reading.unit)} {reading.unit}</p>{#if revision.reason}<p class="mt-1 text-ink-muted">{revision.reason}</p>{/if}<time class="mt-1 block text-xs text-ink-subtle">{formatDateTime(revision.changed_at)}</time></li>{/each}</ol>{:else if revisionsLoading === reading.id}<Skeleton variant="list" label={$t("Loading correction history…")} class="mt-3" />{/if}
+							{#if revisionsByReading[reading.id]?.length}<ol class="mt-3 space-y-2 rounded-xl bg-page p-3" aria-label={$t("Odometer correction history")}>{#each revisionsByReading[reading.id] as revision (revision.id)}<li class="border-l-2 border-line-strong pl-3 text-sm"><p class="font-medium text-ink-secondary">{formatDate(revision.old_reading_date)}: {formatMeasurement(revision.old_value, reading.unit)} → {formatDate(revision.new_reading_date)}: {formatMeasurement(revision.new_value, reading.unit)} {reading.unit}</p>{#if revision.reason}<p class="mt-1 text-ink-muted">{revision.reason}</p>{/if}<time class="mt-1 block text-xs text-ink-subtle">{formatDateTime(revision.changed_at)}</time></li>{/each}</ol>{:else if revisionsLoading === reading.id}<Skeleton variant="list" label={$t("Loading correction history…")} class="mt-3" />{:else if revisionErrors[reading.id]}<ErrorState message={$t("Correction history is unavailable.")} retry={() => void loadRevisions(reading.id)} class="mt-3" />{:else if revisionsByReading[reading.id]}<EmptyState variant="compact" title={$t('No corrections recorded.')} class="mt-3" />{/if}
 				</Card>{/each}</ol>{/if}
-				{#if hasMoreOdometerReadings}<div class="mt-4 flex justify-center"><Button type="button" variant="secondary" onclick={() => void loadMoreOdometerReadings()} disabled={loadingMoreOdometerReadings} aria-live="polite" class="min-h-11 rounded-xl border-line-strong bg-transparent px-5 text-sm font-semibold text-ink-secondary hover:not-disabled:border-accent-ink hover:not-disabled:bg-surface-subtle hover:not-disabled:text-accent-ink">{$t(loadingMoreOdometerReadings ? 'Loading…' : 'Load older odometer readings')}</Button></div>{/if}
+				{#if hasMoreOdometerReadings && !moreOdometerError}<div class="mt-4 flex justify-center"><Button type="button" variant="secondary" onclick={() => void loadMoreOdometerReadings()} disabled={loadingMoreOdometerReadings} aria-live="polite" class="min-h-11 rounded-xl border-line-strong bg-transparent px-5 text-sm font-semibold text-ink-secondary hover:not-disabled:border-accent-ink hover:not-disabled:bg-surface-subtle hover:not-disabled:text-accent-ink">{$t('Load older odometer readings')}</Button></div>{/if}
+				{#if loadingMoreOdometerReadings}
+					<Skeleton variant="line" label={$t('Loading older records…')} class="mt-3" />
+				{:else if moreOdometerError}
+					<ErrorState message={moreOdometerError} retry={() => void loadMoreOdometerReadings()} class="mt-3" />
+				{/if}
 			</section>
 		</div>
 
@@ -783,7 +813,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 					<Button size="medium" variant="ghost" type="button" onclick={() => (maintenanceModalOpen = false)}>{$t(ACTION_LABELS.cancel)}</Button>
 					<Button size="medium" variant="primary" type="submit" form="vehicle-service-form" disabled={saving}>{$t(ACTION_LABELS.add)}</Button>
 				{/snippet}
-			</Modal>{/if}<ol class="mt-4 space-y-3">{#each maintenanceRecords as record (record.id)}<Card as="li" variant="glass" class="rounded-xl p-4"><p class="font-semibold text-ink">{record.title}</p><p class="mt-1 text-xs capitalize text-ink-subtle">{$t(record.service_type)} · {formatDate(record.occurred_on)}{record.next_due_on ? ` · ${$t("Next due")} ${formatDate(record.next_due_on)}` : ""}</p>{#if record.odometer_value}<p class="mt-2 text-sm text-ink-secondary">{formatMeasurement(record.odometer_value, record.odometer_unit)} {record.odometer_unit ?? ''}</p>{/if}{#if record.note}<Markdown class="mt-2 text-sm text-ink-muted" value={record.note} />{/if}{#if record.can_edit}<Button type="button" onclick={() => { deleteTarget = { id: record.id, type: 'maintenance' }; deleteOpen = true; }} variant="ghost" size="small">{$t(ACTION_LABELS.delete)}</Button>{/if}</Card>{:else}<Card as="li" variant="glass" class="rounded-xl p-4 text-sm text-ink-muted">{$t("No maintenance records yet.")}</Card>{/each}</ol>{#if moreHistory.maintenance}<div class="mt-3 flex justify-center"><Button type="button" size="small" variant="secondary" onclick={() => void loadMoreHistory('maintenance')} disabled={loadingHistory.maintenance}>{$t(loadingHistory.maintenance ? 'Loading…' : 'Load older vehicle records')}</Button></div>{/if}</section>
+			</Modal>{/if}<ol class="mt-4 space-y-3">{#each maintenanceRecords as record (record.id)}<Card as="li" variant="glass" class="rounded-xl p-4"><p class="font-semibold text-ink">{record.title}</p><p class="mt-1 text-xs capitalize text-ink-subtle">{$t(record.service_type)} · {formatDate(record.occurred_on)}{record.next_due_on ? ` · ${$t("Next due")} ${formatDate(record.next_due_on)}` : ""}</p>{#if record.odometer_value}<p class="mt-2 text-sm text-ink-secondary">{formatMeasurement(record.odometer_value, record.odometer_unit)} {record.odometer_unit ?? ''}</p>{/if}{#if record.note}<Markdown class="mt-2 text-sm text-ink-muted" value={record.note} />{/if}{#if record.can_edit}<Button type="button" onclick={() => { deleteTarget = { id: record.id, type: 'maintenance' }; deleteOpen = true; }} variant="ghost" size="small">{$t(ACTION_LABELS.delete)}</Button>{/if}</Card>{:else}<li><EmptyState variant="compact" title={$t('No maintenance records yet.')} /></li>{/each}</ol>{@render vehicleHistoryState('maintenance')}</section>
 
 			</div>
 			</Tabs.Content>
@@ -798,7 +828,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 					<Button size="medium" variant="ghost" type="button" onclick={() => (insuranceModalOpen = false)}>{$t(ACTION_LABELS.cancel)}</Button>
 					<Button size="medium" variant="primary" type="submit" form="vehicle-insurance-form" disabled={saving}>{$t(ACTION_LABELS.add)}</Button>
 				{/snippet}
-			</Modal>{/if}<ol class="mt-4 space-y-3">{#each insurancePolicies as policy (policy.id)}<Card as="li" variant="glass" class="rounded-xl p-4"><div class="flex flex-wrap items-start justify-between gap-2"><p class="font-semibold text-ink">{policy.provider}</p><Badge class="px-2 py-0.5 capitalize text-ink-muted font-normal leading-4 whitespace-normal">{policy.status}</Badge></div><p class="mt-1 text-xs capitalize text-ink-subtle">{policy.coverage_type} · {formatDate(policy.valid_from)} — {formatDate(policy.valid_until)}</p>{#if policy.note}<Markdown class="mt-2 text-sm text-ink-muted" value={policy.note} />{/if}{#if policy.can_edit}<Button type="button" onclick={() => { deleteTarget = { id: policy.id, type: 'insurance' }; deleteOpen = true; }} variant="ghost" size="small">{$t(ACTION_LABELS.delete)}</Button>{/if}</Card>{:else}<Card as="li" variant="glass" class="rounded-xl p-4 text-sm text-ink-muted">{$t("No insurance records yet.")}</Card>{/each}</ol>{#if moreHistory.insurance}<div class="mt-3 flex justify-center"><Button type="button" size="small" variant="secondary" onclick={() => void loadMoreHistory('insurance')} disabled={loadingHistory.insurance}>{$t(loadingHistory.insurance ? 'Loading…' : 'Load older vehicle records')}</Button></div>{/if}</section>
+			</Modal>{/if}<ol class="mt-4 space-y-3">{#each insurancePolicies as policy (policy.id)}<Card as="li" variant="glass" class="rounded-xl p-4"><div class="flex flex-wrap items-start justify-between gap-2"><p class="font-semibold text-ink">{policy.provider}</p><Badge class="px-2 py-0.5 capitalize text-ink-muted font-normal leading-4 whitespace-normal">{policy.status}</Badge></div><p class="mt-1 text-xs capitalize text-ink-subtle">{policy.coverage_type} · {formatDate(policy.valid_from)} — {formatDate(policy.valid_until)}</p>{#if policy.note}<Markdown class="mt-2 text-sm text-ink-muted" value={policy.note} />{/if}{#if policy.can_edit}<Button type="button" onclick={() => { deleteTarget = { id: policy.id, type: 'insurance' }; deleteOpen = true; }} variant="ghost" size="small">{$t(ACTION_LABELS.delete)}</Button>{/if}</Card>{:else}<li><EmptyState variant="compact" title={$t('No insurance records yet.')} /></li>{/each}</ol>{@render vehicleHistoryState('insurance')}</section>
 
 			</Tabs.Content>
 			<Tabs.Content value="costs" class="mt-8">
@@ -840,11 +870,20 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 					{#if cost.charging_cost_per_km}<p class="mt-1 text-sm text-ink-secondary">{$t('Cost per km')}: {formatCurrency(cost.charging_cost_per_km, cost.currency)}/km</p>{/if}
 				{/if}
 				{#if cost.category === 'fuel' && cost.fuel_cost_per_km}<p class="mt-1 text-sm text-ink-secondary">{$t('Cost per km')}: {formatCurrency(cost.fuel_cost_per_km, cost.currency)}/km</p>{/if}
-				{#if cost.description}<Markdown class="mt-2 text-sm text-ink-muted" value={cost.description} />{/if}{#if cost.invoice_url}<a href={cost.invoice_url} target="_blank" rel="noreferrer" class="mt-3 inline-flex text-sm font-medium text-accent-ink underline">{$t('View invoice')}{#if cost.invoice_name}<span class="ml-2 text-ink-muted">{cost.invoice_name}</span>{/if}</a>{/if}{#if cost.can_edit}<div class="mt-3 flex flex-wrap gap-2"><RowActions onEdit={() => editCost(cost)} onDelete={() => { deleteTarget = { id: cost.id, type: 'costs' }; deleteOpen = true; }} /></div>{/if}</Card>{:else}<Card as="li" variant="glass" class="rounded-xl p-4 text-sm text-ink-muted">{$t("No vehicle costs yet.")}</Card>{/each}</ol>{#if moreHistory.costs}<div class="mt-3 flex justify-center"><Button type="button" size="small" variant="secondary" onclick={() => void loadMoreHistory('costs')} disabled={loadingHistory.costs}>{$t(loadingHistory.costs ? 'Loading…' : 'Load older vehicle records')}</Button></div>{/if}</section>
+				{#if cost.description}<Markdown class="mt-2 text-sm text-ink-muted" value={cost.description} />{/if}{#if cost.invoice_url}<a href={cost.invoice_url} target="_blank" rel="noreferrer" class="mt-3 inline-flex text-sm font-medium text-accent-ink underline">{$t('View invoice')}{#if cost.invoice_name}<span class="ml-2 text-ink-muted">{cost.invoice_name}</span>{/if}</a>{/if}{#if cost.can_edit}<div class="mt-3 flex flex-wrap gap-2"><RowActions onEdit={() => editCost(cost)} onDelete={() => { deleteTarget = { id: cost.id, type: 'costs' }; deleteOpen = true; }} /></div>{/if}</Card>{:else}<li><EmptyState variant="compact" title={$t('No vehicle costs yet.')} /></li>{/each}</ol>{@render vehicleHistoryState('costs')}</section>
 		</Tabs.Content>
 		</RecordTabs>
 	</section>
 	{#if deleteTarget}<ConfirmModal bind:open={deleteOpen} title={$t("Delete vehicle record?")} message={$t(deleteTarget.type === 'odometer' ? 'Delete this odometer reading and its correction history? The timeline will be recalculated.' : 'Delete this vehicle record?')} busy={deleting} onConfirm={() => void deleteRecord()} />{/if}
 {:else}
-	<Card as="section" variant="danger" class="mx-auto max-w-2xl p-6 sm:p-8"><p class="text-sm font-medium text-danger">{$t("Vehicle unavailable")}</p><h1 class="mt-2 text-2xl font-semibold tracking-tight text-ink">{$t("This vehicle could not be opened.")}</h1><p class="mt-3 text-sm leading-6 text-ink-muted">{$t("It may have been removed, Vehicles may be disabled, or you may not have a record-level grant.")}</p><Button href="/modules/vehicles" variant="secondary" class="mt-6 border-line-strong bg-transparent text-ink-secondary hover:not-disabled:border-accent-ink hover:not-disabled:bg-transparent">{$t("Back to Vehicles")}</Button></Card>
+	<Card as="section" variant="danger" class="mx-auto max-w-2xl p-6 sm:p-8">
+		<p class="text-sm font-medium text-danger">{$t("Vehicle unavailable")}</p>
+		<h1 class="mt-2 text-2xl font-semibold tracking-tight text-ink">{$t("This vehicle could not be opened.")}</h1>
+		<ErrorState
+			class="mt-3"
+			message={loadError || $t("It may have been removed, Vehicles may be disabled, or you may not have a record-level grant.")}
+			retry={() => void loadVehicle()}
+		/>
+		<Button href="/modules/vehicles" variant="secondary" class="mt-6 border-line-strong bg-transparent text-ink-secondary hover:not-disabled:border-accent-ink hover:not-disabled:bg-transparent">{$t("Back to Vehicles")}</Button>
+	</Card>
 {/if}

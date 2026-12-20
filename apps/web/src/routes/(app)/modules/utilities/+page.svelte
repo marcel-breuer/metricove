@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
@@ -37,6 +38,7 @@
 	let saving = $state(false);
 	let createOpen = $state(false);
 	let readingPickerOpen = $state(false);
+	let loadError = $state('');
 	let error = $state('');
 	let message = $state('');
 	let name = $state('');
@@ -60,7 +62,7 @@
 
 	async function loadMeters(): Promise<void> {
 		loading = true;
-		error = '';
+		loadError = '';
 		if (!canView) {
 			meters = [];
 			loading = false;
@@ -72,8 +74,8 @@
 			const result = (await response.json()) as UtilitiesResponse;
 			if (!response.ok) throw new Error(result.message ?? 'Meters are unavailable. Check your access and try again.');
 			meters = result.meters ?? [];
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Meters are unavailable. Check your connection and try again.';
+		} catch {
+			loadError = 'Meters are unavailable. Check your connection and try again.';
 		} finally {
 			loading = false;
 		}
@@ -132,8 +134,10 @@
 			<div class="flex flex-wrap items-center justify-between gap-3"><div><h2 id="meters-heading" class="text-xl font-semibold text-ink">{$t("Meters")}</h2><p class="mt-1 text-sm text-ink-muted">{$t("Private meters are visible to their owner. Shared meters are visible to members with read-only permission for Utilities.")}</p></div><Button variant="ghost" type="button" onclick={() => void loadMeters()} disabled={loading} class="rounded-lg border border-line-strong px-3 py-2 text-sm font-medium text-ink-secondary hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink disabled:opacity-50">{$t("Refresh")}</Button></div>
 			{#if loading}
 				<Skeleton variant="list" label={$t("Loading meters…")} class="mt-5" />
+			{:else if loadError}
+				<ErrorState message={loadError} retry={() => void loadMeters()} class="mt-5" />
 			{:else if meters.length === 0}
-				<EmptyState title="No meters yet." description="Add a private meter for your own records, or ask an active administrator to create one shared across the household." class="mt-5" />
+				<EmptyState title={$t('No meters yet.')} description="Add a private meter for your own records, or ask an active administrator to create one shared across the household." class="mt-5" />
 			{:else}
 				<ul class="mt-5 grid gap-3 md:grid-cols-2">
 					{#each meters as meter (meter.id)}
@@ -170,5 +174,5 @@
 	{:else}
 		<Card as="p" variant="glass" class="mt-8 rounded-xl px-4 py-5 text-sm leading-6 text-ink-muted">{$t("Your account does not have permission to create a meter. Ask an administrator to grant it.")}</Card>
 	{/if}
-	<QuickRecordPicker bind:open={readingPickerOpen} title={$t('Choose a meter')} description={$t('Choose a meter you can access to add a reading.')} emptyMessage={$t('No meters are available to read. Create one or ask for read-only access.')} busy={loading} records={meters.map((meter) => ({ id: meter.id, label: meter.name }))} onSelect={(id) => void goto(`/modules/utilities/${id}?new=reading`)} />
+	<QuickRecordPicker bind:open={readingPickerOpen} title={$t('Choose a meter')} description={$t('Choose a meter you can access to add a reading.')} emptyMessage={$t('No meters are available to read. Create one or ask for read-only access.')} busy={loading} {loadError} onRetry={() => void loadMeters()} records={meters.map((meter) => ({ id: meter.id, label: meter.name }))} onSelect={(id) => void goto(`/modules/utilities/${id}?new=reading`)} />
 </section>

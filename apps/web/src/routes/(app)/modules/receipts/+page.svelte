@@ -1,4 +1,7 @@
 <script lang="ts">
+	import ErrorState from '#lib/ui/ErrorState.svelte';
+	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
@@ -93,8 +96,10 @@
 	let confirming = $state(false);
 	let deletingId = $state<number | null>(null);
 	let sharingId = $state<number | null>(null);
+	let loadError = $state('');
 	let error = $state('');
 	let statusMessage = $state('');
+	let targetOptionsError = $state('');
 	let receiptError = $state('');
 	let idempotencyKey = $state('');
 	let targetLinkReceiptId = $state<number | null>(null);
@@ -194,7 +199,7 @@
 
 	async function loadReceipts(): Promise<void> {
 		loading = true;
-		error = '';
+		loadError = '';
 		try {
 			const tasks: Array<Promise<unknown>> = [];
 			if (canView) {
@@ -230,8 +235,8 @@
 				}));
 			}
 			await Promise.all(tasks);
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Receipts could not be loaded.';
+		} catch {
+			loadError = 'Receipts could not be loaded.';
 		} finally {
 			loading = false;
 		}
@@ -357,8 +362,10 @@
 	}
 
 	async function loadTargetOptions(): Promise<void> {
+		targetOptionsError = '';
 		if (targetLinkReceiptId === null) return;
 		targetOptionsLoading = true;
+		receiptError = '';
 		try {
 			const query = new URLSearchParams({ target_type: linkTargetType });
 			if (linkSearch.trim()) query.set('search', linkSearch.trim());
@@ -367,8 +374,8 @@
 			targetCreateVehicles = result.create_vehicles ?? [];
 			if (!targetRecordId && targetMatches[0]) targetRecordId = String(targetMatches[0].id);
 			if (!targetVehicleId && targetCreateVehicles[0]) targetVehicleId = String(targetCreateVehicles[0].id);
-		} catch (cause) {
-			receiptError = cause instanceof Error ? cause.message : 'Receipt targets could not be loaded.';
+		} catch {
+			targetOptionsError = 'Receipt targets could not be loaded.';
 		} finally {
 			targetOptionsLoading = false;
 		}
@@ -670,6 +677,11 @@
 	{#if error}<Alert variant="error" role="alert" class="border-danger/30 bg-danger/10 p-4">{error}</Alert>{/if}
 	{#if statusMessage}<Alert variant="success" role="status" class="bg-positive/10 p-4">{statusMessage}</Alert>{/if}
 
+	{#if canCreate && !canView && loading}
+		<Skeleton variant="line" label={$t('Loading receipts…')} />
+	{:else if canCreate && !canView && loadError}
+		<ErrorState message={loadError} retry={() => void loadReceipts()} />
+	{/if}
 	{#if canCreate}
 		<Card id="receipt-upload" as="section" variant="glass" class="p-5 sm:p-6" aria-labelledby="receipt-upload-heading">
 			<div class="mb-5">
@@ -860,7 +872,7 @@
 					<h2 id="saved-receipts-heading" class="text-xl font-semibold text-ink">{$t('Receipt archive')}</h2>
 					<p class="mt-1 text-sm text-ink-muted">{$t('Private and household-shared receipts you can view are listed here.')}</p>
 				</div>
-				{#if loading}<span class="text-sm text-ink-muted">{$t('Loading…')}</span>{/if}
+
 			</div>
 			{#if receiptError}<Alert variant="error" role="alert" class="mt-4 border-danger/30 bg-danger/10 p-4">{receiptError}</Alert>{/if}
 				{#if pagination.total > 0 || hasReceiptFilters}
@@ -933,6 +945,13 @@
 							<Button type="button" size="small" variant="secondary" onclick={resumeReceiptReview}>{$t('Needs review')}</Button>
 						</div>
 					{/if}
+			{#if loading}
+				<Skeleton variant="list" label={$t('Loading receipts…')} class="mt-5" />
+			{:else if loadError}
+				<ErrorState message={loadError} retry={() => void loadReceipts()} class="mt-5" />
+			{:else if receipts.length === 0}
+				<EmptyState title={hasReceiptFilters ? 'No receipts match those filters.' : 'No receipts have been saved yet.'} class="mt-5" />
+			{:else}
 			<ol class="mt-4 space-y-3">
 				{#each receipts as receipt (receipt.id)}
 					<Card as="li" variant="inset" class="p-4">
@@ -977,6 +996,11 @@
 								</div>
 								{#if targetActionMode === 'link'}
 									<div class="block text-sm font-[550] text-ink-secondary"><Label variant="field" for="receipt-link-record" class="block">{$t('Existing entry')}</Label>
+										{#if targetOptionsLoading}
+											<Skeleton variant="line" label={$t('Loading records…')} class="mt-2" />
+										{:else if targetOptionsError}
+											<ErrorState message={targetOptionsError} retry={() => void loadTargetOptions()} class="mt-2" />
+										{/if}
 										<NativeSelect.Root variant="glass" id="receipt-link-record" bind:value={targetRecordId} required disabled={targetOptionsLoading || targetMatches.length === 0} class="mt-2"><NativeSelect.Option value="">{$t(targetOptionsLoading ? 'Loading…' : 'No matching entries')}</NativeSelect.Option>{#each targetMatches as target (target.id)}<NativeSelect.Option value={target.id}>{target.label}</NativeSelect.Option>{/each}</NativeSelect.Root>
 									</div>
 								{:else}
@@ -996,10 +1020,9 @@
 							</Card>
 						{/if}
 					</Card>
-				{:else}
-					<Card as="li" variant="inset" class="p-5 text-sm text-ink-muted">{$t(loading ? 'Loading receipts…' : hasReceiptFilters ? 'No receipts match those filters.' : 'No receipts have been saved yet.')}</Card>
 				{/each}
 			</ol>
+			{/if}
 			{#if pagination.last_page > 1}
 				<div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
 					<p class="text-sm text-ink-muted">{$t('Page')} {pagination.current_page} {$t('of')} {pagination.last_page}</p>

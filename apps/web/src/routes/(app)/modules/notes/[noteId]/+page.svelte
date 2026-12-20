@@ -1,4 +1,6 @@
 <script lang="ts">
+	import ErrorState from '#lib/ui/ErrorState.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Alert } from '#lib/components/ui/alert/index.js';
@@ -27,6 +29,7 @@
 	let note = $state<PersonalNote | null>(null);
 	let folders = $state<NoteFolder[]>([]);
 	let loading = $state(true);
+	let loadError = $state('');
 	let error = $state('');
 	let message = $state('');
 	let editorOpen = $state(false);
@@ -38,7 +41,7 @@
 
 	async function loadNote(id: number): Promise<void> {
 		loading = true;
-		error = '';
+		loadError = '';
 		if (!canView) {
 			note = null;
 			loading = false;
@@ -55,7 +58,7 @@
 			}
 		} catch (cause) {
 			note = null;
-			error = cause instanceof Error ? cause.message : 'The note could not be opened.';
+			loadError = cause instanceof Error ? cause.message : 'The note could not be opened.';
 		} finally {
 			loading = false;
 		}
@@ -120,7 +123,7 @@
 </svelte:head>
 
 <div class="mx-auto max-w-5xl space-y-6">
-	<BackLink href="/modules/notes" label="All notes" />
+	<BackLink href="/modules/notes" label={$t('All notes')} />
 
 	{#if message}<Notice tone="success" message={message} />{/if}
 	{#if error && note}<Notice tone="error" message={error} />{/if}
@@ -129,10 +132,10 @@
 		<Skeleton variant="list" label={$t('Loading note…')} />
 	{:else if !canView}
 		<Panel><h1 class="text-lg font-semibold">{$t('Notes are not available')}</h1><p class="mt-2 text-sm leading-6 text-ink-muted">{$t('Ask a household administrator to enable Notes and give your account read-only permission.')}</p></Panel>
-	{:else if !note}
+	{:else if loadError || !note}
 		<Panel>
 			<h1 class="text-xl font-semibold">{$t('Note unavailable')}</h1>
-			<p class="mt-2 text-sm leading-6 text-ink-muted">{$t(error || 'This note is unavailable to your account.')}</p>
+			<ErrorState class="mt-3" message={loadError || 'This note is unavailable to your account.'} retry={() => void loadNote(noteId)} />
 			<Button href="/modules/notes" variant="secondary" class="mt-5">{$t('All notes')}</Button>
 		</Panel>
 	{:else}
@@ -158,7 +161,7 @@
 		{#if !note.is_owner}<Notice tone="info" message="This note is shared for reading. Only its owner can edit it." />{/if}
 
 		<Panel padding="large">
-			{#if note.markdown_html}<article class="prose max-w-none overflow-x-auto text-sm leading-7">{@html note.markdown_html}</article>{:else}<p class="text-sm text-ink-muted">{$t('No preview text.')}</p>{/if}
+			{#if note.markdown_html}<article class="prose max-w-none overflow-x-auto text-sm leading-7">{@html note.markdown_html}</article>{:else}<EmptyState variant="compact" title={$t('No preview text.')} />{/if}
 		</Panel>
 
 		{#if note.can_edit}<NoteEditor bind:open={editorOpen} {note} {folders} onSaved={(saved) => noteSaved(saved)} />{/if}

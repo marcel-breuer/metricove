@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { chartTip } from '#lib/ui/chart-tip';
@@ -51,6 +52,7 @@
 	let loading = $state(true);
 	let saving = $state(false);
 	let correcting = $state(false);
+	let loadError = $state('');
 	let error = $state('');
 	let message = $state('');
 	let readingDate = $state(localDate());
@@ -65,6 +67,8 @@
 	let correctionNote = $state('');
 	let correctionReason = $state('');
 	let tariffs = $state<UtilityTariff[]>([]);
+	let tariffsLoading = $state(false);
+	let tariffsError = $state(false);
 	let canCreateTariffs = $state(false);
 	let canEditTariffs = $state(false);
 	let costSummary = $state<UtilityCostSummary | null>(null);
@@ -80,6 +84,7 @@
 	let deletingTariff = $state(false);
 	let revisionsByReading = $state<Record<number, UtilityReadingRevision[]>>({});
 	let revisionsLoading = $state<number | null>(null);
+	let revisionErrors = $state<Record<number, boolean>>({});
 	let meterModalOpen = $state(false);
 	let readingModalOpen = $state(false);
 	let correctionModalOpen = $state(false);
@@ -117,7 +122,7 @@
 
 	async function loadMeter(): Promise<void> {
 		loading = true;
-		error = '';
+		loadError = '';
 		if (!canView || !Number.isInteger(meterId) || meterId < 1) {
 			meter = null;
 			readings = [];
@@ -135,14 +140,16 @@
 			meterName = meter.name;
 			alertThreshold = meter.alert_threshold === null ? '' : formatDecimalInput(meter.alert_threshold, $numberLocale);
 			void loadTariffs(meter.id);
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'The meter could not be loaded. Check your connection and try again.';
+		} catch {
+			loadError = 'The meter could not be loaded. Check your connection and try again.';
 		} finally {
 			loading = false;
 		}
 	}
 
 	async function loadTariffs(id: number): Promise<void> {
+		tariffsLoading = true;
+		tariffsError = false;
 		try {
 			const [tariffResponse, summaryResponse] = await Promise.all([
 				fetch(`/api/utilities/meters/${id}/tariffs`, { credentials: 'same-origin', headers: { Accept: 'application/json' } }),
@@ -153,7 +160,14 @@
 				tariffs = result.tariffs ?? []; canCreateTariffs = result.can_create ?? false; canEditTariffs = result.can_edit ?? false;
 			}
 			if (summaryResponse.ok) costSummary = (await summaryResponse.json()) as UtilityCostSummary;
-		} catch { tariffs = []; costSummary = null; }
+			tariffsError = !tariffResponse.ok || !summaryResponse.ok;
+		} catch {
+			tariffs = [];
+			costSummary = null;
+			tariffsError = true;
+		} finally {
+			tariffsLoading = false;
+		}
 	}
 
 	async function saveTariff(event: SubmitEvent): Promise<void> {
@@ -298,13 +312,14 @@
 	async function loadRevisions(readingId: number): Promise<void> {
 		if (revisionsByReading[readingId]) { revisionsByReading = { ...revisionsByReading, [readingId]: [] }; return; }
 		revisionsLoading = readingId;
+		revisionErrors[readingId] = false;
 		try {
 			const response = await fetch(`/api/utilities/readings/${readingId}/revisions`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
 			if (response.status === 401) { await goto('/login'); return; }
 			const result = (await response.json()) as UtilitiesResponse;
 			if (!response.ok) throw new Error(result.message ?? 'Correction history is unavailable.');
 			revisionsByReading = { ...revisionsByReading, [readingId]: result.revisions ?? [] };
-		} catch (cause) { error = cause instanceof Error ? cause.message : 'Correction history is unavailable.'; }
+		} catch { revisionErrors[readingId] = true; }
 		finally { revisionsLoading = null; }
 	}
 </script>
@@ -318,9 +333,9 @@
 	<Skeleton variant="list" label={$t("Loading meter…")} />
 {:else if !canView}
 	<Card as="section" variant="warning" class="mx-auto max-w-2xl p-6 sm:p-8"><p class="text-sm font-medium text-warning">{$t("Read-only permission for Utilities is required.")}</p><h1 class="mt-2 text-2xl font-semibold text-ink">{$t("This meter is private to its authorized members.")}</h1><p class="mt-3 text-sm leading-6 text-ink-muted">{$t("An administrator can enable Utilities and grant the specific module permission. Private meter records still require an explicit record grant.")}</p><a href="/modules/utilities" class="mt-6 inline-flex rounded-xl border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink-secondary hover:border-accent-ink">{$t("Back to Utilities")}</a></Card>
-{:else if meter}
+{:else if meter && !loadError}
 	<section class="mx-auto max-w-screen-xl">
-		<BackLink href="/modules/utilities" label="All meters" />
+		<BackLink href="/modules/utilities" label={$t('All meters')} />
 		<PageHeading class="mt-5 border-b border-line pb-6" area="Home & mobility" title={meter?.name ?? ''} translateTitle={false}>
 			{#snippet details()}{#if meter}<p class="mt-2 text-sm text-ink-muted">{meter.meter_label} · {$t(visibilityLabel(meter.visibility))}</p><Markdown class="mt-2 max-w-2xl text-sm leading-6 text-ink-muted" value={meter.description ?? $t('Readings are cumulative. Consumption is calculated from adjacent dates in chronological order.')} />{/if}{/snippet}
 			{#snippet actions()}
@@ -381,7 +396,12 @@
 				{#if costSummary}<div class="text-right">{#if costSummary.cost}<p class="text-sm font-semibold text-ink">{$t('Period cost')}: {formatCurrency(costSummary.cost, costSummary.currency, $numberLocale)}</p>{/if}{#if costSummary.forecast_yearly}<p class="mt-1 text-xs text-ink-muted">{$t('Yearly forecast')}: {formatCurrency(costSummary.forecast_yearly, costSummary.currency, $numberLocale)}</p>{/if}{#if costSummary.advance_payment}<p class="mt-1 text-xs text-ink-muted">{$t('Advance payments')}: {formatCurrency(costSummary.advance_payment, costSummary.currency, $numberLocale)} · {$t(costSummary.advance_status === 'under' ? 'Advances too low' : costSummary.advance_status === 'over' ? 'Advances too high' : costSummary.advance_status === 'ok' ? 'Advances match' : 'Unavailable')}</p>{/if}</div>{/if}
 			</div>
 			{#if costSummary?.unavailable_reason}<Alert variant="plain" role="status" class="mt-4 rounded-xl border border-line bg-page px-4 py-3 text-sm text-ink-muted">{$t('The cost summary is incomplete because some readings or tariff values are unavailable.')}</Alert>{/if}
-			{#if tariffs.length > 0}<ul class="mt-5 divide-y divide-line">{#each tariffs as tariff (tariff.id)}<li class="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0"><span class="text-sm font-medium text-ink">{$t('From')} {formatDate(tariff.valid_from)}</span><span class="flex flex-wrap items-center gap-2 text-sm tabular-nums text-ink-secondary">{formatCurrency(tariff.unit_price, costSummary?.currency ?? 'EUR', $numberLocale)}/{meter.unit}{#if tariff.base_fee_monthly} · {formatCurrency(tariff.base_fee_monthly, costSummary?.currency ?? 'EUR', $numberLocale)} {$t('monthly base fee')}{/if}{#if canEditTariffs}<Button size="small" variant="ghost" type="button" onclick={() => editTariff(tariff)}>{$t('Edit')}</Button><Button size="small" variant="ghost" type="button" onclick={() => { tariffToDelete = tariff; tariffDeleteOpen = true; }}>{$t('Delete')}</Button>{/if}</span></li>{/each}</ul>{:else}<p class="mt-4 text-sm text-ink-muted">{$t('No tariffs have been added.')}</p>{/if}
+			{#if tariffsLoading}
+				<Skeleton variant="line" label={$t('Loading tariffs and cost summary…')} class="mt-4" />
+			{:else if tariffsError}
+				<ErrorState message={$t('Tariffs or cost summary could not be loaded.')} retry={() => { if (meter) void loadTariffs(meter.id); }} class="mt-4" />
+			{/if}
+			{#if tariffs.length > 0}<ul class="mt-5 divide-y divide-line">{#each tariffs as tariff (tariff.id)}<li class="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0"><span class="text-sm font-medium text-ink">{$t('From')} {formatDate(tariff.valid_from)}</span><span class="flex flex-wrap items-center gap-2 text-sm tabular-nums text-ink-secondary">{formatCurrency(tariff.unit_price, costSummary?.currency ?? 'EUR', $numberLocale)}/{meter.unit}{#if tariff.base_fee_monthly} · {formatCurrency(tariff.base_fee_monthly, costSummary?.currency ?? 'EUR', $numberLocale)} {$t('monthly base fee')}{/if}{#if canEditTariffs}<Button size="small" variant="ghost" type="button" onclick={() => editTariff(tariff)}>{$t('Edit')}</Button><Button size="small" variant="ghost" type="button" onclick={() => { tariffToDelete = tariff; tariffDeleteOpen = true; }}>{$t('Delete')}</Button>{/if}</span></li>{/each}</ul>{:else}<EmptyState variant="compact" title={$t('No tariffs have been added.')} class="mt-4" />{/if}
 			{#if canCreateTariffs || (editingTariffId !== null && canEditTariffs)}<form class="mt-5 grid gap-3 border-t border-line pt-5 sm:grid-cols-2 lg:grid-cols-4" onsubmit={saveTariff}>
 				<label class="text-sm font-medium text-ink-secondary">{$t('Valid from')}<Input variant="glass" bind:value={tariffDate} type="date" required class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink" /></label>
 				<label class="text-sm font-medium text-ink-secondary">{$t('Price per unit')} ({meter.unit})<Input variant="glass" bind:value={tariffPrice} inputmode="decimal" required class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink" /></label>
@@ -410,7 +430,7 @@
 			<section aria-labelledby="history-heading">
 				<div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-sm font-medium text-accent-ink">{$t("Reading history")}</p><h2 id="history-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Chronological record")}</h2></div><span class="text-xs text-ink-subtle">{readings.length} {$t("recent readings")}</span></div>
 				{#if readings.length === 0}
-					<EmptyState title="No readings yet." description="Save the current register value. The next reading will establish the first usage interval." class="mt-4" />
+					<EmptyState title={$t('No readings yet.')} description="Save the current register value. The next reading will establish the first usage interval." class="mt-4" />
 				{:else}
 				<ol class="mt-4 space-y-3">
 					{#each [...readings].reverse() as reading (reading.id)}
@@ -438,7 +458,7 @@
 							{/if}
 							{#if revisionsByReading[reading.id]?.length}
 							<Card variant="inset" class="mt-3 p-3"><ol class="space-y-2" aria-label={$t("Correction history")}>{#each revisionsByReading[reading.id] as revision (revision.id)}<li class="border-l-2 border-line-strong pl-3 text-sm"><p class="font-medium text-ink-secondary">{formatDate(revision.old_reading_date)}: {formatMeasurement(revision.old_value, reading.unit)} → {formatDate(revision.new_reading_date)}: {formatMeasurement(revision.new_value, reading.unit)} {reading.unit}</p>{#if revision.reason}<p class="mt-1 text-ink-muted">{revision.reason}</p>{/if}<time class="mt-1 block text-xs text-ink-subtle">{formatDateTime(revision.changed_at)}</time></li>{/each}</ol></Card>
-							{:else if revisionsLoading === reading.id}<Skeleton variant="list" label={$t("Loading correction history…")} class="mt-3" />{/if}
+							{:else if revisionsLoading === reading.id}<Skeleton variant="list" label={$t("Loading correction history…")} class="mt-3" />{:else if revisionErrors[reading.id]}<ErrorState message={$t("Correction history is unavailable.")} retry={() => void loadRevisions(reading.id)} class="mt-3" />{:else if revisionsByReading[reading.id]}<EmptyState variant="compact" title={$t('No corrections recorded.')} class="mt-3" />{/if}
 						</Card>
 					{/each}
 				</ol>
@@ -459,5 +479,14 @@
 		{#if tariffToDelete}<ConfirmModal bind:open={tariffDeleteOpen} title={$t('Delete tariff?')} message={$t('Deleting this tariff changes historical cost calculations for the meter.')} busy={deletingTariff} onConfirm={() => void deleteTariff()} />{/if}
 	</section>
 {:else}
-	<Card as="section" variant="danger" class="mx-auto max-w-2xl p-6 sm:p-8"><p class="text-sm font-medium text-danger">{$t("Meter unavailable")}</p><h1 class="mt-2 text-2xl font-semibold tracking-tight text-ink">{$t("This meter could not be opened.")}</h1><p class="mt-3 text-sm leading-6 text-ink-muted">{$t("It may have been removed, Utilities may be disabled, or you may not have a record-level grant.")}</p><a href="/modules/utilities" class="mt-6 inline-flex rounded-xl border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink-secondary hover:border-accent-ink">{$t("Back to Utilities")}</a></Card>
+	<Card as="section" variant="danger" class="mx-auto max-w-2xl p-6 sm:p-8">
+		<p class="text-sm font-medium text-danger">{$t("Meter unavailable")}</p>
+		<h1 class="mt-2 text-2xl font-semibold tracking-tight text-ink">{$t("This meter could not be opened.")}</h1>
+		<ErrorState
+			class="mt-3"
+			message={loadError || $t("It may have been removed, Utilities may be disabled, or you may not have a record-level grant.")}
+			retry={() => void loadMeter()}
+		/>
+		<a href="/modules/utilities" class="mt-6 inline-flex rounded-xl border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink-secondary hover:border-accent-ink">{$t("Back to Utilities")}</a>
+	</Card>
 {/if}

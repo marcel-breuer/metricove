@@ -1,4 +1,6 @@
 <script lang="ts">
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
@@ -49,6 +51,7 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 	let saving = $state(false);
 	let copyingWeek = $state(false);
 	let copyPreviousWeekOpen = $state(false);
+	let loadError = $state('');
 	let error = $state('');
 	let message = $state('');
 	let messageParams = $state<Record<string, string | number>>({});
@@ -73,6 +76,7 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 	let cookingSlot = $state<MealPlanSlot | null>(null);
 	let cookOpen = $state(false);
 	let cookBusy = $state(false);
+	let cookPreviewError = $state('');
 	let cookError = $state('');
 	let cookResult = $state<CookResult | null>(null);
 	let cookPreview = $state<CookResult | null>(null);
@@ -127,11 +131,11 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 
 	async function loadWeek(): Promise<void> {
 		loading = true;
-		error = '';
+		loadError = '';
 		try {
 			week = await api<MealPlanWeek>(`/api/meal-planning?week_start=${weekStart}`);
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'The meal plan could not be loaded.';
+		} catch {
+			loadError = 'The meal plan could not be loaded.';
 		} finally {
 			loading = false;
 		}
@@ -322,17 +326,18 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 
 	async function openCookSlot(slot: MealPlanSlot): Promise<void> {
 		cookingSlot = slot;
+		cookError = '';
 		cookResult = null;
 		cookPreview = null;
-		cookError = '';
+		cookPreviewError = '';
 		cookKey = newCookIdempotencyKey();
 		cookOpen = true;
 		cookPreviewLoading = true;
 		try {
 			const response = await api<{ preview: CookResult }>(`/api/recipes/${slot.recipe!.id}/cook/preview`, 'POST', { servings: slot.servings, meal_plan_slot_id: slot.id });
 			cookPreview = response.preview;
-		} catch (cause) {
-			cookError = cause instanceof Error ? cause.message : 'The meal could not be previewed.';
+		} catch {
+			cookPreviewError = 'The meal could not be previewed.';
 		} finally {
 			cookPreviewLoading = false;
 		}
@@ -441,7 +446,7 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 		{:else if canAdd}
 			<Button variant="ghost" type="button" onclick={() => openNewSlot(day, type)} class="mt-1 min-h-8 w-full min-w-0 justify-start gap-1 rounded-md px-1 text-xs font-medium text-ink-muted hover:bg-hover hover:text-accent-ink"><span aria-hidden="true">+</span>{$t(ACTION_LABELS.add)}</Button>
 		{:else}
-			<p class="mt-1 text-xs text-ink-subtle">{$t('Not planned')}</p>
+			<EmptyState variant="compact" title={$t('Not planned')} class="mt-1" />
 		{/if}
 	</section>
 {/snippet}
@@ -520,9 +525,12 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 
 	{#if shell.loading || loading}
 		<Skeleton variant="list" label={$t("Loading your week…")} />
+	{:else if loadError}
+		<ErrorState message={loadError} retry={() => void loadWeek()} />
 	{:else if !canView}
 		<Card variant="glass" class="p-7 text-sm leading-6 text-ink-muted">{$t("Meal Planning is enabled, but your account does not have read-only permission. Ask a household administrator to grant it.")}</Card>
 	{:else}
+		{#if week?.slots.length === 0}<EmptyState variant="compact" title={$t('No meals are planned for this week.')} />{/if}
 		<p class="text-xs text-ink-muted">{$t('Drag an editable meal to an empty slot, or use Move to choose its day and meal.')}</p>
 		{#if canAddShoppingItems}<p class="text-xs text-ink-subtle">{$t('Review and select ingredients in Shopping before adding them.')}</p>{/if}
 		<div class="hidden overflow-x-auto md:block">
@@ -580,7 +588,7 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 	{#if slotToRemove}<ConfirmModal bind:open={removeOpen} title={$t('Remove meal from the plan?')} message={$t('This removes the meal from your plan. The linked recipe stays unchanged.')} confirmLabel={$t(ACTION_LABELS.remove)} busy={removingSlot} onConfirm={() => void removeSlot(slotToRemove!)} />{/if}
 	{#if copyPreviousWeekOpen}<ConfirmModal bind:open={copyPreviousWeekOpen} title={$t('Copy previous week?')} message={$t('Copy visible meals from last week into empty slots this week? Existing meals will stay unchanged. Copied meals will be saved to your private plan.')} confirmLabel={$t('Copy previous week')} busy={copyingWeek} onConfirm={() => void copyPreviousWeek()} />{/if}
 	{#if cookingSlot}<Modal bind:open={cookOpen} title={$t('Mark as cooked')} description={cookingSlot.dish_label}>
-		{#if !cookResult}{#if cookPreviewLoading}<p class="text-sm text-ink-muted" role="status">{$t('Loading pantry preview…')}</p>{:else if cookPreview}{#if cookPreview.pantry_skipped}<Notice tone="info" message={$t("Pantry was skipped because it is disabled or not available to your account.")} />{/if}<ul class={cookingIngredientsClass}>{#each cookPreview.ingredients as item, index (index)}<li class="py-2">{item.name}: {$t('Deducted')} {cookQuantityLabel(item.deducted, item.unit, $uiLanguage)}; {$t('Missing')} {cookQuantityLabel(item.shortfall, item.unit, $uiLanguage)}{#if item.reason && !cookPreview.pantry_skipped}<span class="block text-xs text-ink-muted">{$t(item.reason === 'no_match' ? 'No matching pantry item' : item.reason === 'unit_mismatch' ? 'Pantry unit is incompatible' : 'You cannot edit this pantry item')}</span>{/if}</li>{/each}</ul>{/if}{#if cookError}<Notice tone="error" message={cookError} class="mt-3" />{/if}<Button class="mt-4" fullWidth disabled={cookBusy || cookPreviewLoading || !cookPreview} onclick={() => void confirmCookSlot()}>{$t(cookBusy ? 'Saving…' : 'Confirm cooked')}</Button>
+		{#if !cookResult}{#if cookPreviewLoading}<Skeleton variant="line" label={$t('Loading pantry preview…')} />{:else if cookPreviewError}<ErrorState message={cookPreviewError} retry={() => { if (cookingSlot) void openCookSlot(cookingSlot); }} class="mt-3" />{:else if cookPreview}{#if cookPreview.pantry_skipped}<Notice tone="info" message={$t("Pantry was skipped because it is disabled or not available to your account.")} />{/if}<ul class={cookingIngredientsClass}>{#each cookPreview.ingredients as item, index (index)}<li class="py-2">{item.name}: {$t('Deducted')} {cookQuantityLabel(item.deducted, item.unit, $uiLanguage)}; {$t('Missing')} {cookQuantityLabel(item.shortfall, item.unit, $uiLanguage)}{#if item.reason && !cookPreview.pantry_skipped}<span class="block text-xs text-ink-muted">{$t(item.reason === 'no_match' ? 'No matching pantry item' : item.reason === 'unit_mismatch' ? 'Pantry unit is incompatible' : 'You cannot edit this pantry item')}</span>{/if}</li>{/each}</ul>{/if}{#if cookError}<Notice tone="error" message={cookError} class="mt-3" />{/if}<Button class="mt-4" fullWidth disabled={cookBusy || cookPreviewLoading || !cookPreview} onclick={() => void confirmCookSlot()}>{$t(cookBusy ? 'Saving…' : 'Confirm cooked')}</Button>
 		{:else}{#if cookResult.pantry_skipped}<Notice tone="info" message={$t("Pantry was skipped because it is disabled or not available to your account.")} />{/if}<ul class={cookingIngredientsClass}>{#each cookResult.ingredients as item, index (index)}<li class="py-2">{item.name}: {$t('Deducted')} {cookQuantityLabel(item.deducted, item.unit, $uiLanguage)}; {$t('Missing')} {cookQuantityLabel(item.shortfall, item.unit, $uiLanguage)}{#if item.reason && !cookResult.pantry_skipped}<span class="block text-xs text-ink-muted">{$t(item.reason === 'no_match' ? 'No matching pantry item' : item.reason === 'unit_mismatch' ? 'Pantry unit is incompatible' : 'You cannot edit this pantry item')}</span>{/if}</li>{/each}</ul>{#if canAddShoppingItems && cookResult.ingredients.some((item) => item.shortfall !== '0.000')}<Button class="mt-4" fullWidth onclick={addCookedSlotShortfalls}>{$t('Add missing to shopping list')}</Button>{/if}{/if}
 	</Modal>{/if}
 </div>

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Card } from '#lib/components/ui/card/index.js';
@@ -50,6 +52,7 @@
 	let memberToRemove = $state<Member | null>(null);
 	let removeModalOpen = $state(false);
 	let message = $state('');
+	let loadError = $state('');
 	let error = $state('');
 
 	onMount(() => {
@@ -57,6 +60,8 @@
 	});
 
 	async function loadMembers(): Promise<void> {
+		loading = true;
+		loadError = '';
 		try {
 			const sessionResponse = await fetch('/api/auth/session', {
 				credentials: 'same-origin',
@@ -84,9 +89,9 @@
 
 			members = ((await memberResponse.json()) as MemberResponse).members ?? [];
 			events = ((await auditResponse.json()) as AuditResponse).events ?? [];
-			error = '';
+			loadError = '';
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Member information is unavailable. Check your connection and try again.';
+			loadError = cause instanceof Error ? cause.message : 'Member information is unavailable. Check your connection and try again.';
 		} finally {
 			loading = false;
 		}
@@ -229,8 +234,10 @@
 
 			{#if loading}
 				<Skeleton variant="list" label={$t("Loading members…")} class="mt-6" />
+			{:else if loadError}
+				<ErrorState message={loadError} retry={() => void loadMembers()} class="mt-6" />
 			{:else if members.length === 0}
-				<p class="mt-6 text-sm text-ink-muted">{$t("There are no household members to show.")}</p>
+				<EmptyState variant="compact" title={$t('There are no household members to show.')} class="mt-6" />
 			{:else}
 				<ul class="mt-5 divide-y divide-line">
 					{#each members as member (member.id)}
@@ -265,9 +272,9 @@
 			</div>
 			{#if loading}
 				<Skeleton variant="list" label={$t("Loading access history…")} class="mt-5" />
-			{:else if events.length === 0}
-				<p class="mt-5 text-sm text-ink-muted">{$t("No member changes have been recorded.")}</p>
-			{:else}
+			{:else if !loadError && events.length === 0}
+				<EmptyState variant="compact" title={$t('No member changes have been recorded.')} class="mt-5" />
+			{:else if !loadError}
 				<ol class="mt-5 divide-y divide-line">
 					{#each events as event (event.id)}
 						<li class="flex flex-col gap-1 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">

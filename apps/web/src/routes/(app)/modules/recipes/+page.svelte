@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Alert } from '#lib/components/ui/alert/index.js';
@@ -36,6 +37,7 @@
 
 	let recipes = $state<Recipe[]>([]);
 	let loading = $state(true);
+	let loadError = $state('');
 	let error = $state('');
 	let message = $state('');
 	let search = $state('');
@@ -72,7 +74,7 @@
 
 	async function loadRecipes(): Promise<void> {
 		loading = true;
-		error = '';
+		loadError = '';
 		if (!canView) {
 			recipes = [];
 			loading = false;
@@ -81,8 +83,8 @@
 		try {
 			const result = await api<RecipeResponse>('/api/recipes');
 			recipes = result.recipes ?? [];
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Recipes could not be loaded.';
+		} catch {
+			loadError = 'Recipes could not be loaded.';
 		} finally {
 			loading = false;
 		}
@@ -203,6 +205,8 @@
 		<h2 id="recipe-list-title" class="sr-only">{$t("Your recipes")}</h2>
 		{#if loading}
 			<Skeleton variant="list" label={$t("Loading recipes…")} />
+		{:else if loadError}
+			<ErrorState message={loadError} retry={() => void loadRecipes()} />
 		{:else if !canView}
 			<Notice tone="info" message="Recipes is enabled, but your account does not have read-only permission. Ask a household administrator to grant it." />
 		{:else if visibleRecipes.length === 0}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
@@ -29,13 +30,14 @@
 	let loading = $state(true);
 	let saving = $state(false);
 	let updatingReminder = $state(false);
+	let loadError = $state('');
 	let error = $state('');
 	let message = $state('');
 
 	onMount(() => { void load(); });
 
 	async function load(): Promise<void> {
-		loading = true; error = '';
+		loading = true; loadError = '';
 		try {
 			const [inboxResponse, preferencesResponse] = await Promise.all([
 				fetch('/api/reminders?include_snoozed=1', { credentials: 'same-origin', headers: { Accept: 'application/json' } }),
@@ -50,8 +52,8 @@
 			emailEnabled = preferenceResult.preferences.email_enabled;
 			leadDays = preferenceResult.preferences.lead_days;
 			sources = { ...defaultSources, ...preferenceResult.preferences.sources };
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Reminders are unavailable. Check your connection and try again.';
+		} catch {
+			loadError = 'Reminders are unavailable. Check your connection and try again.';
 		} finally { loading = false; }
 	}
 
@@ -127,8 +129,10 @@
 		</div>
 		{#if loading}
 			<Skeleton variant="list" label={$t('Loading reminders…')} class="mt-5" />
+		{:else if loadError}
+			<ErrorState message={loadError} retry={() => void load()} class="mt-5" />
 		{:else if reminders.length === 0}
-			<EmptyState title="No upcoming reminders. They appear here when enabled modules have an obligation or alert within your reminder window." class="mt-5" />
+			<EmptyState title={$t('No upcoming reminders. They appear here when enabled modules have an obligation or alert within your reminder window.')} class="mt-5" />
 		{:else}
 			<ul class="mt-5 divide-y divide-line">
 				{#each reminders as reminder (reminder.id)}

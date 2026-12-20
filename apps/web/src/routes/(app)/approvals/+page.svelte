@@ -23,6 +23,7 @@
 	let selected = $state<string[]>([]);
 	let busy = $state(true);
 	let deciding = $state(false);
+	let loadError = $state('');
 	let error = $state('');
 	let message = $state('');
 	const pending = $derived(decidable(actions));
@@ -33,12 +34,13 @@
 	});
 
 	async function load(): Promise<void> {
+		loadError = '';
 		busy = true;
 		try {
 			actions = await fetchApprovals();
 			selected = selected.filter((id) => decidable(actions).some((action) => action.id === id));
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : $t('Approvals are unavailable.');
+		} catch {
+			loadError = $t('Approvals are unavailable.');
 		} finally {
 			busy = false;
 		}
@@ -83,7 +85,7 @@
 <section class="mx-auto max-w-screen-xl">
 	<PageHeading eyebrow="Household" title="Approvals" description="Review changes that connected MCP clients want to save." />
 	{#if error}
-		<ErrorState message={error} retry={() => void load()} class="mt-5" />
+		<Notice tone="error" message={error} class="mt-5" />
 	{/if}
 	{#if message}
 		<Notice tone="success" class="mt-5" message={message} />
@@ -101,8 +103,10 @@
 		</div>
 		{#if busy && actions.length === 0}
 			<Skeleton variant="list" label={$t('Loading approvals…')} class="py-6" />
+		{:else if loadError && actions.length === 0}
+			<ErrorState message={loadError} retry={() => void load()} class="my-6" />
 		{:else if actions.length === 0}
-			<EmptyState title="No pending actions." class="my-6" />
+			<EmptyState title={$t('No pending actions.')} class="my-6" />
 		{:else}
 			<ul class="mt-4 space-y-4">
 				{#each actions as action (action.id)}

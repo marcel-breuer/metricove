@@ -7,6 +7,7 @@
 
 	let {
 		title,
+		variant = 'default',
 		description,
 		class: className = '',
 		actions,
@@ -16,6 +17,7 @@
 		onAction
 	}: {
 		title: string;
+		variant?: 'default' | 'compact';
 		description?: string;
 		class?: string;
 		actions?: Snippet;
@@ -26,10 +28,12 @@
 	} = $props();
 </script>
 
-<Empty.Root class={cn('flex-initial rounded-xl border border-line-strong px-5 py-6 text-wrap', className)}>
-	<Empty.Header class="w-full max-w-none gap-1.5">
+<Empty.Root class={cn('flex-initial text-wrap', variant === 'compact'
+	? 'items-start gap-2 rounded-lg border-0 p-0 text-left'
+	: 'rounded-xl border border-line-strong px-5 py-6', className)}>
+	<Empty.Header class={cn("w-full max-w-none gap-1.5", variant === "compact" && "items-start")}>
 		{#if icon}<div class="mb-1 text-ink-muted" aria-hidden="true">{@render icon()}</div>{/if}
-		<Empty.Title class="text-[0.9375rem] font-semibold tracking-normal text-ink">{$t(title)}</Empty.Title>
+		<Empty.Title class={cn("tracking-normal", variant === "compact" ? "text-sm font-normal text-ink-muted" : "text-[0.9375rem] font-semibold text-ink")}>{$t(title)}</Empty.Title>
 		{#if description}
 			<Empty.Description class="max-w-xl text-sm leading-6 text-ink-muted">{$t(description)}</Empty.Description>
 		{/if}

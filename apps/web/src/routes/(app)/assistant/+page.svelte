@@ -1,4 +1,6 @@
 <script lang="ts">
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import RowActions from '#lib/ui/RowActions.svelte';
@@ -40,6 +42,9 @@
 	let status = $state<AssistantStatus | null>(null);
 	let question = $state('');
 	let answer = $state('');
+	let loadError = $state('');
+	let contextLoading = $state(true);
+	let contextLoadError = $state(false);
 	let error = $state('');
 	let loading = $state(true);
 	let submitting = $state(false);
@@ -79,14 +84,18 @@
 	});
 
 	async function loadContext(): Promise<void> {
+		contextLoading = true;
+		contextLoadError = false;
 		try {
 			const response = await fetch('/api/ai/context', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
-			if (!response.ok) return;
+			if (!response.ok) throw new Error('Saved context is unavailable.');
 			const payload = await response.json();
 			contextEntries = payload.items ?? [];
 			contextEnabled = payload.enabled ?? true;
 		} catch {
-			contextError = 'Saved context is unavailable.';
+			contextLoadError = true;
+		} finally {
+			contextLoading = false;
 		}
 	}
 
@@ -172,7 +181,7 @@
 
 	async function loadStatus(): Promise<void> {
 		loading = true;
-		error = '';
+		loadError = '';
 
 		try {
 			const response = await fetch('/api/ai/assistant', {
@@ -182,8 +191,8 @@
 			const payload = (await response.json()) as AssistantResponse & AssistantStatus;
 			if (!response.ok) throw new Error(payload.message ?? 'Assistant status is unavailable.');
 			status = payload;
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Assistant status is unavailable.';
+		} catch {
+			loadError = 'Assistant status is unavailable.';
 		} finally {
 			loading = false;
 		}
@@ -242,6 +251,8 @@
 
 	{#if loading}
 		<Skeleton variant="list" label={$t("Loading assistant settings…")} />
+	{:else if loadError}
+		<ErrorState message={loadError} retry={() => void loadStatus()} />
 	{:else if status}
 		<Card as="section" variant="glass" aria-labelledby="provider-title" class="p-5 sm:p-6">
 			<div class="flex flex-wrap items-start justify-between gap-4">
@@ -259,7 +270,7 @@
 			{#if status.modules.length > 0}
 				<p class="mt-4 text-xs leading-5 text-ink-subtle">{$t("Read-only data tools currently available:")} {status.modules.join(', ')}. Tool access is checked again for every request.</p>
 			{:else}
-				<p class="mt-4 text-xs leading-5 text-ink-subtle">{$t("No data modules are currently available to the assistant.")}</p>
+				<EmptyState variant="compact" title={$t('No data modules are currently available to the assistant.')} class="mt-4" />
 			{/if}
 		</Card>
 
@@ -302,7 +313,11 @@
 				<div class="sm:col-span-2"><Button size="medium" variant="primary" type="submit" disabled={contextBusy || !contextContent.trim() || (contextScope === 'project' && !contextProject.trim())}>{$t(contextBusy ? 'Saving…' : ACTION_LABELS.save)}</Button></div>
 			</form>
 			</Modal>
-			{#if contextEntries.length}
+			{#if contextLoading}
+				<Skeleton variant="list" label={$t('Loading saved context…')} class="mt-5" />
+			{:else if contextLoadError}
+				<ErrorState message={$t('Saved context is unavailable.')} retry={() => void loadContext()} class="mt-5" />
+			{:else if contextEntries.length}
 				<Card as="ul" variant="inset" class="mt-6 divide-y divide-line">
 					{#each contextEntries as entry (entry.id)}
 						<li class="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
@@ -311,7 +326,7 @@
 						</li>
 					{/each}
 				</Card>
-			{:else}<p class="mt-5 text-sm text-ink-subtle">{$t("No saved context yet.")}</p>{/if}
+			{:else}<EmptyState variant="compact" title={$t('No saved context yet.')} class="mt-5" />{/if}
 			{#if contextMessage}<Alert variant="plain" role="status" class="mt-4 text-sm text-positive">{contextMessage}</Alert>{/if}
 			{#if contextError}<Alert variant="plain" role="alert" class="mt-4 text-sm text-danger">{$t(contextError)}</Alert>{/if}
 			{#if contextToEdit}<Modal bind:open={contextEditOpen} title={$t('Edit saved context')}><form onsubmit={(event) => { event.preventDefault(); void updateContext(); }} class="space-y-4">{#if contextError}<Alert variant="plain" role="alert" class="text-sm text-danger">{$t(contextError)}</Alert>{/if}<div><Label variant="field" for="markdown-field-1" class="block text-sm font-medium text-ink-secondary">{$t('Context')}</Label><MarkdownEditor id="markdown-field-1" bind:value={editedContextContent} required maxlength={4000} rows={5} class="mt-2 w-full rounded-[10px] border border-line-strong bg-page px-3 py-3 text-sm leading-6 text-ink max-sm:text-base" /></div><Button size="medium" variant="primary" type="submit" disabled={contextBusy || !editedContextContent.trim()}>{$t(contextBusy ? 'Saving…' : ACTION_LABELS.save)}</Button></form></Modal>{/if}

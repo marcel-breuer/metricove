@@ -33,4 +33,4 @@ Offline data is stored in the browser (IndexedDB) and is scoped to the signed-in
 
 ## Shared interface states
 
-Use `EmptyState` for missing records, `Skeleton` while content is loading, and `ErrorState` when a view can be retried. Keep state copy in the shared English and German translation catalog. Only pass an empty-state action when the current member has the matching create capability; the component does not infer permissions.
+Use `EmptyState` for missing records, `Skeleton` while content is loading, and `ErrorState` when a view can be retried. Use the compact `EmptyState` variant inside cards and tabs and a line or short list `Skeleton` for secondary panels. Show load errors before empty results and wire retry to the same loader with the current filters, page, or record. Keep mutation and validation messages near the controls that raised them. Keep state copy in the shared English and German translation catalog. Only pass an empty-state action when the current member has the matching create capability; the component does not infer permissions.

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import GripVertical from '@lucide/svelte/icons/grip-vertical';
@@ -84,7 +85,7 @@
 <Card as="section" variant="glass" class="mt-7 p-4 sm:p-5" aria-labelledby="today-layout-heading" aria-busy={busy}>
 	<h2 id="today-layout-heading" tabindex="-1" class="text-lg font-semibold text-ink">{$t('Customize Today')}</h2>
 	{#if layout.length === 0}
-		<p class="mt-3 text-sm text-ink-muted">{$t('No widgets are available.')}</p>
+		<EmptyState variant="compact" title="No widgets are available." class="mt-3" />
 	{:else}
 		<ol class="mt-3 divide-y divide-line">
 			{#each layout as entry, index (entry.key)}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import { chartTip } from '#lib/ui/chart-tip';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -40,6 +41,9 @@
 	let widgets = $state<AnalyticsWidget[]>([]);
 	let loading = $state(true);
 	let saving = $state(false);
+	let loadError = $state('');
+	let reportError = $state('');
+	let reportLoading = $state(false);
 	let error = $state('');
 	let message = $state('');
 	let metricKey = $state('');
@@ -94,25 +98,28 @@
 
 	async function loadDashboard(): Promise<void> {
 		loading = true;
-		error = '';
+		loadError = '';
 		try {
 			const result = await api<AnalyticsResponse>('/api/analytics/dashboard');
 			catalog = result.catalog ?? [];
 			widgets = result.widgets ?? [];
 			if (!catalog.some((metric) => metric.key === metricKey)) metricKey = catalog[0]?.key ?? '';
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Analytics could not be loaded.';
+		} catch {
+			loadError = 'Analytics could not be loaded.';
 		} finally {
 			loading = false;
 		}
 	}
 
 	async function loadReport(): Promise<void> {
-		error = '';
+		reportError = '';
+		reportLoading = true;
 		try {
 			report = await fetchAnalyticsReport(reportYear, reportMonth);
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Analytics could not be loaded.';
+		} catch {
+			reportError = 'Analytics could not be loaded.';
+		} finally {
+			reportLoading = false;
 		}
 	}
 
@@ -233,11 +240,15 @@
 			<div class="flex flex-wrap items-end gap-3">
 				<label class="text-sm text-ink-secondary">{$t('Year')}<Input type="number" min="2000" max="2100" bind:value={reportYear} class="mt-1 w-28" /></label>
 				<label class="text-sm text-ink-secondary">{$t('Period')}<NativeSelect.Root variant="glass" bind:value={reportMonth} class="mt-1 w-40"><NativeSelect.Option value={null}>{$t('Full year')}</NativeSelect.Option>{#each Object.entries(monthLabels) as [value, label] (value)}<NativeSelect.Option value={Number(value)}>{$t(label)}</NativeSelect.Option>{/each}</NativeSelect.Root></label>
-				<Button size="small" variant="secondary" onclick={loadReport}>{$t('View report')}</Button>
+				<Button size="small" variant="secondary" onclick={loadReport} disabled={reportLoading}>{$t('View report')}</Button>
 				<Button size="small" variant="secondary" onclick={() => window.print()}>{$t('Print report')}</Button>
 			</div>
 		</div>
-		{#if report}
+		{#if reportLoading}
+			<Skeleton variant="list" label={$t('Loading analytics report…')} class="mt-4" />
+		{:else if reportError}
+			<ErrorState message={reportError} retry={() => void loadReport()} class="mt-4" />
+		{:else if report}
 			<p class="mt-4 text-sm text-ink-secondary">{report.period.from} – {report.period.to} · {$t('Compared with')} {report.comparison.from} – {report.comparison.to}</p>
 			<div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
 				{#each Object.entries(report.sections) as [key, values] (key)}
@@ -276,7 +287,7 @@
 				<Badge class="border-line-strong px-3 py-1 font-medium text-ink-muted leading-4 whitespace-normal">{$t('{count} / 12 widgets', { count: widgets.length })}</Badge>
 			</div>
 			{#if catalog.length === 0}
-				<Alert variant="plain" role="status" class="mt-5 rounded-xl border border-line bg-page p-4 text-sm leading-6 text-ink-muted">{$t("No data sources are available yet. Ask an administrator to enable a source module and give you read-only access.")}</Alert>
+				<EmptyState variant="compact" title={$t('No data sources are available yet. Ask an administrator to enable a source module and give you read-only access.')} class="mt-5" />
 			{:else}
 				<form class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3" onsubmit={createWidget}>
 					<label class="block text-xs font-medium text-ink-secondary">{$t('Data table')}
@@ -317,8 +328,10 @@
 
 	{#if loading}
 		<Skeleton variant="list" label={$t('Loading your charts…')} class="mt-6" />
+	{:else if loadError}
+		<ErrorState message={loadError} retry={() => void loadDashboard()} class="mt-6" />
 	{:else if widgets.length === 0}
-		<EmptyState class="mt-6" title="Your dashboard is ready to configure." description="Add a chart to compare reading values or changes across the utility and vehicle records you can view." actionLabel={canCreate ? ACTION_LABELS.add : undefined} onAction={canCreate ? () => (createOpen = true) : undefined} />
+		<EmptyState class="mt-6" title={$t('Your dashboard is ready to configure.')} description="Add a chart to compare reading values or changes across the utility and vehicle records you can view." actionLabel={canCreate ? ACTION_LABELS.add : undefined} onAction={canCreate ? () => (createOpen = true) : undefined} />
 	{:else}
 		<div class="mt-6 grid gap-4 xl:grid-cols-2">
 			{#each widgets as widget (widget.id)}
@@ -331,7 +344,7 @@
 					{#if !widget.available}
 						<Alert variant="plain" role="status" class="mt-5 rounded-xl border border-line bg-page p-4 text-sm leading-6 text-ink-muted">{$t("This source is no longer available to your account. Its records are not loaded. The widget will return when read-only access is restored.")}</Alert>
 					{:else if widget.series.length === 0}
-						<Alert variant="plain" role="status" class="mt-5 grid min-h-48 place-items-center rounded-xl border border-line bg-page p-5 text-center text-sm text-ink-muted">{$t("No visible records match this time range.")}</Alert>
+						<EmptyState variant="compact" title={$t('No visible records match this time range.')} class="mt-5" />
 					{:else}
 						<div class="mt-5 grid gap-4">
 							{#each widget.series as series (series.label)}
