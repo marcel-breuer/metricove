@@ -11,6 +11,15 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
+	import {
+		NOTIFICATION_CHANNELS,
+		NOTIFICATION_SOURCES,
+		fetchNotificationPreferences,
+		notificationChannelLabels,
+		notificationSourceLabels,
+		saveNotificationPreferences,
+		type NotificationPreferences
+	} from '#lib/notifications';
 	import { csrfToken, firstError, type ApiResponse, type AuthUser } from '#lib/auth';
 	import { apiRequest } from '#lib/api-client';
 	import { formatMeasurement } from '#lib/number-format';
@@ -36,6 +45,34 @@
 	let name = $state('');
 	let email = $state('');
 	let profileTab = $state<ProfileTab>('account');
+	let notificationPreferences = $state<NotificationPreferences>({ reminder: 'in_app', task_due: 'in_app', task_assigned: 'in_app', mcp_approval: 'in_app' });
+	let notificationMessage = $state('');
+	let notificationFailed = $state(false);
+	let notificationBusy = $state(false);
+
+	async function loadNotificationPreferences(): Promise<void> {
+		try {
+			notificationPreferences = await fetchNotificationPreferences();
+		} catch (cause) {
+			notificationFailed = true;
+			notificationMessage = cause instanceof Error ? cause.message : 'Notification preferences could not be loaded.';
+		}
+	}
+
+	async function savePreferences(): Promise<void> {
+		notificationBusy = true;
+		notificationMessage = '';
+		notificationFailed = false;
+		try {
+			notificationPreferences = await saveNotificationPreferences(notificationPreferences);
+			notificationMessage = 'Notification preferences saved.';
+		} catch (cause) {
+			notificationFailed = true;
+			notificationMessage = cause instanceof Error ? cause.message : 'Notification preferences could not be saved.';
+		} finally {
+			notificationBusy = false;
+		}
+	}
 	let onboardingError = $state('');
 	async function reopenChecklist(): Promise<void> {
 		try {
@@ -93,6 +130,7 @@
 	let pendingActionCount = $derived(mcpActions.filter((action) => action.state === 'pending').length);
 
 	onMount(() => {
+			void loadNotificationPreferences();
 		profileTab = selectedProfileTab(page.url);
 		void loadProfile();
 		void loadMcpAccess();
@@ -463,6 +501,26 @@
 					{#if message}<Notice tone="success" message={$t(message)} />{/if}{#if error}<Notice tone="error" message={$t(error)} />{/if}
 					<Button size="medium" variant="primary" type="submit" disabled={busy}>{busy ? $t('Saving…') : $t(ACTION_LABELS.save)}</Button>
 				</form>
+				<section class="mt-8 border-t border-line pt-6">
+					<h3 class="text-lg font-semibold">{$t('Notification preferences')}</h3>
+					<p class="mt-1 text-sm text-ink-muted">{$t('Choose how each notification source reaches you.')}</p>
+					<div class="mt-4 grid gap-3 sm:grid-cols-2">
+						{#each NOTIFICATION_SOURCES as source (source)}
+							<Label variant="field" class="text-sm">
+								{$t(notificationSourceLabels[source])}
+								<NativeSelect.Root bind:value={notificationPreferences[source]} class="mt-1">
+									{#each NOTIFICATION_CHANNELS as channel (channel)}
+										<NativeSelect.Option value={channel}>{$t(notificationChannelLabels[channel])}</NativeSelect.Option>
+									{/each}
+								</NativeSelect.Root>
+							</Label>
+						{/each}
+					</div>
+					{#if notificationMessage}
+						<Notice tone={notificationFailed ? 'error' : 'success'} class="mt-3" message={$t(notificationMessage)} />
+					{/if}
+					<Button class="mt-4" variant="secondary" size="small" onclick={() => void savePreferences()} disabled={notificationBusy}>{$t('Save notification preferences')}</Button>
+				</section>
 			</Panel>
 			</Tabs.Content>
 		{:else if profileTab === 'region'}

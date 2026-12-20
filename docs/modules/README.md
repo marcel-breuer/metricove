@@ -306,3 +306,7 @@ MCP tool activity (time, token, tool, module, `read`/`write` type, `success`/`de
 
 ## Cross-module rule
 A shared integration must not make an optional module mandatory. Shopping works when Recipes, Pantry and Meal Planning are disabled. Meal Planning supports free-text dishes. Disabled or inaccessible sources degrade gracefully, and re-enabling restores only authorized integration access without deleting data.
+
+## In-app notifications
+
+Core exposes a member-scoped notification inbox at `GET /api/notifications`, an unread count at `GET /api/notifications/unread-count`, and read actions at `POST /api/notifications/{id}/read` and `POST /api/notifications/read-all`. `GET` and `PUT /api/notifications/preferences` manage per-source delivery preferences (`in_app`, `email`, `both`, or `off`) for reminders, due tasks, task assignments, and pending MCP approvals. Notifications are filtered against current module access and record visibility, and old entries are pruned by the scheduled notification command.

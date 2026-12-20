@@ -32,6 +32,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 	import * as Sheet from '#lib/components/ui/sheet/index.js';
 	import Button from '#lib/ui/Button.svelte';
 	import MobileTabBar from '#lib/ui/MobileTabBar.svelte';
+	import NotificationBell from '#lib/ui/NotificationBell.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import ModuleIcon from '#lib/ui/ModuleIcon.svelte';
 	import { setUserPreferences, t } from '#lib/i18n';
@@ -501,6 +502,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 						<p class="truncate text-base font-semibold tracking-tight text-ink">{pageTitle}</p>
 						<p class="hidden text-xs text-ink-muted xl:block">{$t('Your household, in one private place')}</p>
 					</div>
+				<NotificationBell />
 				</div>
 				{#if !loading && quickCreateGroups.length > 0}
 					<DropdownMenu.Root bind:open={createMenuOpen}>

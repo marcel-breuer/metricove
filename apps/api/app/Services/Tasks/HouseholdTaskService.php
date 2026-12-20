@@ -14,6 +14,7 @@ use App\Models\HouseholdTaskCompletion;
 use App\Models\ModuleUserPermission;
 use App\Models\User;
 use App\Services\Modules\ModuleAccessService;
+use App\Services\Notifications\NotificationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -139,6 +140,13 @@ class HouseholdTaskService
 
             return $task;
         }, 3);
+
+        $assignedMember = $task->assignee_user_id === null ? null : User::query()->whereKey($task->assignee_user_id)->first();
+        if ($assignedMember instanceof User && $assignedMember->id !== $actor->id) {
+            app(NotificationService::class)->notify(
+                $assignedMember, 'task_assigned', self::MODULE, $task, 'Task assigned', [], 'task_assigned:'.$task->id.':'.$task->version,
+            );
+        }
 
         return $this->present($actor, $task->fresh(['assignee', 'completions.completedBy']));
     }

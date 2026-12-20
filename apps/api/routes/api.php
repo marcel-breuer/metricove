@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\McpController;
 use App\Http\Controllers\Api\MealPlanningController;
 use App\Http\Controllers\Api\ModuleDiscoveryController;
 use App\Http\Controllers\Api\NoteController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OnboardingController;
 use App\Http\Controllers\Api\PantryController;
 use App\Http\Controllers\Api\PasswordResetController;
@@ -67,6 +68,13 @@ Route::middleware('web')->group(function (): void {
         Route::get('/onboarding', [OnboardingController::class, 'index'])->name('onboarding.index');
         Route::patch('/onboarding', [OnboardingController::class, 'update'])->name('onboarding.update');
         Route::get('/reminders', [ReminderController::class, 'index'])->name('reminders.index');
+        Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+        Route::get('/notifications/unread-count', [NotificationController::class, 'count'])->name('notifications.count');
+        Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
+        Route::get('/notifications/preferences', [NotificationController::class, 'preferences'])->name('notifications.preferences');
+        Route::put('/notifications/preferences', [NotificationController::class, 'updatePreferences'])->name('notifications.preferences.update');
+        Route::post('/notifications/{notification}/read', [NotificationController::class, 'read'])->whereNumber('notification')->name('notifications.read');
+        Route::post('/reminders/read-all', [ReminderController::class, 'markAllRead'])->name('reminders.read-all');
         Route::get('/reminders/preferences', [ReminderController::class, 'preferences'])->name('reminders.preferences');
         Route::patch('/reminders/preferences', [ReminderController::class, 'updatePreferences'])->name('reminders.preferences.update');
         Route::patch('/reminders/{reminder}', [ReminderController::class, 'update'])

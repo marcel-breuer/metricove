@@ -37,6 +37,11 @@ class ReminderController extends Controller
         return response()->json(['message' => 'Reminder updated.']);
     }
 
+    public function markAllRead(Request $request, ReminderService $reminders): JsonResponse
+    {
+        return response()->json(['updated' => $reminders->markAllRead($this->actor($request))]);
+    }
+
     private function actor(Request $request): User
     {
         $actor = $request->user('web');

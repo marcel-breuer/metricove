@@ -8,6 +8,7 @@ use App\Models\McpAccessToken;
 use App\Models\McpActionPreview;
 use App\Models\User;
 use App\Models\UtilityReading;
+use App\Services\Notifications\NotificationService;
 use App\Services\Utilities\DecimalValue;
 use App\Services\Utilities\UtilityService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -92,6 +93,9 @@ class UtilityReadingMcpService
                 'state' => 'pending',
                 'expires_at' => now()->addMinutes(10),
             ]);
+            app(NotificationService::class)->notify(
+                $actor, 'mcp_approval', 'core', $preview, 'MCP approval pending', [], 'mcp_approval:'.$preview->id,
+            );
 
             $this->audit($actor, 'mcp.action.previewed', [
                 'preview_id' => $preview->id,
