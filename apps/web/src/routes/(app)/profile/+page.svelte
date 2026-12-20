@@ -250,6 +250,7 @@
 		profileTab = value as ProfileTab;
 		void goto(profileTabUrl(page.url, profileTab), { replace: true, reset: false });
 		if (profileTab === 'exports') void loadExports();
+		if (profileTab === 'integrations') void loadActivity();
 	}
 
 	async function changePassword(event: SubmitEvent): Promise<void> {
