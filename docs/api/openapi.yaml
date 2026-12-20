@@ -91,6 +91,39 @@ components:
                 - integer
                 - 'null'
               description: 'Visible pantry items using this ingredient; null when Pantry usage cannot be viewed.'
+    TodayLayout:
+      type: object
+      required:
+        - layout
+      properties:
+        layout:
+          type: array
+          maxItems: 6
+          description: 'Widget order as displayed on Today. Each key may occur only once.'
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - key
+              - hidden
+              - size
+            properties:
+              key:
+                type: string
+                enum:
+                  - due
+                  - meals
+                  - shopping
+                  - pantry
+                  - readings
+                  - analytics
+              hidden:
+                type: boolean
+              size:
+                type: string
+                enum:
+                  - small
+                  - large
     Error:
       type: object
       required:
@@ -1776,6 +1809,80 @@ paths:
               required:
                 - name
                 - email
+      security:
+        -
+          sessionCookie: {}
+  /api/profile/today-layout:
+    get:
+      summary: 'Get profile today layout'
+      operationId: getApiProfileTodayLayout
+      description: 'Returns the current member’s saved layout, excluding disabled or inaccessible widgets. An empty list uses the default layout.'
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodayLayout'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+      tags:
+        - 'Profile and MCP access'
+      security:
+        -
+          sessionCookie: {}
+    put:
+      summary: 'Replace profile today layout'
+      operationId: putApiProfileTodayLayout
+      description: 'Replaces the current member’s layout. Entries for disabled or inaccessible widgets are ignored.'
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodayLayout'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - 'Profile and MCP access'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TodayLayout'
+      security:
+        -
+          sessionCookie: {}
+    delete:
+      summary: 'Delete profile today layout'
+      operationId: deleteApiProfileTodayLayout
+      description: 'Resets the current member’s layout to its defaults and returns an empty list.'
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodayLayout'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - 'Profile and MCP access'
       security:
         -
           sessionCookie: {}

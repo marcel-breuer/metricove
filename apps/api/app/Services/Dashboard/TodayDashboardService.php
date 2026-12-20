@@ -14,6 +14,7 @@ use App\Services\Tasks\HouseholdTaskService;
 use App\Services\Utilities\UtilityService;
 use App\Services\Vehicles\VehicleService;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 
 class TodayDashboardService
 {
@@ -32,10 +33,9 @@ class TodayDashboardService
     /** @return array<string, mixed> */
     public function today(User $actor, ?int $shoppingListId = null): array
     {
-        $enabled = array_fill_keys($this->states->enabledKeys(), true);
-        $permissions = ModuleUserPermission::query()->where('user_id', $actor->id)->get()->keyBy('module_key');
-        $canView = static fn (string $module): bool => isset($enabled[$module]) && $permissions->has($module) && (bool) $permissions->get($module)->can_view;
-        $canCreate = static fn (string $module): bool => isset($enabled[$module]) && $permissions->has($module) && (bool) $permissions->get($module)->can_create;
+        $permissions = $this->enabledPermissions($actor);
+        $canView = static fn (string $module): bool => $permissions->get($module)->can_view ?? false;
+        $canCreate = static fn (string $module): bool => $permissions->get($module)->can_create ?? false;
 
         $today = CarbonImmutable::today();
         $weekEnd = $today->endOfWeek()->toDateString();
@@ -73,15 +73,7 @@ class TodayDashboardService
                 ->all();
         }
 
-        $reminderRows = collect($this->reminders->index($actor)['reminders'])
-            ->filter(static fn (array $reminder): bool => $reminder['due_on'] <= $weekEnd)
-            ->map(static fn (array $reminder): array => [
-                ...$reminder,
-                'due_state' => $reminder['due_on'] < $today->toDateString() ? 'overdue' : ($reminder['due_on'] === $today->toDateString() ? 'today' : 'this_week'),
-            ])
-            ->take(12)
-            ->values()
-            ->all();
+        $reminderRows = $this->dueReminders($actor, $today);
 
         if ($canView('tasks') || $reminderRows !== []) {
             $cards['due'] = ['tasks' => $taskRows, 'reminders' => $reminderRows];
@@ -159,5 +151,48 @@ class TodayDashboardService
             'onboarding_modules' => $onboardingModules,
             'cards' => $cards,
         ];
+    }
+
+    /** @return list<string> */
+    public function availableWidgets(User $actor): array
+    {
+        $permissions = $this->enabledPermissions($actor);
+        $canView = static fn (string $module): bool => $permissions->get($module)->can_view ?? false;
+
+        return array_keys(array_filter([
+            'due' => $canView('tasks') || $this->dueReminders($actor, CarbonImmutable::today()) !== [],
+            'meals' => $canView('meal_planning'),
+            'shopping' => $canView('shopping'),
+            'pantry' => $canView('pantry'),
+            'readings' => $canView('utilities') || $canView('vehicles'),
+            'analytics' => $canView('analytics'),
+        ]));
+    }
+
+    /** @return Collection<string, ModuleUserPermission> */
+    private function enabledPermissions(User $actor): Collection
+    {
+        return ModuleUserPermission::query()
+            ->where('user_id', $actor->id)
+            ->whereIn('module_key', $this->states->enabledKeys())
+            ->get()
+            ->keyBy('module_key');
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function dueReminders(User $actor, CarbonImmutable $today): array
+    {
+        $weekEnd = $today->endOfWeek()->toDateString();
+
+        return collect($this->reminders->index($actor)['reminders'])
+            ->filter(static fn (array $reminder): bool => $reminder['due_on'] <= $weekEnd)
+            ->map(static fn (array $reminder): array => [
+                ...$reminder,
+                'due_state' => $reminder['due_on'] < $today->toDateString() ? 'overdue' : ($reminder['due_on'] === $today->toDateString() ? 'today' : 'this_week'),
+            ])
+            ->take(12)
+            ->values()
+            ->all();
+
     }
 }

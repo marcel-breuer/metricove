@@ -14,10 +14,11 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
 
 /**
+ * @property list<array{key: string, hidden: bool, size: 'small'|'large'}>|null $today_layout
  * @property array<string, array{level: string, approvals: array<string, bool>}>|null $mcp_module_permissions
  */
 #[Fillable(['name', 'email', 'password', 'language', 'number_locale', 'default_currency', 'currency_display', 'monthly_digest_enabled'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'today_layout'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -48,6 +49,7 @@ class User extends Authenticatable
             'reminder_sources' => 'array',
             'notification_preferences' => 'array',
             'mcp_module_permissions' => 'array',
+            'today_layout' => 'array',
             'onboarding_dismissed_at' => 'datetime',
             'password' => 'hashed',
         ];

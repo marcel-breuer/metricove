@@ -32,6 +32,7 @@ use App\Http\Controllers\Api\RecipesController;
 use App\Http\Controllers\Api\ReminderController;
 use App\Http\Controllers\Api\ShoppingController;
 use App\Http\Controllers\Api\TodayDashboardController;
+use App\Http\Controllers\Api\TodayLayoutController;
 use App\Http\Controllers\Api\TrackingController;
 use App\Http\Controllers\Api\UtilitiesController;
 use App\Http\Controllers\Api\VehiclesController;
@@ -108,6 +109,9 @@ Route::middleware('web')->group(function (): void {
         Route::post('/auth/logout', [AuthenticationController::class, 'logout'])->name('auth.logout');
         Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
         Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+        Route::get('/profile/today-layout', [TodayLayoutController::class, 'show'])->name('profile.today-layout.show');
+        Route::put('/profile/today-layout', [TodayLayoutController::class, 'update'])->name('profile.today-layout.update');
+        Route::delete('/profile/today-layout', [TodayLayoutController::class, 'destroy'])->name('profile.today-layout.destroy');
         Route::post('/profile/password', [ProfileController::class, 'changePassword'])
             ->middleware('throttle:password-change')
             ->name('profile.password');

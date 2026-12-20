@@ -2,6 +2,7 @@
 
 namespace App\Docs\OpenApi;
 
+use App\Services\Dashboard\TodayLayoutService;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Str;
 use Knuckles\Camel\Output\OutputEndpointData;
@@ -67,6 +68,27 @@ class ApiContractGenerator extends OpenApiGenerator
                     ],
                 ],
             ],
+            'TodayLayout' => [
+                'type' => 'object',
+                'required' => ['layout'],
+                'properties' => [
+                    'layout' => [
+                        'type' => 'array',
+                        'maxItems' => count(TodayLayoutService::KEYS),
+                        'description' => 'Widget order as displayed on Today. Each key may occur only once.',
+                        'items' => [
+                            'type' => 'object',
+                            'additionalProperties' => false,
+                            'required' => ['key', 'hidden', 'size'],
+                            'properties' => [
+                                'key' => ['type' => 'string', 'enum' => TodayLayoutService::KEYS],
+                                'hidden' => ['type' => 'boolean'],
+                                'size' => ['type' => 'string', 'enum' => TodayLayoutService::SIZES],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
             'Error' => $error,
             'ValidationError' => [
                 'type' => 'object', 'required' => ['message', 'errors'],
@@ -128,6 +150,21 @@ class ApiContractGenerator extends OpenApiGenerator
         }
         ksort($responses);
         $pathItem['responses'] = $responses;
+
+        if ($endpoint->uri === 'api/profile/today-layout') {
+            $content = ['application/json' => ['schema' => ['$ref' => '#/components/schemas/TodayLayout']]];
+            $pathItem['description'] = match ($method) {
+                'PUT' => 'Replaces the current member’s layout. Entries for disabled or inaccessible widgets are ignored.',
+                'DELETE' => 'Resets the current member’s layout to its defaults and returns an empty list.',
+                default => 'Returns the current member’s saved layout, excluding disabled or inaccessible widgets. An empty list uses the default layout.',
+            };
+            $pathItem['responses']['200']['content'] = $content;
+            unset($pathItem['responses']['409']);
+
+            if ($method === 'PUT') {
+                $pathItem['requestBody'] = ['required' => true, 'content' => $content];
+            }
+        }
 
         if ($method === 'GET') {
             $description = match ($endpoint->uri) {
