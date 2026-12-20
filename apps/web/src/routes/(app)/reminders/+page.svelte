@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { Alert } from '#lib/components/ui/alert/index.js';
@@ -108,9 +110,9 @@
 			<Button variant="secondary" size="small" type="button" onclick={() => void load()} disabled={loading} class="rounded-lg border-line-strong bg-transparent px-3 py-2 text-sm font-medium text-ink-secondary hover:border-accent-ink focus-visible:outline-accent-ink disabled:opacity-50">{$t('Refresh')}</Button>
 		</div>
 		{#if loading}
-			<Alert variant="plain" role="status" class="mt-5 text-sm text-ink-muted">{$t('Loading reminders…')}</Alert>
+			<Skeleton variant="list" label={$t('Loading reminders…')} class="mt-5" />
 		{:else if reminders.length === 0}
-			<Card variant="inset" class="mt-5 rounded-xl px-4 py-5 text-sm text-ink-muted">{$t('No upcoming reminders. They appear here when enabled modules have an obligation or alert within your reminder window.')}</Card>
+			<EmptyState title="No upcoming reminders. They appear here when enabled modules have an obligation or alert within your reminder window." class="mt-5" />
 		{:else}
 			<ul class="mt-5 divide-y divide-line">
 				{#each reminders as reminder (reminder.id)}

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import ErrorState from '#lib/ui/ErrorState.svelte';
+	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { onMount } from 'svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -79,7 +82,7 @@
 <section class="mx-auto max-w-screen-xl">
 	<PageHeading eyebrow="Household" title="Approvals" description="Review changes that connected MCP clients want to save." />
 	{#if error}
-		<Notice tone="error" class="mt-5" message={error} />
+		<ErrorState message={error} retry={() => void load()} class="mt-5" />
 	{/if}
 	{#if message}
 		<Notice tone="success" class="mt-5" message={message} />
@@ -96,9 +99,9 @@
 			</div>
 		</div>
 		{#if busy && actions.length === 0}
-			<p class="py-8 text-sm text-ink-muted">{$t('Loading approvals…')}</p>
+			<Skeleton variant="list" label={$t('Loading approvals…')} class="py-6" />
 		{:else if actions.length === 0}
-			<p class="py-8 text-sm text-ink-muted">{$t('No pending actions.')}</p>
+			<EmptyState title="No pending actions." class="my-6" />
 		{:else}
 			<ul class="mt-4 space-y-4">
 				{#each actions as action (action.id)}

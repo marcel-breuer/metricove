@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { page } from '$app/state';
 	import { onDestroy, getContext } from 'svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
@@ -294,9 +296,9 @@
 		{#if pagination.total > 0}<p class="text-sm text-ink-muted" aria-live="polite">{$t('Showing {start}–{end} of {total} ingredients', { start: formatNumber((catalogPage - 1) * Number(pageSize) + 1), end: formatNumber(Math.min(catalogPage * Number(pageSize), pagination.total)), total: formatNumber(pagination.total) })}</p>{/if}
 		<Card variant="glass" class="overflow-hidden">
 			{#if loading}
-				<p role="status" class="p-6 text-sm text-ink-muted">{$t('Loading ingredients…')}</p>
+				<Skeleton variant="list" label={$t('Loading ingredients…')} class="p-6" />
 			{:else if ingredients.length === 0}
-				<p class="p-6 text-sm text-ink-muted">{$t('No ingredients found.')}</p>
+				<EmptyState title="No ingredients found." class="m-6" />
 			{:else}
 				<ul class="divide-y divide-line" aria-label={$t('Ingredient catalog')}>
 					{#each ingredients as ingredient (ingredient.id)}
