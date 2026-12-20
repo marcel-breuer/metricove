@@ -14,6 +14,7 @@ use App\Services\Mcp\McpCompactToolHandler;
 use App\Services\Mcp\McpDomainReadToolHandler;
 use App\Services\Mcp\McpDomainReadWorkflowRegistry;
 use App\Services\Mcp\McpHouseholdOverview;
+use App\Services\Mcp\McpWriteBatchToolHandler;
 use App\Services\Mcp\McpWriteCompleteToolHandler;
 use App\Services\Mcp\McpWriteStatusToolHandler;
 use App\Services\Mcp\McpWriteToolHandler;
@@ -299,6 +300,7 @@ class McpController extends Controller
         }
 
         $hasWriteTool = false;
+        $batchTools = [];
         foreach ($writeRegistry->all() as $workflow) {
             $candidateScopes = array_map(fn (string $capability): string => $workflow['module'].':'.$capability, $workflow['capabilities']);
             $hasScope = array_intersect($candidateScopes, $scopes) !== [];
@@ -306,6 +308,7 @@ class McpController extends Controller
                 continue;
             }
             $hasWriteTool = true;
+            $batchTools[] = $workflow['name'];
             $name = substr($workflow['name'], strlen('preview_'));
             $server->add(
                 new McpToolSchema(
@@ -320,6 +323,36 @@ class McpController extends Controller
         }
 
         if ($hasWriteTool) {
+            $server->add(
+                new McpToolSchema(
+                    name: 'preview_batch',
+                    title: 'Prepare several changes as one approval',
+                    inputSchema: [
+                        'type' => 'object',
+                        'properties' => [
+                            'operations' => [
+                                'type' => 'array',
+                                'minItems' => 1,
+                                'maxItems' => McpWriteWorkflowService::BATCH_LIMIT,
+                                'items' => [
+                                    'type' => 'object',
+                                    'properties' => [
+                                        'workflow' => ['type' => 'string', 'enum' => $batchTools],
+                                        'arguments' => ['type' => 'object'],
+                                    ],
+                                    'required' => ['workflow', 'arguments'],
+                                    'additionalProperties' => false,
+                                ],
+                            ],
+                        ],
+                        'required' => ['operations'],
+                        'additionalProperties' => false,
+                    ],
+                    description: 'Prepare up to '.McpWriteWorkflowService::BATCH_LIMIT.' changes from the preview_* tools in this token as one unit. The owner approves them together and completion applies all of them in one transaction or none. Each operation uses the arguments of its preview_* tool, including expected_version where required.',
+                    annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false),
+                ),
+                new McpWriteBatchToolHandler($writeWorkflows, $token),
+            );
             $server->add(
                 new McpToolSchema(
                     name: 'complete_approved_mcp_change',
@@ -357,7 +390,7 @@ class McpController extends Controller
 
         $psrRequest = $requestFactory->createRequest($request)
             ->withAttribute(AccessToken::class, $request->attributes->get(AccessToken::class));
-        $toolMetadata = ['show_current_member_profile' => ['core', 'read'], 'search' => ['core', 'read'], 'get' => ['core', 'read'], 'preview_utility_reading' => ['utilities', 'write'], 'complete_approved_utility_reading' => ['utilities', 'write'], 'complete_approved_mcp_change' => ['core', 'write'], 'get_approved_mcp_change_status' => ['core', 'read']];
+        $toolMetadata = ['show_current_member_profile' => ['core', 'read'], 'search' => ['core', 'read'], 'get' => ['core', 'read'], 'preview_utility_reading' => ['utilities', 'write'], 'complete_approved_utility_reading' => ['utilities', 'write'], 'complete_approved_mcp_change' => ['core', 'write'], 'get_approved_mcp_change_status' => ['core', 'read'], 'preview_batch' => ['core', 'write']];
         foreach ($domainReadRegistry->all() as $read) {
             $toolMetadata[$read['name']] = [$read['module'], 'read'];
         }

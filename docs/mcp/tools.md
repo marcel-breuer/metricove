@@ -66,6 +66,7 @@ Bounded summaries backed by the same registry as the in-app assistant. Each requ
 | `preview_utility_reading` | `utilities:create` and `utilities:view` | Prepare a utility reading for approval |
 | `complete_approved_utility_reading` | `utilities:create` and `utilities:view` | Save an approved utility reading (idempotent) |
 | `complete_approved_mcp_change` | any write scope | Complete any approved `preview_*` change (idempotent) |
+| `preview_batch` | any write scope | Prepare up to 10 operations from this token's `preview_*` tools as one approval (see Batch previews in the MCP README) |
 | `get_approved_mcp_change_status` | any write scope | Read whether a change prepared with this token is pending, approved, rejected, expired or completed |
 
 ### Read tools (registered domain reads)
