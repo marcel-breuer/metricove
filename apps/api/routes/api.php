@@ -289,6 +289,8 @@ Route::middleware('web')->group(function (): void {
         });
 
         Route::prefix('analytics')->name('analytics.')->group(function (): void {
+            Route::get('/reports', [AnalyticsController::class, 'report'])
+                ->middleware('module.access:analytics,view')->name('reports');
             Route::get('/catalog', [AnalyticsController::class, 'catalog'])
                 ->middleware('module.access:analytics,view')->name('catalog');
             Route::get('/dashboard', [AnalyticsController::class, 'dashboard'])

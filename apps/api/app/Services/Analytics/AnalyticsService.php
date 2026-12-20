@@ -6,10 +6,15 @@ use App\Enums\ModuleCapability;
 use App\Exceptions\ModuleDisabled;
 use App\Exceptions\ModuleNotFound;
 use App\Models\AnalyticsWidget;
+use App\Models\HouseholdTask;
+use App\Models\MealPlanSlot;
+use App\Models\PantryItem;
+use App\Models\Recipe;
 use App\Models\User;
 use App\Models\UtilityMeter;
 use App\Models\UtilityReading;
 use App\Models\Vehicle;
+use App\Models\VehicleCost;
 use App\Services\Modules\ModuleAccessService;
 use App\Services\Modules\ModuleStateService;
 use App\Services\Vehicles\VehicleService;
@@ -123,6 +128,209 @@ class AnalyticsService
         }
 
         return ['catalog' => $catalog, 'widgets' => $result];
+    }
+
+    /** @return array<string, mixed> */
+    public function report(User $actor, int $year, ?int $month = null): array
+    {
+        $this->access->authorize($actor, 'analytics', ModuleCapability::View);
+        abort_if($year < 2000 || $year > 2100 || ($month !== null && ($month < 1 || $month > 12)), 422);
+        $start = CarbonImmutable::create($year, $month ?? 1, 1)->startOfMonth();
+        $end = $month === null ? $start->endOfYear() : $start->endOfMonth();
+        $length = $month === null ? 12 : 1;
+        $previousStart = $start->subMonths($length);
+        $previousEnd = $start->subDay();
+        $sections = [];
+
+        $periods = [$start, $end, $previousStart, $previousEnd];
+        foreach (['utilities', 'vehicles', 'tasks', 'meal_planning', 'recipes', 'shopping', 'pantry'] as $module) {
+            if (! $this->canViewSource($actor, $module)) {
+                continue;
+            }
+            $sections[$module] = match ($module) {
+                'utilities' => $this->utilityReport($actor, ...$periods),
+                'vehicles' => $this->vehicleReport($actor, ...$periods),
+                'tasks' => $this->taskReport($actor, ...$periods),
+                'meal_planning' => $this->mealPlanReport($actor, ...$periods),
+                'recipes' => $this->recipeReport($actor, ...$periods),
+                'shopping' => $this->shoppingReport($actor, ...$periods),
+                'pantry' => $this->pantryReport($actor, ...$periods),
+            };
+        }
+
+        return ['period' => ['year' => $year, 'month' => $month, 'from' => $start->toDateString(), 'to' => $end->toDateString()], 'comparison' => ['from' => $previousStart->toDateString(), 'to' => $previousEnd->toDateString()], 'sections' => $sections];
+    }
+
+    /** @return array<string, mixed> */
+    private function utilityReport(User $actor, CarbonImmutable $start, CarbonImmutable $end, CarbonImmutable $previousStart, CarbonImmutable $previousEnd): array
+    {
+        $current = $this->sumDailyByLabel($this->utilityConsumption($actor, $start->toDateString(), $end->toDateString(), 'change', 'unit'), 6);
+        $previous = $this->sumDailyByLabel($this->utilityConsumption($actor, $previousStart->toDateString(), $previousEnd->toDateString(), 'change', 'unit'), 6);
+        $readings = $this->visibleUtilityReadings($actor);
+
+        return [
+            'readings' => $this->comparison(
+                (clone $readings)->whereBetween('reading_date', [$start->toDateString(), $end->toDateString()])->count(),
+                (clone $readings)->whereBetween('reading_date', [$previousStart->toDateString(), $previousEnd->toDateString()])->count(),
+            ),
+            'breakdown' => $this->compareBreakdowns($current, $previous, 6),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function vehicleReport(User $actor, CarbonImmutable $start, CarbonImmutable $end, CarbonImmutable $previousStart, CarbonImmutable $previousEnd): array
+    {
+        $currentDistance = $this->sumDailyByLabel($this->vehicleDistance($actor, $start->toDateString(), $end->toDateString(), 'change', 'unit'), 3);
+        $previousDistance = $this->sumDailyByLabel($this->vehicleDistance($actor, $previousStart->toDateString(), $previousEnd->toDateString(), 'change', 'unit'), 3);
+        $costs = $this->visibleVehicleCosts($actor);
+        $currentCosts = $this->vehicleCostsByCurrency(clone $costs, $start, $end);
+        $previousCosts = $this->vehicleCostsByCurrency(clone $costs, $previousStart, $previousEnd);
+
+        return [
+            'distance_breakdown' => $this->compareBreakdowns($currentDistance, $previousDistance, 3),
+            'cost_breakdown' => $this->compareBreakdowns($currentCosts, $previousCosts, 2),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function taskReport(User $actor, CarbonImmutable $start, CarbonImmutable $end, CarbonImmutable $previousStart, CarbonImmutable $previousEnd): array
+    {
+        $tasks = $this->visibleResources($actor, HouseholdTask::class, 'household_tasks', HouseholdTask::query())->select('household_tasks.id');
+
+        return $this->comparison(
+            DB::table('household_task_completions')->whereIn('task_id', $tasks)->whereBetween('completed_at', [$start, $end])->count(),
+            DB::table('household_task_completions')->whereIn('task_id', $tasks)->whereBetween('completed_at', [$previousStart, $previousEnd])->count(),
+        );
+    }
+
+    /** @return array<string, mixed> */
+    private function mealPlanReport(User $actor, CarbonImmutable $start, CarbonImmutable $end, CarbonImmutable $previousStart, CarbonImmutable $previousEnd): array
+    {
+        $meals = $this->visibleResources($actor, MealPlanSlot::class, 'meal_plan_slots', MealPlanSlot::query());
+
+        return $this->comparison(
+            (clone $meals)->whereBetween('cooked_at', [$start, $end])->whereNotNull('recipe_id')->count(),
+            (clone $meals)->whereBetween('cooked_at', [$previousStart, $previousEnd])->whereNotNull('recipe_id')->count(),
+        );
+    }
+
+    /** @return array<string, mixed> */
+    private function recipeReport(User $actor, CarbonImmutable $start, CarbonImmutable $end, CarbonImmutable $previousStart, CarbonImmutable $previousEnd): array
+    {
+        $recipes = $this->visibleResources($actor, Recipe::class, 'recipes', Recipe::query())->select('recipes.id');
+        $cooks = DB::table('recipe_cookings')->whereIn('recipe_id', $recipes)->whereNull('meal_plan_slot_id');
+
+        return $this->comparison(
+            (clone $cooks)->whereBetween('created_at', [$start, $end])->count(),
+            (clone $cooks)->whereBetween('created_at', [$previousStart, $previousEnd])->count(),
+        );
+    }
+
+    /** @return array<string, mixed> */
+    private function pantryReport(User $actor, CarbonImmutable $start, CarbonImmutable $end, CarbonImmutable $previousStart, CarbonImmutable $previousEnd): array
+    {
+        $items = $this->visibleResources($actor, PantryItem::class, 'pantry_items', PantryItem::query())->select('pantry_items.id');
+
+        return $this->comparison(
+            DB::table('pantry_stock_movements')->whereIn('pantry_item_id', $items)->whereBetween('created_at', [$start, $end])->count(),
+            DB::table('pantry_stock_movements')->whereIn('pantry_item_id', $items)->whereBetween('created_at', [$previousStart, $previousEnd])->count(),
+        );
+    }
+
+    /** @return array<string, mixed> */
+    private function shoppingReport(User $actor, CarbonImmutable $start, CarbonImmutable $end, CarbonImmutable $previousStart, CarbonImmutable $previousEnd): array
+    {
+        $events = DB::table('shopping_list_events')
+            ->join('shopping_lists', 'shopping_lists.id', '=', 'shopping_list_events.shopping_list_id')
+            ->where(fn (QueryBuilder $query) => $query->where('shopping_lists.is_private', false)->orWhere('shopping_lists.owner_user_id', $actor->id));
+
+        return $this->comparison(
+            (clone $events)->whereBetween('shopping_list_events.created_at', [$start, $end])->count(),
+            (clone $events)->whereBetween('shopping_list_events.created_at', [$previousStart, $previousEnd])->count(),
+        );
+    }
+
+    /** @return Builder<UtilityReading> */
+    private function visibleUtilityReadings(User $actor): Builder
+    {
+        $meterIds = $this->visibleResources($actor, UtilityMeter::class, 'utility_meters', UtilityMeter::query())->select('utility_meters.id');
+        $readingType = (new UtilityReading)->getMorphClass();
+
+        return UtilityReading::query()->whereIn('utility_meter_id', $meterIds)->where(function (Builder $query) use ($actor, $readingType): void {
+            $query->where('is_private', false)->orWhere('owner_user_id', $actor->id)->orWhereExists(function (QueryBuilder $permissions) use ($actor, $readingType): void {
+                $permissions->selectRaw('1')->from('resource_user_permissions')
+                    ->whereColumn('resource_user_permissions.resource_id', 'utility_readings.id')
+                    ->where('resource_user_permissions.resource_type', $readingType)
+                    ->where('resource_user_permissions.user_id', $actor->id)
+                    ->where('resource_user_permissions.capability', ModuleCapability::View->value);
+            });
+        });
+    }
+
+    private function visibleVehicleCosts(User $actor): QueryBuilder
+    {
+        $vehicleIds = $this->visibleResources($actor, Vehicle::class, 'vehicles', Vehicle::query())->select('vehicles.id');
+        $costType = (new VehicleCost)->getMorphClass();
+
+        return DB::table('vehicle_costs')->whereIn('vehicle_id', $vehicleIds)->where(function (QueryBuilder $query) use ($actor, $costType): void {
+            $query->where('is_private', false)->orWhere('owner_user_id', $actor->id)->orWhereExists(function (QueryBuilder $permissions) use ($actor, $costType): void {
+                $permissions->selectRaw('1')->from('resource_user_permissions')
+                    ->whereColumn('resource_user_permissions.resource_id', 'vehicle_costs.id')
+                    ->where('resource_user_permissions.resource_type', $costType)
+                    ->where('resource_user_permissions.user_id', $actor->id)
+                    ->where('resource_user_permissions.capability', ModuleCapability::View->value);
+            });
+        });
+    }
+
+    /** @return array<string, string> */
+    private function vehicleCostsByCurrency(QueryBuilder $costs, CarbonImmutable $start, CarbonImmutable $end): array
+    {
+        return $costs->whereBetween('period_start', [$start->toDateString(), $end->toDateString()])
+            ->selectRaw('currency, SUM(amount) AS total')->groupBy('currency')->pluck('total', 'currency')->map(static fn ($value): string => (string) $value)->all();
+    }
+
+    /** @param array<string, array<string, string>> $daily
+     * @return array<string, string>
+     */
+    private function sumDailyByLabel(array $daily, int $scale): array
+    {
+        $totals = [];
+        foreach ($daily as $label => $values) {
+            $total = BigDecimal::zero();
+            foreach ($values as $value) {
+                $total = $total->plus($value);
+            }
+            $totals[$label] = $total->toScale($scale)->__toString();
+        }
+
+        return $totals;
+    }
+
+    /** @param array<string, string> $current
+     * @param  array<string, string>  $previous
+     * @return list<array{label: string, current: string, previous: string, delta: string, percent_delta: float|null}>
+     */
+    private function compareBreakdowns(array $current, array $previous, int $scale): array
+    {
+        $labels = array_unique([...array_keys($current), ...array_keys($previous)]);
+        sort($labels);
+
+        return array_map(function (string $label) use ($current, $previous, $scale): array {
+            $now = BigDecimal::of($current[$label] ?? '0')->toScale($scale);
+            $before = BigDecimal::of($previous[$label] ?? '0')->toScale($scale);
+            $delta = $now->minus($before)->toScale($scale);
+
+            return ['label' => $label, 'current' => $now->__toString(), 'previous' => $before->__toString(), 'delta' => $delta->__toString(), 'percent_delta' => $before->isZero() ? null : (float) $delta->dividedBy($before->abs(), 8)->multipliedBy(100)->__toString()];
+        }, $labels);
+    }
+
+    /** @return array{current: int|float, previous: int|float, delta: int|float, percent_delta: float|null} */
+    private function comparison(int|float $current, int|float $previous): array
+    {
+        $delta = $current - $previous;
+
+        return ['current' => $current, 'previous' => $previous, 'delta' => $delta, 'percent_delta' => $previous == 0 ? null : ($delta / abs($previous)) * 100];
     }
 
     /** @param array{metric_key: string, title?: string|null, range_key: string, chart_type: string} $data

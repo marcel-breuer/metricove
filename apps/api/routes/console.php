@@ -1,14 +1,21 @@
 <?php
 
+use App\Exceptions\ModuleDisabled;
+use App\Exceptions\ModuleNotFound;
+use App\Mail\AnalyticsMonthlyDigest;
 use App\Models\AiContextEntry;
 use App\Models\HouseholdSettings;
 use App\Models\HouseholdTask;
 use App\Models\McpActivityLog;
 use App\Models\User;
+use App\Services\Analytics\AnalyticsService;
 use App\Services\Notifications\NotificationService;
 use App\Services\Reminders\ReminderService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
@@ -62,3 +69,29 @@ Artisan::command('notifications:scan-tasks', function (NotificationService $noti
         });
 })->purpose('Create permission-aware task due notifications');
 Schedule::command('notifications:scan-tasks')->everyFifteenMinutes()->withoutOverlapping();
+
+Artisan::command('analytics:send-monthly-digest', function (AnalyticsService $analytics): void {
+    $period = now()->subMonthNoOverflow()->format('Y-m');
+    User::query()->where('monthly_digest_enabled', true)->where('is_active', true)->orderBy('id')->chunkById(100, function ($users) use ($analytics, $period): void {
+        foreach ($users as $user) {
+            try {
+                $report = $analytics->report($user, (int) substr($period, 0, 4), (int) substr($period, 5, 2));
+            } catch (AuthorizationException|ModuleDisabled|ModuleNotFound) {
+                continue;
+            }
+            if ($report['sections'] === []) {
+                continue;
+            }
+            $claimed = DB::table('analytics_digest_deliveries')->insertOrIgnore(['user_id' => $user->id, 'period' => $period, 'sent_at' => now()]);
+            if ($claimed === 1) {
+                try {
+                    Mail::to($user->email)->send(new AnalyticsMonthlyDigest($period, $report['sections']));
+                } catch (Throwable $exception) {
+                    DB::table('analytics_digest_deliveries')->where('user_id', $user->id)->where('period', $period)->delete();
+                    throw $exception;
+                }
+            }
+        }
+    });
+})->purpose('Send opted-in monthly analytics summaries');
+Schedule::command('analytics:send-monthly-digest')->monthlyOn(1, '08:00')->withoutOverlapping();

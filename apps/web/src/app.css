@@ -299,3 +299,14 @@ html[data-theme="dark"] {
 .markdown-content blockquote { border-left: 2px solid currentColor; padding-left: 1em; }
 .markdown-content pre { overflow-x: auto; white-space: pre; }
 .markdown-content h1, .markdown-content h2, .markdown-content h3 { font-weight: 600; }
+@media print {
+	.app-shell nav,
+	.app-shell aside,
+	.app-shell header,
+	.app-shell button {
+		display: none !important;
+	}
+	.app-shell main {
+		overflow: visible !important;
+	}
+}

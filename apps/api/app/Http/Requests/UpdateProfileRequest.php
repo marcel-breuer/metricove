@@ -52,6 +52,7 @@ class UpdateProfileRequest extends FormRequest
             'number_locale' => ['sometimes', 'required', 'in:de-DE,en-US,en-GB'],
             'default_currency' => ['sometimes', 'required', 'in:EUR,USD,GBP,CHF'],
             'currency_display' => ['sometimes', 'required', 'in:code,symbol'],
+            'monthly_digest_enabled' => ['sometimes', 'required', 'boolean'],
         ];
     }
 }

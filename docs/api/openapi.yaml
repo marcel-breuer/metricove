@@ -1770,6 +1770,9 @@ paths:
                   enum:
                     - code
                     - symbol
+                monthly_digest_enabled:
+                  type: boolean
+                  description: ''
               required:
                 - name
                 - email
@@ -4528,6 +4531,62 @@ paths:
         in: path
         name: cost
         required: true
+  /api/analytics/reports:
+    get:
+      summary: 'Get analytics reports'
+      operationId: getApiAnalyticsReports
+      description: ''
+      parameters:
+        -
+          in: query
+          name: year
+          description: 'Report year.'
+          required: true
+          schema:
+            type: integer
+            description: 'Report year.'
+        -
+          in: query
+          name: month
+          description: 'Month from 1 through 12; omit for a yearly report.'
+          required: false
+          schema:
+            type: integer
+            description: 'Month from 1 through 12; omit for a yearly report.'
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+      tags:
+        - Analytics
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                year:
+                  type: integer
+                  description: 'Must be between 2000 and 2100.'
+                month:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Must be between 1 and 12.'
+              required:
+                - year
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: analytics
+        capability: view
   /api/analytics/catalog:
     get:
       summary: 'Get analytics catalog'

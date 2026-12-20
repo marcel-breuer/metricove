@@ -25,6 +25,7 @@
 		type AnalyticsResponse,
 		type AnalyticsWidget
 	} from '#lib/analytics';
+	import { fetchAnalyticsReport, type AnalyticsReport } from '#lib/analytics-reports';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	const access = $derived(shell.modules.find((module) => module.key === 'analytics'));
@@ -55,6 +56,11 @@
 	let editChart = $state<AnalyticsChartType>('line');
 	let editMeasure = $state<'change' | 'value'>('change');
 	let editGroup = $state<'unit' | 'record'>('unit');
+	let reportYear = $state(new Date().getFullYear());
+	let reportMonth = $state<number | null>(new Date().getMonth() + 1);
+	let report = $state<AnalyticsReport | null>(null);
+	const reportLabels: Record<string, string> = { utilities: 'Utilities', vehicles: 'Vehicles', tasks: 'Completed tasks', meal_planning: 'Meals planned', recipes: 'Meals cooked', shopping: 'Shopping activity', pantry: 'Pantry activity' };
+	const monthLabels: Record<number, string> = { 1: 'January', 2: 'February', 3: 'March', 4: 'April', 5: 'May', 6: 'June', 7: 'July', 8: 'August', 9: 'September', 10: 'October', 11: 'November', 12: 'December' };
 
 	$effect(() => {
 		if (!shell.loading && canView) void loadDashboard();
@@ -96,6 +102,15 @@
 			error = cause instanceof Error ? cause.message : 'Analytics could not be loaded.';
 		} finally {
 			loading = false;
+		}
+	}
+
+	async function loadReport(): Promise<void> {
+		error = '';
+		try {
+			report = await fetchAnalyticsReport(reportYear, reportMonth);
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : 'Analytics could not be loaded.';
 		}
 	}
 
@@ -206,6 +221,50 @@
 
 	{#if error}<Notice tone="error" message={error} class="mt-5" />{/if}
 	{#if message}<Notice tone="success" message={message} class="mt-5" />{/if}
+
+	<Card as="section" variant="glass" class="mt-6 p-4 sm:p-6 print:break-after-page" aria-labelledby="report-heading">
+		<div class="flex flex-wrap items-end justify-between gap-4 print:hidden">
+			<div>
+				<h2 id="report-heading" class="text-xl font-semibold text-ink">{$t('Monthly report and yearly review')}</h2>
+				<p class="mt-1 text-sm text-ink-secondary">{$t('Compare a period with the one before it.')}</p>
+			</div>
+			<div class="flex flex-wrap items-end gap-3">
+				<label class="text-sm text-ink-secondary">{$t('Year')}<Input type="number" min="2000" max="2100" bind:value={reportYear} class="mt-1 w-28" /></label>
+				<label class="text-sm text-ink-secondary">{$t('Period')}<NativeSelect.Root variant="glass" bind:value={reportMonth} class="mt-1 w-40"><NativeSelect.Option value={null}>{$t('Full year')}</NativeSelect.Option>{#each Object.entries(monthLabels) as [value, label] (value)}<NativeSelect.Option value={Number(value)}>{$t(label)}</NativeSelect.Option>{/each}</NativeSelect.Root></label>
+				<Button size="small" variant="secondary" onclick={loadReport}>{$t('View report')}</Button>
+				<Button size="small" variant="secondary" onclick={() => window.print()}>{$t('Print report')}</Button>
+			</div>
+		</div>
+		{#if report}
+			<p class="mt-4 text-sm text-ink-secondary">{report.period.from} – {report.period.to} · {$t('Compared with')} {report.comparison.from} – {report.comparison.to}</p>
+			<div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+				{#each Object.entries(report.sections) as [key, values] (key)}
+					<Card as="article" variant="default" class="p-4">
+						<h3 class="font-semibold text-ink">{$t(reportLabels[key] ?? key)}</h3>
+						{#if 'breakdown' in values}
+							<p class="mt-3 text-sm font-medium text-ink">{$t('Readings')}: {values.readings.current} ({$t('Previous period')}: {values.readings.previous})</p>
+							{#each values.breakdown as row (row.label)}
+								<p class="mt-2 text-sm text-ink-secondary">{row.label}: {row.current} · {$t('Previous period')}: {row.previous} · {$t('Change')}: {row.delta} {row.percent_delta === null ? '' : `(${formatNumber(row.percent_delta, { maximumFractionDigits: 1 })}%)`}</p>
+							{/each}
+						{:else if 'distance_breakdown' in values}
+							<p class="mt-3 text-sm font-medium text-ink">{$t('Distance')}</p>
+							{#each values.distance_breakdown as row (row.label)}
+								<p class="mt-1 text-sm text-ink-secondary">{row.label}: {row.current} · {$t('Previous period')}: {row.previous} · {$t('Change')}: {row.delta} {row.percent_delta === null ? '' : `(${formatNumber(row.percent_delta, { maximumFractionDigits: 1 })}%)`}</p>
+							{/each}
+							<p class="mt-3 text-sm font-medium text-ink">{$t('Cost')}</p>
+							{#each values.cost_breakdown as row (row.label)}
+								<p class="mt-1 text-sm text-ink-secondary">{row.label}: {row.current} · {$t('Previous period')}: {row.previous} · {$t('Change')}: {row.delta} {row.percent_delta === null ? '' : `(${formatNumber(row.percent_delta, { maximumFractionDigits: 1 })}%)`}</p>
+							{/each}
+						{:else}
+							<p class="mt-3 text-2xl tabular-nums text-ink">{values.current}</p>
+							<p class="mt-1 text-sm text-ink-secondary">{$t('Previous period')}: {values.previous}</p>
+							<p class="mt-1 text-sm text-ink-secondary">{$t('Change')}: {values.delta} {values.percent_delta === null ? '' : `(${formatNumber(values.percent_delta, { maximumFractionDigits: 1 })}%)`}</p>
+						{/if}
+					</Card>
+				{/each}
+			</div>
+		{/if}
+	</Card>
 
 	{#if canCreate}
 		<Modal bind:open={createOpen} title={$t('Add a chart')} description={$t('Available charts follow your current module access.')}>
