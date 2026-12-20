@@ -31,7 +31,7 @@
 		...attributes
 	}: Props = $props();
 
-	const classes = $derived(cn(fullWidth && 'w-full', align === 'start' && 'justify-start', className));
+	const classes = $derived(cn(size === 'small' && 'max-sm:min-h-11 max-sm:min-w-11', fullWidth && 'w-full', align === 'start' && 'justify-start', className));
 </script>
 
 {#if href}
