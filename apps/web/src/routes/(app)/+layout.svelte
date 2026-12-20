@@ -34,6 +34,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 	import MobileTabBar from '#lib/ui/MobileTabBar.svelte';
 	import NotificationBell from '#lib/ui/NotificationBell.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
+	import UndoToast from '#lib/ui/UndoToast.svelte';
 	import ModuleIcon from '#lib/ui/ModuleIcon.svelte';
 	import { setUserPreferences, t } from '#lib/i18n';
 	import { MEASUREMENT_UNITS } from '#lib/measurement-units';
@@ -624,6 +625,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 				<p role="status" class="text-sm text-ink-muted">{$t('Loading account')}…</p>
 			{:else if !shellError && currentUser}
 				{@render children()}
+				<UndoToast />
 			{/if}
 			{#if !loading && !shellError && currentUser}
 				<MobileTabBar links={mobileTabLinks} {isActive} onSearch={openCommandPalette} onMore={openMobileNavigation} />
