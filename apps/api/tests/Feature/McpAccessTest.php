@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Models\UtilityMeter;
 use App\Models\UtilityReading;
 use App\Services\Mcp\McpAccessService;
+use App\Services\Mcp\McpActivityRecorder;
 use App\Services\Modules\ModuleManagementService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +37,20 @@ class McpAccessTest extends TestCase
         $this->assertSame(1, $response->json('total'));
         $this->actingAs($other, 'web')->getJson('/api/profile/mcp/activity?token='.$token->id)->assertOk()->assertJsonPath('total', 0);
         $this->assertDatabaseMissing('mcp_activity_logs', ['tool_name' => 'sentinel-secret-value']);
+    }
+
+    public function test_mcp_tool_dispatch_records_metadata_without_arguments_and_recorder_failure_is_safe(): void
+    {
+        $owner = $this->admin();
+        $secret = $this->createToken($owner, ['core:profile:view']);
+        $this->mcp($secret, 'tools/call', ['name' => 'show_current_profile', 'arguments' => ['note' => 'activity-secret-sentinel']])->assertOk();
+        $this->assertDatabaseHas('mcp_activity_logs', ['tool_name' => 'show_current_profile', 'user_id' => $owner->id, 'result' => 'success']);
+        $this->assertDatabaseMissing('mcp_activity_logs', ['tool_name' => 'activity-secret-sentinel']);
+
+        $this->app->instance(McpActivityRecorder::class, new class extends McpActivityRecorder {
+            public function record(McpAccessToken $token, string $tool, string $result): void { throw new \\RuntimeException('recorder unavailable'); }
+        });
+        $this->mcp($secret, 'tools/call', ['name' => 'show_current_profile', 'arguments' => []])->assertOk();
     }
 
     public function test_mcp_clients_can_read_the_generated_http_api_contract(): void
