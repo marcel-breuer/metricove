@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { chartTip } from '#lib/ui/chart-tip';
@@ -74,6 +75,8 @@
 	let entryModalOpen = $state(false);
 	let editingEntryId = $state<number | null>(null);
 	let schemaOpen = $state(false);
+	let loadError = $state('');
+	let moreEntriesError = $state('');
 	let error = $state('');
 	let message = $state('');
 	let recordedAt = $state(localDateTime());
@@ -103,7 +106,7 @@
 
 	$effect(() => {
 		const sentinel = loadMoreSentinel;
-		if (!sentinel || !hasMoreEntries || typeof IntersectionObserver === 'undefined') return;
+		if (!sentinel || !hasMoreEntries || moreEntriesError || typeof IntersectionObserver === 'undefined') return;
 
 		const observer = new IntersectionObserver((observations) => {
 			if (observations.some((observation) => observation.isIntersecting)) void loadMoreEntries();
@@ -115,7 +118,7 @@
 
 	async function loadTracker(): Promise<void> {
 		loading = true;
-		error = '';
+		loadError = '';
 
 		try {
 			const response = await fetch('/api/tracking/trackers/' + trackerId, {
@@ -147,8 +150,8 @@
 			if (!historyResponse.ok) throw new Error(history.message ?? 'Measurement history is unavailable.');
 			entries = history.entries ?? [];
 			hasMoreEntries = history.has_more ?? false;
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Tracker details could not be loaded. Check your connection and try again.';
+		} catch {
+			loadError = 'Tracker details could not be loaded. Check your connection and try again.';
 		} finally {
 			loading = false;
 		}
@@ -158,7 +161,7 @@
 		const lastEntry = entries[entries.length - 1];
 		if (!lastEntry || !hasMoreEntries || loadingMoreEntries) return;
 		loadingMoreEntries = true;
-		error = '';
+		moreEntriesError = '';
 		try {
 			const cursor = new URLSearchParams({
 				limit: '30',
@@ -174,8 +177,8 @@
 			if (!response.ok) throw new Error(result.message ?? 'More measurements could not be loaded.');
 			entries = [...entries, ...(result.entries ?? [])];
 			hasMoreEntries = result.has_more ?? false;
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'More measurements could not be loaded. Check your connection and try again.';
+		} catch {
+			moreEntriesError = 'More measurements could not be loaded. Check your connection and try again.';
 		} finally {
 			loadingMoreEntries = false;
 		}
@@ -490,16 +493,16 @@
 
 {#if loading}
 	<Skeleton variant="list" label={$t("Loading tracker and history…")} />
-{:else if error && !tracker}
+{:else if loadError || !tracker}
 	<Card as="section" variant="glass" class="p-6 sm:p-8">
 		<p class="text-sm font-medium text-warning">{$t("Tracker unavailable")}</p>
 		<h1 class="mt-2 text-2xl font-semibold text-ink">{$t("You cannot open this tracker.")}</h1>
-		<Alert variant="plain" role="alert" class="mt-3 text-sm leading-6 text-ink-muted">{$t(error)}</Alert>
+		<ErrorState class="mt-3" message={loadError || $t("You cannot open this tracker.")} retry={() => void loadTracker()} />
 		<a href="/modules/tracking" class="mt-6 inline-flex min-h-11 items-center rounded-xl border border-line-strong px-4 text-sm font-semibold text-ink-secondary hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">{$t("Back to trackers")}</a>
 	</Card>
 {:else if tracker}
 	<section class="mx-auto max-w-screen-xl">
-		<BackLink href="/modules/tracking" label="All trackers" />
+		<BackLink href="/modules/tracking" label={$t('All trackers')} />
 		<PageHeading class="mt-5 border-b border-line pb-6" area="Data" title={tracker?.name ?? ''} translateTitle={false}>
 			{#snippet details()}{#if tracker}
 				<div class="flex flex-wrap items-center gap-2">
@@ -615,7 +618,7 @@
 		<Tabs.Content value="overview" class="mt-8">
 		<section aria-labelledby="overview-heading">
 			<div class="flex flex-wrap items-end justify-between gap-3"><div><h2 id="overview-heading" class="text-xl font-semibold text-ink">{$t("Latest measurements")}</h2><p class="mt-1 text-sm text-ink-muted">{entries.length} {$t("recent measurements")}</p></div></div>
-			{#if entries.length > 0}<Card variant="glass" class="mt-5 p-4"><ol class="divide-y divide-line">{#each entries.slice(0, 3) as entry (entry.id)}<li class="py-3 first:pt-0 last:pb-0"><time datetime={entry.recorded_at} class="text-sm font-medium text-ink-secondary">{formatDate(entry.recorded_at)}</time><p class="mt-1 text-sm text-ink-muted">{entry.values.map((value) => `${value.label}: ${valueForEntry(entry, value.key)}`).join(' · ') || '—'}</p></li>{/each}</ol></Card>{:else}<Card variant="glass" class="mt-5 p-5 text-sm text-ink-muted">{$t("No measurements recorded.")}</Card>{/if}
+			{#if entries.length > 0}<Card variant="glass" class="mt-5 p-4"><ol class="divide-y divide-line">{#each entries.slice(0, 3) as entry (entry.id)}<li class="py-3 first:pt-0 last:pb-0"><time datetime={entry.recorded_at} class="text-sm font-medium text-ink-secondary">{formatDate(entry.recorded_at)}</time><p class="mt-1 text-sm text-ink-muted">{entry.values.map((value) => `${value.label}: ${valueForEntry(entry, value.key)}`).join(' · ') || '—'}</p></li>{/each}</ol></Card>{:else}<EmptyState variant="compact" title={$t('No measurements recorded.')} class="mt-5" />{/if}
 			{#if numericColumns.length > 0}
 				<div class="mt-5 grid gap-4 xl:grid-cols-2">
 					{#each numericColumns as field (field.key)}
@@ -633,7 +636,7 @@
 									</svg>
 								</Card>
 								<div class="mt-2 flex justify-between text-xs text-ink-subtle"><span>{formatDate(series[0].at)}</span><span>{formatDate(series[series.length - 1].at)}</span></div>
-							{:else}<p class="mt-4 rounded-lg bg-page p-4 text-sm text-ink-muted">{$t("No numeric values are available for this field yet.")}</p>{/if}
+							{:else}<EmptyState variant="compact" title={$t('No numeric values are available for this field yet.')} class="mt-4" />{/if}
 						</Card>
 					{/each}
 				</div>
@@ -644,7 +647,7 @@
 		<section aria-labelledby="history-heading">
 			<div class="flex flex-wrap items-end justify-between gap-3"><div><h2 id="history-heading" class="text-xl font-semibold text-ink">{$t("Measurement history")}</h2><p class="mt-1 text-sm text-ink-muted">{$t("The latest")} {entries.length} {$t("entries you can view, newest first.")}</p></div></div>
 			{#if entries.length === 0}
-				<EmptyState title="No measurements recorded." description="This history only includes entries you own or that an owner explicitly shared with you." class="mt-5" />
+				<EmptyState title={$t('No measurements recorded.')} description="This history only includes entries you own or that an owner explicitly shared with you." class="mt-5" />
 			{:else}
 				<Card variant="glass" class="mt-5 overflow-hidden rounded-[20px]">
 					<p id="measurement-history-scroll-hint" class="px-4 pt-3 text-xs leading-5 text-ink-muted sm:hidden">{$t("Swipe or scroll horizontally to view all columns.")}</p>
@@ -696,7 +699,12 @@
 					</Table.Root>
 					<p class="border-t border-line px-4 py-3 text-xs leading-5 text-ink-subtle">{$t("Showing {count} measurements. Values keep the field label and unit that were active when they were saved.", { count: entries.length })}</p>
 				</Card>
-				{#if hasMoreEntries}<div class="mt-4 flex flex-col items-center gap-2"><div bind:this={loadMoreSentinel} class="h-px w-full" aria-hidden="true"></div><Button variant="ghost" type="button" onclick={() => void loadMoreEntries()} disabled={loadingMoreEntries} aria-live="polite" class="min-h-11 rounded-xl border border-line-strong px-5 text-sm font-semibold text-ink-secondary transition hover:border-accent-ink hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink disabled:cursor-wait disabled:opacity-50">{$t(loadingMoreEntries ? 'Loading…' : 'Load more measurements')}</Button></div>{/if}
+				{#if hasMoreEntries && !moreEntriesError}<div class="mt-4 flex flex-col items-center gap-2"><div bind:this={loadMoreSentinel} class="h-px w-full" aria-hidden="true"></div><Button variant="ghost" type="button" onclick={() => void loadMoreEntries()} disabled={loadingMoreEntries} aria-live="polite" class="min-h-11 rounded-xl border border-line-strong px-5 text-sm font-semibold text-ink-secondary transition hover:border-accent-ink hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink disabled:cursor-wait disabled:opacity-50">{$t('Load more measurements')}</Button></div>{/if}
+				{#if loadingMoreEntries}
+					<Skeleton variant="line" label={$t('Loading older records…')} class="mt-3" />
+				{:else if moreEntriesError}
+					<ErrorState message={moreEntriesError} retry={() => void loadMoreEntries()} class="mt-3" />
+				{/if}
 			{/if}
 		</section>
 		</Tabs.Content>

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import RowActions from '#lib/ui/RowActions.svelte';
@@ -41,6 +43,7 @@
 
 	let recipe = $state<Recipe | null>(null);
 	let loading = $state(true);
+	let loadError = $state('');
 	let error = $state('');
 	let message = $state('');
 	let editorOpen = $state(false);
@@ -48,6 +51,7 @@
 	let deleting = $state(false);
 	let cookOpen = $state(false);
 	let cooking = $state(false);
+	let cookPreviewError = $state('');
 	let cookError = $state('');
 	let cookResult = $state<CookResult | null>(null);
 	let cookPreview = $state<CookResult | null>(null);
@@ -82,7 +86,7 @@
 
 	async function loadRecipe(id: number): Promise<void> {
 		loading = true;
-		error = '';
+		loadError = '';
 		if (!canView) {
 			recipe = null;
 			loading = false;
@@ -95,7 +99,7 @@
 			if (!recipe) throw new Error('This recipe is unavailable to your account.');
 		} catch (cause) {
 			recipe = null;
-			error = cause instanceof Error ? cause.message : 'The recipe could not be loaded.';
+			loadError = cause instanceof Error ? cause.message : 'The recipe could not be loaded.';
 		} finally {
 			loading = false;
 		}
@@ -167,11 +171,13 @@
 	async function refreshCookPreview(): Promise<void> {
 		if (!recipe || !Number.isInteger(Number(cookServings)) || Number(cookServings) < 1 || Number(cookServings) > 1000) return;
 		cookPreviewLoading = true;
+		cookPreviewError = '';
+		cookError = '';
 		cookPreview = null;
 		try {
 			cookPreview = await previewCookRecipe(recipeRequest, recipe.id, { servings: Number(cookServings) });
-		} catch (cause) {
-			cookError = cause instanceof Error ? cause.message : $t('The recipe could not be previewed.');
+		} catch {
+			cookPreviewError = $t('The recipe could not be previewed.');
 		} finally {
 			cookPreviewLoading = false;
 		}
@@ -195,7 +201,7 @@
 {/snippet}
 
 <div class="mx-auto max-w-6xl space-y-6">
-	<BackLink href="/modules/recipes" label="All recipes" />
+	<BackLink href="/modules/recipes" label={$t('All recipes')} />
 
 	{#if message}<Notice tone="success" message={message} />{/if}
 	{#if error && recipe}<Notice tone="error" message={error} />{/if}
@@ -204,10 +210,10 @@
 		<Skeleton variant="list" label={$t('Loading recipe…')} />
 	{:else if !canView}
 		<Notice tone="info" message="Recipes is enabled, but your account does not have read-only permission. Ask a household administrator to grant it." />
-	{:else if !recipe}
+	{:else if loadError || !recipe}
 		<Panel>
 			<h1 class="text-xl font-semibold">{$t('Recipe unavailable')}</h1>
-			<p class="mt-2 text-sm leading-6 text-ink-muted">{$t(error || 'This recipe is unavailable to your account.')}</p>
+			<ErrorState class="mt-3" message={loadError || 'This recipe is unavailable to your account.'} retry={() => void loadRecipe(recipeId)} />
 			<Button href="/modules/recipes" variant="secondary" class="mt-5">{$t('All recipes')}</Button>
 		</Panel>
 	{:else}
@@ -250,7 +256,7 @@
 							</span>
 						</li>
 					{/each}
-					{#if recipe.ingredients.length === 0}<li class="py-2.5 text-ink-muted">{$t('No ingredients recorded.')}</li>{/if}
+					{#if recipe.ingredients.length === 0}<li class="py-2.5"><EmptyState variant="compact" title={$t('No ingredients recorded.')} /></li>{/if}
 				</ul>
 			</Panel>
 			<Panel>
@@ -266,7 +272,7 @@
 		<Modal bind:open={cookOpen} title={$t('Mark as cooked')} description={$t('Review the ingredient amounts before updating pantry stock.')}>
 			{#if !cookResult}
 				<Label variant="field" class="block">{$t('Servings')}<Input variant="glass" type="number" min="1" max="1000" bind:value={cookServings} onchange={() => void refreshCookPreview()} /></Label>
-				{#if cookPreviewLoading}<p class="mt-4 text-sm text-ink-muted" role="status">{$t('Loading pantry preview…')}</p>{:else if cookPreview}{#if cookPreview.pantry_skipped}<Notice tone="info" message={$t("Pantry was skipped because it is disabled or not available to your account.")} class="mt-3" />{/if}<ul class={cookPreviewIngredientsClass}>{#each cookPreview.ingredients as item, index (index)}<li class="py-2">{item.name}: {$t('Deducted')} {cookQuantityLabel(item.deducted, item.unit, $uiLanguage)}; {$t('Missing')} {cookQuantityLabel(item.shortfall, item.unit, $uiLanguage)}{#if item.reason && !cookPreview.pantry_skipped}<span class="block text-xs text-ink-muted">{$t(item.reason === 'no_match' ? 'No matching pantry item' : item.reason === 'unit_mismatch' ? 'Pantry unit is incompatible' : 'You cannot edit this pantry item')}</span>{/if}</li>{/each}</ul>{/if}
+				{#if cookPreviewLoading}<Skeleton variant="line" label={$t('Loading pantry preview…')} class="mt-4" />{:else if cookPreviewError}<ErrorState message={cookPreviewError} retry={() => void refreshCookPreview()} class="mt-3" />{:else if cookPreview}{#if cookPreview.pantry_skipped}<Notice tone="info" message={$t("Pantry was skipped because it is disabled or not available to your account.")} class="mt-3" />{/if}<ul class={cookPreviewIngredientsClass}>{#each cookPreview.ingredients as item, index (index)}<li class="py-2">{item.name}: {$t('Deducted')} {cookQuantityLabel(item.deducted, item.unit, $uiLanguage)}; {$t('Missing')} {cookQuantityLabel(item.shortfall, item.unit, $uiLanguage)}{#if item.reason && !cookPreview.pantry_skipped}<span class="block text-xs text-ink-muted">{$t(item.reason === 'no_match' ? 'No matching pantry item' : item.reason === 'unit_mismatch' ? 'Pantry unit is incompatible' : 'You cannot edit this pantry item')}</span>{/if}</li>{/each}</ul>{/if}
 				{#if cookError}<Notice tone="error" message={cookError} class="mt-3" />{/if}
 				<Button class="mt-4" fullWidth disabled={cooking || cookPreviewLoading || !cookPreview || !Number.isInteger(Number(cookServings)) || Number(cookServings) < 1} onclick={() => void confirmCook()}>{$t(cooking ? 'Saving…' : 'Confirm cooked')}</Button>
 			{:else}

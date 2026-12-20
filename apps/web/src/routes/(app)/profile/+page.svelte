@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { MCP_SCOPE_PRESETS, presetPermissionOverrides, presetScopes, type McpPresetId } from '#lib/mcp-presets';
@@ -53,13 +54,18 @@
 	let notificationMessage = $state('');
 	let notificationFailed = $state(false);
 	let notificationBusy = $state(false);
+	let notificationLoading = $state(true);
+	let notificationLoadError = $state(false);
 
 	async function loadNotificationPreferences(): Promise<void> {
+		notificationLoading = true;
+		notificationLoadError = false;
 		try {
 			notificationPreferences = await fetchNotificationPreferences();
-		} catch (cause) {
-			notificationFailed = true;
-			notificationMessage = cause instanceof Error ? cause.message : 'Notification preferences could not be loaded.';
+		} catch {
+			notificationLoadError = true;
+		} finally {
+			notificationLoading = false;
 		}
 	}
 
@@ -89,9 +95,14 @@
 	type ExportDataset = { id: string; label: string; module: string };
 	let exportDatasets = $state<ExportDataset[]>([]);
 	let exportError = $state('');
+	let exportsLoading = $state(true);
 	let loading = $state(true);
 	let busy = $state(false);
 	let message = $state('');
+	let loadError = $state('');
+	let mcpLoading = $state(true);
+	let mcpReady = $state(false);
+	let mcpLoadError = $state('');
 	let error = $state('');
 	let currentPassword = $state('');
 	let newPassword = $state('');
@@ -180,6 +191,8 @@
 	}
 
 	async function loadProfile(): Promise<void> {
+		loadError = '';
+		loading = true;
 		try {
 			const response = await fetch('/api/profile', { headers: { Accept: 'application/json' } });
 			if (response.status === 401) {
@@ -200,13 +213,15 @@
 			email = result.user.email;
 			setUserPreferences(result.user);
 		} catch {
-			error = 'Profile is unavailable. Check your connection and try again.';
+			loadError = 'Profile is unavailable. Check your connection and try again.';
 		} finally {
 			loading = false;
 		}
 	}
 
 	async function loadExports(): Promise<void> {
+		exportsLoading = true;
+		exportError = '';
 		try {
 			const response = await fetch('/api/exports', { headers: { Accept: 'application/json' } });
 			if (response.status === 401) {
@@ -217,6 +232,8 @@
 			exportDatasets = ((await response.json()) as { datasets: ExportDataset[] }).datasets;
 		} catch {
 			exportError = 'Data export is unavailable. Check your connection and try again.';
+		} finally {
+			exportsLoading = false;
 		}
 	}
 
@@ -332,6 +349,8 @@
 	}
 
 	async function loadMcpAccess(): Promise<void> {
+		mcpLoading = true;
+		mcpLoadError = '';
 		try {
 			const response = await fetch('/api/profile/mcp', { headers: { Accept: 'application/json' } });
 			if (response.status === 401) {
@@ -346,8 +365,11 @@
 			mcpTokens = result.tokens;
 			mcpActions = result.actions;
 			selectedScopes = selectedScopes.filter((scope) => allowedScopes.includes(scope));
+			mcpReady = true;
 		} catch {
-			mcpError = 'MCP access settings are unavailable. Reload and try again.';
+			mcpLoadError = 'MCP access settings are unavailable. Reload and try again.';
+		} finally {
+			mcpLoading = false;
 		}
 	}
 
@@ -483,6 +505,8 @@
 			</Tabs.List>
 		{#if loading}
 			<Panel padding="large" class="mt-5"><Skeleton variant="list" label={$t('Loading your profile…')} /></Panel>
+		{:else if loadError}
+			<ErrorState message={loadError} retry={() => void loadProfile()} class="mt-5" />
 		{:else if user}
 		{#if profileTab === 'account'}
 			<Tabs.Content value="account" tabindex={0}>
@@ -497,6 +521,11 @@
 				<section class="mt-8 border-t border-line pt-6">
 					<h3 class="text-lg font-semibold">{$t('Notification preferences')}</h3>
 					<p class="mt-1 text-sm text-ink-muted">{$t('Choose how each notification source reaches you.')}</p>
+					{#if notificationLoading}
+						<Skeleton variant="list" count={2} label={$t('Loading notification preferences…')} class="mt-4" />
+					{:else if notificationLoadError}
+						<ErrorState message={$t('Notification preferences could not be loaded.')} retry={() => void loadNotificationPreferences()} class="mt-4" />
+					{:else}
 					<div class="mt-4 grid gap-3 sm:grid-cols-2">
 						{#each NOTIFICATION_SOURCES as source (source)}
 							<Label variant="field" class="text-sm">
@@ -513,6 +542,7 @@
 						<Notice tone={notificationFailed ? 'error' : 'success'} class="mt-3" message={$t(notificationMessage)} />
 					{/if}
 					<Button class="mt-4" variant="secondary" size="small" onclick={() => void savePreferences()} disabled={notificationBusy}>{$t('Save notification preferences')}</Button>
+					{/if}
 				</section>
 			</Panel>
 			</Tabs.Content>
@@ -521,7 +551,7 @@
 			<Panel padding="large" class="mt-5 sm:p-8">
 				<h2 class="text-xl font-semibold">{$t('Appearance & region')}</h2>
 				<form class="mt-6 space-y-5" onsubmit={saveProfile}>
-					<div class="grid gap-5 sm:grid-cols-2"><IconChoiceGroup id="language" label="Language" value={$uiLanguage} options={languageOptions} onchange={(value) => changeLanguage(value as 'en' | 'de')} /><ThemePicker /></div>
+					<div class="grid gap-5 sm:grid-cols-2"><IconChoiceGroup id="language" label={$t('Language')} value={$uiLanguage} options={languageOptions} onchange={(value) => changeLanguage(value as 'en' | 'de')} /><ThemePicker /></div>
 					<div class="grid gap-5 sm:grid-cols-3">
 						<div class="grid gap-2"><label class="text-sm font-[550] text-ink-secondary" for="number-locale">{$t('Number and date format')}</label><NativeSelect.Root variant="glass" id="number-locale" class="w-full" bind:value={$numberLocale}><NativeSelect.Option value="de-DE">{$t('German (Germany)')} · 1.234,56</NativeSelect.Option><NativeSelect.Option value="en-US">{$t('English (United States)')} · 1,234.56</NativeSelect.Option><NativeSelect.Option value="en-GB">{$t('English (United Kingdom)')} · 1,234.56</NativeSelect.Option></NativeSelect.Root></div>
 						<div class="grid gap-2"><label class="text-sm font-[550] text-ink-secondary" for="default-currency">{$t('Currency')}</label><NativeSelect.Root variant="glass" id="default-currency" class="w-full" bind:value={$defaultCurrency}><NativeSelect.Option value="EUR">EUR</NativeSelect.Option><NativeSelect.Option value="USD">USD</NativeSelect.Option><NativeSelect.Option value="GBP">GBP</NativeSelect.Option><NativeSelect.Option value="CHF">CHF</NativeSelect.Option></NativeSelect.Root></div>
@@ -565,6 +595,12 @@
 			</Tabs.Content>
 		{:else if profileTab === 'integrations'}
 			<Tabs.Content value="integrations" tabindex={0}>
+		{#if mcpLoading}
+			<Skeleton variant="list" label={$t('Loading MCP access…')} class="my-8" />
+		{:else if mcpLoadError}
+			<ErrorState message={mcpLoadError} retry={() => void loadMcpAccess()} class="my-8" />
+		{/if}
+		{#if mcpReady}
 		<section class="mt-8 mb-12 grid gap-8 lg:grid-cols-2">
 			<Card variant="glass" class="p-6 sm:p-8">
 				<p class="text-sm font-medium text-ink-muted">{$t('MCP permissions')}</p>
@@ -639,7 +675,7 @@
 					</form>
 					</Modal>
 				{:else if !loading}
-					<Card as="p" variant="inset" class="mt-5 rounded-lg px-3 py-3 text-sm text-ink-muted">{$t("No MCP scopes are currently available. Ask a household admin to enable a module and grant your account access.")}</Card>
+					<EmptyState variant="compact" title={$t('No MCP scopes are currently available. Ask a household admin to enable a module and grant your account access.')} class="mt-5" />
 				{/if}
 				{#if newSecret}
 					<Alert variant="warning" role="none" class="mt-5 border-warning/30 bg-warning/10 p-4">
@@ -651,7 +687,7 @@
 				{#if mcpError}<Notice tone="error" message={mcpError} class="mt-4" />{/if}
 				<div class="mt-8 space-y-3">
 					<h3 class="text-base font-semibold">{$t('Your tokens')}</h3>
-					{#if mcpTokens.length === 0}<EmptyState title="No tokens created yet." />{/if}
+					{#if mcpTokens.length === 0}<EmptyState title={$t('No tokens created yet.')} />{/if}
 					{#each mcpTokens as token}
 						<Card variant="inset" class="p-4">
 							<div class="flex flex-wrap items-start justify-between gap-3">
@@ -669,7 +705,7 @@
 				<h2 class="mt-2 text-2xl font-semibold">{$t('Pending MCP actions')}</h2>
 				<p class="mt-3 text-sm leading-6 text-ink-secondary">{$t('A connected MCP client cannot approve its own writes. Review each change here before the client can save it.')}</p>
 				<div class="mt-6 space-y-4">
-					{#if mcpActions.length === 0}<Card as="p" variant="inset" class="rounded-lg px-3 py-3 text-sm text-ink-muted">{$t('No pending actions.')}</Card>{/if}
+					{#if mcpActions.length === 0}<EmptyState variant="compact" title={$t('No pending actions.')} />{/if}
 					{#each mcpActions as action}
 						<Card as="article" variant="inset" class="p-4">
 							<div class="flex items-start justify-between gap-3"><h3 class="font-semibold text-ink">{action.meter ?? $t(action.action)}</h3><Badge class="border-accent-ink/20 bg-accent/10 px-2.5 py-1 text-accent-ink font-normal leading-4 whitespace-normal">{action.state}</Badge></div>
@@ -681,6 +717,7 @@
 				</div>
 			</Card>
 		</section>
+		{/if}
 		<section class="mb-12">
 			<Card variant="glass" class="p-6 sm:p-8">
 				<h2 class="text-xl font-semibold">{$t('Activity')}</h2>
@@ -698,13 +735,12 @@
 						<NativeSelect.Option value="">{$t('All types')}</NativeSelect.Option><NativeSelect.Option value="read">{$t('Read')}</NativeSelect.Option><NativeSelect.Option value="write">{$t('Write')}</NativeSelect.Option>
 					</NativeSelect.Root>
 				</div>
-				{#if activityError}
-					<Alert variant="warning" role="alert" class="mt-4">{$t(activityError)}</Alert>
-				{/if}
 				{#if activityLoading}
-					<p class="mt-5 text-sm text-ink-muted">{$t('Loading activity…')}</p>
+					<Skeleton variant="list" label={$t('Loading activity…')} class="mt-5" />
+				{:else if activityError}
+					<ErrorState message={activityError} retry={() => void loadActivity(activityPage)} class="mt-5" />
 				{:else if activity && activity.data.length === 0}
-					<EmptyState title="No MCP activity yet." class="mt-5" />
+					<EmptyState title={$t('No MCP activity yet.')} class="mt-5" />
 				{:else if activity}
 					<div class="mt-5 overflow-x-auto">
 						<table class="w-full min-w-[42rem] text-left text-sm">
@@ -748,8 +784,13 @@
 			<Panel padding="large" class="mt-5 sm:p-8">
 				<h2 class="text-xl font-semibold">{$t('Data export')}</h2>
 				<p class="mt-2 text-sm leading-6 text-ink-secondary">{$t('Export the records you can view. Private records stay private, including for administrators.')}</p>
-				{#if exportError}<Notice class="mt-5" tone="error" message={$t(exportError)} />{/if}
-				{#if exportDatasets.length === 0}<EmptyState title="No exportable datasets are available for your account." class="mt-5" />{/if}
+				{#if exportsLoading}
+					<Skeleton variant="list" label={$t('Loading export datasets…')} class="mt-5" />
+				{:else if exportError}
+					<ErrorState message={exportError} retry={() => void loadExports()} class="mt-5" />
+				{:else if exportDatasets.length === 0}
+					<EmptyState variant="compact" title={$t('No exportable datasets are available for your account.')} class="mt-5" />
+				{/if}
 				<div class="mt-5 divide-y divide-line">
 					{#each exportDatasets as dataset}
 						<div class="flex flex-wrap items-center justify-between gap-3 py-4">
@@ -766,7 +807,7 @@
 			</Tabs.Content>
 		{/if}
 		{:else}
-			<Panel padding="large" class="mt-5"><Alert variant="plain" role="alert" class="text-sm text-danger">{$t(error || 'Profile is unavailable.')}</Alert><a href="/login" class="mt-5 inline-flex text-sm font-semibold text-accent-ink">{$t('Sign in')}</a></Panel>
+			<Panel padding="large" class="mt-5"><EmptyState variant="compact" title={$t('Profile is unavailable.')} /><a href="/login" class="mt-5 inline-flex text-sm font-semibold text-accent-ink">{$t('Sign in')}</a></Panel>
 		{/if}
 		</Tabs.Root>
 	</div>

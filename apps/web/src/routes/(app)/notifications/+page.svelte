@@ -21,6 +21,8 @@
 	let busy = $state(true);
 	let page = $state(1);
 	let hasMore = $state(false);
+	let loadError = $state('');
+	let requestedPage = 1;
 	let error = $state('');
 	const hasUnread = $derived(items.some((item) => !item.read_at));
 
@@ -30,15 +32,16 @@
 
 	async function load(nextPage = 1): Promise<void> {
 		busy = true;
-		error = '';
+		loadError = '';
+		requestedPage = nextPage;
 		try {
 			const result = await fetchNotifications(nextPage);
 			items = nextPage === 1 ? result.notifications : [...items, ...result.notifications];
 			page = nextPage;
 			hasMore = result.hasMore;
 			await refreshUnreadCount();
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : $t('Notifications are unavailable.');
+		} catch {
+			loadError = $t('Notifications are unavailable.');
 		} finally {
 			busy = false;
 		}
@@ -77,8 +80,11 @@
 
 <section class="mx-auto max-w-screen-xl">
 	<PageHeading eyebrow="Household" title="Notifications" description="Review reminders, task updates and pending approvals." />
+	{#if loadError && items.length > 0}
+		<ErrorState message={loadError} retry={() => void load(requestedPage)} class="mt-5" />
+	{/if}
 	{#if error}
-		<ErrorState message={error} retry={() => void load()} class="mt-5" />
+		<Notice tone="error" message={error} class="mt-5" />
 	{/if}
 	<Card variant="glass" class="mt-7 rounded-[20px] p-5 sm:p-6">
 		<div class="flex items-center justify-between">
@@ -90,8 +96,10 @@
 		</div>
 		{#if busy && items.length === 0}
 			<Skeleton variant="list" label={$t('Loading notifications…')} class="py-6" />
+		{:else if loadError && items.length === 0}
+			<ErrorState message={loadError} retry={() => void load(requestedPage)} class="my-6" />
 		{:else if items.length === 0}
-			<EmptyState title="No notifications yet." class="my-6" />
+			<EmptyState title={$t('No notifications yet.')} class="my-6" />
 		{:else}
 			<ul class="mt-4 divide-y divide-line">
 				{#each items as item (item.id)}

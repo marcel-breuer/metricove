@@ -3,6 +3,8 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { apiRequest } from '#lib/api-client';
 	import { t } from '#lib/i18n';
+	import EmptyState from './EmptyState.svelte';
+	import Skeleton from './Skeleton.svelte';
 	import { findNearDuplicate, ingredientSearchTerms, normalizeIngredientName, selectedIngredient, typedIngredient, type CatalogIngredient, type IngredientSelection } from '#lib/ingredients';
 
 	let {
@@ -140,7 +142,7 @@
 	/>
 	{#if open}
 		<div id={listboxId} role="listbox" aria-label={$t('Ingredient suggestions')} class="absolute z-40 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-line-strong bg-surface p-1 shadow-lg">
-			{#if loading}<p role="status" class="px-3 py-2 text-xs text-ink-muted">{$t('Searching ingredients…')}</p>{/if}
+			{#if loading}<Skeleton variant="line" label={$t('Searching ingredients…')} class="px-3 py-2" />{/if}
 			{#each results as ingredient, index (ingredient.id)}
 				<button
 					type="button"
@@ -169,7 +171,7 @@
 					{$t('Create “{name}”', { name: value.trim() })}
 				</button>
 			{/if}
-			{#if results.length === 0 && !canCreate && !loading}<p class="px-3 py-2 text-xs text-ink-muted">{$t('No ingredients found.')}</p>{/if}
+			{#if results.length === 0 && !canCreate && !loading}<EmptyState variant="compact" title={$t('No ingredients found.')} class="px-3 py-2" />{/if}
 		</div>
 	{/if}
 	{#if nearDuplicate && canCreate}

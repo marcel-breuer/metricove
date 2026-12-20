@@ -1,4 +1,7 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import ErrorState from '#lib/ui/ErrorState.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
@@ -20,6 +23,7 @@
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	let dashboard = $state<TodayDashboard | null>(null);
 	let loading = $state(true);
+	let loadError = $state('');
 	let error = $state('');
 	let activeListId = $state('');
 	let savingTaskId = $state<number | null>(null);
@@ -30,6 +34,7 @@
 	let loadingLayout = $state(false);
 	let savingLayout = $state(false);
 	let layoutError = $state('');
+	let layoutLoadError = $state(false);
 	let editLayoutButton = $state<HTMLButtonElement | null>(null);
 	let availableWidgets = $derived(todayWidgetKeys.filter((key) => !!dashboard?.cards[key]));
 	let layout = $derived(mergeTodayLayout(savedLayout ?? [], availableWidgets));
@@ -48,12 +53,12 @@
 
 	async function loadLayout(): Promise<void> {
 		loadingLayout = true;
-		layoutError = '';
+		layoutLoadError = false;
 		try {
 			const result = await apiRequest<TodayLayoutResponse>(layoutEndpoint, 'GET', undefined, $t('Today layout could not be loaded.'));
 			savedLayout = result.layout;
 		} catch {
-			layoutError = $t('Today layout could not be loaded.');
+			layoutLoadError = true;
 		} finally {
 			loadingLayout = false;
 		}
@@ -110,13 +115,13 @@
 
 	async function loadDashboard(listId: number | null = activeListId ? Number(activeListId) : null): Promise<void> {
 		loading = true;
-		error = '';
+		loadError = '';
 		try {
 			const query = listId ? `?shopping_list_id=${listId}` : '';
 			dashboard = await apiRequest<TodayDashboard>(`/api/dashboard/today${query}`, 'GET', undefined, $t('Today could not be loaded. Check your connection and try again.'));
 			activeListId = dashboard.cards.shopping?.active_list?.id ? String(dashboard.cards.shopping.active_list.id) : '';
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : $t('Today could not be loaded. Check your connection and try again.');
+		} catch {
+			loadError = $t('Today could not be loaded. Check your connection and try again.');
 		} finally {
 			loading = false;
 		}
@@ -172,6 +177,7 @@
 	{/if}
 
 	{#if error}<Alert variant="error" role="alert" class="mt-6">{error}</Alert>{/if}
+	{#if layoutLoadError}<ErrorState message={$t('Today layout could not be loaded.')} retry={() => void loadLayout()} class="mt-6" />{/if}
 	{#if layoutError}<Alert variant="error" role="alert" class="mt-6">{layoutError}</Alert>{/if}
 	{#if draftLayout !== null}
 		<TodayLayoutEditor
@@ -182,10 +188,12 @@
 			onReset={() => void saveLayout(true)}
 		/>
 	{:else if loading || loadingLayout || shell.loading}
-		<Alert variant="plain" role="status" class="mt-6 min-h-40 px-4 py-8 text-center text-sm text-ink-muted">{$t('Gathering your household for today…')}</Alert>
+		<Skeleton variant="list" label={$t("Gathering your household for today…")} class="mt-6" />
+	{:else if loadError}
+		<ErrorState message={loadError} retry={() => void loadDashboard()} class="mt-6" />
 	{:else if dashboard}
 		{#if visibleWidgets.length === 0 && layout.some((entry) => entry.hidden)}
-			<Alert variant="plain" class="mt-6">{$t('No widgets are visible.')}</Alert>
+			<EmptyState variant="compact" title={$t('No widgets are visible.')} class="mt-6" />
 		{/if}
 		<div class="mt-7 grid gap-4 lg:grid-cols-2 xl:gap-5">
 			{#each visibleWidgets as widget (widget.key)}
@@ -197,7 +205,7 @@
 							{#if dashboard.cards.due.tasks.length + dashboard.cards.due.reminders.length > 0}<span class="rounded-lg border border-line bg-page px-2.5 py-1 text-xs tabular-nums text-ink-muted">{dashboard.cards.due.tasks.length + dashboard.cards.due.reminders.length}</span>{/if}
 						</header>
 						{#if dashboard.cards.due.tasks.length === 0 && dashboard.cards.due.reminders.length === 0}
-							<p class="mt-5 rounded-xl border border-line bg-page px-4 py-4 text-sm text-ink-muted">{$t('Nothing needs attention this week.')}</p>
+							<EmptyState variant="compact" title={$t('Nothing needs attention this week.')} class="mt-5" />
 						{:else}
 							<ul class="mt-4 divide-y divide-line">
 								{#each dashboard.cards.due.tasks as task (task.id)}
@@ -219,7 +227,7 @@
 					<Card as="section" variant="glass" class={cardClass} aria-labelledby="today-meals-heading">
 						<header class="flex items-center justify-between gap-3"><h2 id="today-meals-heading" class="text-lg font-semibold text-ink">{$t('Meals today')}</h2><Button href="/modules/meal_planning" size="small" variant="ghost">{$t('Meal plan')}</Button></header>
 						{#if dashboard.cards.meals.slots.length === 0}
-							<p class="mt-4 rounded-xl border border-line bg-page px-4 py-4 text-sm text-ink-muted">{$t('Nothing is planned for today.')}</p>
+							<EmptyState variant="compact" title={$t('Nothing is planned for today.')} class="mt-4" />
 						{:else}
 							<ul class="mt-4 divide-y divide-line">
 								{#each dashboard.cards.meals.slots as meal (meal.id)}
@@ -243,7 +251,7 @@
 						</header>
 						{#if dashboard.cards.shopping.active_list}
 							{#if dashboard.cards.shopping.items.length === 0}
-								<p class="mt-4 rounded-xl border border-line bg-page px-4 py-4 text-sm text-ink-muted">{$t('This list has no open items.')}</p>
+								<EmptyState variant="compact" title={$t('This list has no open items.')} class="mt-4" />
 							{:else}
 							<ul class="mt-3 divide-y divide-line">
 								{#each dashboard.cards.shopping.items.slice(0, 8) as item (item.id)}
@@ -252,14 +260,14 @@
 							</ul>
 							{/if}
 						{:else}
-							<p class="mt-4 rounded-xl border border-line bg-page px-4 py-4 text-sm text-ink-muted">{$t('Create a shopping list to see what is next.')}</p>
+							<EmptyState variant="compact" title={$t('Create a shopping list to see what is next.')} class="mt-4" />
 						{/if}
 					</Card>
 				{:else if widget.key === 'pantry' && dashboard.cards.pantry}
 					<Card as="section" variant="glass" class={cardClass} aria-labelledby="today-pantry-heading">
 						<header class="flex items-center justify-between gap-3"><h2 id="today-pantry-heading" class="text-lg font-semibold text-ink">{$t('Expiring soon')}</h2><Button href="/modules/pantry" size="small" variant="ghost">{$t('Pantry')}</Button></header>
 						{#if dashboard.cards.pantry.items.length === 0}
-							<p class="mt-4 rounded-xl border border-line bg-page px-4 py-4 text-sm text-ink-muted">{$t('No pantry items expire in the next seven days.')}</p>
+							<EmptyState variant="compact" title={$t('No pantry items expire in the next seven days.')} class="mt-4" />
 						{:else}
 							<ul class="mt-3 divide-y divide-line">
 								{#each dashboard.cards.pantry.items.slice(0, 8) as item (item.id)}
@@ -272,7 +280,7 @@
 					<Card as="section" variant="glass" class={cardClass} aria-labelledby="today-readings-heading">
 						<header class="flex flex-wrap items-center justify-between gap-3"><h2 id="today-readings-heading" class="text-lg font-semibold text-ink">{$t('Latest readings')}</h2><div class="flex flex-wrap gap-2">{#if dashboard.cards.readings.can_add_utility}<Button href="/modules/utilities?new=reading" size="small" variant="secondary">{$t('Add meter reading')}</Button>{/if}{#if dashboard.cards.readings.can_add_vehicle}<Button href="/modules/vehicles?new=odometer" size="small" variant="secondary">{$t('Add odometer reading')}</Button>{/if}</div></header>
 						{#if (dashboard.cards.readings.utilities?.length ?? 0) + (dashboard.cards.readings.vehicles?.length ?? 0) === 0}
-							<p class="mt-4 rounded-xl border border-line bg-page px-4 py-4 text-sm text-ink-muted">{$t('No readings have been recorded yet.')}</p>
+							<EmptyState variant="compact" title={$t('No readings have been recorded yet.')} class="mt-4" />
 						{:else}
 							<div class="mt-4 grid gap-4 {widget.size === 'large' ? 'md:grid-cols-2' : ''}">
 								{#if dashboard.cards.readings.utilities}
@@ -289,7 +297,7 @@
 						<header class="flex items-center justify-between gap-3"><div><h2 id="today-analytics-heading" class="text-lg font-semibold text-ink">{$t('Pinned analytics')}</h2><p class="mt-1 text-sm text-ink-muted">{$t('Charts you have saved to your private dashboard.')}</p></div><Button href="/modules/analytics" size="small" variant="ghost">{$t('Open Analytics')}</Button></header>
 						<div class="mt-4 grid gap-3 sm:grid-cols-2 {widget.size === 'large' ? 'xl:grid-cols-3' : ''}">
 							{#each dashboard.cards.analytics.widgets.slice(0, 6) as widget (widget.id)}
-								<a href="/modules/analytics" class="rounded-2xl border border-line bg-page p-4 transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink"><span class="block truncate text-sm font-medium text-ink">{widget.title}</span><span class="mt-1 block text-xs text-ink-muted">{$t(analyticsRanges.find((range) => range.value === widget.range_key)?.label ?? 'Last 30 days')} · {$t(widget.measure_key === 'change' ? 'Change between readings' : 'Recorded value')}</span>{#if widget.series.length === 0}<span class="mt-3 block text-sm text-ink-muted">{$t('No visible values')}</span>{:else}<span class="mt-3 block text-xs text-ink-muted">{$t('Total')}</span><ul class="mt-2 space-y-1.5">{#each widget.series.slice(0, 2) as series (series.label)}<li class="flex items-baseline justify-between gap-2 text-sm"><span class="truncate text-ink-secondary">{series.label}</span><span class="shrink-0 font-medium tabular-nums text-ink">{formatMeasurement(series.total, series.unit)} {series.unit}</span></li>{/each}</ul>{/if}</a>
+								<a href="/modules/analytics" class="rounded-2xl border border-line bg-page p-4 transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink"><span class="block truncate text-sm font-medium text-ink">{widget.title}</span><span class="mt-1 block text-xs text-ink-muted">{$t(analyticsRanges.find((range) => range.value === widget.range_key)?.label ?? 'Last 30 days')} · {$t(widget.measure_key === 'change' ? 'Change between readings' : 'Recorded value')}</span>{#if widget.series.length === 0}<EmptyState variant="compact" title={$t('No visible values')} class="mt-3" />{:else}<span class="mt-3 block text-xs text-ink-muted">{$t('Total')}</span><ul class="mt-2 space-y-1.5">{#each widget.series.slice(0, 2) as series (series.label)}<li class="flex items-baseline justify-between gap-2 text-sm"><span class="truncate text-ink-secondary">{series.label}</span><span class="shrink-0 font-medium tabular-nums text-ink">{formatMeasurement(series.total, series.unit)} {series.unit}</span></li>{/each}</ul>{/if}</a>
 							{/each}
 						</div>
 					</Card>

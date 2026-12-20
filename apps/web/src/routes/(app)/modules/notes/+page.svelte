@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Alert } from '#lib/components/ui/alert/index.js';
@@ -39,6 +40,9 @@
 	let folderFilter = $state('');
 	let statusFilter = $state<'active' | 'archived'>('active');
 	let loading = $state(true);
+	let loadError = $state('');
+	let foldersError = $state('');
+	let foldersLoading = $state(true);
 	let error = $state('');
 	let editorOpen = $state(false);
 	let folderName = $state('');
@@ -62,17 +66,21 @@
 	});
 
 	async function loadFolders(): Promise<void> {
+		foldersError = '';
+		foldersLoading = true;
 		try {
 			const result = await api<NotesResponse>('/api/notes/folders');
 			folders = result.folders ?? [];
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Note folders could not be loaded.';
+		} catch {
+			foldersError = 'Note folders could not be loaded.';
+		} finally {
+			foldersLoading = false;
 		}
 	}
 
 	async function loadNotes(): Promise<void> {
 		loading = true;
-		error = '';
+		loadError = '';
 		const query = new URLSearchParams({ status: statusFilter, page: String(pagination.current_page) });
 		if (search.trim()) query.set('search', search.trim());
 		if (folderFilter) query.set('folder_id', folderFilter);
@@ -80,8 +88,8 @@
 			const result = await api<NotesResponse>('/api/notes?' + query.toString());
 			notes = result.notes ?? [];
 			pagination = result.pagination ?? { current_page: 1, last_page: 1, per_page: 30, total: 0 };
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Notes could not be loaded.';
+		} catch {
+			loadError = 'Notes could not be loaded.';
 		} finally {
 			loading = false;
 		}
@@ -156,11 +164,19 @@
 				<h2 class="text-lg font-semibold">{$t('Your notebook')}</h2>
 				<div class="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_12rem_12rem] md:items-end">
 					<form class="flex gap-2" onsubmit={applySearch}><Label for="note-search" class="sr-only">{$t('Search notes')}</Label><Input variant="glass" id="note-search" bind:value={searchInput} placeholder={$t('Search title, text or tags')} class="min-w-0 flex-1" /><Button type="submit" variant="secondary">{$t('Search')}</Button></form>
-					<div class="{field} gap-1"><Label for="note-folder-filter" class="text-xs text-ink-muted">{$t('Folder')}</Label><NativeSelect.Root variant="glass" id="note-folder-filter" bind:value={folderFilter} onchange={() => { pagination.current_page = 1; void loadNotes(); }}><NativeSelect.Option value="">{$t('All folders')}</NativeSelect.Option>{#each folders as folder (folder.id)}<NativeSelect.Option value={String(folder.id)}>{folder.name}</NativeSelect.Option>{/each}</NativeSelect.Root></div>
+					<div class="{field} gap-1"><Label for="note-folder-filter" class="text-xs text-ink-muted">{$t('Folder')}</Label><NativeSelect.Root variant="glass" id="note-folder-filter" bind:value={folderFilter} onchange={() => { pagination.current_page = 1; void loadNotes(); }}><NativeSelect.Option value="">{$t('All folders')}</NativeSelect.Option>{#each folders as folder (folder.id)}<NativeSelect.Option value={String(folder.id)}>{folder.name}</NativeSelect.Option>{/each}</NativeSelect.Root>
+						{#if foldersLoading}
+							<Skeleton variant="line" label={$t('Loading note folders…')} />
+						{:else if foldersError}
+							<ErrorState message={foldersError} retry={() => void loadFolders()} />
+						{/if}
+					</div>
 					<div class="{field} gap-1"><Label for="note-status-filter" class="text-xs text-ink-muted">{$t('Show')}</Label><NativeSelect.Root variant="glass" id="note-status-filter" value={statusFilter} onchange={(event) => setStatus(event.currentTarget.value === 'archived' ? 'archived' : 'active')}><NativeSelect.Option value="active">{$t('Active notes')}</NativeSelect.Option><NativeSelect.Option value="archived">{$t('Archived notes')}</NativeSelect.Option></NativeSelect.Root></div>
 				</div>
 				{#if loading}<Skeleton variant="list" label={$t('Loading notes…')} class="mt-5" />
-				{:else if notes.length === 0}<EmptyState title="No notes match your search." class="mt-5" />
+				{:else if loadError}
+					<ErrorState message={loadError} retry={() => void loadNotes()} class="mt-5" />
+				{:else if notes.length === 0}<EmptyState title={$t('No notes match your search.')} class="mt-5" />
 				{:else}
 					<ul class="mt-5 grid gap-3 md:grid-cols-2">
 						{#each notes as note (note.id)}

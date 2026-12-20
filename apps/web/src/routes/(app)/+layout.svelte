@@ -1,4 +1,7 @@
 <script lang="ts">
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import ErrorState from '#lib/ui/ErrorState.svelte';
 import { recentSearchRecords, rememberSearchRecord } from '#lib/search';
 type HouseholdSearchResult = { type: string; title: string; url: string };
 
@@ -607,10 +610,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 				</section>
 			{/if}
 			{#if shellError}
-				<div role="alert" class="rounded-xl border border-danger/30 bg-danger/9 px-4 py-3 text-sm leading-normal text-danger mb-6 flex flex-wrap items-center justify-between gap-3">
-					<p>{$t(shellError)}</p>
-					<Button variant="secondary" size="small" onclick={() => void loadShell()}>{$t('Try again')}</Button>
-				</div>
+				<ErrorState message={shellError} retry={() => void loadShell()} retryLabel={$t("Try again")} class="mb-6" />
 			{/if}
 			{#if signOutError && !drawerOpen}<Notice tone="error" message={signOutError} class="mb-6" />{/if}
 			<Command.Dialog
@@ -638,9 +638,9 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 							{/each}
 						</div>
 					{/if}
-					{#if searchBusy}<Command.Loading class="px-3 py-2 text-sm text-ink-muted">{$t('Searching')}</Command.Loading>{/if}
-					{#if searchError}<p role="alert" class="px-3 py-2 text-sm text-danger">{$t(searchError)}</p>{/if}
-					{#if !searchBusy}<Command.Empty class="px-3 py-6 text-center text-sm text-ink-muted">{$t('No results found')}</Command.Empty>{/if}
+					{#if searchBusy}<Command.Loading class="px-3 py-2"><Skeleton variant="line" label={$t("Searching")} /></Command.Loading>{/if}
+					{#if searchError}<ErrorState class="mx-3 my-2" message={searchError} retry={() => updateSearch(searchQuery)} />{/if}
+					{#if !searchBusy && !searchError}<Command.Empty class="px-3 py-4"><EmptyState variant="compact" title={$t('No results found')} /></Command.Empty>{/if}
 					<Command.List aria-label={$t('Search results')}>
 						{#if searchQuery.trim().length < 2 && recentResults.length > 0}
 							<Command.Group heading={$t('Recently opened')}>
@@ -689,7 +689,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 				</div>
 			</Command.Dialog>
 			{#if loading}
-				<p role="status" class="text-sm text-ink-muted">{$t('Loading account')}…</p>
+				<Skeleton variant="list" label={$t("Loading account")} />
 			{:else if !shellError && currentUser}
 				{@render children()}
 				<UndoToast />

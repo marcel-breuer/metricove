@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { page } from '$app/state';
@@ -40,6 +41,7 @@
 	let pagination = $state({ current_page: 1, last_page: 1, per_page: 100, total: 0 });
 	let loading = $state(true);
 	let saving = $state(false);
+	let loadError = $state('');
 	let error = $state('');
 	let message = $state('');
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -95,7 +97,7 @@
 	async function loadIngredients(query = search.trim()): Promise<CatalogIngredient[]> {
 		const version = ++requestVersion;
 		loading = true;
-		error = '';
+		loadError = '';
 		try {
 			const params = new URLSearchParams({ limit: pageSize, page: String(catalogPage) });
 			if (query) params.set('q', query);
@@ -110,8 +112,8 @@
 			}
 			ingredients = result.ingredients ?? [];
 			return ingredients;
-		} catch (cause) {
-			if (version === requestVersion) error = cause instanceof Error ? cause.message : $t('The ingredient catalog could not be loaded.');
+		} catch {
+			if (version === requestVersion) loadError = $t('The ingredient catalog could not be loaded.');
 			return [];
 		} finally {
 			if (version === requestVersion) loading = false;
@@ -297,8 +299,10 @@
 		<Card variant="glass" class="overflow-hidden">
 			{#if loading}
 				<Skeleton variant="list" label={$t('Loading ingredients…')} class="p-6" />
+			{:else if loadError}
+				<ErrorState message={loadError} retry={() => void loadIngredients()} class="m-6" />
 			{:else if ingredients.length === 0}
-				<EmptyState title="No ingredients found." class="m-6" />
+				<EmptyState title={$t('No ingredients found.')} class="m-6" />
 			{:else}
 				<ul class="divide-y divide-line" aria-label={$t('Ingredient catalog')}>
 					{#each ingredients as ingredient (ingredient.id)}

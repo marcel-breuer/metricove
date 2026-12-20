@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Alert } from '#lib/components/ui/alert/index.js';
@@ -47,6 +48,7 @@
 	let busy = $state(false);
 	let networkBusy = $state(false);
 	let message = $state('');
+	let loadError = $state('');
 	let error = $state('');
 	let networkMessage = $state('');
 	let networkError = $state('');
@@ -58,6 +60,8 @@
 	onMount(() => { void loadSettings(); });
 
 	async function loadSettings(): Promise<void> {
+		loading = true;
+		loadError = '';
 		try {
 			const response = await fetch('/api/admin/settings', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
 			if (response.status === 401) { window.location.assign('/login'); return; }
@@ -74,9 +78,9 @@
 			baseUrl = result.ai.base_url ?? '';
 			model = result.ai.model ?? '';
 			externalProvider = result.ai.external_provider;
-			error = '';
+			loadError = '';
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'General settings are unavailable.';
+			loadError = cause instanceof Error ? cause.message : 'General settings are unavailable.';
 		} finally { loading = false; }
 	}
 
@@ -227,6 +231,8 @@
 		<Panel padding="large" class="mt-8 sm:p-8">
 			{#if loading}
 				<Skeleton variant="list" label={$t("Loading settings…")} />
+			{:else if loadError}
+				<ErrorState message={loadError} retry={() => void loadSettings()} />
 			{:else if settings}
 				<form class="space-y-6" onsubmit={saveSettings} aria-busy={busy}>
 					<div>

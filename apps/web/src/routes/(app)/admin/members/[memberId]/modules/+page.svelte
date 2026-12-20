@@ -1,4 +1,6 @@
 <script lang="ts">
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
@@ -45,6 +47,7 @@
 	let loading = $state(true);
 	let busyKey = $state('');
 	let message = $state('');
+	let loadError = $state('');
 	let error = $state('');
 
 	onMount(() => {
@@ -52,6 +55,8 @@
 	});
 
 	async function loadPermissions(): Promise<void> {
+		loading = true;
+		loadError = '';
 		try {
 			const response = await fetch(`/api/admin/members/${memberId}/module-permissions`, {
 				credentials: 'same-origin',
@@ -67,9 +72,9 @@
 			const result = (await response.json()) as PermissionResponse;
 			member = result.member ?? null;
 			modules = result.modules ?? [];
-			error = '';
+			loadError = '';
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Module rights are unavailable. Check your connection and try again.';
+			loadError = cause instanceof Error ? cause.message : 'Module rights are unavailable. Check your connection and try again.';
 		} finally {
 			loading = false;
 		}
@@ -148,8 +153,10 @@
 
 			{#if loading}
 				<Skeleton variant="list" label={$t("Loading module rights…")} class="mt-6" />
+			{:else if loadError}
+				<ErrorState message={loadError} retry={() => void loadPermissions()} class="mt-6" />
 			{:else if modules.length === 0}
-				<Card as="p" variant="glass" class="mt-6 rounded-xl p-5 text-sm text-ink-muted">{$t("No optional modules are registered.")}</Card>
+				<EmptyState variant="compact" title={$t('No optional modules are registered.')} class="mt-6" />
 			{:else}
 				<ul class="mt-5 grid gap-4 md:grid-cols-2">
 					{#each modules as module (module.key)}

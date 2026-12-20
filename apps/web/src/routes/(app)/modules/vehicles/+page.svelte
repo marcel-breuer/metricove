@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
@@ -35,10 +36,13 @@
 
 	let vehicles = $state<Vehicle[]>([]);
 	let costComparison = $state<VehicleCostComparison | null>(null);
+	let costComparisonLoading = $state(false);
+	let costComparisonError = $state(false);
 	let loading = $state(true);
 	let saving = $state(false);
 	let createOpen = $state(false);
 	let odometerPickerOpen = $state(false);
+	let loadError = $state('');
 	let error = $state('');
 	let message = $state('');
 	let name = $state('');
@@ -67,7 +71,7 @@
 
 	async function loadVehicles(): Promise<void> {
 		loading = true;
-		error = '';
+		loadError = '';
 		if (!canView) { vehicles = []; costComparison = null; loading = false; return; }
 		try {
 			const response = await fetch('/api/vehicles', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
@@ -75,14 +79,27 @@
 			const result = (await response.json()) as VehicleResponse;
 			if (!response.ok) throw new Error(result.message ?? 'Vehicles are unavailable. Check your access and try again.');
 			vehicles = result.vehicles ?? [];
-			try {
-				const year = new Date().getFullYear();
-				const comparisonResponse = await fetch(`/api/vehicles/cost-comparison?year=${year}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
-				if (comparisonResponse.ok) costComparison = (await comparisonResponse.json()) as VehicleCostComparison;
-			} catch { costComparison = null; }
-		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Vehicles are unavailable. Check your connection and try again.';
+			void loadCostComparison();
+		} catch {
+			loadError = 'Vehicles are unavailable. Check your connection and try again.';
 		} finally { loading = false; }
+	}
+
+	async function loadCostComparison(): Promise<void> {
+		if (!canView) return;
+		costComparisonLoading = true;
+		costComparisonError = false;
+		try {
+			const year = new Date().getFullYear();
+			const response = await fetch(`/api/vehicles/cost-comparison?year=${year}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+			if (!response.ok) throw new Error('Cost summary unavailable.');
+			costComparison = (await response.json()) as VehicleCostComparison;
+		} catch {
+			costComparison = null;
+			costComparisonError = true;
+		} finally {
+			costComparisonLoading = false;
+		}
 	}
 
 	async function createVehicle(event: SubmitEvent): Promise<void> {
@@ -134,8 +151,10 @@
 			<div class="flex flex-wrap items-center justify-between gap-3"><div><h2 id="vehicles-heading" class="text-xl font-semibold text-ink">{$t("Your vehicles")}</h2><p class="mt-1 text-sm text-ink-muted">{$t("Private records are visible to their owner and explicitly authorized members.")}</p></div><Button type="button" variant="secondary" onclick={() => void loadVehicles()} disabled={loading} class="min-h-10 rounded-lg border-line-strong bg-transparent px-3 py-0 text-sm font-medium text-ink-secondary hover:not-disabled:bg-surface-subtle">{$t("Refresh")}</Button></div>
 			{#if loading}
 				<Skeleton variant="list" label={$t("Loading vehicles…")} class="mt-5" />
+			{:else if loadError}
+				<ErrorState message={loadError} retry={() => void loadVehicles()} class="mt-5" />
 			{:else if vehicles.length === 0}
-				<EmptyState title="No vehicles yet." description="Add a private vehicle for your own records, or ask an active administrator to create a shared household vehicle." class="mt-5" />
+				<EmptyState title={$t('No vehicles yet.')} description="Add a private vehicle for your own records, or ask an active administrator to create a shared household vehicle." class="mt-5" />
 			{:else}
 				<ul class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
 					{#each vehicles as vehicle (vehicle.id)}
@@ -145,7 +164,11 @@
 						</Card></li>
 					{/each}
 				</ul>
-				{#if costComparison?.vehicles.some((summary) => summary.currencies.length > 0)}
+				{#if costComparisonLoading}
+					<Skeleton variant="line" label={$t('Loading cost summary…')} class="mt-6" />
+				{:else if costComparisonError}
+					<ErrorState message={$t('Cost summary unavailable.')} retry={() => void loadCostComparison()} class="mt-6" />
+				{:else if costComparison?.vehicles.some((summary) => summary.currencies.length > 0)}
 					<Card variant="glass" class="mt-6 rounded-[20px] p-5 sm:p-6">
 						<div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="text-lg font-semibold text-ink">{$t("Annual cost comparison")}</h2><span class="text-sm tabular-nums text-ink-muted">{costComparison.year}</span></div>
 						<ul class="mt-4 divide-y divide-line">{#each costComparison.vehicles.filter((summary) => summary.currencies.length > 0) as summary (`${summary.vehicle.id}-${summary.year}`)}
@@ -183,5 +206,5 @@
 	{:else}
 		<Card as="p" variant="glass" class="mt-8 rounded-xl px-4 py-5 text-sm leading-6 text-ink-muted">{$t("Your account does not have permission to create a vehicle. Ask an administrator to grant it.")}</Card>
 	{/if}
-	<QuickRecordPicker bind:open={odometerPickerOpen} title={$t('Choose a vehicle')} description={$t('Choose a vehicle you can access to add an odometer reading.')} emptyMessage={$t('No vehicles are available to read. Create one or ask for read-only access.')} busy={loading} records={vehicles.map((vehicle) => ({ id: vehicle.id, label: [vehicle.name, vehicle.make, vehicle.model].filter(Boolean).join(' · ') }))} onSelect={(id) => void goto(`/modules/vehicles/${id}?new=odometer`)} />
+	<QuickRecordPicker bind:open={odometerPickerOpen} title={$t('Choose a vehicle')} description={$t('Choose a vehicle you can access to add an odometer reading.')} emptyMessage={$t('No vehicles are available to read. Create one or ask for read-only access.')} busy={loading} {loadError} onRetry={() => void loadVehicles()} records={vehicles.map((vehicle) => ({ id: vehicle.id, label: [vehicle.name, vehicle.make, vehicle.model].filter(Boolean).join(' · ') }))} onSelect={(id) => void goto(`/modules/vehicles/${id}?new=odometer`)} />
 </section>

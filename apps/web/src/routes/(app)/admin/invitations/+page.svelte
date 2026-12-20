@@ -1,4 +1,6 @@
 <script lang="ts">
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import Button from '#lib/ui/Button.svelte';
@@ -34,6 +36,7 @@
 	let loading = $state(true);
 	let busy = $state(false);
 	let message = $state('');
+	let loadError = $state('');
 	let error = $state('');
 	let createOpen = $state(false);
 	let revokeOpen = $state(false);
@@ -44,6 +47,8 @@
 	});
 
 	async function loadInvitations(): Promise<void> {
+		loading = true;
+		loadError = '';
 		try {
 			const response = await fetch('/api/admin/invitations', {
 				credentials: 'same-origin',
@@ -59,7 +64,7 @@
 			const result = (await response.json()) as InvitationResponse;
 			invitations = result.invitations ?? [];
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Invitations are unavailable. Check your connection and try again.';
+			loadError = cause instanceof Error ? cause.message : 'Invitations are unavailable. Check your connection and try again.';
 		} finally {
 			loading = false;
 		}
@@ -202,8 +207,10 @@
 					</div>
 					{#if loading}
 						<Skeleton variant="list" label={$t("Loading invitations…")} class="mt-5" />
+					{:else if loadError}
+						<ErrorState message={loadError} retry={() => void loadInvitations()} class="mt-5" />
 					{:else if invitations.length === 0}
-						<p class="mt-5 text-sm text-ink-muted">{$t("There are no pending invitations.")}</p>
+						<EmptyState variant="compact" title={$t('There are no pending invitations.')} class="mt-5" />
 					{:else}
 						<ul class="mt-5 divide-y divide-line">
 							{#each invitations as invitation (invitation.id)}
