@@ -93,7 +93,7 @@ The API health checks are `/up` and `/api/health`; the web health check is `/hea
 
 We welcome bug reports, feature proposals, documentation, tests and code contributions. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Development tasks, automated testing and release work are managed in [GitHub Issues](https://github.com/marcel-breuer/metricove/issues).
 
-**AI coding agents:** Read the canonical [AGENTS.md](AGENTS.md) first, then load only relevant [shared skills](.agent/skills/README.md). Every change must respect access controls, modularity and test requirements.
+**AI coding agents:** Read the canonical [AGENTS.md](AGENTS.md) first, then load only relevant [shared skills](.agents/skills/README.md). Every change must respect access controls, modularity and test requirements.
 
 ## Project status and licensing
 
