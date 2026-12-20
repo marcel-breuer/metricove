@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
@@ -158,7 +159,7 @@
 					<div class="{field} gap-1"><Label for="note-folder-filter" class="text-xs text-ink-muted">{$t('Folder')}</Label><NativeSelect.Root variant="glass" id="note-folder-filter" bind:value={folderFilter} onchange={() => { pagination.current_page = 1; void loadNotes(); }}><NativeSelect.Option value="">{$t('All folders')}</NativeSelect.Option>{#each folders as folder (folder.id)}<NativeSelect.Option value={String(folder.id)}>{folder.name}</NativeSelect.Option>{/each}</NativeSelect.Root></div>
 					<div class="{field} gap-1"><Label for="note-status-filter" class="text-xs text-ink-muted">{$t('Show')}</Label><NativeSelect.Root variant="glass" id="note-status-filter" value={statusFilter} onchange={(event) => setStatus(event.currentTarget.value === 'archived' ? 'archived' : 'active')}><NativeSelect.Option value="active">{$t('Active notes')}</NativeSelect.Option><NativeSelect.Option value="archived">{$t('Archived notes')}</NativeSelect.Option></NativeSelect.Root></div>
 				</div>
-				{#if loading}<Alert variant="plain" class="mt-5 text-sm text-ink-muted" role="status">{$t('Loading notes…')}</Alert>
+				{#if loading}<Skeleton variant="list" label={$t('Loading notes…')} class="mt-5" />
 				{:else if notes.length === 0}<EmptyState title="No notes match your search." class="mt-5" />
 				{:else}
 					<ul class="mt-5 grid gap-3 md:grid-cols-2">

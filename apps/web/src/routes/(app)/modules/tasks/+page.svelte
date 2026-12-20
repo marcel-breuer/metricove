@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import RowActions from '#lib/ui/RowActions.svelte';
 	import { Alert } from '#lib/components/ui/alert/index.js';
@@ -531,13 +533,15 @@
 			{/if}
 
 			{#if loading}
-				<Alert variant="plain" role="status" class="mt-6 text-sm text-ink-muted">{$t('Loading tasks…')}</Alert>
+				<Skeleton variant="list" label={$t('Loading tasks…')} class="mt-6" />
 			{:else if tasks.length === 0}
-				<Card variant="inset" class="mt-6 rounded-2xl border-dashed border-line-strong px-5 py-8 text-center">
-					<p class="text-base font-semibold text-ink">{$t(hasActiveTaskFilters ? 'No tasks match these filters.' : 'Nothing on the list yet.')}</p>
-					<p class="mt-2 text-sm text-ink-muted">{$t(hasActiveTaskFilters ? 'Clear filters to see all open tasks.' : 'Add a household task to get started.')}</p>
-					{#if hasActiveTaskFilters}<Button variant="secondary" size="small" class="mt-4" onclick={clearTaskFilters}>{$t('Clear filters')}</Button>{/if}
-				</Card>
+				<EmptyState
+					class="mt-6"
+					title={hasActiveTaskFilters ? 'No tasks match these filters.' : 'Nothing on the list yet.'}
+					description={hasActiveTaskFilters ? 'Clear filters to see all open tasks.' : 'Add a household task to get started.'}
+					actionLabel={hasActiveTaskFilters ? 'Clear filters' : undefined}
+					onAction={hasActiveTaskFilters ? clearTaskFilters : undefined}
+				/>
 			{:else}
 				<ul class="mt-5 space-y-3">
 					{#each tasks as task (task.id)}

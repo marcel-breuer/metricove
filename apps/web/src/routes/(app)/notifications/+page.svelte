@@ -1,4 +1,7 @@
 <script lang="ts">
+	import ErrorState from '#lib/ui/ErrorState.svelte';
+	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
@@ -74,7 +77,7 @@
 <section class="mx-auto max-w-screen-xl">
 	<PageHeading eyebrow="Household" title="Notifications" description="Review reminders, task updates and pending approvals." />
 	{#if error}
-		<Notice tone="error" class="mt-5" message={error} />
+		<ErrorState message={error} retry={() => void load()} class="mt-5" />
 	{/if}
 	<Card variant="glass" class="mt-7 rounded-[20px] p-5 sm:p-6">
 		<div class="flex items-center justify-between">
@@ -85,9 +88,9 @@
 			</div>
 		</div>
 		{#if busy && items.length === 0}
-			<p class="py-8 text-sm text-ink-muted">{$t('Loading notifications…')}</p>
+			<Skeleton variant="list" label={$t('Loading notifications…')} class="py-6" />
 		{:else if items.length === 0}
-			<p class="py-8 text-sm text-ink-muted">{$t('No notifications yet.')}</p>
+			<EmptyState title="No notifications yet." class="my-6" />
 		{:else}
 			<ul class="mt-4 divide-y divide-line">
 				{#each items as item (item.id)}
