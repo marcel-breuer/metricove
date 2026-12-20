@@ -18,6 +18,10 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class McpWriteWorkflowService
 {
+    public const BATCH = 'batch';
+
+    public const BATCH_LIMIT = 10;
+
     public function __construct(
         private readonly McpAccessService $access,
         private readonly McpWriteWorkflowRegistry $registry,
@@ -91,16 +95,28 @@ class McpWriteWorkflowService
             ->orderBy('created_at')
             ->get()
             ->map(function (McpActionPreview $preview): array {
-                $name = substr($preview->action, strlen('workflow:'));
-                $workflow = $this->registry->get($name);
                 $payload = $preview->payload;
+                $batch = $this->workflowName($preview) === self::BATCH;
+                if ($batch) {
+                    $operations = $payload['operations'] ?? [];
+                    $details = [];
+                    foreach ($operations as $index => $operation) {
+                        $details[($index + 1).'. '.$this->registry->get($operation['workflow'])['title']] = json_encode($operation['arguments'], JSON_THROW_ON_ERROR);
+                    }
+                    $title = 'Batch of '.count($operations).' changes';
+                    $summary = null;
+                } else {
+                    $title = $this->registry->get($this->workflowName($preview))['title'];
+                    $details = $payload['arguments'] ?? [];
+                    $summary = $payload['preview'] ?? null;
+                }
 
                 return [
                     'id' => $preview->id,
-                    'action' => $workflow['title'],
+                    'action' => $title,
                     'state' => $preview->state,
-                    'details' => $payload['arguments'] ?? [],
-                    'summary' => $payload['preview'] ?? null,
+                    'details' => $details,
+                    'summary' => $summary,
                     'token_name' => $preview->token()->value('name') ?? 'Revoked token',
                     'expires_at' => $preview->expires_at->toISOString(),
                 ];
@@ -121,11 +137,8 @@ class McpWriteWorkflowService
                 return;
             }
 
-            $definition = $this->registry->get($workflowName);
             $token = McpAccessToken::query()->whereKey($preview->mcp_access_token_id)->lockForUpdate()->firstOrFail();
-            $arguments = $this->registry->validate($workflowName, $preview->payload['arguments'] ?? []);
-            $actor = $this->authorizeWorkflowToken($token, $workflowName, $definition, $arguments);
-            $this->registry->authorizeResources($workflowName, $actor, $arguments);
+            [$actor, $operations] = $this->authorizeOperations($token, $preview);
 
             if ($preview->expires_at->isPast()) {
                 $preview->forceFill(['state' => 'expired'])->save();
@@ -137,16 +150,18 @@ class McpWriteWorkflowService
                 return;
             }
 
-            $this->registry->assertRecipeUnitNotesFit($actor, $workflowName, $arguments);
+            foreach ($operations as $operation) {
+                $this->registry->assertRecipeUnitNotesFit($actor, $operation['name'], $operation['arguments']);
+            }
             $preview->forceFill(['state' => 'approved', 'approved_at' => now()])->save();
-            $this->audit($actor, 'mcp.action.approved', $preview, $token, ['module' => $definition['module'], 'approved_by' => $user->id]);
+            $this->audit($actor, 'mcp.action.approved', $preview, $token, ['module' => $this->modules($operations), 'approved_by' => $user->id]);
 
             if ($token->complete_on_approval) {
                 try {
                     // A nested transaction is a savepoint, so a failed execution never discards the approval.
-                    DB::transaction(fn (): array => $this->executeApproved($preview, $actor, $token, $workflowName, $definition, $arguments, (string) Str::uuid(), ['approved_by' => $user->id, 'completed_on_approval' => true]));
+                    DB::transaction(fn (): array => $this->executeApproved($preview, $actor, $token, $operations, (string) Str::uuid(), ['approved_by' => $user->id, 'completed_on_approval' => true]));
                 } catch (ValidationException|AuthorizationException|ModuleDisabled|HttpException) {
-                    $this->audit($actor, 'mcp.action.completion_failed', $preview, $token, ['module' => $definition['module'], 'approved_by' => $user->id]);
+                    $this->audit($actor, 'mcp.action.completion_failed', $preview, $token, ['module' => $this->modules($operations), 'approved_by' => $user->id]);
                 }
             }
         }, 3);
@@ -193,13 +208,10 @@ class McpWriteWorkflowService
                     throw new AuthorizationException('The MCP action is unavailable.');
                 }
 
-                $definition = $this->registry->get($workflowName);
-                $arguments = $this->registry->validate($workflowName, $preview->payload['arguments'] ?? []);
-                $actor = $this->authorizeWorkflowToken($freshToken, $workflowName, $definition, $arguments);
+                [$actor, $operations] = $this->authorizeOperations($freshToken, $preview);
                 if ($preview->user_id !== $actor->id) {
                     throw new AuthorizationException('The MCP action is unavailable.');
                 }
-                $this->registry->authorizeResources($workflowName, $actor, $arguments);
                 if ($preview->state === 'completed') {
                     if ($preview->idempotency_key !== $idempotencyKey || ! is_array($preview->result)) {
                         throw new AuthorizationException('The MCP action is unavailable.');
@@ -215,7 +227,7 @@ class McpWriteWorkflowService
                     return null;
                 }
 
-                $result = $this->executeApproved($preview, $actor, $freshToken, $workflowName, $definition, $arguments, $idempotencyKey);
+                $result = $this->executeApproved($preview, $actor, $freshToken, $operations, $idempotencyKey);
 
                 return $result;
             }, 3);
@@ -250,15 +262,17 @@ class McpWriteWorkflowService
     }
 
     /**
-     * @param  array{module: string, title: string, capabilities: list<string>, required_scopes?: list<string>}  $definition
-     * @param  array<string, mixed>  $arguments
+     * @param  list<array{name: string, definition: array<string, mixed>, arguments: array<string, mixed>}>  $operations
      * @param  array<string, mixed>  $auditExtra
      * @return array<string, mixed>
      */
-    private function executeApproved(McpActionPreview $preview, User $actor, McpAccessToken $token, string $workflowName, array $definition, array $arguments, string $idempotencyKey, array $auditExtra = []): array
+    private function executeApproved(McpActionPreview $preview, User $actor, McpAccessToken $token, array $operations, string $idempotencyKey, array $auditExtra = []): array
     {
-        $this->registry->assertRecipeUnitNotesFit($actor, $workflowName, $arguments);
-        $this->registry->execute($workflowName, $actor, $arguments);
+        // Every operation of a batch runs inside the caller's transaction, so one failure undoes all of them.
+        foreach ($operations as $operation) {
+            $this->registry->assertRecipeUnitNotesFit($actor, $operation['name'], $operation['arguments']);
+            $this->registry->execute($operation['name'], $actor, $operation['arguments']);
+        }
         $result = ['status' => 'completed'];
         $preview->forceFill([
             'state' => 'completed',
@@ -266,9 +280,122 @@ class McpWriteWorkflowService
             'result' => $result,
             'completed_at' => now(),
         ])->save();
-        $this->audit($actor, 'mcp.action.executed', $preview, $token, ['module' => $definition['module'], ...$auditExtra]);
+        $this->audit($actor, 'mcp.action.executed', $preview, $token, ['module' => $this->modules($operations), ...$auditExtra]);
 
         return $result;
+    }
+
+    /**
+     * Revalidates every stored operation and checks the token and resource access of each one.
+     *
+     * @return array{0: User, 1: list<array{name: string, definition: array<string, mixed>, arguments: array<string, mixed>}>}
+     */
+    private function authorizeOperations(McpAccessToken $token, McpActionPreview $preview): array
+    {
+        $stored = $this->workflowName($preview) === self::BATCH
+            ? array_map(fn (array $operation): array => ['name' => $operation['workflow'], 'arguments' => $operation['arguments']], $preview->payload['operations'] ?? [])
+            : [['name' => (string) $this->workflowName($preview), 'arguments' => $preview->payload['arguments'] ?? []]];
+        if ($stored === []) {
+            throw new AuthorizationException('The MCP action is unavailable.');
+        }
+
+        $actor = null;
+        $operations = [];
+        foreach ($stored as $operation) {
+            $definition = $this->registry->get($operation['name']);
+            $arguments = $this->registry->validate($operation['name'], $operation['arguments']);
+            $actor = $this->authorizeWorkflowToken($token, $operation['name'], $definition, $arguments);
+            $this->registry->authorizeResources($operation['name'], $actor, $arguments);
+            $operations[] = ['name' => $operation['name'], 'definition' => $definition, 'arguments' => $arguments];
+        }
+
+        return [$actor, $operations];
+    }
+
+    /** @param list<array{definition: array<string, mixed>}> $operations */
+    private function modules(array $operations): string
+    {
+        return implode(',', array_unique(array_map(fn (array $operation): string => $operation['definition']['module'], $operations)));
+    }
+
+    /**
+     * Several typed write operations approved and completed as one unit.
+     *
+     * @param  array<mixed>  $operations
+     * @return array<string, mixed>
+     */
+    public function previewBatch(McpAccessToken $token, array $operations): array
+    {
+        if (! array_is_list($operations) || $operations === [] || count($operations) > self::BATCH_LIMIT) {
+            throw ValidationException::withMessages(['operations' => 'A batch needs between 1 and '.self::BATCH_LIMIT.' operations.']);
+        }
+
+        $prepared = [];
+        foreach ($operations as $operation) {
+            $tool = is_array($operation) ? ($operation['workflow'] ?? null) : null;
+            if (! is_array($operation) || array_diff(array_keys($operation), ['workflow', 'arguments']) !== []
+                || ! is_string($tool) || ! str_starts_with($tool, 'preview_') || ! is_array($operation['arguments'] ?? null)) {
+                throw ValidationException::withMessages(['operations' => 'Each operation needs a preview workflow name and arguments.']);
+            }
+            $name = substr($tool, strlen('preview_'));
+            try {
+                $definition = $this->registry->get($name);
+            } catch (\InvalidArgumentException) {
+                throw ValidationException::withMessages(['operations' => 'Unknown batch operation.']);
+            }
+            $prepared[] = ['name' => $name, 'definition' => $definition, 'arguments' => $this->registry->validate($name, $operation['arguments'])];
+        }
+
+        return DB::transaction(function () use ($token, $prepared): array {
+            HouseholdSettings::query()->whereKey(1)->lockForUpdate()->firstOrFail();
+            $freshToken = McpAccessToken::query()->whereKey($token->id)->lockForUpdate()->firstOrFail();
+            $actor = null;
+            $needsApproval = false;
+            $stored = [];
+            $details = [];
+            foreach ($prepared as $index => $operation) {
+                $actor = $this->authorizeWorkflowToken($freshToken, $operation['name'], $operation['definition'], $operation['arguments']);
+                $this->registry->authorizeResources($operation['name'], $actor, $operation['arguments']);
+                $this->registry->assertRecipeUnitNotesFit($actor, $operation['name'], $operation['arguments']);
+                $needsApproval = $this->modulePermissions->requiresApproval($actor, $freshToken, $operation['definition']['module'], $this->modulePermissions->actionType($operation['name'])) || $needsApproval;
+                $stored[] = ['workflow' => $operation['name'], 'arguments' => $operation['arguments']];
+                $details[] = ['action' => $operation['definition']['title'], 'details' => $operation['arguments']];
+            }
+
+            if (! $needsApproval) {
+                $results = array_map(fn (array $operation): mixed => $this->registry->execute($operation['name'], $actor, $operation['arguments']), $prepared);
+                HouseholdAuditEvent::query()->create([
+                    'actor_user_id' => $actor->id,
+                    'subject_user_id' => $actor->id,
+                    'action' => 'mcp.action.executed_without_approval',
+                    'details' => ['token_id' => $freshToken->id, 'module' => $this->modules($prepared), 'action' => self::BATCH, 'operations' => array_column($prepared, 'name')],
+                ]);
+
+                return ['state' => 'executed', 'action' => 'Batch of '.count($prepared).' changes', 'results' => $results];
+            }
+
+            $preview = McpActionPreview::query()->create([
+                'id' => (string) Str::uuid(),
+                'user_id' => $actor->id,
+                'mcp_access_token_id' => $freshToken->id,
+                'action' => 'workflow:'.self::BATCH,
+                'payload' => ['operations' => $stored],
+                'state' => 'pending',
+                'expires_at' => now()->addMinutes(10),
+            ]);
+            app(NotificationService::class)->notify(
+                $actor, 'mcp_approval', 'core', $preview, 'MCP approval pending', [], 'mcp_approval:'.$preview->id,
+            );
+            $this->audit($actor, 'mcp.action.previewed', $preview, $freshToken, ['module' => $this->modules($prepared), 'operations' => count($prepared)]);
+
+            return [
+                'preview_id' => $preview->id,
+                'state' => 'pending_human_approval',
+                'action' => 'Batch of '.count($prepared).' changes',
+                'operations' => $details,
+                'expires_at' => $preview->expires_at->toISOString(),
+            ];
+        }, 3);
     }
 
     private function workflowName(McpActionPreview $preview): ?string

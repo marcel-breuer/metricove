@@ -519,6 +519,66 @@ class McpOperationalCoverageTest extends TestCase
         $this->assertNotContains('tasks', array_column(json_decode((string) $this->mcp($secret, 'resources/read', ['uri' => 'metricove://mcp/household-overview'])->json('result.contents.0.text'), true)['modules'], 'key'));
     }
 
+    public function test_batch_preview_is_approved_once_and_applies_all_operations_or_none(): void
+    {
+        $admin = $this->admin();
+        $other = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        foreach ([$admin, $other] as $user) {
+            $this->grant($user, 'tasks', ['view' => true, 'create' => true, 'edit' => true]);
+        }
+        $this->enable($admin, 'tasks');
+        $taskIds = [];
+        foreach (['First', 'Second'] as $title) {
+            $taskIds[] = (int) $this->actingAs($admin, 'web')->postJson('/api/tasks', [
+                'title' => $title, 'visibility' => 'private', 'timezone' => 'UTC', 'priority' => 'low',
+            ])->assertCreated()->json('task.id');
+        }
+        $foreignTask = (int) $this->actingAs($other, 'web')->postJson('/api/tasks', [
+            'title' => 'Not yours', 'visibility' => 'private', 'timezone' => 'UTC', 'priority' => 'low',
+        ])->assertCreated()->json('task.id');
+        $secret = $this->createToken($admin, ['tasks:view', 'tasks:edit']);
+        $this->assertContains('preview_batch', $this->toolNames($secret));
+        $item = fn (int $taskId, string $title, int $version = 1): array => [
+            'workflow' => 'preview_add_task_checklist_item',
+            'arguments' => ['task_id' => $taskId, 'expected_version' => $version, 'title' => $title, 'reminder_lead_minutes' => 0],
+        ];
+
+        $response = $this->tool($secret, 'preview_batch', ['operations' => [$item($taskIds[0], 'Alpha'), $item($taskIds[1], 'Beta')]]);
+        $this->assertNotTrue($response->json('result.isError') ?? false, $response->getContent());
+        $batch = $this->structured($response->assertOk());
+        $this->assertSame('pending_human_approval', $batch['state']);
+        $this->assertCount(2, $batch['operations']);
+        $this->assertSame(1, DB::table('mcp_action_previews')->count());
+        $this->assertDatabaseCount('household_task_checklist_items', 0);
+        $this->assertToolRejected($this->complete($secret, $batch['preview_id'], expectSuccess: false));
+
+        $pending = $this->actingAs($admin, 'web')->getJson('/api/profile/mcp')->json('actions');
+        $this->assertCount(1, $pending);
+        $this->assertSame('Batch of 2 changes', $pending[0]['action']);
+        $this->approve($admin, $batch['preview_id']);
+        $this->complete($secret, $batch['preview_id']);
+        $this->assertDatabaseCount('household_task_checklist_items', 2);
+
+        // One stale operation undoes the whole batch.
+        $partial = $this->structured($this->tool($secret, 'preview_batch', ['operations' => [$item($taskIds[0], 'Gamma', 2), $item($taskIds[1], 'Delta', 1)]])->assertOk());
+        $this->approve($admin, $partial['preview_id']);
+        $this->assertToolRejected($this->complete($secret, $partial['preview_id'], expectSuccess: false));
+        $this->assertDatabaseCount('household_task_checklist_items', 2);
+        $this->assertDatabaseMissing('household_task_checklist_items', ['title' => 'Gamma']);
+
+        // A foreign private record, an unknown workflow, an oversized batch and extra keys reject the whole batch.
+        $before = DB::table('mcp_action_previews')->count();
+        $this->assertToolRejected($this->tool($secret, 'preview_batch', ['operations' => [$item($taskIds[0], 'Epsilon', 3), $item($foreignTask, 'Zeta')]]));
+        $this->assertToolRejected($this->tool($secret, 'preview_batch', ['operations' => [['workflow' => 'preview_nope', 'arguments' => []]]]));
+        $this->assertToolRejected($this->tool($secret, 'preview_batch', ['operations' => array_fill(0, 11, $item($taskIds[0], 'Many', 3))]));
+        $this->assertToolRejected($this->tool($secret, 'preview_batch', ['operations' => []]));
+        $this->assertToolRejected($this->tool($secret, 'preview_batch', ['operations' => [$item($taskIds[0], 'Extra', 3) + ['extra' => 1]]]));
+        $this->assertSame($before, DB::table('mcp_action_previews')->count());
+
+        $readOnly = $this->createToken($admin, ['tasks:view']);
+        $this->assertNotContains('preview_batch', $this->toolNames($readOnly));
+    }
+
     private function admin(): User
     {
         HouseholdSettings::query()->whereKey(1)->update(['setup_completed_at' => now()]);
