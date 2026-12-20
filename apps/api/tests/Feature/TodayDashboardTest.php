@@ -158,6 +158,90 @@ class TodayDashboardTest extends TestCase
         $this->assertStringNotContainsString('65000.000', $dashboard->getContent());
     }
 
+    public function test_layout_is_private_to_the_member_and_reset_restores_defaults(): void
+    {
+        $endpoint = '/api/profile/today-layout';
+        $admin = $this->member(true);
+        $viewer = $this->member();
+        $this->enable($admin, ['tasks', 'analytics']);
+        foreach ([$admin, $viewer] as $member) {
+            $this->grant($member, 'tasks', ['view' => true]);
+            $this->grant($member, 'analytics', ['view' => true]);
+        }
+
+        $layout = [
+            ['key' => 'analytics', 'hidden' => true, 'size' => 'small'],
+            ['key' => 'due', 'hidden' => false, 'size' => 'large'],
+        ];
+
+        $this->actingAs($viewer, 'web')->getJson($endpoint)->assertOk()->assertExactJson(['layout' => []]);
+        $this->putJson($endpoint, ['layout' => $layout, 'user_id' => $admin->id])->assertOk()->assertExactJson(['layout' => $layout]);
+        $this->actingAs($admin, 'web')->getJson($endpoint)->assertOk()->assertExactJson(['layout' => []]);
+        $this->actingAs($viewer, 'web')->getJson($endpoint)->assertOk()->assertExactJson(['layout' => $layout]);
+        $this->deleteJson($endpoint)->assertOk()->assertExactJson(['layout' => []]);
+        $this->assertNull($viewer->refresh()->today_layout);
+        $this->getJson($endpoint)->assertOk()->assertExactJson(['layout' => []]);
+        $this->putJson($endpoint, ['layout' => []])->assertOk()->assertExactJson(['layout' => []]);
+    }
+
+    public function test_layout_ignores_disabled_modules_and_revoked_view_permissions(): void
+    {
+        $endpoint = '/api/profile/today-layout';
+        $admin = $this->member(true);
+        $viewer = $this->member();
+        $this->enable($admin, ['shopping', 'pantry', 'utilities']);
+        foreach (['shopping', 'pantry', 'utilities'] as $module) {
+            $this->grant($viewer, $module, ['view' => true]);
+        }
+
+        $layout = [
+            ['key' => 'shopping', 'hidden' => true, 'size' => 'large'],
+            ['key' => 'pantry', 'hidden' => false, 'size' => 'large'],
+            ['key' => 'readings', 'hidden' => false, 'size' => 'small'],
+        ];
+
+        $this->actingAs($viewer, 'web')->putJson($endpoint, ['layout' => $layout])
+            ->assertOk()->assertExactJson(['layout' => $layout]);
+
+        app(ModuleManagementService::class)->setEnabled($admin, 'shopping', false);
+        $this->grant($viewer, 'pantry', []);
+        $this->getJson($endpoint)->assertOk()->assertExactJson(['layout' => [$layout[2]]]);
+        $this->assertSame($layout, $viewer->refresh()->today_layout);
+        $this->getJson('/api/dashboard/today')->assertOk()
+            ->assertJsonMissingPath('cards.shopping')->assertJsonMissingPath('cards.pantry')
+            ->assertJsonPath('cards.readings.utilities', [])->assertJsonMissingPath('cards.readings.vehicles');
+
+        $this->putJson($endpoint, ['layout' => $layout])
+            ->assertOk()->assertExactJson(['layout' => [$layout[2]]]);
+        $this->assertSame([$layout[2]], $viewer->refresh()->today_layout);
+    }
+
+    public function test_layout_endpoints_require_an_active_member(): void
+    {
+        $endpoint = '/api/profile/today-layout';
+        $inactive = $this->member();
+        $inactive->forceFill(['is_active' => false])->save();
+
+        foreach (['GET', 'PUT', 'DELETE'] as $method) {
+            $this->json($method, $endpoint, ['layout' => []])->assertUnauthorized();
+            $this->actingAs($inactive, 'web')->json($method, $endpoint, ['layout' => []])->assertUnauthorized();
+        }
+    }
+
+    public function test_layout_validation_requires_a_bounded_list_of_well_formed_unique_widgets(): void
+    {
+        $endpoint = '/api/profile/today-layout';
+        $this->actingAs($this->member(), 'web');
+        $valid = ['key' => 'due', 'hidden' => false, 'size' => 'small'];
+
+        $this->putJson($endpoint, [])->assertUnprocessable()->assertJsonValidationErrors('layout');
+        $this->putJson($endpoint, ['layout' => ['widget' => $valid]])->assertUnprocessable()->assertJsonValidationErrors('layout');
+        $this->putJson($endpoint, ['layout' => array_fill(0, 7, $valid)])->assertUnprocessable()->assertJsonValidationErrors('layout');
+        $this->putJson($endpoint, ['layout' => [$valid, $valid]])->assertUnprocessable()->assertJsonValidationErrors('layout.1.key');
+        $this->putJson($endpoint, ['layout' => [['key' => 'unknown', 'hidden' => 'true', 'size' => 'medium']]])
+            ->assertUnprocessable()->assertJsonValidationErrors(['layout.0.key', 'layout.0.hidden', 'layout.0.size']);
+    }
+
     private function member(bool $admin = false): User
     {
         HouseholdSettings::query()->whereKey(1)->update(['setup_completed_at' => now()]);
