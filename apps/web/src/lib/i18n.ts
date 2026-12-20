@@ -6,6 +6,7 @@ export type NumberLocale = 'de-DE' | 'en-US' | 'en-GB';
 export type CurrencyDisplay = 'code' | 'symbol';
 
 const german: Record<string, string> = {
+	'Loading content': 'Inhalte werden geladen', 'Retry': 'Erneut versuchen',
 	'Monthly report and yearly review': 'Monatsbericht und Jahresrückblick',
 	'Cost': 'Kosten',
 	'Distance': 'Strecke',
