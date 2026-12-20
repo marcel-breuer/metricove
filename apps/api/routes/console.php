@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\ModuleDisabled;
+use App\Exceptions\ModuleNotFound;
 use App\Mail\AnalyticsMonthlyDigest;
 use App\Models\AiContextEntry;
 use App\Models\HouseholdSettings;
@@ -75,7 +76,7 @@ Artisan::command('analytics:send-monthly-digest', function (AnalyticsService $an
         foreach ($users as $user) {
             try {
                 $report = $analytics->report($user, (int) substr($period, 0, 4), (int) substr($period, 5, 2));
-            } catch (AuthorizationException|ModuleDisabled|\App\Exceptions\ModuleNotFound) {
+            } catch (AuthorizationException|ModuleDisabled|ModuleNotFound) {
                 continue;
             }
             if ($report['sections'] === []) {
