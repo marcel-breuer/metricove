@@ -85,6 +85,7 @@ Bounded summaries backed by the same registry as the in-app assistant. Each requ
 | `show_visible_note` | Notes | `notes:view` | Show one note, including its body, only when the member can view that resource. |
 | `list_visible_note_folders` | Notes | `notes:view` | List folders owned by the authenticated member. |
 | `list_visible_receipts` | Receipts | `receipts:view` | List a bounded page of receipts and invoice metadata currently visible to the member. Original files are not returned. |
+| `show_visible_receipt` | Receipts | `receipts:view` | Show reviewed details and visible linked records for one receipt. Original files and file URLs are not returned. |
 | `list_meal_plan_week` | Meal Planning | `meal_planning:view`, `recipes:view` | Show a Monday-to-Sunday meal plan week. Recipe-linked slots also require Recipes view access. |
 | `list_visible_tracker_schemas` | Tracking | `tracking:view` | List tracker definitions visible to the member, without private entry values. |
 | `show_visible_tracker_schema` | Tracking | `tracking:view` | Show one authorized tracker definition and its bounded schema revision history. |

@@ -589,6 +589,25 @@ class McpAccessTest extends TestCase
         $coreSecret = $this->createToken($admin, ['core:profile:view']);
         $coreTools = array_column($this->mcp($coreSecret, 'tools/list')->assertOk()->json('result.tools'), 'name');
         $this->assertNotContains('list_visible_receipts', $coreTools);
+        $this->assertNotContains('show_visible_receipt', $coreTools);
+
+        $detail = $this->mcp($secret, 'tools/call', ['name' => 'show_visible_receipt', 'arguments' => ['receipt_id' => (int) $receipt['id']]])->assertOk();
+        $shown = $detail->json('result.structuredContent.receipt');
+        $this->assertSame('Local shop', $shown['merchant']);
+        $this->assertSame('12.50', $shown['amount']);
+        $this->assertArrayNotHasKey('file_url', $shown);
+        $this->assertArrayNotHasKey('mime_type', $shown);
+        $this->assertStringNotContainsString('private-test.pdf', (string) $detail->getContent());
+
+        $other = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $this->grant($other, 'receipts', ['view' => true]);
+        $otherSecret = $this->createToken($other, ['receipts:view']);
+        $foreign = $this->mcp($otherSecret, 'tools/call', ['name' => 'show_visible_receipt', 'arguments' => ['receipt_id' => (int) $receipt['id']]]);
+        $this->assertTrue($foreign->json('result.isError') ?? false || $foreign->json('error') !== null, $foreign->getContent());
+        $this->assertStringNotContainsString('Local shop', (string) $foreign->getContent());
+
+        $missing = $this->mcp($secret, 'tools/call', ['name' => 'show_visible_receipt', 'arguments' => ['receipt_id' => 999999]]);
+        $this->assertTrue($missing->json('result.isError') ?? false || $missing->json('error') !== null, $missing->getContent());
     }
 
     public function test_write_tool_catalog_is_typed_and_gated_by_current_module_grants(): void
