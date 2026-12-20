@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exceptions\ModuleDisabled;
 use App\Http\Controllers\Controller;
 use App\Models\McpAccessToken;
 use App\Models\McpActivityLog;
@@ -9,11 +10,11 @@ use App\Models\User;
 use App\Services\Mcp\McpAccessService;
 use App\Services\Mcp\McpHumanApprovalService;
 use App\Services\Mcp\McpModulePermissionService;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Auth\Access\AuthorizationException;
-use App\Exceptions\ModuleDisabled;
+use Illuminate\Validation\ValidationException;
 
 class McpAccessController extends Controller
 {
@@ -159,8 +160,10 @@ class McpAccessController extends Controller
             } catch (ModuleDisabled) {
                 $results[] = ['id' => $previewId, 'status' => 'disabled'];
             } catch (AuthorizationException $exception) {
-                $status = str_contains(strtolower($exception->getMessage()), 'expired') ? 'expired' : 'forbidden';
+                $status = str_contains($exception->getMessage(), 'no longer awaiting') ? 'unavailable' : 'forbidden';
                 $results[] = ['id' => $previewId, 'status' => $status];
+            } catch (ValidationException) {
+                $results[] = ['id' => $previewId, 'status' => 'invalid'];
             }
         }
 

@@ -32,6 +32,7 @@
 	import ThemePicker from '#lib/ui/ThemePicker.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
+	import { approvalFieldLabels } from '#lib/approvals';
 	import { currencyDisplay, defaultCurrency, formatDate, formatDateTime, numberLocale, setUserPreferences, t, uiLanguage } from '#lib/i18n';
 	import { getContext } from 'svelte';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
@@ -120,6 +121,7 @@
 	let tokenName = $state('');
 	let tokenExpiry = $state(90);
 	let tokenProfile = $state<'compact' | 'full'>('full');
+	let tokenCompleteOnApproval = $state(false);
 	let tokenNeverExpires = $state(false);
 	let newSecret = $state('');
 	let mcpMessage = $state('');
@@ -170,23 +172,6 @@
 		tokenPermissionOverrides = presetPermissionOverrides(id, selectedScopes);
 	}
 
-	const approvalFieldLabels: Record<string, string> = {
-		recipe_id: 'Recipe', tracker_id: 'Tracker', schema_version: 'Tracker schema version', recorded_at: 'Recorded at',
-		vehicle_id: 'Vehicle', reading_id: 'Reading', reading_date: 'Date', meter_id: 'Meter', list_id: 'Shopping list',
-		item_id: 'Item', slot_id: 'Meal plan slot', task_id: 'Task', widget_id: 'Analytics widget', transaction_id: 'Transaction',
-		finance_category_id: 'Finance category', expected_version: 'Record version', quantity_delta: 'Quantity change',
-		category_id: 'Finance category', budget_id: 'Finance budget', entry_id: 'Recurring entry', amount: 'Amount', currency: 'Currency',
-		period_start: 'Period start', period_end: 'Period end', frequency: 'Frequency', starts_on: 'Starts on', next_due_on: 'Next due date', ends_on: 'Ends on',
-		is_active: 'Active', meter_type: 'Meter type', alert_threshold: 'Alert threshold', make: 'Make', model: 'Model', model_year: 'Model year',
-		fuel_type: 'Fuel type', odometer_unit: 'Odometer unit', title: 'Title', service_type: 'Service type', occurred_on: 'Occurred on',
-		odometer_value: 'Odometer value', provider: 'Provider', coverage_type: 'Coverage type', valid_from: 'Valid from', valid_until: 'Valid until',
-		fields: 'Fields', label: 'Field name', type: 'Data type', unit: 'Unit', is_required: 'Required field', minimum: 'Minimum', maximum: 'Maximum', visibility: 'Visibility',
-		best_before_on: 'Best-before date', planned_for: 'Planned for', dish_type: 'Dish type', dish_name: 'Dish',
-		meal_type: 'Meal', metric_key: 'Metric', range_key: 'Time range', chart_type: 'Chart type', preparation_minutes: 'Preparation minutes',
-		recurrence_frequency: 'Recurrence', recurrence_interval: 'Recurrence interval', assignee_id: 'Assignee',
-		record_id: 'Record', cost_id: 'Cost entry', completed: 'Completed', due_at: 'Due', item_ids: 'Item order', week_start: 'Week starting',
-		reminder_lead_minutes: 'Reminder lead time (minutes)'
-	};
 
 	function approvalFieldLabel(key: string): string {
 		return $t(approvalFieldLabels[key] ?? key.replaceAll('_', ' '));
@@ -424,7 +409,8 @@
 				scopes: selectedScopes,
 				permission_overrides: tokenPermissionOverrides,
 				expires_in_days: tokenNeverExpires ? null : tokenExpiry
-				,tool_profile: tokenProfile
+				,tool_profile: tokenProfile,
+				complete_on_approval: tokenCompleteOnApproval
 			});
 			const result = await response.json();
 			if (!response.ok) {
@@ -433,6 +419,7 @@
 			}
 			newSecret = result.secret;
 			tokenProfile = 'full';
+			tokenCompleteOnApproval = false;
 			tokenName = '';
 			mcpCreateOpen = false;
 			mcpMessage = result.message;
@@ -616,6 +603,7 @@
 							<Input variant="glass" id="mcp-token-name" bind:value={tokenName} required maxlength={100} autocomplete="off" class="rounded-[10px] border-line-strong bg-page px-3 py-2.5 text-ink focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20" />
 						</div>
 		<div><label for="mcp-token-profile" class="mb-2 block text-sm font-medium text-ink-secondary">{$t('MCP tool profile')}</label><NativeSelect.Root variant="glass" id="mcp-token-profile" class="w-full" bind:value={tokenProfile}><NativeSelect.Option value="full">{$t('Full tool profile')}</NativeSelect.Option><NativeSelect.Option value="compact">{$t('Compact tool profile')}</NativeSelect.Option></NativeSelect.Root><p class="mt-1 text-xs text-ink-muted">{$t('Compact exposes search, get, and available write tools.')}</p></div>
+		<label class="flex items-start gap-3 text-sm text-ink-secondary"><input type="checkbox" class="mt-1 size-4" bind:checked={tokenCompleteOnApproval} /><span><span class="font-medium text-ink">{$t('Complete on approval')}</span><span class="mt-1 block text-xs text-ink-muted">{$t('Metricove saves an approved change itself. The client can read the result with get_approved_mcp_change_status.')}</span></span></label>
 						<fieldset class="space-y-2">
 							<legend class="mb-2 text-sm font-medium text-ink-secondary">{$t('Scope preset')}</legend>
 							<div class="grid gap-2 sm:grid-cols-2">

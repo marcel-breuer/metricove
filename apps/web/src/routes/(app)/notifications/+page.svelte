@@ -42,7 +42,7 @@
 	}
 
 	function href(item: NotificationItem): string {
-		if (item.source === 'mcp_approval') return '/profile?tab=mcp';
+		if (item.source === 'mcp_approval') return '/approvals';
 		if (item.module === 'tasks' && item.subject_id) return `/modules/tasks?task=${item.subject_id}`;
 		if (item.module && item.subject_id) return `/modules/${item.module}/${item.subject_id}`;
 		return '/';
@@ -79,7 +79,10 @@
 	<Card variant="glass" class="mt-7 rounded-[20px] p-5 sm:p-6">
 		<div class="flex items-center justify-between">
 			<h2 class="text-xl font-semibold text-ink">{$t('Your notifications')}</h2>
-			<Button variant="secondary" size="small" onclick={() => void readAll()} disabled={!hasUnread}>{$t('Mark all read')}</Button>
+			<div class="flex gap-2">
+				<a class="inline-flex items-center rounded-lg border border-line-strong px-3 text-sm text-ink-secondary" href="/approvals">{$t('Approvals')}</a>
+				<Button variant="secondary" size="small" onclick={() => void readAll()} disabled={!hasUnread}>{$t('Mark all read')}</Button>
+			</div>
 		</div>
 		{#if busy && items.length === 0}
 			<p class="py-8 text-sm text-ink-muted">{$t('Loading notifications…')}</p>
