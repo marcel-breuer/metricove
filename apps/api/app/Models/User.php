@@ -46,6 +46,7 @@ class User extends Authenticatable
             'reminder_lead_days' => 'integer',
             'reminder_sources' => 'array',
             'mcp_module_permissions' => 'array',
+            'onboarding_dismissed_at' => 'datetime',
             'password' => 'hashed',
         ];
     }

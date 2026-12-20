@@ -34,6 +34,10 @@
 	let name = $state('');
 	let email = $state('');
 	let profileTab = $state<ProfileTab>('account');
+	async function reopenChecklist(): Promise<void> {
+		const response = await fetch('/api/onboarding', { method: 'PATCH', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken() }, body: JSON.stringify({ dismissed: false }) });
+		if (response.ok) await goto('/');
+	}
 	type ExportDataset = { id: string; label: string; module: string };
 	let exportDatasets = $state<ExportDataset[]>([]);
 	let exportError = $state('');
@@ -408,7 +412,7 @@
 
 <section class="mx-auto w-full max-w-screen-xl">
 	<div class="mx-auto max-w-5xl">
-		<div class="flex flex-wrap items-center gap-3"><h1 class="text-2xl font-semibold tracking-tight">{$t('Profile & account')}</h1>{#if user?.is_admin}<Badge tone="accent">{$t('Administrator')}</Badge>{/if}</div>
+		<div class="flex flex-wrap items-center gap-3"><h1 class="text-2xl font-semibold tracking-tight">{$t('Profile & account')}</h1>{#if user?.is_admin}<Badge tone="accent">{$t('Administrator')}</Badge>{/if}<Button type="button" variant="ghost" onclick={() => void reopenChecklist()}>{$t('Show setup checklist')}</Button></div>
 		<Tabs.Root value={profileTab} onValueChange={selectProfileTab} class="mt-6">
 			<Tabs.List class="no-scrollbar flex gap-1 overflow-x-auto border-b border-line" aria-label={$t('Profile & account')}>
 				<Tabs.Trigger value="account" class="min-h-11 shrink-0 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Account')}</Tabs.Trigger>

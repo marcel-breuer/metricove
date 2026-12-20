@@ -6,7 +6,6 @@
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import Button from '#lib/ui/Button.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
-	import ModuleIcon from '#lib/ui/ModuleIcon.svelte';
 	import { apiRequest } from '#lib/api-client';
 	import { formatDate, formatDateTime, t } from '#lib/i18n';
 	import { formatMeasurement } from '#lib/number-format';
@@ -24,22 +23,25 @@
 	let activeListId = $state('');
 	let savingTaskId = $state<number | null>(null);
 	let savingItemId = $state<number | null>(null);
-
-	const onboardingOptions = [
-		{ module: 'shopping', href: '/modules/shopping', label: 'Create a shopping list' },
-		{ module: 'tasks', href: '/modules/tasks', label: 'Add a task' },
-		{ module: 'meal_planning', href: '/modules/meal_planning', label: 'Plan a meal' },
-		{ module: 'pantry', href: '/modules/pantry', label: 'Add a pantry item' },
-		{ module: 'utilities', href: '/modules/utilities', label: 'Add a meter' },
-		{ module: 'vehicles', href: '/modules/vehicles', label: 'Add a vehicle' },
-		{ module: 'recipes', href: '/modules/recipes', label: 'Create a recipe' },
-		{ module: 'notes', href: '/modules/notes', label: 'Write a note' }
-	];
-	const onboardingSteps = $derived(onboardingOptions.filter((option) => dashboard?.onboarding_modules.includes(option.module)));
+	type OnboardingStep = { key: string; label: string; href: string; done: boolean };
+	let onboarding = $state<{ dismissed: boolean; steps: OnboardingStep[] } | null>(null);
 
 	onMount(() => {
 		void loadDashboard();
+		void loadOnboarding();
 	});
+
+	async function loadOnboarding(): Promise<void> {
+		try { onboarding = await apiRequest<{ dismissed: boolean; steps: OnboardingStep[] }>('/api/onboarding', 'GET', undefined, $t('Onboarding checklist could not be loaded.')); }
+		catch { onboarding = null; }
+	}
+
+	async function setOnboardingDismissed(dismissed: boolean): Promise<void> {
+		try {
+			await apiRequest('/api/onboarding', 'PATCH', { dismissed }, $t('Onboarding checklist could not be updated.'));
+			if (onboarding) onboarding = { ...onboarding, dismissed };
+		} catch (cause) { error = cause instanceof Error ? cause.message : $t('Onboarding checklist could not be updated.'); }
+	}
 
 	async function loadDashboard(listId: number | null = activeListId ? Number(activeListId) : null): Promise<void> {
 		loading = true;
@@ -89,33 +91,16 @@
 
 <section class="mx-auto max-w-screen-xl">
 	<PageHeading area="Today" title="Today" description="A short view of what needs attention across your household today." />
+	{#if onboarding && !onboarding.dismissed && onboarding.steps.length > 0}
+		<Card as="section" variant="glass" class="mt-6 p-5 sm:p-6" aria-labelledby="onboarding-title">
+			<div class="flex items-start justify-between gap-4"><div><p class="text-sm font-medium text-accent-ink">{$t('Getting started')}</p><h2 id="onboarding-title" class="mt-1 text-xl font-semibold text-ink">{$t('Your setup checklist')}</h2></div><Button size="small" variant="ghost" type="button" onclick={() => void setOnboardingDismissed(true)}>{$t('Dismiss')}</Button></div>
+			<ul class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{#each onboarding.steps as step (step.key)}<li><a href={step.href} class="flex min-h-12 items-center gap-3 rounded-xl border border-line bg-page px-3 py-2 text-sm hover:bg-surface-subtle"><span aria-hidden="true" class="grid size-6 shrink-0 place-items-center rounded-full border border-line text-xs">{step.done ? '✓' : '○'}</span><span class={step.done ? 'text-ink-muted line-through' : 'font-medium text-ink'}>{$t(step.label)}</span></a></li>{/each}</ul>
+		</Card>
+	{/if}
 
 	{#if error}<Alert variant="error" role="alert" class="mt-6">{error}</Alert>{/if}
 	{#if loading || shell.loading}
 		<Alert variant="plain" role="status" class="mt-6 min-h-40 px-4 py-8 text-center text-sm text-ink-muted">{$t('Gathering your household for today…')}</Alert>
-	{:else if dashboard?.first_run}
-		<Card as="section" variant="glass" class="mt-8 p-5 sm:p-7" aria-labelledby="first-steps-heading">
-			<div class="max-w-2xl">
-				<p class="text-sm font-medium text-accent-ink">{$t('First steps')}</p>
-				<h2 id="first-steps-heading" class="mt-2 text-2xl font-semibold tracking-tight text-ink">{$t('Your household is ready for its first entries')}</h2>
-				<p class="mt-2 text-sm leading-6 text-ink-muted">{$t('Choose one place to begin. Your private records remain visible only to you.')}</p>
-			</div>
-			{#if onboardingSteps.length > 0}
-				<ol class="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-					{#each onboardingSteps.slice(0, 6) as step, index (step.module)}
-						<li>
-							<a href={step.href} class="group flex min-h-16 items-center gap-3 rounded-xl border border-line bg-page px-4 py-3 transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
-								<span class="grid size-8 shrink-0 place-items-center rounded-lg border border-line text-sm tabular-nums text-ink-muted">{index + 1}</span>
-								<span class="min-w-0 flex-1 text-sm font-medium text-ink">{$t(step.label)}</span>
-								<ModuleIcon name={step.module} class="size-4 shrink-0 text-ink-muted transition-colors group-hover:text-accent-ink" />
-							</a>
-						</li>
-					{/each}
-				</ol>
-			{:else}
-				<p class="mt-5 max-w-xl text-sm leading-6 text-ink-muted">{$t('Ask an administrator to enable a household module and grant you access.')}</p>
-			{/if}
-		</Card>
 	{:else if dashboard}
 		<div class="mt-7 grid gap-4 lg:grid-cols-2 xl:gap-5">
 			{#if dashboard.cards.due}

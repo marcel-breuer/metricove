@@ -7,6 +7,8 @@ The always-enabled Core owns accounts, household setup, invitation identity, adm
 `GET /api/setup/status` reports only whether first-run setup is available. `POST /api/setup` accepts the first member's display name, normalized email and confirmed password. The database contains one fixed household-settings row; a transaction locks and atomically claims it before creating the first active administrator. The successful response initializes a web session. The endpoint returns `409 Conflict` after setup, and the form is protected by Laravel's session and CSRF middleware. No public account-registration endpoint remains open after this one-time flow.
 
 ## Core authentication and member profile
+
+`GET /api/onboarding` returns the signed-in member's onboarding checklist with server-computed completion flags and links. Administrator-only module setup and invitations are omitted for members; optional-module steps are returned only when the module is enabled and the member has view access. `PATCH /api/onboarding` accepts `dismissed: boolean` and stores the dismissal per member. The checklist can be reopened from Profile. Completion is based on visible member-owned or household-shared records and the member's active MCP tokens.
 The current Core authentication surface is same-origin and session-based:
 
 - `GET /api/auth/session` returns the signed-in member's public profile or `user: null`; it also initializes the CSRF cookie.
