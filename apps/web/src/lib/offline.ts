@@ -67,8 +67,17 @@ export async function listConflicts(accountId: number): Promise<OfflineChange[]>
 	return (await listChanges(changeStore, accountId)).filter((change) => change.status === 'conflict');
 }
 
+/**
+ * Best effort: a snapshot is only a convenience, so a storage failure must never break the screen that saved it.
+ * Svelte state proxies cannot be structured-cloned by IndexedDB, hence the JSON round trip (the data is JSON anyway).
+ */
 export async function saveSnapshot(accountId: number, key: SnapshotKey, value: unknown): Promise<void> {
-	await run('snapshots', 'readwrite', (store) => store.put({ key: `${accountId}:${key}`, value }));
+	try {
+		const plain = JSON.parse(JSON.stringify(value)) as unknown;
+		await run('snapshots', 'readwrite', (store) => store.put({ key: `${accountId}:${key}`, value: plain }));
+	} catch {
+		// Offline copy unavailable; the live data is unaffected.
+	}
 }
 
 export async function readSnapshot<T>(accountId: number, key: SnapshotKey): Promise<T | undefined> {
