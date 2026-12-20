@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateAiProviderSettingsRequest;
+use App\Http\Requests\UpdateMcpActivityRetentionRequest;
 use App\Http\Requests\UpdateMeasurementUnitsRequest;
 use App\Http\Requests\UpdateNetworkAccessSettingsRequest;
 use App\Models\HouseholdSettings;
@@ -17,6 +18,13 @@ use Illuminate\Http\Request;
 
 class AdminSettingsController extends Controller
 {
+    public function updateMcpActivityRetention(UpdateMcpActivityRetentionRequest $request): JsonResponse
+    {
+        HouseholdSettings::query()->whereKey(1)->update(['mcp_activity_retention_days' => $request->validated('retention_days')]);
+
+        return response()->json(['retention_days' => (int) HouseholdSettings::query()->value('mcp_activity_retention_days')]);
+    }
+
     public function show(
         Request $request,
         AiProviderConfiguration $configuration,

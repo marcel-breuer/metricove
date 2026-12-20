@@ -440,6 +440,7 @@ Route::middleware('web')->group(function (): void {
             Route::patch('/settings', [AdminSettingsController::class, 'update'])
                 ->middleware('throttle:module-manage')
                 ->name('settings.update');
+            Route::patch('/settings/mcp-activity-retention', [AdminSettingsController::class, 'updateMcpActivityRetention'])->middleware('throttle:module-manage')->name('settings.mcp-activity-retention.update');
             Route::patch('/settings/network-access', [AdminSettingsController::class, 'updateNetworkAccess'])
                 ->middleware('throttle:module-manage')
                 ->name('settings.network-access.update');

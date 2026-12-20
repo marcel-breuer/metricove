@@ -19,13 +19,13 @@ Artisan::command('metricove:purge-ai-context', function (): void {
 
 Schedule::command('metricove:purge-ai-context')->hourly();
 
-Artisan::command('metricove:purge-mcp-activity', function (): void {
+Artisan::command('mcp:prune-activity', function (): void {
     $days = max(7, min(365, (int) HouseholdSettings::query()->value('mcp_activity_retention_days')));
     $deleted = McpActivityLog::query()->where('created_at', '<', now()->subDays($days))->delete();
     $this->info("Removed {$deleted} expired MCP activity entries.");
 })->purpose('Delete expired MCP activity metadata');
 
-Schedule::command('metricove:purge-mcp-activity')->daily()->withoutOverlapping();
+Schedule::command('mcp:prune-activity')->daily()->withoutOverlapping();
 
 Artisan::command('metricove:generate-reminders', function (ReminderService $reminders): void {
     $result = $reminders->generate();
