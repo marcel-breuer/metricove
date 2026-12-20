@@ -7,7 +7,7 @@
 	let { class: className = '' }: { class?: string } = $props();
 	const theme = getContext<ThemeContext>(THEME_CONTEXT);
 	const options: { value: ThemePreference; label: string; accessibleLabel: string }[] = [
-		{ value: 'system', label: 'System', accessibleLabel: 'Use device setting' },
+		{ value: 'system', label: 'System', accessibleLabel: 'System, use device setting' },
 		{ value: 'light', label: 'Light', accessibleLabel: 'Light' },
 		{ value: 'dark', label: 'Dark', accessibleLabel: 'Dark' }
 	];
