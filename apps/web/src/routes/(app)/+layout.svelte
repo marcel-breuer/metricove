@@ -569,7 +569,8 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 			</div>
 		</header>
 
-		<main id="main-content" class="mx-auto w-full max-w-screen-2xl px-4 py-6 pb-28 sm:px-7 sm:py-8 sm:pb-8 lg:px-10 lg:py-10">
+		<main id="main-content" tabindex="-1" class="mx-auto w-full max-w-screen-2xl px-4 py-6 pb-28 sm:px-7 sm:py-8 sm:pb-8 lg:px-10 lg:py-10">
+			<a href="#main-content" class="sr-only focus:not-sr-only focus:mb-5 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-lg focus:bg-accent focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-accent">{$t('Skip to content')}</a>
 			{#if !online}<p role="status" class="mb-4 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm">{$t('Offline')}</p>{/if}
 			{#if offlineConflicts.length}
 				<section role="alert" class="mb-4 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm">
@@ -587,7 +588,6 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 					</ul>
 				</section>
 			{/if}
-			<a href="#main-content" class="sr-only focus:not-sr-only focus:mb-5 focus:inline-flex focus:rounded-lg focus:bg-accent focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-accent">{$t('Skip to content')}</a>
 			{#if shellError}
 				<div role="alert" class="rounded-xl border border-danger/30 bg-danger/9 px-4 py-3 text-sm leading-normal text-danger mb-6 flex flex-wrap items-center justify-between gap-3">
 					<p>{$t(shellError)}</p>
