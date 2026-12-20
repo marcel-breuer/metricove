@@ -19,6 +19,7 @@
 	import { formatDateTime, t } from '#lib/i18n';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import { clearQuickCreateFromUrl } from '#lib/navigation';
+	import { OFFLINE_SYNCED_EVENT, isNetworkFailure, pendingChanges, queueChange, readSnapshot, saveSnapshot } from '#lib/offline';
 	import Button from '#lib/ui/Button.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
@@ -104,6 +105,23 @@
 		} else if (!shell.loading) loading = false;
 	});
 
+	$effect(() => {
+		const reload = () => void loadTasks();
+		window.addEventListener(OFFLINE_SYNCED_EVENT, reload);
+		return () => window.removeEventListener(OFFLINE_SYNCED_EVENT, reload);
+	});
+
+	/** Shows the last unfiltered task list this device saw, with completions still waiting to sync applied. */
+	async function showSavedTasks(): Promise<boolean> {
+		if (!shell.currentUser) return false;
+		const saved = await readSnapshot<HouseholdTask[]>(shell.currentUser.id, 'tasks');
+		if (!saved) return false;
+		const queued = new Set((await pendingChanges(shell.currentUser.id)).filter((change) => change.kind === 'task-complete').map((change) => change.entityId));
+		tasks = saved.map((task) => queued.has(task.id) ? { ...task, is_completed: true } : task);
+		message = 'Offline: showing saved data. Changes sync when you are back online.';
+		return true;
+	}
+
 	async function api<T>(path: string, method = 'GET', body?: object): Promise<T> {
 		const headers: Record<string, string> = { Accept: 'application/json' };
 		if (method !== 'GET') {
@@ -134,9 +152,10 @@
 		try {
 			const result = await api<TasksResponse>('/api/tasks' + (query ? '?' + query : ''));
 			tasks = result.tasks ?? [];
+			if (shell.currentUser && !query) await saveSnapshot(shell.currentUser.id, 'tasks', tasks);
 			if (!taskFilters.assigneeId) visibleAssignees = visibleTaskAssignees(tasks);
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Tasks could not be loaded.';
+			if (!(isNetworkFailure(cause) && await showSavedTasks())) error = cause instanceof Error ? cause.message : 'Tasks could not be loaded.';
 		} finally {
 			loading = false;
 		}
@@ -227,6 +246,21 @@
 			await loadTasks();
 			if (historyOpen === task.id) await loadHistory(task.id, true);
 		} catch (cause) {
+			if (isNetworkFailure(cause) && shell.currentUser) {
+				await queueChange({
+					accountId: shell.currentUser.id,
+					kind: 'task-complete',
+					entityId: task.id,
+					parentId: null,
+					label: task.title,
+					path: '/api/tasks/' + task.id + '/complete',
+					method: 'POST',
+					body: { expected_version: task.version }
+				});
+				tasks = tasks.map((row) => row.id === task.id ? { ...row, is_completed: true } : row);
+				message = 'Saved on this device. It syncs when you are back online.';
+				return;
+			}
 			error = cause instanceof Error ? cause.message : 'The task could not be completed.';
 			if (error.toLowerCase().includes('changed')) await loadTasks();
 		}
