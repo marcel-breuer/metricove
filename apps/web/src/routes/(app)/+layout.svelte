@@ -13,6 +13,19 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 	import type { LayoutProps } from './$types';
 	import { csrfToken, type ApiResponse, type AuthUser } from '#lib/auth';
 	import { apiRequest } from '#lib/api-client';
+	import {
+		clearForAccount,
+		clearOffline,
+		discardConflict,
+		isNetworkFailure,
+		listConflicts,
+		offlineOwner,
+		readSnapshot,
+		retryConflict,
+		saveSnapshot,
+		syncOffline,
+		type OfflineChange
+	} from '#lib/offline';
 	import * as Command from '#lib/components/ui/command/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import * as Collapsible from '#lib/components/ui/collapsible/index.js';
@@ -33,6 +46,15 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 	let { children }: LayoutProps = $props();
 
 	let currentUser = $state<AuthUser | null>(null);
+	let online = $state(true);
+	let offlineConflicts = $state<OfflineChange[]>([]);
+	let conflictBusy = $state('');
+	const conflictReasons: Record<string, string> = {
+		version: 'Someone else changed this item first.',
+		permission: 'You can no longer change this item.',
+		missing: 'This item no longer exists.',
+		invalid: 'The server rejected this change.'
+	};
 	let measurementUnits = $state<string[]>([...MEASUREMENT_UNITS]);
 	let modules = $state<AvailableModule[]>([]);
 	let loading = $state(true);
@@ -81,13 +103,28 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 		: $t(titleForPath(pathname)));
 
 	onMount(() => {
-		void loadShell();
+		online = navigator.onLine;
+		const updateNetworkState = () => online = navigator.onLine;
+		const sync = async () => {
+			if (!currentUser) return;
+			await syncOffline(currentUser.id);
+			offlineConflicts = await listConflicts(currentUser.id);
+		};
+		window.addEventListener('online', updateNetworkState);
+		window.addEventListener('online', sync);
+		window.addEventListener('offline', updateNetworkState);
+		void loadShell().then(sync);
 		const desktop = window.matchMedia('(min-width: 64rem)');
 		function closeDrawerOnDesktop(event: MediaQueryListEvent): void {
 			if (event.matches) drawerOpen = false;
 		}
 		desktop.addEventListener('change', closeDrawerOnDesktop);
-		return () => desktop.removeEventListener('change', closeDrawerOnDesktop);
+		return () => {
+			desktop.removeEventListener('change', closeDrawerOnDesktop);
+			window.removeEventListener('online', updateNetworkState);
+			window.removeEventListener('online', sync);
+			window.removeEventListener('offline', updateNetworkState);
+		};
 	});
 	onDestroy(() => {
 		if (searchTimer) clearTimeout(searchTimer);
@@ -163,6 +200,34 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 		}
 	}
 
+	/** Offline start: show the last shell this account saw on this device so queued work stays usable. */
+	async function restoreOfflineShell(): Promise<boolean> {
+		const owner = await offlineOwner();
+		if (owner === null) return false;
+		const saved = await readSnapshot<{ user: AuthUser; units: string[]; modules: AvailableModule[] }>(owner, 'shell');
+		if (!saved) return false;
+		currentUser = saved.user;
+		measurementUnits = saved.units;
+		modules = saved.modules;
+		setUserPreferences(saved.user);
+		online = false;
+		restoreNavigationState();
+		return true;
+	}
+
+	async function resolveConflict(change: OfflineChange, action: 'retry' | 'discard'): Promise<void> {
+		if (!currentUser) return;
+		conflictBusy = change.id;
+		try {
+			if (action === 'discard') await discardConflict(change.id);
+			else if (!(await retryConflict(change))) await discardConflict(change.id);
+			await syncOffline(currentUser.id);
+			offlineConflicts = await listConflicts(currentUser.id);
+		} finally {
+			conflictBusy = '';
+		}
+	}
+
 	async function loadShell(): Promise<void> {
 		loading = true;
 		shellError = '';
@@ -196,9 +261,11 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 				await goto('/login');
 				return;
 			}
+			await clearForAccount(session.user.id);
 			currentUser = session.user;
 			measurementUnits = session.household?.measurement_units ?? [...MEASUREMENT_UNITS];
 			setUserPreferences(session.user);
+			online = true;
 
 			const assistantStatusRequest = fetch('/api/ai/assistant', {
 				credentials: 'same-origin',
@@ -223,7 +290,9 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 			modules = result.available_modules ?? [];
 			assistantAvailable = await assistantStatusRequest;
 			restoreNavigationState();
+			await saveSnapshot(session.user.id, 'shell', { user: session.user, units: measurementUnits, modules });
 		} catch (cause) {
+			if (isNetworkFailure(cause) && await restoreOfflineShell()) return;
 			shellError = cause instanceof Error
 				? cause.message
 				: 'Metricove is unavailable. Check your connection and try again.';
@@ -324,6 +393,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 			}
 
 			currentUser = null;
+			await clearOffline();
 			drawerOpen = false;
 			await goto('/login');
 		} catch {
@@ -475,6 +545,23 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 		</header>
 
 		<main id="main-content" class="mx-auto w-full max-w-screen-2xl px-4 py-6 pb-28 sm:px-7 sm:py-8 sm:pb-8 lg:px-10 lg:py-10">
+			{#if !online}<p role="status" class="mb-4 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm">{$t('Offline')}</p>{/if}
+			{#if offlineConflicts.length}
+				<section role="alert" class="mb-4 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm">
+					<p class="font-semibold">{$t('Some offline changes need your attention.')}</p>
+					<ul class="mt-2 grid gap-2">
+						{#each offlineConflicts as conflict (conflict.id)}
+							<li class="flex flex-wrap items-center justify-between gap-2">
+								<span>{conflict.label}: {$t(conflictReasons[conflict.reason ?? 'invalid'])}</span>
+								<span class="flex gap-2">
+									<Button type="button" variant="secondary" disabled={conflictBusy === conflict.id} onclick={() => resolveConflict(conflict, 'retry')}>{$t('Apply again')}</Button>
+									<Button type="button" variant="ghost" disabled={conflictBusy === conflict.id} onclick={() => resolveConflict(conflict, 'discard')}>{$t('Discard')}</Button>
+								</span>
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/if}
 			<a href="#main-content" class="sr-only focus:not-sr-only focus:mb-5 focus:inline-flex focus:rounded-lg focus:bg-accent focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-accent">{$t('Skip to content')}</a>
 			{#if shellError}
 				<div role="alert" class="rounded-xl border border-danger/30 bg-danger/9 px-4 py-3 text-sm leading-normal text-danger mb-6 flex flex-wrap items-center justify-between gap-3">

@@ -18,6 +18,7 @@
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import { clearQuickCreateFromUrl } from '#lib/navigation';
+	import { OFFLINE_SYNCED_EVENT, isNetworkFailure, pendingChanges, queueChange, readSnapshot, saveSnapshot } from '#lib/offline';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
 	import { canonicalizeDecimalInput, formatMeasurement, formatQuantityInput } from '#lib/number-format';
@@ -155,6 +156,37 @@
 		else if (!shell.loading) loading = false;
 	});
 
+	$effect(() => {
+		const reload = () => void refresh();
+		window.addEventListener(OFFLINE_SYNCED_EVENT, reload);
+		return () => window.removeEventListener(OFFLINE_SYNCED_EVENT, reload);
+	});
+
+	/** Shows the last lists this device saw, with changes still waiting to sync applied on top. */
+	async function showSavedList(id: number): Promise<boolean> {
+		if (!shell.currentUser) return false;
+		const saved = await readSnapshot<{ list: ShoppingList | null; items: ShoppingItem[] }>(shell.currentUser.id, `shopping:list:${id}`);
+		if (!saved) return false;
+		const queued = new Map((await pendingChanges(shell.currentUser.id))
+			.filter((change) => change.kind === 'shopping-check')
+			.map((change) => [change.entityId, change.body.checked === true]));
+		activeList = saved.list;
+		items = saved.items.map((item) => queued.has(item.id) ? { ...item, is_checked: queued.get(item.id) === true } : item);
+		activeListId = id;
+		message = 'Offline: showing saved data. Changes sync when you are back online.';
+		return true;
+	}
+
+	async function showSavedLists(preferredId: number | null): Promise<boolean> {
+		if (!shell.currentUser) return false;
+		const saved = await readSnapshot<ShoppingList[]>(shell.currentUser.id, 'shopping:lists');
+		if (!saved) return false;
+		lists = saved;
+		const next = lists.find((list) => list.id === preferredId) ?? lists[0] ?? null;
+		activeListId = next?.id ?? null;
+		return next ? showSavedList(next.id) : true;
+	}
+
 	async function api<T>(path: string, method = 'GET', body?: object): Promise<T> {
 		const headers: Record<string, string> = { Accept: 'application/json' };
 		if (method !== 'GET') {
@@ -184,6 +216,7 @@
 		try {
 			const result = await api<ShoppingListsResponse>('/api/shopping/lists');
 			lists = result.lists ?? [];
+			if (shell.currentUser) await saveSnapshot(shell.currentUser.id, 'shopping:lists', lists);
 			const previousId = activeListId;
 			const next = lists.find((list) => list.id === preferredId) ?? lists[0] ?? null;
 			activeListId = next?.id ?? null;
@@ -201,7 +234,7 @@
 				activity = [];
 			}
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'Shopping lists could not be loaded.';
+			if (!(isNetworkFailure(cause) && await showSavedLists(preferredId))) error = cause instanceof Error ? cause.message : 'Shopping lists could not be loaded.';
 		} finally {
 			loading = false;
 		}
@@ -215,9 +248,10 @@
 			activeList = result.list ?? null;
 			items = result.items ?? [];
 			activeListId = id;
+			if (shell.currentUser) await saveSnapshot(shell.currentUser.id, `shopping:list:${id}`, { list: activeList, items });
 			editingItemId = null;
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'This shopping list could not be loaded.';
+			if (!(isNetworkFailure(cause) && await showSavedList(id))) error = cause instanceof Error ? cause.message : 'This shopping list could not be loaded.';
 		} finally {
 			listLoading = false;
 		}
@@ -375,7 +409,20 @@
 			message = checked ? 'Item checked off.' : 'Item restored to the list.';
 			await refresh();
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'The item status could not be changed.';
+			if (isNetworkFailure(cause) && shell.currentUser && activeListId !== null) {
+				await queueChange({
+					accountId: shell.currentUser.id,
+					kind: 'shopping-check',
+					entityId: item.id,
+					parentId: activeListId,
+					label: item.name,
+					path: '/api/shopping/items/' + item.id + '/checked',
+					method: 'PATCH',
+					body: { expected_version: item.version, checked }
+				});
+				items = items.map((row) => row.id === item.id ? { ...row, is_checked: checked } : row);
+				message = 'Saved on this device. It syncs when you are back online.';
+			} else error = cause instanceof Error ? cause.message : 'The item status could not be changed.';
 		}
 	}
 
