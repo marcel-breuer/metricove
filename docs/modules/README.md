@@ -213,6 +213,25 @@ Tasks can have up to 100 ordered checklist items. Each item has a title, optiona
 
 `POST /api/tasks/{task}/checklist-items` adds an item; `PATCH /api/tasks/{task}/checklist-items/{item}` edits it; `PATCH /api/tasks/{task}/checklist-items/order` reorders all items; `PATCH /api/tasks/{task}/checklist-items/{item}/completion` checks or reopens it; and `DELETE /api/tasks/{task}/checklist-items/{item}` removes it. Every mutation checks the task's current optimistic version and the same private/shared permissions as task management. Checklist reminders target the assignee, or the owner/creator when there is no assignee. They fire at the configured local due time, optionally once at the chosen lead time, then daily at that local time while the point remains open. In-app reminders and opted-in email use the existing permission-aware household reminder preferences; the Tasks source can be enabled or disabled per member. Disabling Tasks prevents new reminders and preserves checklist history.
 
+## Household automations
+
+In the account menu, open **Automations** to create, edit, enable, pause or delete a rule. New rules are paused until the owner enables them. Each rule watches one existing record and runs one action from the built-in catalogue.
+
+| Trigger | Evaluation |
+| --- | --- |
+| Pantry item below minimum | Runs once while the quantity is below the item's minimum. An observed return to the minimum or above rearms the rule. |
+| Meter reading overdue | Runs after 1–365 calendar days without a visible reading, using the installation time zone. The meter's creation date starts the clock for a meter without readings. A new reading date starts a new interval. |
+| Vehicle service interval reached | Compares the latest visible explicit odometer reading with the latest visible maintenance record that has mileage. The first visible reading provides the baseline before service is recorded. Enter 1–1,000,000 in the vehicle's odometer unit. |
+| Task completed | Watches completions of one task, including recurring occurrences. Enabling starts from the current completion history. Multiple new completions between eligible runs produce one action. |
+
+Actions can add an item to an accessible shopping list, create a private task for the rule owner, or send an in-app notification to the owner. For a low-stock pantry rule, leave the shopping item name blank to add the missing quantity using the pantry item's name and unit. Shopping actions reuse an unchecked item with the same name if one already exists.
+
+The owner manages the rule and sees its configuration and last 50 attempted runs. Household sharing lets other active members see the rule name, owner, enabled status, trigger type and action type. Configuration, resource details and run history remain owner-only, including against administrators. If the owner selects a shared shopping list, the trigger source must be shared and meter and vehicle evaluation uses shared readings and maintenance only. A private destination must belong to the owner.
+
+The scheduler checks enabled rules every 15 minutes. A rule can produce at most one recorded attempt per hour. Access loss, missing records and disabled modules produce a skipped run with a stable error code. Successful runs store the trigger state with the action in one transaction. Each action writes a different kind of record than the trigger monitors: shopping additions do not change pantry stock, and task creation does not complete a task. Configuration changes are audited without including rule text. The feature uses the existing scheduler and in-app notification store.
+
+Authenticated members use `GET/POST /api/automations`, `PUT/DELETE /api/automations/{rule}`, `PATCH /api/automations/{rule}/enabled` and `GET /api/automations/{rule}/runs`. The [OpenAPI contract](../api/openapi.yaml) documents the REST surface. The automations catalogue is available through the web app and REST API.
+
 ## Analytics module contract
 
 Analytics is optional, depends only on Core and stores each member's dashboard widgets privately. `GET /api/analytics/catalog` lists only metrics whose source module is enabled and for which that member has exact `view` access. `GET /api/analytics/dashboard` returns the member's widgets and recomputes their data using current source-module and record-level permissions. A widget whose source becomes disabled or unavailable remains in its owner's configuration but returns no periods or values until access is restored.
@@ -321,11 +340,11 @@ A shared integration must not make an optional module mandatory. Shopping works 
 
 Core gives every member a notification inbox, a bell with an unread count in the app header and mobile tab bar, and the `/notifications` page (30 entries per page, "Load more").
 
-Sources: due reminders (`reminder`), due tasks (`task_due`), task assignments (`task_assigned`) and pending MCP approvals (`mcp_approval`). Each member chooses a channel per source in the profile: `in_app` (default), `email`, `both` or `off`.
+Sources: due reminders (`reminder`), due tasks (`task_due`), task assignments (`task_assigned`) and pending MCP approvals (`mcp_approval`). Automation notifications (`automation`) are in-app only and are delivered when a member explicitly enables a notification rule. For the other sources, each member chooses a channel per source in the profile: `in_app` (default), `email`, `both` or `off`.
 
 - **Who gets what.** A task assignment goes to the new assignee on creation and on reassignment, never to the member who made the change. `notifications:scan-tasks` (every 15 minutes) sends `task_due` for open tasks due within a day to the assignee, or to the creator when nobody is assigned. Each notification is deduplicated per member and record, so reruns and repeated edits do not repeat it.
 - **Channels.** `in_app` and `both` create an inbox entry; `email` and `both` also send one short email (task and MCP sources; reminder emails keep the existing reminder email setting). `email` alone creates no inbox entry, and such entries never appear in the inbox later. `off` creates nothing and hides existing entries of that source.
-- **Privacy.** Entries are checked against the member's current module access and record visibility on every read. If access is lost, the module is disabled or the record is deleted, the entry disappears and cannot be read or marked read (`404`). A notification never contains record contents, only a generic title; the record is opened from the inbox. Creating a notification can never fail the action that triggered it.
+- **Privacy.** Entries are checked against the member's current module access and record visibility on every read. If access is lost, the module is disabled or the record is deleted, the entry disappears and cannot be read or marked read (`404`). The inbox uses generic titles for record updates. Automation notifications display the title supplied by the rule owner and link to automation settings.
 - **API.** `GET /api/notifications?page=` (items plus `unread_count` and `meta`), `GET /api/notifications/unread-count`, `POST /api/notifications/{id}/read`, `POST /api/notifications/read-all`, `GET`/`PUT /api/notifications/preferences` (`422` for unknown sources or channels).
 - **Retention.** Read entries are pruned after 30 days, all entries after 90 days (`notifications` are pruned together with `metricove:prune-reminders`). Reminder inbox rows are removed 90 days after creation and only once their due date has passed, so a dismissed reminder cannot return while it is still due.
 
