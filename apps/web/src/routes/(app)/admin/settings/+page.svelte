@@ -16,6 +16,7 @@
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import { canonicalMeasurementUnit, unitLabel } from '#lib/measurement-units';
 	import Panel from '#lib/ui/Panel.svelte';
+	import { saveMcpActivityRetention } from '#lib/mcp-activity';
 
 	type Provider = 'disabled' | 'openai-compatible' | 'claude' | 'gemini' | 'openrouter';
 	type Settings = { provider: Provider; base_url: string | null; model: string | null; api_key_configured: boolean; external_provider: boolean };
@@ -152,6 +153,19 @@
 		finally { busy = false; }
 	}
 
+	async function saveRetention(): Promise<void> {
+		retentionBusy = true;
+		retentionMessage = '';
+		try {
+			await saveMcpActivityRetention(activityRetention);
+			retentionMessage = 'Retention period saved.';
+		} catch {
+			retentionMessage = 'Retention period could not be saved.';
+		} finally {
+			retentionBusy = false;
+		}
+	}
+
 	async function saveNetworkAccess(event: SubmitEvent): Promise<void> {
 		event.preventDefault();
 		networkMessage = '';
@@ -259,7 +273,7 @@
 			<p class="mt-2 text-sm text-ink-secondary">{$t('Retention period in days')}</p>
 			<div class="mt-4 flex max-w-md items-end gap-3">
 				<Input id="mcp-retention" type="number" min="7" max="365" variant="glass" bind:value={activityRetention} />
-				<Button type="button" disabled={retentionBusy} onclick={async () => { retentionBusy = true; try { const response = await fetch('/api/admin/settings/mcp-activity-retention', { method: 'PATCH', credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken() ?? '' }, body: JSON.stringify({ retention_days: activityRetention }) }); if (!response.ok) throw new Error('Retention period could not be saved.'); retentionMessage = 'Retention period saved.'; } catch { retentionMessage = 'Retention period could not be saved.'; } finally { retentionBusy = false; } }}>{$t('Save retention period')}</Button>
+				<Button type="button" disabled={retentionBusy} onclick={saveRetention}>{$t('Save retention period')}</Button>
 			</div>
 			{#if retentionMessage}<p class="mt-3 text-sm text-ink-muted" role="status">{$t(retentionMessage)}</p>{/if}
 		</Panel>

@@ -29,7 +29,7 @@
 	import { Tabs } from 'bits-ui';
 	import { PROFILE_TABS, profileTabUrl, selectedProfileTab, type ProfileTab } from './profile-tabs';
 	import { exportDownloadUrl, type ExportFormat } from './export-utils';
-	import { getMcpActivity, type McpActivityPage, type McpActivityType } from '#lib/mcp-activity';
+	import { getMcpActivity, type McpActivityPage, type McpActivityResult, type McpActivityType } from '#lib/mcp-activity';
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 
 	let user: AuthUser | null = $state(null);
@@ -76,6 +76,8 @@
 	let activityModule = $state('');
 	let activityToken = $state<number | undefined>(undefined);
 	let activityPage = $state(1);
+	const activityTypeLabels: Record<McpActivityType, string> = { read: 'Read', write: 'Write' };
+	const activityResultLabels: Record<McpActivityResult, string> = { success: 'Success', denied: 'Denied', error: 'Error' };
 	let mcpActions = $state<McpAction[]>([]);
 	let tokenName = $state('');
 	let tokenExpiry = $state(90);
@@ -640,7 +642,7 @@
 				{#if activityError}<Alert variant="warning" role="alert" class="mt-4">{$t(activityError)}</Alert>{/if}
 				{#if activityLoading}<p class="mt-5 text-sm text-ink-muted">{$t('Loading activity…')}</p>
 				{:else if activity && activity.data.length === 0}<p class="mt-5 text-sm text-ink-muted">{$t('No MCP activity yet.')}</p>
-				{:else if activity}<div class="mt-5 overflow-x-auto"><table class="w-full min-w-[42rem] text-left text-sm"><thead><tr class="border-b border-line text-ink-muted"><th class="p-2">{$t('Time')}</th><th class="p-2">{$t('Token')}</th><th class="p-2">{$t('Tool')}</th><th class="p-2">{$t('Module')}</th><th class="p-2">{$t('Type')}</th><th class="p-2">{$t('Result')}</th></tr></thead><tbody>{#each activity.data as row}<tr class="border-b border-line"><td class="p-2">{formatDateTime(row.created_at)}</td><td class="p-2">{mcpTokens.find((token) => token.id === row.mcp_access_token_id)?.name ?? '—'}</td><td class="p-2">{row.tool_name}</td><td class="p-2">{$t(moduleScopeLabels[row.module] ?? row.module)}</td><td class="p-2">{$t(row.type)}</td><td class="p-2">{$t(row.result)}</td></tr>{/each}</tbody></table></div><div class="mt-4 flex items-center justify-between"><span class="text-sm text-ink-muted">{$t('Page {page} of {pages}', { page: activity.current_page, pages: activity.last_page })}</span><div class="flex gap-2"><Button variant="secondary" size="small" disabled={activityPage <= 1} onclick={() => void loadActivity(activityPage - 1)}>{$t('Previous')}</Button><Button variant="secondary" size="small" disabled={activityPage >= activity.last_page} onclick={() => void loadActivity(activityPage + 1)}>{$t('Next')}</Button></div></div>{/if}
+				{:else if activity}<div class="mt-5 overflow-x-auto"><table class="w-full min-w-[42rem] text-left text-sm"><thead><tr class="border-b border-line text-ink-muted"><th class="p-2">{$t('Time')}</th><th class="p-2">{$t('Token')}</th><th class="p-2">{$t('Tool')}</th><th class="p-2">{$t('Module')}</th><th class="p-2">{$t('Type')}</th><th class="p-2">{$t('Result')}</th></tr></thead><tbody>{#each activity.data as row}<tr class="border-b border-line"><td class="p-2">{formatDateTime(row.created_at)}</td><td class="p-2">{mcpTokens.find((token) => token.id === row.mcp_access_token_id)?.name ?? '—'}</td><td class="p-2">{row.tool_name}</td><td class="p-2">{$t(moduleScopeLabels[row.module] ?? row.module)}</td><td class="p-2">{$t(activityTypeLabels[row.type])}</td><td class="p-2">{$t(activityResultLabels[row.result])}</td></tr>{/each}</tbody></table></div><div class="mt-4 flex items-center justify-between"><span class="text-sm text-ink-muted">{$t('Page {page} of {pages}', { page: activity.current_page, pages: activity.last_page })}</span><div class="flex gap-2"><Button variant="secondary" size="small" disabled={activityPage <= 1} onclick={() => void loadActivity(activityPage - 1)}>{$t('Previous')}</Button><Button variant="secondary" size="small" disabled={activityPage >= activity.last_page} onclick={() => void loadActivity(activityPage + 1)}>{$t('Next')}</Button></div></div>{/if}
 			</Card>
 		</section>
 			</Tabs.Content>

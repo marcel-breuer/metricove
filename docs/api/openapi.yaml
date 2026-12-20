@@ -7705,9 +7705,6 @@ paths:
                 external_provider:
                   type: boolean
                   description: ''
-                mcp_activity_retention_days:
-                  type: integer
-                  description: 'Must be at least 7. Must not be greater than 365.'
               required:
                 - provider
                 - external_provider

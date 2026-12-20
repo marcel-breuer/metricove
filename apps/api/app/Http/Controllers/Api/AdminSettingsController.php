@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateAiProviderSettingsRequest;
 use App\Http\Requests\UpdateMcpActivityRetentionRequest;
 use App\Http\Requests\UpdateMeasurementUnitsRequest;
 use App\Http\Requests\UpdateNetworkAccessSettingsRequest;
+use App\Models\HouseholdAuditEvent;
 use App\Models\HouseholdSettings;
 use App\Models\User;
 use App\Services\AI\AiProviderConfiguration;
@@ -15,12 +16,19 @@ use App\Services\NetworkAccess\NetworkAccessConfiguration;
 use App\Services\Settings\MeasurementUnitSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class AdminSettingsController extends Controller
 {
     public function updateMcpActivityRetention(UpdateMcpActivityRetentionRequest $request): JsonResponse
     {
-        HouseholdSettings::query()->whereKey(1)->update(['mcp_activity_retention_days' => $request->validated('retention_days')]);
+        $actor = $request->user('web');
+        abort_unless($actor instanceof User, 401);
+        $days = $request->validated('retention_days');
+        DB::transaction(function () use ($actor, $days): void {
+            HouseholdSettings::query()->whereKey(1)->lockForUpdate()->update(['mcp_activity_retention_days' => $days]);
+            HouseholdAuditEvent::query()->create(['actor_user_id' => $actor->id, 'subject_user_id' => $actor->id, 'action' => 'household.mcp_activity_retention_changed', 'details' => ['retention_days' => $days], 'created_at' => now()]);
+        });
 
         return response()->json(['retention_days' => (int) HouseholdSettings::query()->value('mcp_activity_retention_days')]);
     }
