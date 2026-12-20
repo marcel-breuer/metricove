@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\HouseholdAuditEvent;
 use App\Models\HouseholdSettings;
 use App\Models\McpAccessToken;
+use App\Models\McpActivityLog;
 use App\Models\MeasurementUnit;
 use App\Models\ModuleUserPermission;
 use App\Models\ReceiptDocument;
@@ -23,6 +24,19 @@ use Tests\TestCase;
 class McpAccessTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_activity_list_is_owner_scoped_filtered_and_never_returns_arguments(): void
+    {
+        $owner = $this->admin();
+        $other = User::factory()->create(['is_admin' => true, 'is_active' => true]);
+        $token = McpAccessToken::query()->create(['user_id' => $owner->id, 'name' => 'Agent', 'token_hash' => hash('sha256', 'agent-secret'), 'scopes' => []]);
+        McpActivityLog::query()->create(['mcp_access_token_id' => $token->id, 'user_id' => $owner->id, 'tool_name' => 'search', 'module' => 'recipes', 'type' => 'read', 'result' => 'success']);
+        $response = $this->actingAs($owner, 'web')->getJson('/api/profile/mcp/activity?token='.$token->id.'&module=recipes&type=read')->assertOk();
+        $response->assertJsonPath('data.0.tool_name', 'search')->assertJsonMissing(['arguments' => '']);
+        $this->assertSame(1, $response->json('total'));
+        $this->actingAs($other, 'web')->getJson('/api/profile/mcp/activity?token='.$token->id)->assertOk()->assertJsonPath('total', 0);
+        $this->assertDatabaseMissing('mcp_activity_logs', ['tool_name' => 'sentinel-secret-value']);
+    }
 
     public function test_mcp_clients_can_read_the_generated_http_api_contract(): void
     {
