@@ -363,6 +363,114 @@ class McpOperationalCoverageTest extends TestCase
         $this->assertDatabaseHas('meal_plan_slots', ['planned_for' => '2026-10-26', 'dish_name' => 'Lemon pasta']);
     }
 
+    public function test_completion_on_approval_executes_once_and_the_status_tool_reports_it(): void
+    {
+        $admin = $this->admin();
+        $this->grant($admin, 'tasks', ['view' => true, 'create' => true, 'edit' => true, 'manage' => true]);
+        $this->enable($admin, 'tasks');
+        $taskId = (int) $this->actingAs($admin, 'web')->postJson('/api/tasks', [
+            'title' => 'Prepare the trip', 'visibility' => 'private', 'timezone' => 'Europe/Berlin', 'priority' => 'medium',
+        ])->assertCreated()->json('task.id');
+        $manual = $this->createToken($admin, ['tasks:view', 'tasks:edit']);
+        $auto = $this->actingAs($admin, 'web')->postJson('/api/profile/mcp/tokens', [
+            'name' => 'Auto client', 'scopes' => ['tasks:view', 'tasks:edit'], 'expires_in_days' => 30, 'complete_on_approval' => true,
+        ])->assertCreated()->json('secret');
+
+        $pendingManual = $this->preview($manual, 'preview_add_task_checklist_item', ['task_id' => $taskId, 'expected_version' => 1, 'title' => 'Manual', 'reminder_lead_minutes' => 0]);
+        $this->assertSame('pending', $this->changeStatus($manual, $pendingManual)['state']);
+        $this->approve($admin, $pendingManual);
+        $this->assertDatabaseCount('household_task_checklist_items', 0);
+        $this->assertSame('approved', $this->changeStatus($manual, $pendingManual)['state']);
+
+        $preview = $this->preview($auto, 'preview_add_task_checklist_item', ['task_id' => $taskId, 'expected_version' => 1, 'title' => 'Pack passports', 'reminder_lead_minutes' => 0]);
+        $this->assertDatabaseCount('household_task_checklist_items', 0);
+        $this->approve($admin, $preview);
+        $this->actingAs($admin, 'web')->postJson('/api/profile/mcp/actions/'.$preview.'/approve')->assertForbidden();
+        $this->assertDatabaseCount('household_task_checklist_items', 1);
+        $status = $this->changeStatus($auto, $preview);
+        $this->assertSame('completed', $status['state']);
+        $this->assertSame(['status' => 'completed'], $status['result']);
+        $this->assertDatabaseHas('household_audit_events', ['action' => 'mcp.action.executed', 'actor_user_id' => $admin->id]);
+        $this->assertToolRejected($this->complete($auto, $preview, expectSuccess: false));
+        $this->assertDatabaseCount('household_task_checklist_items', 1);
+
+        $this->assertToolRejected($this->tool($manual, 'get_approved_mcp_change_status', ['preview_id' => $preview]));
+        $this->assertToolRejected($this->tool($auto, 'get_approved_mcp_change_status', ['preview_id' => (string) Str::uuid()]));
+    }
+
+    public function test_completion_on_approval_keeps_the_approval_when_the_change_is_stale(): void
+    {
+        $admin = $this->admin();
+        $this->grant($admin, 'tasks', ['view' => true, 'create' => true, 'edit' => true, 'manage' => true]);
+        $this->enable($admin, 'tasks');
+        $taskId = (int) $this->actingAs($admin, 'web')->postJson('/api/tasks', [
+            'title' => 'Prepare the trip', 'visibility' => 'private', 'timezone' => 'Europe/Berlin', 'priority' => 'medium',
+        ])->assertCreated()->json('task.id');
+        $auto = $this->actingAs($admin, 'web')->postJson('/api/profile/mcp/tokens', [
+            'name' => 'Auto client', 'scopes' => ['tasks:view', 'tasks:edit'], 'expires_in_days' => 30, 'complete_on_approval' => true,
+        ])->assertCreated()->json('secret');
+
+        $first = $this->preview($auto, 'preview_add_task_checklist_item', ['task_id' => $taskId, 'expected_version' => 1, 'title' => 'One', 'reminder_lead_minutes' => 0]);
+        $stale = $this->preview($auto, 'preview_add_task_checklist_item', ['task_id' => $taskId, 'expected_version' => 1, 'title' => 'Two', 'reminder_lead_minutes' => 0]);
+        $this->approve($admin, $first);
+        $this->approve($admin, $stale);
+
+        $this->assertDatabaseCount('household_task_checklist_items', 1);
+        $this->assertSame('approved', $this->changeStatus($auto, $stale)['state']);
+        $this->assertDatabaseHas('household_audit_events', ['action' => 'mcp.action.completion_failed']);
+    }
+
+    public function test_bulk_decisions_report_each_preview_and_never_touch_other_members_previews(): void
+    {
+        $admin = $this->admin();
+        $other = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        foreach ([$admin, $other] as $user) {
+            $this->grant($user, 'tasks', ['view' => true, 'create' => true, 'edit' => true]);
+        }
+        $this->enable($admin, 'tasks');
+        $taskId = (int) $this->actingAs($admin, 'web')->postJson('/api/tasks', [
+            'title' => 'Prepare the trip', 'visibility' => 'private', 'timezone' => 'Europe/Berlin', 'priority' => 'medium',
+        ])->assertCreated()->json('task.id');
+        $secret = $this->createToken($admin, ['tasks:view', 'tasks:edit']);
+        $otherSecret = $this->createToken($other, ['tasks:view', 'tasks:edit']);
+        $arguments = ['task_id' => $taskId, 'expected_version' => 1, 'title' => 'Item', 'reminder_lead_minutes' => 0];
+        $a = $this->preview($secret, 'preview_add_task_checklist_item', $arguments);
+        $b = $this->preview($secret, 'preview_add_task_checklist_item', $arguments);
+        $otherTaskId = (int) $this->actingAs($other, 'web')->postJson('/api/tasks', [
+            'title' => 'Private errand', 'visibility' => 'private', 'timezone' => 'UTC', 'priority' => 'low',
+        ])->assertCreated()->json('task.id');
+        $foreign = $this->preview($otherSecret, 'preview_add_task_checklist_item', ['task_id' => $otherTaskId, 'expected_version' => 1, 'title' => 'Item', 'reminder_lead_minutes' => 0]);
+        $missing = (string) Str::uuid();
+
+        $response = $this->actingAs($admin, 'web')->postJson('/api/profile/mcp/actions/bulk', [
+            'decision' => 'approve', 'preview_ids' => [$a, $b, $foreign, $missing, $a],
+        ])->assertOk();
+        $this->assertSame(
+            [$a => 'approved', $b => 'approved', $foreign => 'not_found', $missing => 'not_found'],
+            collect($response->json('results'))->pluck('status', 'id')->all(),
+        );
+        $this->assertSame('pending', DB::table('mcp_action_previews')->where('id', $foreign)->value('state'));
+
+        $again = $this->actingAs($admin, 'web')->postJson('/api/profile/mcp/actions/bulk', ['decision' => 'reject', 'preview_ids' => [$a, $b]])->assertOk();
+        $this->assertSame(['rejected', 'rejected'], array_column($again->json('results'), 'status'));
+        $this->assertSame('rejected', DB::table('mcp_action_previews')->where('id', $a)->value('state'));
+        $this->assertDatabaseCount('household_task_checklist_items', 0);
+
+        $this->actingAs($admin, 'web')->postJson('/api/profile/mcp/actions/bulk', ['decision' => 'approve', 'preview_ids' => []])->assertUnprocessable();
+        $this->actingAs($admin, 'web')->postJson('/api/profile/mcp/actions/bulk', ['decision' => 'approve', 'preview_ids' => ['nope']])->assertUnprocessable();
+        auth()->forgetGuards();
+        $this->postJson('/api/profile/mcp/actions/bulk', ['decision' => 'approve', 'preview_ids' => [$a]])->assertUnauthorized();
+    }
+
+    /** @return array<string, mixed> */
+    private function changeStatus(string $secret, string $previewId): array
+    {
+        $response = $this->tool($secret, 'get_approved_mcp_change_status', ['preview_id' => $previewId]);
+        $this->assertNotTrue($response->json('result.isError') ?? false, $response->getContent());
+
+        return $this->structured($response->assertOk());
+    }
+
     private function admin(): User
     {
         HouseholdSettings::query()->whereKey(1)->update(['setup_completed_at' => now()]);

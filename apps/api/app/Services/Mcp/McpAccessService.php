@@ -137,7 +137,7 @@ class McpAccessService
     /** @param list<string> $scopes
      * @return array{token: McpAccessToken, secret: string}
      */
-    public function createToken(User $user, string $name, array $scopes, ?int $expiresInDays, array $permissionOverrides = [], string $toolProfile = 'full'): array
+    public function createToken(User $user, string $name, array $scopes, ?int $expiresInDays, array $permissionOverrides = [], string $toolProfile = 'full', bool $completeOnApproval = false): array
     {
         $scopes = array_values(array_unique($scopes));
         $allowed = $this->allowedScopes($user);
@@ -160,7 +160,7 @@ class McpAccessService
             throw ValidationException::withMessages(['tool_profile' => 'Select a valid MCP tool profile.']);
         }
 
-        $token = DB::transaction(function () use ($user, $name, $scopes, $expiresInDays, $secret, $permissionOverrides, $toolProfile): McpAccessToken {
+        $token = DB::transaction(function () use ($user, $name, $scopes, $expiresInDays, $secret, $permissionOverrides, $toolProfile, $completeOnApproval): McpAccessToken {
             HouseholdSettings::query()->whereKey(1)->lockForUpdate()->firstOrFail();
             $actor = User::query()->whereKey($user->id)->lockForUpdate()->first();
             abort_unless($actor instanceof User && $actor->is_active, 403);
@@ -177,6 +177,7 @@ class McpAccessService
                 'scopes' => $scopes,
                 'permission_overrides' => $permissionOverrides === [] ? null : $permissionOverrides,
                 'tool_profile' => $toolProfile,
+                'complete_on_approval' => $completeOnApproval,
                 'expires_at' => $expiresInDays === null ? null : now()->addDays($expiresInDays),
             ]);
 
@@ -294,6 +295,7 @@ class McpAccessService
             'scopes' => $token->scopes ?? [],
             'permission_overrides' => $token->permission_overrides,
             'tool_profile' => $token->tool_profile ?? 'full',
+            'complete_on_approval' => (bool) $token->complete_on_approval,
             'expires_at' => $token->expires_at?->toISOString(),
             'revoked_at' => $token->revoked_at?->toISOString(),
             'last_used_at' => $token->last_used_at?->toISOString(),

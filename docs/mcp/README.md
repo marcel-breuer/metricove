@@ -80,6 +80,14 @@ Writes use member approval by default. A module or token configured for direct w
 
 Records that members can edit concurrently use `expected_version`; a stale version fails at completion. Access is re-verified at preview, approval and completion.
 
+### Approval inbox and bulk decisions
+
+Pending previews appear in the approval inbox (`/approvals`), which opens from the notification bell and the notifications page. Each entry shows the full proposed change, the requesting token and its expiry. Select several entries to approve or reject them in one step (`POST /api/profile/mcp/actions/bulk` with `decision` and up to 50 `preview_ids`). The response lists a status per preview: `approved`, `rejected`, `not_found` (unknown or another member's preview), `disabled`, `unavailable` (expired or no longer awaiting approval), `forbidden` or `invalid`. Every preview is authorized on its own; one failure does not stop the others.
+
+### Complete on approval
+
+A token created with `complete_on_approval` saves an approved change itself. Approval then runs the same checks as `complete_approved_mcp_change` (expiry, `expected_version`, token scopes and module access) and executes the change once with a server-generated idempotency key. If execution fails, for example because the record changed, the approval stays and the audit log records `mcp.action.completion_failed`. The agent reads the outcome with `get_approved_mcp_change_status` (`pending`, `approved`, `rejected`, `expired` or `completed`, plus the result once completed); the tool only returns previews created with the same token. Audit entries for approvals and executions carry the approving member in `approved_by`. The option applies to `preview_*` workflows; utility readings still use `complete_approved_utility_reading`.
+
 ## Safety
 
 - No raw SQL, no arbitrary commands: only typed, registered operations with strict schemas.

@@ -14,6 +14,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class McpWriteWorkflowService
 {
@@ -138,7 +139,16 @@ class McpWriteWorkflowService
 
             $this->registry->assertRecipeUnitNotesFit($actor, $workflowName, $arguments);
             $preview->forceFill(['state' => 'approved', 'approved_at' => now()])->save();
-            $this->audit($actor, 'mcp.action.approved', $preview, $token, ['module' => $definition['module']]);
+            $this->audit($actor, 'mcp.action.approved', $preview, $token, ['module' => $definition['module'], 'approved_by' => $user->id]);
+
+            if ($token->complete_on_approval) {
+                try {
+                    // A nested transaction is a savepoint, so a failed execution never discards the approval.
+                    DB::transaction(fn (): array => $this->executeApproved($preview, $actor, $token, $workflowName, $definition, $arguments, (string) Str::uuid(), ['approved_by' => $user->id, 'completed_on_approval' => true]));
+                } catch (ValidationException|AuthorizationException|ModuleDisabled|HttpException) {
+                    $this->audit($actor, 'mcp.action.completion_failed', $preview, $token, ['module' => $definition['module'], 'approved_by' => $user->id]);
+                }
+            }
         }, 3);
 
         if ($unavailable) {
@@ -205,16 +215,7 @@ class McpWriteWorkflowService
                     return null;
                 }
 
-                $this->registry->assertRecipeUnitNotesFit($actor, $workflowName, $arguments);
-                $this->registry->execute($workflowName, $actor, $arguments);
-                $result = ['status' => 'completed'];
-                $preview->forceFill([
-                    'state' => 'completed',
-                    'idempotency_key' => $idempotencyKey,
-                    'result' => $result,
-                    'completed_at' => now(),
-                ])->save();
-                $this->audit($actor, 'mcp.action.executed', $preview, $freshToken, ['module' => $definition['module']]);
+                $result = $this->executeApproved($preview, $actor, $freshToken, $workflowName, $definition, $arguments, $idempotencyKey);
 
                 return $result;
             }, 3);
@@ -227,6 +228,47 @@ class McpWriteWorkflowService
         } catch (UniqueConstraintViolationException $exception) {
             throw new AuthorizationException('The MCP action idempotency key has already been used.', 0, $exception);
         }
+    }
+
+    /** @return array{preview_id: string, state: string, expires_at: string, result?: array<string, mixed>} */
+    public function status(McpAccessToken $token, string $previewId): array
+    {
+        if (! Str::isUuid($previewId)) {
+            throw ValidationException::withMessages(['arguments' => 'The approved action identifier is invalid.']);
+        }
+
+        $preview = McpActionPreview::query()->whereKey($previewId)
+            ->where('mcp_access_token_id', $token->id)->where('action', 'like', 'workflow:%')->firstOrFail();
+        $state = in_array($preview->state, ['pending', 'approved'], true) && $preview->expires_at->isPast() ? 'expired' : $preview->state;
+
+        return [
+            'preview_id' => $preview->id,
+            'state' => $state,
+            'expires_at' => $preview->expires_at->toISOString(),
+            ...($state === 'completed' && is_array($preview->result) ? ['result' => $preview->result] : []),
+        ];
+    }
+
+    /**
+     * @param  array{module: string, title: string, capabilities: list<string>, required_scopes?: list<string>}  $definition
+     * @param  array<string, mixed>  $arguments
+     * @param  array<string, mixed>  $auditExtra
+     * @return array<string, mixed>
+     */
+    private function executeApproved(McpActionPreview $preview, User $actor, McpAccessToken $token, string $workflowName, array $definition, array $arguments, string $idempotencyKey, array $auditExtra = []): array
+    {
+        $this->registry->assertRecipeUnitNotesFit($actor, $workflowName, $arguments);
+        $this->registry->execute($workflowName, $actor, $arguments);
+        $result = ['status' => 'completed'];
+        $preview->forceFill([
+            'state' => 'completed',
+            'idempotency_key' => $idempotencyKey,
+            'result' => $result,
+            'completed_at' => now(),
+        ])->save();
+        $this->audit($actor, 'mcp.action.executed', $preview, $token, ['module' => $definition['module'], ...$auditExtra]);
+
+        return $result;
     }
 
     private function workflowName(McpActionPreview $preview): ?string

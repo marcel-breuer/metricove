@@ -28,6 +28,7 @@ class McpAccessToken extends Model
         'last_used_at',
         'permission_overrides',
         'tool_profile',
+        'complete_on_approval',
     ];
 
     protected function casts(): array
@@ -38,6 +39,7 @@ class McpAccessToken extends Model
             'revoked_at' => 'immutable_datetime',
             'last_used_at' => 'immutable_datetime',
             'permission_overrides' => 'array',
+            'complete_on_approval' => 'boolean',
         ];
     }
 

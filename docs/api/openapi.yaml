@@ -1995,6 +1995,9 @@ paths:
                   enum:
                     - compact
                     - full
+                complete_on_approval:
+                  type: boolean
+                  description: ''
               required:
                 - name
                 - scopes
@@ -2088,6 +2091,49 @@ paths:
         in: path
         name: preview
         required: true
+  /api/profile/mcp/actions/bulk:
+    post:
+      summary: 'Create profile mcp actions bulk'
+      operationId: postApiProfileMcpActionsBulk
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - 'Profile and MCP access'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                decision:
+                  type: string
+                  description: ''
+                  enum:
+                    - approve
+                    - reject
+                preview_ids:
+                  type: array
+                  description: 'Must be a valid UUID.'
+                  items:
+                    type: string
+              required:
+                - decision
+                - preview_ids
+      security:
+        -
+          sessionCookie: {}
   /api/modules:
     get:
       summary: 'Get modules'

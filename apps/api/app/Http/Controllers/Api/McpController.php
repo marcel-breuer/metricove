@@ -13,6 +13,7 @@ use App\Services\Mcp\McpCompactToolHandler;
 use App\Services\Mcp\McpDomainReadToolHandler;
 use App\Services\Mcp\McpDomainReadWorkflowRegistry;
 use App\Services\Mcp\McpWriteCompleteToolHandler;
+use App\Services\Mcp\McpWriteStatusToolHandler;
 use App\Services\Mcp\McpWriteToolHandler;
 use App\Services\Mcp\McpWriteWorkflowRegistry;
 use App\Services\Mcp\McpWriteWorkflowService;
@@ -44,7 +45,7 @@ class McpController extends Controller
         1. Read the current record with a read tool. Use ids and version numbers from the result.
         2. Call one write tool. It validates the arguments and rechecks module access and record visibility. By default it stores an encrypted preview that expires after ten minutes. A module configured for direct writes executes immediately and records the token, module, action and payload in the audit log.
         3. For previews, the token owner reviews the complete proposed change in Metricove (Profile, Integrations) and approves or rejects it. An agent cannot approve its own preview. Delete actions continue to require approval unless explicitly disabled in the profile or token settings.
-        4. After approval call `complete_approved_mcp_change` (or `complete_approved_utility_reading` for utility readings) with the `preview_id` and a fresh UUID `idempotency_key`. Reuse the same key only to retry the same call.
+        4. After approval call `complete_approved_mcp_change` (skip this when the token completes on approval; read `get_approved_mcp_change_status` instead) (or `complete_approved_utility_reading` for utility readings) with the `preview_id` and a fresh UUID `idempotency_key`. Reuse the same key only to retry the same call.
         5. Access is checked again at every step. Revoked tokens, suspended members, disabled modules and changed permissions stop the operation.
 
         Never put secrets in tool arguments. Private records stay private; tools return only what the token owner may see.
@@ -276,11 +277,26 @@ class McpController extends Controller
                 ),
                 new McpWriteCompleteToolHandler($writeWorkflows, $token),
             );
+            $server->add(
+                new McpToolSchema(
+                    name: 'get_approved_mcp_change_status',
+                    title: 'Read the status of a Metricove change',
+                    inputSchema: [
+                        'type' => 'object',
+                        'properties' => ['preview_id' => ['type' => 'string', 'format' => 'uuid']],
+                        'required' => ['preview_id'],
+                        'additionalProperties' => false,
+                    ],
+                    description: 'Read whether a change prepared with this token is pending, approved, rejected, expired or completed. Tokens set to complete on approval finish the change themselves once the owner approves it.',
+                    annotations: new ToolAnnotations(readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false),
+                ),
+                new McpWriteStatusToolHandler($writeWorkflows, $token),
+            );
         }
 
         $psrRequest = $requestFactory->createRequest($request)
             ->withAttribute(AccessToken::class, $request->attributes->get(AccessToken::class));
-        $toolMetadata = ['show_current_member_profile' => ['core', 'read'], 'search' => ['core', 'read'], 'get' => ['core', 'read'], 'preview_utility_reading' => ['utilities', 'write'], 'complete_approved_utility_reading' => ['utilities', 'write'], 'complete_approved_mcp_change' => ['core', 'write']];
+        $toolMetadata = ['show_current_member_profile' => ['core', 'read'], 'search' => ['core', 'read'], 'get' => ['core', 'read'], 'preview_utility_reading' => ['utilities', 'write'], 'complete_approved_utility_reading' => ['utilities', 'write'], 'complete_approved_mcp_change' => ['core', 'write'], 'get_approved_mcp_change_status' => ['core', 'read']];
         foreach ($domainReadRegistry->all() as $read) {
             $toolMetadata[$read['name']] = [$read['module'], 'read'];
         }
