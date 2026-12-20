@@ -14,6 +14,7 @@ use App\Models\HouseholdTaskCompletion;
 use App\Models\ModuleUserPermission;
 use App\Models\User;
 use App\Services\Modules\ModuleAccessService;
+use App\Services\Notifications\NotificationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -140,6 +141,8 @@ class HouseholdTaskService
             return $task;
         }, 3);
 
+        $this->notifyAssignment($actor, $task);
+
         return $this->present($actor, $task->fresh(['assignee', 'completions.completedBy']));
     }
 
@@ -148,7 +151,8 @@ class HouseholdTaskService
      */
     public function update(User $actor, int $taskId, array $data): array
     {
-        $task = DB::transaction(function () use ($actor, $taskId, $data): HouseholdTask {
+        $assigneeChanged = false;
+        $task = DB::transaction(function () use ($actor, $taskId, $data, &$assigneeChanged): HouseholdTask {
             $task = $this->findForEdit($actor, $taskId);
             $this->authorizeTaskUpdate($actor, $task);
             $this->access->authorize($actor, self::MODULE, ModuleCapability::View, $task);
@@ -206,6 +210,7 @@ class HouseholdTaskService
             }
             if (array_key_exists('assignee_id', $data)) {
                 $task->assignee_user_id = $newAssigneeId;
+                $assigneeChanged = $newAssigneeId !== $oldAssigneeId;
             }
             $task->version++;
             $task->save();
@@ -220,7 +225,25 @@ class HouseholdTaskService
             return $task->fresh(['assignee', 'completions.completedBy', 'checklistItems.currentOccurrence.completedBy']);
         }, 3);
 
+        if ($assigneeChanged) {
+            $this->notifyAssignment($actor, $task);
+        }
+
         return $this->present($actor, $task);
+    }
+
+    /** Tells the assignee about a new assignment; the actor never notifies themselves. */
+    private function notifyAssignment(User $actor, HouseholdTask $task): void
+    {
+        if ($task->assignee_user_id === null || (int) $task->assignee_user_id === $actor->id) {
+            return;
+        }
+        $assignee = User::query()->whereKey($task->assignee_user_id)->first();
+        if ($assignee instanceof User) {
+            app(NotificationService::class)->notify(
+                $assignee, 'task_assigned', self::MODULE, $task, 'Task assigned', [], 'task_assigned:'.$task->id.':'.$assignee->id,
+            );
+        }
     }
 
     /** @param array{expected_version: int} $data

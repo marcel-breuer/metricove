@@ -306,3 +306,15 @@ MCP tool activity (time, token, tool, module, `read`/`write` type, `success`/`de
 
 ## Cross-module rule
 A shared integration must not make an optional module mandatory. Shopping works when Recipes, Pantry and Meal Planning are disabled. Meal Planning supports free-text dishes. Disabled or inaccessible sources degrade gracefully, and re-enabling restores only authorized integration access without deleting data.
+
+## In-app notifications
+
+Core gives every member a notification inbox, a bell with an unread count in the app header and mobile tab bar, and the `/notifications` page (30 entries per page, "Load more").
+
+Sources: due reminders (`reminder`), due tasks (`task_due`), task assignments (`task_assigned`) and pending MCP approvals (`mcp_approval`). Each member chooses a channel per source in the profile: `in_app` (default), `email`, `both` or `off`.
+
+- **Who gets what.** A task assignment goes to the new assignee on creation and on reassignment, never to the member who made the change. `notifications:scan-tasks` (every 15 minutes) sends `task_due` for open tasks due within a day to the assignee, or to the creator when nobody is assigned. Each notification is deduplicated per member and record, so reruns and repeated edits do not repeat it.
+- **Channels.** `in_app` and `both` create an inbox entry; `email` and `both` also send one short email (task and MCP sources; reminder emails keep the existing reminder email setting). `email` alone creates no inbox entry, and such entries never appear in the inbox later. `off` creates nothing and hides existing entries of that source.
+- **Privacy.** Entries are checked against the member's current module access and record visibility on every read. If access is lost, the module is disabled or the record is deleted, the entry disappears and cannot be read or marked read (`404`). A notification never contains record contents, only a generic title; the record is opened from the inbox. Creating a notification can never fail the action that triggered it.
+- **API.** `GET /api/notifications?page=` (items plus `unread_count` and `meta`), `GET /api/notifications/unread-count`, `POST /api/notifications/{id}/read`, `POST /api/notifications/read-all`, `GET`/`PUT /api/notifications/preferences` (`422` for unknown sources or channels).
+- **Retention.** Read entries are pruned after 30 days, all entries after 90 days (`notifications` are pruned together with `metricove:prune-reminders`). Reminder inbox rows are removed 90 days after creation and only once their due date has passed, so a dismissed reminder cannot return while it is still due.

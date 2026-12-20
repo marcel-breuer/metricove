@@ -2,7 +2,10 @@
 
 use App\Models\AiContextEntry;
 use App\Models\HouseholdSettings;
+use App\Models\HouseholdTask;
 use App\Models\McpActivityLog;
+use App\Models\User;
+use App\Services\Notifications\NotificationService;
 use App\Services\Reminders\ReminderService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -40,3 +43,22 @@ Artisan::command('metricove:generate-task-reminders', function (ReminderService 
 })->purpose('Generate permission-aware task checklist reminders');
 
 Schedule::command('metricove:generate-task-reminders')->everyMinute()->withoutOverlapping();
+
+Artisan::command('metricove:prune-reminders', function (ReminderService $reminders, NotificationService $notifications): void {
+    $this->info('Pruned '.$reminders->prune().' expired reminders and '.$notifications->prune().' old notifications.');
+})->purpose('Prune expired household reminder and notification inbox entries');
+Schedule::command('metricove:prune-reminders')->daily()->withoutOverlapping();
+
+Artisan::command('notifications:scan-tasks', function (NotificationService $notifications): void {
+    HouseholdTask::query()->where('is_completed', false)->whereNotNull('due_at')->where('due_at', '<=', now()->addDay())
+        ->with(['assignee', 'createdBy'])->chunkById(100, function ($tasks) use ($notifications): void {
+            foreach ($tasks as $task) {
+                // The assignee answers for a task; the creator only hears about unassigned ones.
+                $recipient = $task->assignee ?? $task->createdBy;
+                if ($recipient instanceof User) {
+                    $notifications->notify($recipient, 'task_due', 'tasks', $task, 'Task due', [], 'task_due:'.$task->id.':'.$recipient->id.':'.$task->due_at?->format('Y-m-d'));
+                }
+            }
+        });
+})->purpose('Create permission-aware task due notifications');
+Schedule::command('notifications:scan-tasks')->everyFifteenMinutes()->withoutOverlapping();

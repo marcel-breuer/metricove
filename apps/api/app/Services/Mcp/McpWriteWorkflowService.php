@@ -8,6 +8,7 @@ use App\Models\HouseholdSettings;
 use App\Models\McpAccessToken;
 use App\Models\McpActionPreview;
 use App\Models\User;
+use App\Services\Notifications\NotificationService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -62,6 +63,9 @@ class McpWriteWorkflowService
                 'state' => 'pending',
                 'expires_at' => now()->addMinutes(10),
             ]);
+            app(NotificationService::class)->notify(
+                $actor, 'mcp_approval', 'core', $preview, 'MCP approval pending', [], 'mcp_approval:'.$preview->id,
+            );
             $this->audit($actor, 'mcp.action.previewed', $preview, $freshToken, ['module' => $definition['module']]);
 
             return [

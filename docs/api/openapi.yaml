@@ -571,6 +571,132 @@ paths:
       security:
         -
           sessionCookie: {}
+  /api/notifications:
+    get:
+      summary: 'Get notifications'
+      operationId: getApiNotifications
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+      tags:
+        - Core
+      security:
+        -
+          sessionCookie: {}
+  /api/notifications/unread-count:
+    get:
+      summary: 'Get notifications unread count'
+      operationId: getApiNotificationsUnreadCount
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+      tags:
+        - Core
+      security:
+        -
+          sessionCookie: {}
+  /api/notifications/read-all:
+    post:
+      summary: 'Create notifications read all'
+      operationId: postApiNotificationsReadAll
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - Core
+      security:
+        -
+          sessionCookie: {}
+  /api/notifications/preferences:
+    get:
+      summary: 'Get notifications preferences'
+      operationId: getApiNotificationsPreferences
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+      tags:
+        - Core
+      security:
+        -
+          sessionCookie: {}
+    put:
+      summary: 'Replace notifications preferences'
+      operationId: putApiNotificationsPreferences
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - Core
+      security:
+        -
+          sessionCookie: {}
+  '/api/notifications/{notification}/read':
+    post:
+      summary: 'Create notifications read'
+      operationId: postApiNotificationsNotificationRead
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - Core
+      security:
+        -
+          sessionCookie: {}
+    parameters:
+      -
+        in: path
+        name: notification
+        required: true
   /api/reminders/preferences:
     get:
       summary: 'Get reminders preferences'

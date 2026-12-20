@@ -14,6 +14,7 @@ use App\Models\Vehicle;
 use App\Models\VehicleInsurancePolicy;
 use App\Models\VehicleMaintenanceRecord;
 use App\Services\Modules\ModuleManagementService;
+use App\Services\Notifications\NotificationService;
 use App\Services\Reminders\ReminderService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -133,6 +134,36 @@ class ReminderModuleTest extends TestCase
         $this->actingAs($owner, 'web')->getJson('/api/reminders')->assertOk()
             ->assertJsonCount(0, 'reminders')->assertJsonMissing(['source_module' => 'utilities']);
         $this->assertDatabaseMissing('household_reminders', ['recipient_user_id' => $owner->id, 'source_module' => 'utilities']);
+    }
+
+    public function test_prune_removes_only_old_past_due_rows_and_keeps_dismissed_rows_in_their_window(): void
+    {
+        [$admin, $owner] = $this->members();
+        $this->enableSources($admin);
+        $this->travelTo(CarbonImmutable::parse('2026-10-24 08:00:00'));
+        $this->createUpcomingSources($owner);
+        $service = app(ReminderService::class);
+        $service->updatePreferences($owner, ['lead_days' => 7]);
+        $service->generate();
+
+        $first = HouseholdReminder::query()->where('recipient_user_id', $owner->id)->orderBy('id')->first();
+        $first->update(['dismissed_at' => now()]);
+        $this->assertSame(0, $service->prune(), 'Fresh rows, dismissed or not, must stay so generate() cannot resurrect them.');
+
+        HouseholdReminder::query()->where('recipient_user_id', $owner->id)
+            ->update(['created_at' => now()->subDays(91), 'due_on' => now()->subDays(1)->toDateString()]);
+        $this->assertSame(3, $service->prune());
+    }
+
+    public function test_notification_preferences_are_member_scoped_and_validated(): void
+    {
+        [$admin, $member] = $this->members();
+        $service = app(NotificationService::class);
+        $this->assertSame('in_app', $service->preferences($member)['reminder']);
+        $service->updatePreferences($member, ['reminder' => 'both', 'task_due' => 'off']);
+        $this->assertSame('both', $service->preferences($member)['reminder']);
+        $this->assertSame('off', $service->preferences($member)['task_due']);
+        $this->assertSame('in_app', $service->preferences($admin)['reminder']);
     }
 
     public function test_ambiguous_email_success_is_not_retried_when_delivery_marker_fails(): void

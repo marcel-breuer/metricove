@@ -19,6 +19,7 @@ use App\Models\VehicleInsurancePolicy;
 use App\Models\VehicleMaintenanceRecord;
 use App\Services\Modules\ModuleAccessService;
 use App\Services\Modules\ModuleStateService;
+use App\Services\Notifications\NotificationService;
 use App\Services\Pantry\PantryQuantity;
 use App\Services\Utilities\DecimalValue;
 use Carbon\CarbonImmutable;
@@ -146,6 +147,12 @@ class ReminderService
         $reminder->save();
     }
 
+    /** Prune dismissed and expired inbox entries. */
+    public function prune(): int
+    {
+        return HouseholdReminder::query()->where('created_at', '<', now()->subDays(90))->where('due_on', '<', today())->delete();
+    }
+
     /** Generate one reminder per visible member/source occurrence and send opted-in email once. */
     public function generate(): array
     {
@@ -189,6 +196,13 @@ class ReminderService
 
                 if ($reminder->wasRecentlyCreated) {
                     $created++;
+                    $source = $this->source($candidate['source_type'], $candidate['source_id']);
+                    if ($source instanceof Model) {
+                        app(NotificationService::class)->notify(
+                            $recipient, 'reminder', $candidate['source_module'], $source, 'Reminder due',
+                            ['due_on' => $candidate['due_on']], 'reminder:'.$reminder->id,
+                        );
+                    }
                 }
 
                 $emailRequested = $this->syncPendingEmailRequest($reminder, $preferences['email_enabled']);
