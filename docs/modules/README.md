@@ -7,6 +7,7 @@ The always-enabled Core owns accounts, household setup, invitation identity, adm
 `GET /api/setup/status` reports only whether first-run setup is available. `POST /api/setup` accepts the first member's display name, normalized email and confirmed password. The database contains one fixed household-settings row; a transaction locks and atomically claims it before creating the first active administrator. The successful response initializes a web session. The endpoint returns `409 Conflict` after setup, and the form is protected by Laravel's session and CSRF middleware. No public account-registration endpoint remains open after this one-time flow.
 
 ## Core authentication and member profile
+
 The current Core authentication surface is same-origin and session-based:
 
 - `GET /api/auth/session` returns the signed-in member's public profile or `user: null`; it also initializes the CSRF cookie.
@@ -19,6 +20,10 @@ The current Core authentication surface is same-origin and session-based:
 - `POST /api/auth/password/reset` accepts a valid, unexpired token once and applies the configured minimum password length. Both reset operations are rate-limited by IP.
 
 Session cookies are encrypted, `HttpOnly`, `SameSite=Lax`, and `Secure` when `APP_URL` uses HTTPS unless explicitly overridden. Per-installation SMTP settings deliver reset messages; the default mailer is SMTP, not a log transport, so reset links are not written to application logs. Public registration remains closed after initial setup.
+
+## Onboarding checklist
+
+`GET /api/onboarding` returns the signed-in member's checklist with server-computed completion flags and links. Administrator-only module setup and invitations are omitted for members; optional-module steps appear only when the module is enabled and the member has view access. `PATCH /api/onboarding` accepts `dismissed: boolean` and stores the state per member. Members can reopen the checklist from Profile. Completion uses visible member-owned or household-shared records and active MCP tokens owned by the member.
 
 ## Core invitations
 Only an active household administrator can manage invitations. `POST /api/admin/invitations` accepts a normalized email address only; `GET /api/admin/invitations` lists unclaimed invitations, including expired ones so they can be resent. `POST /api/admin/invitations/{id}/resend` rotates the token and expiry, invalidating any earlier link, and `DELETE /api/admin/invitations/{id}` revokes the invitation.

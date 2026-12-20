@@ -502,6 +502,57 @@ paths:
       security:
         -
           sessionCookie: {}
+  /api/onboarding:
+    get:
+      summary: 'Get onboarding'
+      operationId: returnTheSignedInMembersPermissionFilteredOnboardingSteps
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+      tags:
+        - Core
+      security:
+        -
+          sessionCookie: {}
+    patch:
+      summary: 'Update onboarding'
+      operationId: dismissOrReopenThisMembersOnboardingChecklist
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - Core
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                dismissed:
+                  type: boolean
+                  description: 'Whether to hide the checklist.'
+              required:
+                - dismissed
+      security:
+        -
+          sessionCookie: {}
   /api/reminders:
     get:
       summary: 'Get reminders'

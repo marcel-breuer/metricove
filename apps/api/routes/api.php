@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\McpController;
 use App\Http\Controllers\Api\MealPlanningController;
 use App\Http\Controllers\Api\ModuleDiscoveryController;
 use App\Http\Controllers\Api\NoteController;
+use App\Http\Controllers\Api\OnboardingController;
 use App\Http\Controllers\Api\PantryController;
 use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\ProfileController;
@@ -63,6 +64,8 @@ Route::middleware('web')->group(function (): void {
     Route::middleware(['auth:web', 'active-member'])->group(function (): void {
         Route::get('/search', HouseholdSearchController::class)->name('search.index');
         Route::get('/dashboard/today', TodayDashboardController::class)->name('dashboard.today');
+        Route::get('/onboarding', [OnboardingController::class, 'index'])->name('onboarding.index');
+        Route::patch('/onboarding', [OnboardingController::class, 'update'])->name('onboarding.update');
         Route::get('/reminders', [ReminderController::class, 'index'])->name('reminders.index');
         Route::get('/reminders/preferences', [ReminderController::class, 'preferences'])->name('reminders.preferences');
         Route::patch('/reminders/preferences', [ReminderController::class, 'updatePreferences'])->name('reminders.preferences.update');
