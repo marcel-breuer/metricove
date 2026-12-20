@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import RowActions from '#lib/ui/RowActions.svelte';
 	import { Alert } from '#lib/components/ui/alert/index.js';
@@ -240,7 +241,7 @@
 	<PageHeading eyebrow="Metricove Assistant" title="Ask your household assistant" description="Ask about information in modules you can view. The assistant only receives a small, permission-filtered summary when it calls one of its registered tools." />
 
 	{#if loading}
-		<Alert variant="glass" class="rounded-2xl p-6 text-sm text-ink-secondary" role="status">{$t("Loading assistant settings…")}</Alert>
+		<Skeleton variant="list" label={$t("Loading assistant settings…")} />
 	{:else if status}
 		<Card as="section" variant="glass" aria-labelledby="provider-title" class="p-5 sm:p-6">
 			<div class="flex flex-wrap items-start justify-between gap-4">

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { MCP_SCOPE_PRESETS, presetPermissionOverrides, presetScopes, type McpPresetId } from '#lib/mcp-presets';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Alert } from '#lib/components/ui/alert/index.js';
@@ -480,7 +482,7 @@
 				<Tabs.Trigger value="integrations" class="flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Integrations')}{#if pendingActionCount > 0}<Badge tone="accent">{pendingActionCount}</Badge>{/if}</Tabs.Trigger>
 			</Tabs.List>
 		{#if loading}
-			<Panel padding="large" class="mt-5"><Alert variant="plain" role="status" class="text-sm text-ink-secondary">{$t('Loading your profile…')}</Alert></Panel>
+			<Panel padding="large" class="mt-5"><Skeleton variant="list" label={$t('Loading your profile…')} /></Panel>
 		{:else if user}
 		{#if profileTab === 'account'}
 			<Tabs.Content value="account" tabindex={0}>
@@ -649,7 +651,7 @@
 				{#if mcpError}<Notice tone="error" message={mcpError} class="mt-4" />{/if}
 				<div class="mt-8 space-y-3">
 					<h3 class="text-base font-semibold">{$t('Your tokens')}</h3>
-					{#if mcpTokens.length === 0}<p class="text-sm text-ink-muted">{$t('No tokens created yet.')}</p>{/if}
+					{#if mcpTokens.length === 0}<EmptyState title="No tokens created yet." />{/if}
 					{#each mcpTokens as token}
 						<Card variant="inset" class="p-4">
 							<div class="flex flex-wrap items-start justify-between gap-3">
@@ -702,7 +704,7 @@
 				{#if activityLoading}
 					<p class="mt-5 text-sm text-ink-muted">{$t('Loading activity…')}</p>
 				{:else if activity && activity.data.length === 0}
-					<p class="mt-5 text-sm text-ink-muted">{$t('No MCP activity yet.')}</p>
+					<EmptyState title="No MCP activity yet." class="mt-5" />
 				{:else if activity}
 					<div class="mt-5 overflow-x-auto">
 						<table class="w-full min-w-[42rem] text-left text-sm">
@@ -747,7 +749,7 @@
 				<h2 class="text-xl font-semibold">{$t('Data export')}</h2>
 				<p class="mt-2 text-sm leading-6 text-ink-secondary">{$t('Export the records you can view. Private records stay private, including for administrators.')}</p>
 				{#if exportError}<Notice class="mt-5" tone="error" message={$t(exportError)} />{/if}
-				{#if exportDatasets.length === 0}<p class="mt-5 text-sm text-ink-muted">{$t('No exportable datasets are available for your account.')}</p>{/if}
+				{#if exportDatasets.length === 0}<EmptyState title="No exportable datasets are available for your account." class="mt-5" />{/if}
 				<div class="mt-5 divide-y divide-line">
 					{#each exportDatasets as dataset}
 						<div class="flex flex-wrap items-center justify-between gap-3 py-4">

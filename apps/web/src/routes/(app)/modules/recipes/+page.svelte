@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Button as PrimitiveButton } from '#lib/components/ui/button/index.js';
@@ -201,7 +202,7 @@
 
 		<h2 id="recipe-list-title" class="sr-only">{$t("Your recipes")}</h2>
 		{#if loading}
-			<Alert variant="glass" role="status" class="p-5 max-sm:p-4 text-sm text-ink-muted">{$t("Loading recipes…")}</Alert>
+			<Skeleton variant="list" label={$t("Loading recipes…")} />
 		{:else if !canView}
 			<Notice tone="info" message="Recipes is enabled, but your account does not have read-only permission. Ask a household administrator to grant it." />
 		{:else if visibleRecipes.length === 0}

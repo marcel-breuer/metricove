@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import RowActions from '#lib/ui/RowActions.svelte';
 	import IngredientCombobox from '#lib/ui/IngredientCombobox.svelte';
@@ -732,7 +734,7 @@
 	{#if error}<Notice tone="error" message={error} />{/if}
 
 	{#if shell.loading || loading}
-		<Alert variant="glass" role="status" class="p-7 text-sm text-ink-muted">{$t("Loading your shopping lists…")}</Alert>
+		<Skeleton variant="list" label={$t("Loading your shopping lists…")} />
 	{:else if !canView}
 		<Card as="section" variant="warning" class="p-6 sm:p-8">
 			<p class="text-sm font-medium text-warning">{$t("Read-only permission for Shopping is required.")}</p>
@@ -887,7 +889,7 @@
 						{#if activeList.can_edit}<Modal bind:open={renameModalOpen} title={$t('Rename shopping list')}><form onsubmit={renameList} class="space-y-4"><label class="block text-sm font-medium text-ink-secondary" for="shopping-list-name">{$t('List name')}<Input variant="glass" id="shopping-list-name" bind:value={activeList.name} maxlength={160} required class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink max-sm:text-base" /></label><Button variant="ghost" type="submit" disabled={saving} class="min-h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent">{$t('Rename')}</Button></form></Modal>{/if}
 
 						{#if listLoading}
-							<Alert variant="plain" role="status" class="p-6 text-sm text-ink-muted">{$t("Loading items…")}</Alert>
+							<Skeleton variant="list" label={$t("Loading items…")} />
 						{:else if visibleItems.length}
 							<ul aria-label={$t("Shopping items")} class="divide-y divide-line">
 								{#each visibleItems as item (item.id)}
@@ -956,7 +958,7 @@
 						{#if historyOpen}
 							<div class="border-t border-line px-4 py-3 sm:px-5">
 								{#if historyLoading}
-									<Alert variant="plain" role="status" class="py-3 text-xs text-ink-subtle">{$t("Loading activity…")}</Alert>
+									<Skeleton variant="list" label={$t("Loading activity…")} />
 								{:else if activity.length}
 									<ol class="divide-y divide-line">
 										{#each activity as entry (entry.id)}
@@ -967,7 +969,7 @@
 										{/each}
 									</ol>
 								{:else}
-									<p class="py-3 text-xs text-ink-subtle">{$t("No list activity yet.")}</p>
+									<EmptyState title="No list activity yet." />
 								{/if}
 							</div>
 						{/if}

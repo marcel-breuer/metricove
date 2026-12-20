@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
@@ -131,9 +133,9 @@
 		<section class="mt-8" aria-labelledby="vehicles-heading">
 			<div class="flex flex-wrap items-center justify-between gap-3"><div><h2 id="vehicles-heading" class="text-xl font-semibold text-ink">{$t("Your vehicles")}</h2><p class="mt-1 text-sm text-ink-muted">{$t("Private records are visible to their owner and explicitly authorized members.")}</p></div><Button type="button" variant="secondary" onclick={() => void loadVehicles()} disabled={loading} class="min-h-10 rounded-lg border-line-strong bg-transparent px-3 py-0 text-sm font-medium text-ink-secondary hover:not-disabled:bg-surface-subtle">{$t("Refresh")}</Button></div>
 			{#if loading}
-				<Alert variant="glass" role="status" class="mt-5 rounded-xl px-4 py-5 text-sm text-ink-secondary">{$t("Loading vehicles…")}</Alert>
+				<Skeleton variant="list" label={$t("Loading vehicles…")} class="mt-5" />
 			{:else if vehicles.length === 0}
-				<Card variant="glass" class="mt-5 rounded-[20px] p-6 sm:p-8"><h3 class="text-lg font-semibold text-ink">{$t("No vehicles yet.")}</h3><p class="mt-2 max-w-2xl text-sm leading-6 text-ink-muted">{$t("Add a private vehicle for your own records, or ask an active administrator to create a shared household vehicle.")}</p></Card>
+				<EmptyState title="No vehicles yet." description="Add a private vehicle for your own records, or ask an active administrator to create a shared household vehicle." class="mt-5" />
 			{:else}
 				<ul class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
 					{#each vehicles as vehicle (vehicle.id)}

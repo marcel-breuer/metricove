@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { chartTip } from '#lib/ui/chart-tip';
 	import RowActions from '#lib/ui/RowActions.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
@@ -487,7 +489,7 @@
 </svelte:head>
 
 {#if loading}
-	<Alert variant="glass" role="status" class="p-6 text-sm text-ink-secondary">{$t("Loading tracker and history…")}</Alert>
+	<Skeleton variant="list" label={$t("Loading tracker and history…")} />
 {:else if error && !tracker}
 	<Card as="section" variant="glass" class="p-6 sm:p-8">
 		<p class="text-sm font-medium text-warning">{$t("Tracker unavailable")}</p>
@@ -642,7 +644,7 @@
 		<section aria-labelledby="history-heading">
 			<div class="flex flex-wrap items-end justify-between gap-3"><div><h2 id="history-heading" class="text-xl font-semibold text-ink">{$t("Measurement history")}</h2><p class="mt-1 text-sm text-ink-muted">{$t("The latest")} {entries.length} {$t("entries you can view, newest first.")}</p></div></div>
 			{#if entries.length === 0}
-				<Card variant="glass" class="mt-5 rounded-[20px] p-6 sm:p-8"><h3 class="text-lg font-semibold text-ink">{$t("No measurements recorded.")}</h3><p class="mt-2 text-sm leading-6 text-ink-muted">{$t("This history only includes entries you own or that an owner explicitly shared with you.")}</p></Card>
+				<EmptyState title="No measurements recorded." description="This history only includes entries you own or that an owner explicitly shared with you." class="mt-5" />
 			{:else}
 				<Card variant="glass" class="mt-5 overflow-hidden rounded-[20px]">
 					<p id="measurement-history-scroll-hint" class="px-4 pt-3 text-xs leading-5 text-ink-muted sm:hidden">{$t("Swipe or scroll horizontally to view all columns.")}</p>

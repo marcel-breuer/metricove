@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import RowActions from '#lib/ui/RowActions.svelte';
 	import IngredientCombobox from '#lib/ui/IngredientCombobox.svelte';
@@ -461,7 +463,7 @@
 			</div>
 
 			{#if loading}
-				<Alert variant="glass" role="status" class="p-8 text-center text-sm text-ink-muted">{$t("Loading pantry…")}</Alert>
+				<Skeleton variant="list" label={$t("Loading pantry…")} />
 			{:else if items.length === 0}
 				<Card variant="glass" class="border-dashed px-6 py-12 text-center">
 					<p class="text-base font-medium text-ink">{$t(filter === 'all' ? 'Nothing in the pantry yet' : 'No items match this date filter')}</p>
@@ -508,9 +510,9 @@
 									<div class="mt-5 border-t border-line pt-4">
 										<h4 class="text-sm font-semibold text-ink">{$t("Stock history")}</h4>
 										{#if historyLoading}
-											<Alert variant="plain" role="status" class="mt-3 text-xs text-ink-muted">{$t("Loading movements…")}</Alert>
+											<Skeleton variant="list" label={$t("Loading movements…")} class="mt-3" />
 										{:else if history.length === 0}
-											<p class="mt-3 text-xs text-ink-muted">{$t("No stock movements recorded.")}</p>
+											<EmptyState title="No stock movements recorded." class="mt-3" />
 										{:else}
 											<ol class="mt-3 space-y-3">
 												{#each history as movement (movement.id)}

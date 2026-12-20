@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { Ellipsis } from '@lucide/svelte';
@@ -518,7 +519,7 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 	</Modal>
 
 	{#if shell.loading || loading}
-		<Alert variant="glass" role="status" class="p-7 text-sm text-ink-muted">{$t("Loading your week…")}</Alert>
+		<Skeleton variant="list" label={$t("Loading your week…")} />
 	{:else if !canView}
 		<Card variant="glass" class="p-7 text-sm leading-6 text-ink-muted">{$t("Meal Planning is enabled, but your account does not have read-only permission. Ask a household administrator to grant it.")}</Card>
 	{:else}
