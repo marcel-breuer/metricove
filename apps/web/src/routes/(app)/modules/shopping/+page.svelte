@@ -10,6 +10,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import { showUndo } from '#lib/undo';
+	import { groupShoppingItems, shouldCollapseCheckedItems, swipeActions } from '#lib/list-interactions';
 	import Badge from '#lib/ui/Badge.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import { t, uiLanguage, visibilityLabel } from '#lib/i18n';
@@ -68,6 +69,9 @@
 	let quickNameInput = $state<HTMLInputElement | null>(null);
 	let quickPairSubmitted = $state(false);
 	let filter = $state<'open' | 'checked' | 'all'>('open');
+	let shoppingMode = $state(false);
+	let checkedExpanded = $state(false);
+	let wakeLock: WakeLockSentinel | null = null;
 	let sortMode = $state<'manual' | 'name'>('manual');
 	let historyOpen = $state(false);
 	let historyLoading = $state(false);
@@ -130,8 +134,37 @@
 	const checkedItems = $derived(items.filter((item) => item.is_checked));
 	const visibleItems = $derived.by(() => {
 		let result = items.filter((item) => filter === 'all' || (filter === 'checked' ? item.is_checked : !item.is_checked));
+		if (shoppingMode && filter === 'all') {
+			const groups = groupShoppingItems(result);
+			result = [...groups.open, ...(shouldCollapseCheckedItems(shoppingMode, checkedExpanded) ? [] : groups.checked)];
+		}
 		if (sortMode === 'name') result = [...result].sort((a, b) => a.name.localeCompare(b.name));
 		return result;
+	});
+
+	$effect(() => {
+		if (!shoppingMode) {
+			void wakeLock?.release().catch(() => undefined);
+			wakeLock = null;
+			return;
+		}
+		let disposed = false;
+		const request = async () => {
+			if (document.visibilityState !== 'visible' || !('wakeLock' in navigator)) return;
+			try {
+				wakeLock = await navigator.wakeLock.request('screen');
+				if (disposed) { await wakeLock.release(); wakeLock = null; }
+			} catch { /* Wake Lock is an optional browser capability. */ }
+		};
+		const onVisibility = () => { if (document.visibilityState === 'visible' && !wakeLock) void request(); };
+		document.addEventListener('visibilitychange', onVisibility);
+		void request();
+		return () => {
+			disposed = true;
+			document.removeEventListener('visibilitychange', onVisibility);
+			void wakeLock?.release().catch(() => undefined);
+			wakeLock = null;
+		};
 	});
 	const quickPairError = $derived(quickPairSubmitted ? measurementPairError(quickQuantity, quickUnit) : null);
 	const editPairError = $derived(editPairSubmitted ? measurementPairError(editQuantity, editUnit) : null);
@@ -842,6 +875,7 @@
 									<NativeSelect.Option value="manual">{$t("List order")}</NativeSelect.Option>
 									<NativeSelect.Option value="name">{$t("Name A–Z")}</NativeSelect.Option>
 								</NativeSelect.Root>
+								<Button variant={shoppingMode ? 'primary' : 'ghost'} type="button" aria-pressed={shoppingMode} onclick={() => { shoppingMode = !shoppingMode; checkedExpanded = false; if (shoppingMode) filter = 'all'; }} class="min-h-11 rounded-lg px-3 text-xs sm:min-h-10">{$t(shoppingMode ? 'Exit shopping mode' : 'Shopping mode')}</Button>
 								{#if activeList.can_edit}
 									<Button variant="ghost" type="button" onclick={() => (renameModalOpen = true)} class="min-h-10 rounded-lg border border-line-strong px-3 text-xs text-ink-secondary hover:border-accent-ink/60">{$t("Rename list")}</Button>
 								{/if}
@@ -857,10 +891,10 @@
 						{:else if visibleItems.length}
 							<ul aria-label={$t("Shopping items")} class="divide-y divide-line">
 								{#each visibleItems as item (item.id)}
-									<li class="flex min-w-0 items-start gap-3 px-4 py-4 sm:items-center sm:px-5">
+									<li use:swipeActions={{ complete: item.can_edit ? () => void setChecked(item, !item.is_checked) : undefined, delete: item.can_edit ? () => { itemToRemove = item; removeModalOpen = true; } : undefined }} class="flex min-h-14 min-w-0 items-start gap-3 px-4 py-4 sm:items-center sm:px-5 {shoppingMode ? 'text-lg' : ''}">
 										<Checkbox checked={item.is_checked} disabled={!item.can_edit} aria-label={$t(item.is_checked ? 'Restore {item} to the list' : 'Check off {item}', { item: item.name })} onCheckedChange={(checked) => void setChecked(item, checked === true)} class="mt-1 size-5 shrink-0 rounded border-line-strong bg-page text-accent-ink focus:ring-2 focus:ring-accent-ink/40 disabled:opacity-50 sm:mt-0" />
 										<div class="min-w-0 flex-1">
-											<p class="break-words text-sm font-medium {item.is_checked ? 'text-ink-subtle line-through' : 'text-ink'}">{item.name}</p>
+											<p class="break-words {shoppingMode ? 'text-lg' : 'text-sm'} font-medium {item.is_checked ? 'text-ink-subtle line-through' : 'text-ink'}">{item.name}</p>
 							<p class="mt-1 text-xs text-ink-subtle">{#if item.quantity}{formatMeasurement(item.quantity, item.unit)} {displayUnit(item.unit ?? '')}{:else}{$t("Quantity not set")}{/if}{#if item.is_checked && item.checked_at}<span> {$t("· Checked")} {formatDate(item.checked_at)}</span>{/if}{#if item.pantry_received}<span> · {$t('Added to your private pantry')}</span>{/if}</p>
 										</div>
 										{#if item.can_edit}
@@ -903,6 +937,9 @@
 										</li>
 									{/if}
 								{/each}
+								{#if shoppingMode && checkedItems.length > 0 && filter === 'all'}
+									<li><Button variant="ghost" type="button" aria-expanded={checkedExpanded} onclick={() => (checkedExpanded = !checkedExpanded)} class="min-h-11 w-full justify-start px-5 text-sm font-medium">{$t(checkedExpanded ? 'Hide checked items' : '{count} checked items', { count: checkedItems.length })}</Button></li>
+								{/if}
 							</ul>
 						{:else}
 							<div class="px-5 py-10 text-center">

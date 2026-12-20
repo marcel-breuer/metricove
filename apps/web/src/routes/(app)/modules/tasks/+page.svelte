@@ -21,6 +21,7 @@
 	import { clearQuickCreateFromUrl } from '#lib/navigation';
 	import { OFFLINE_SYNCED_EVENT, isNetworkFailure, pendingChanges, queueChange, readSnapshot, saveSnapshot } from '#lib/offline';
 	import Button from '#lib/ui/Button.svelte';
+	import { swipeActions } from '#lib/list-interactions';
 	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
@@ -541,7 +542,7 @@
 				<ul class="mt-5 space-y-3">
 					{#each tasks as task (task.id)}
 						<Card as="li" variant="inset" id="task-{task.id}" class="rounded-2xl p-4 sm:p-5">
-							<div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+							<div use:swipeActions={{ complete: task.can_complete ? () => void completeTask(task) : undefined, delete: task.can_edit ? () => { deleteTarget = task; deleteOpen = true; } : undefined }} class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
 								<div class="min-w-0 flex-1">
 									<div class="flex flex-wrap items-center gap-2"><h3 class="text-base font-semibold text-ink">{task.title}</h3><Badge class="px-2.5 py-1 font-medium {task.priority === 'high' ? 'bg-danger/10 text-danger' : task.priority === 'medium' ? 'bg-warning/10 text-warning' : 'bg-surface-subtle text-ink-secondary'} border-0 leading-4 whitespace-normal">{$t(task.priority[0].toUpperCase() + task.priority.slice(1))}</Badge><Badge class="border-line-strong px-2.5 py-1 text-ink-secondary font-normal leading-4 whitespace-normal">{$t(task.visibility === 'private' ? 'Private' : 'Shared')}</Badge>{#if task.is_completed}<Badge class="bg-positive/10 px-2.5 py-1 text-positive border-0 font-normal leading-4 whitespace-normal">{$t('Completed')}</Badge>{/if}</div>
 									{#if task.description}<Markdown class="mt-2 text-sm leading-6 text-ink-secondary" value={task.description} />{/if}

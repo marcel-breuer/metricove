@@ -10,6 +10,7 @@
 	import { control, field, fieldLabel } from '#lib/ui/styles';
 	import Notice from '#lib/ui/Notice.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import { swipeActions } from '#lib/list-interactions';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import { numberLocale, t, uiLanguage, formatDate as formatLocaleDate, formatDateTime } from '#lib/i18n';
 	import { goto } from '$app/navigation';
@@ -471,7 +472,7 @@
 				<div class="grid gap-3 lg:grid-cols-2">
 					{#each items as item (item.id)}
 						<Card as="article" variant="glass" class="overflow-hidden rounded-[20px]">
-							<div class="p-5">
+							<div use:swipeActions={{ delete: item.can_edit ? () => { itemToDelete = item; deleteOpen = true; } : undefined }} class="p-5">
 								<div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
 									<div class="min-w-0">
 										<div class="flex flex-wrap items-center gap-2">
