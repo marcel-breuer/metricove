@@ -17,6 +17,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Mail;
+use Mockery;
 use Tests\TestCase;
 
 class AnalyticsModuleTest extends TestCase
@@ -53,7 +54,7 @@ class AnalyticsModuleTest extends TestCase
         $this->utilityReading($meter, $owner, true, '987.000000', '2026-12-10');
 
         $response = $this->actingAs($viewer, 'web')->getJson('/api/analytics/reports?year=2026&month=12')->assertOk();
-        $this->assertSame(0, $response->json('sections.utilities.current'));
+        $this->assertSame(0, $response->json('sections.utilities.readings.current'));
         $this->assertStringNotContainsString('987.000000', $response->getContent());
         CarbonImmutable::setTestNow();
     }
@@ -71,6 +72,64 @@ class AnalyticsModuleTest extends TestCase
         Artisan::call('analytics:send-monthly-digest');
 
         Mail::assertSent(AnalyticsMonthlyDigest::class, 1);
+    }
+
+    public function test_report_keeps_utility_units_distance_units_and_cost_currencies_separate(): void
+    {
+        $admin = $this->member(true);
+        $viewer = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $this->enable($admin, ['analytics', 'utilities', 'vehicles']);
+        $this->grant($viewer, 'analytics', ['view' => true]);
+        $this->grant($viewer, 'utilities', ['view' => true]);
+        $this->grant($viewer, 'vehicles', ['view' => true]);
+        CarbonImmutable::setTestNow('2026-12-15 12:00:00');
+
+        foreach ([['kWh', 'electricity', '100', '102'], ['m³', 'water', '200', '204']] as [$unit, $type, $before, $after]) {
+            $meter = UtilityMeter::query()->create(['owner_user_id' => null, 'created_by_user_id' => $admin->id, 'name' => "Shared {$unit}", 'meter_type' => $type, 'unit' => $unit, 'is_private' => false]);
+            $this->utilityReading($meter, null, false, $before, '2026-11-30');
+            $this->utilityReading($meter, null, false, $after, '2026-12-10');
+        }
+
+        foreach ([['km', '10', '13'], ['mi', '50', '55']] as [$unit, $before, $after]) {
+            $vehicle = $this->vehicle($admin, false, $unit);
+            $this->odometerReading($vehicle, null, false, $before, '2026-11-30');
+            $this->odometerReading($vehicle, null, false, $after, '2026-12-10');
+            foreach ([['EUR', '12.50'], ['USD', '7.25']] as [$currency, $amount]) {
+                VehicleCost::query()->create(['vehicle_id' => $vehicle->id, 'owner_user_id' => null, 'created_by_user_id' => $admin->id, 'is_private' => false, 'category' => 'fuel', 'amount' => $amount, 'currency' => $currency, 'period_start' => '2026-12-10', 'period' => 'once']);
+            }
+        }
+
+        $sections = $this->actingAs($viewer, 'web')->getJson('/api/analytics/reports?year=2026&month=12')->assertOk()->json('sections');
+        $utilities = collect($sections['utilities']['breakdown'])->keyBy('label');
+        $distance = collect($sections['vehicles']['distance_breakdown'])->keyBy('label');
+        $costs = collect($sections['vehicles']['cost_breakdown'])->keyBy('label');
+        $this->assertSame('2.000000', $utilities['kWh']['current']);
+        $this->assertSame('4.000000', $utilities['m³']['current']);
+        $this->assertSame('3.000', $distance['km']['current']);
+        $this->assertSame('5.000', $distance['mi']['current']);
+        $this->assertSame('25.00', $costs['EUR']['current']);
+        $this->assertSame('14.50', $costs['USD']['current']);
+        CarbonImmutable::setTestNow();
+    }
+
+    public function test_failed_monthly_digest_releases_its_idempotency_claim(): void
+    {
+        $admin = $this->member(true);
+        $recipient = User::factory()->create(['is_admin' => false, 'is_active' => true, 'monthly_digest_enabled' => true]);
+        $this->enable($admin, ['analytics', 'utilities']);
+        $this->grant($recipient, 'analytics', ['view' => true]);
+        $this->grant($recipient, 'utilities', ['view' => true]);
+        $mailer = Mockery::mock();
+        Mail::shouldReceive('to')->once()->with($recipient->email)->andReturn($mailer);
+        $mailer->shouldReceive('send')->once()->andThrow(new \RuntimeException('SMTP unavailable'));
+
+        try {
+            Artisan::call('analytics:send-monthly-digest');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('SMTP unavailable', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('analytics_digest_deliveries', 0);
     }
 
     public function test_utility_and_vehicle_values_are_grouped_by_unit_and_hidden_readings_break_intervals(): void

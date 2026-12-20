@@ -4460,7 +4460,23 @@ paths:
       summary: 'Get analytics reports'
       operationId: getApiAnalyticsReports
       description: ''
-      parameters: {}
+      parameters:
+        -
+          in: query
+          name: year
+          description: 'Report year.'
+          required: true
+          schema:
+            type: integer
+            description: 'Report year.'
+        -
+          in: query
+          name: month
+          description: 'Month from 1 through 12; omit for a yearly report.'
+          required: false
+          schema:
+            type: integer
+            description: 'Month from 1 through 12; omit for a yearly report.'
       responses:
         200:
           description: 'Successful response.'

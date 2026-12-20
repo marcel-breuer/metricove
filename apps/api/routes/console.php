@@ -84,7 +84,12 @@ Artisan::command('analytics:send-monthly-digest', function (AnalyticsService $an
             }
             $claimed = DB::table('analytics_digest_deliveries')->insertOrIgnore(['user_id' => $user->id, 'period' => $period, 'sent_at' => now()]);
             if ($claimed === 1) {
-                Mail::to($user->email)->send(new AnalyticsMonthlyDigest($period, $report['sections']));
+                try {
+                    Mail::to($user->email)->send(new AnalyticsMonthlyDigest($period, $report['sections']));
+                } catch (Throwable $exception) {
+                    DB::table('analytics_digest_deliveries')->where('user_id', $user->id)->where('period', $period)->delete();
+                    throw $exception;
+                }
             }
         }
     });

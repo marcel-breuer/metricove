@@ -241,14 +241,24 @@
 				{#each Object.entries(report.sections) as [key, values] (key)}
 					<Card as="article" variant="default" class="p-4">
 						<h3 class="font-semibold text-ink">{$t(reportLabels[key] ?? key)}</h3>
-						<p class="mt-3 text-2xl tabular-nums text-ink">{values.current}</p>
-						<p class="mt-1 text-sm text-ink-secondary">{$t('Previous period')}: {values.previous}</p>
-						<p class="mt-1 text-sm text-ink-secondary">{$t('Change')}: {values.delta} {values.percent_delta === null ? '' : `(${formatNumber(values.percent_delta, { maximumFractionDigits: 1 })}%)`}</p>
-						{#if 'current_cost' in values}
-							<p class="mt-2 text-sm text-ink-secondary">{$t('Cost')}: {values.current_cost} ({$t('Previous period')}: {values.previous_cost})</p>
-						{/if}
-						{#if 'current_readings' in values}
-							<p class="mt-2 text-sm text-ink-secondary">{$t('Readings')}: {values.current_readings} ({$t('Previous period')}: {values.previous_readings})</p>
+						{#if 'breakdown' in values}
+							<p class="mt-3 text-sm font-medium text-ink">{$t('Readings')}: {values.readings.current} ({$t('Previous period')}: {values.readings.previous})</p>
+							{#each values.breakdown as row (row.label)}
+								<p class="mt-2 text-sm text-ink-secondary">{row.label}: {row.current} · {$t('Previous period')}: {row.previous} · {$t('Change')}: {row.delta} {row.percent_delta === null ? '' : `(${formatNumber(row.percent_delta, { maximumFractionDigits: 1 })}%)`}</p>
+							{/each}
+						{:else if 'distance_breakdown' in values}
+							<p class="mt-3 text-sm font-medium text-ink">{$t('Distance')}</p>
+							{#each values.distance_breakdown as row (row.label)}
+								<p class="mt-1 text-sm text-ink-secondary">{row.label}: {row.current} · {$t('Previous period')}: {row.previous} · {$t('Change')}: {row.delta} {row.percent_delta === null ? '' : `(${formatNumber(row.percent_delta, { maximumFractionDigits: 1 })}%)`}</p>
+							{/each}
+							<p class="mt-3 text-sm font-medium text-ink">{$t('Cost')}</p>
+							{#each values.cost_breakdown as row (row.label)}
+								<p class="mt-1 text-sm text-ink-secondary">{row.label}: {row.current} · {$t('Previous period')}: {row.previous} · {$t('Change')}: {row.delta} {row.percent_delta === null ? '' : `(${formatNumber(row.percent_delta, { maximumFractionDigits: 1 })}%)`}</p>
+							{/each}
+						{:else}
+							<p class="mt-3 text-2xl tabular-nums text-ink">{values.current}</p>
+							<p class="mt-1 text-sm text-ink-secondary">{$t('Previous period')}: {values.previous}</p>
+							<p class="mt-1 text-sm text-ink-secondary">{$t('Change')}: {values.delta} {values.percent_delta === null ? '' : `(${formatNumber(values.percent_delta, { maximumFractionDigits: 1 })}%)`}</p>
 						{/if}
 					</Card>
 				{/each}

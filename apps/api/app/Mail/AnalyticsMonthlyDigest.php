@@ -10,7 +10,7 @@ class AnalyticsMonthlyDigest extends Mailable
 {
     use Queueable, SerializesModels;
 
-    /** @param array<string, array{current: int|float|string, previous: int|float|string, delta: int|float, percent_delta: float|null}> $sections */
+    /** @param array<string, array<string, mixed>> $sections */
     public function __construct(public readonly string $period, public readonly array $sections) {}
 
     public function build(): self
