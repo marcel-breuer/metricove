@@ -81,7 +81,7 @@ class McpAccessTest extends TestCase
 
         $resources = $this->mcp($secret, 'resources/list')->assertOk();
         $this->assertSame(
-            ['metricove://api/http/openapi.json', 'metricove://mcp/approval-workflow'],
+            ['metricove://api/http/openapi.json', 'metricove://mcp/approval-workflow', 'metricove://mcp/household-overview'],
             array_column($resources->json('result.resources'), 'uri'),
         );
 

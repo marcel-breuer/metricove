@@ -27,6 +27,10 @@ A scope is `{module}:{capability}`: `view`, `create`, `edit` or `manage`. Core s
 | --- | --- |
 | `metricove://api/http/openapi.json` | OpenAPI contract of the REST API (informational; the bearer token does not grant REST access) |
 | `metricove://mcp/approval-workflow` | Short guide to the preview, approval and completion flow |
+| `metricove://mcp/household-overview` | Token-owner profile overview, available with `core:profile:view` |
+| `metricove://mcp/current-meal-plan-week` | Current week meal plan, requires `meal_planning:view` and `recipes:view` |
+| `metricove://mcp/pantry-snapshot` | Visible pantry items, requires `pantry:view` |
+| `metricove://mcp/open-tasks` | Visible open tasks, requires `tasks:view` |
 
 ## Prompts
 
@@ -34,6 +38,10 @@ A scope is `{module}:{capability}`: `view`, `create`, `edit` or `manage`. Core s
 | --- | --- |
 | `weekly_household_review` | Read-only review of reminders, tasks, meals, shopping, pantry and budgets |
 | `propose_change_with_approval` | Guides an agent through preview, human approval and completion |
+| `plan_meals_and_shopping_list` | Meal and shopping planning with approval (`meal_planning:view`, `recipes:view`, `shopping:create`) |
+| `monthly_meter_reading_round` | Monthly utility reading workflow with approval (`utilities:view`, `utilities:create`) |
+| `vehicle_cost_check` | Review visible vehicle costs with approved follow-ups (`vehicles:view`) |
+| `pantry_expiry_cleanup` | Review expiring pantry items and prepare approved changes (`pantry:view`, `pantry:edit`) |
 
 ## Module snapshot reads
 
