@@ -63,6 +63,7 @@ The exact protocol headers depend on the MCP revision your client negotiates; th
 - A token never grants access on its own. Every call recomputes the owner's active state, enabled modules, member capabilities and per-record visibility.
 - Tools appear in `tools/list` only when the token holds the required scopes and the owner still has the matching grants. Disabling a module or revoking a grant removes the tools immediately.
 - Private records stay private, including from administrators, unless a resource-level grant allows access. Tools return only what the token owner may see.
+- `show_visible_receipt` returns reviewed receipt fields and visible linked records only; original files and file URLs remain unavailable through MCP.
 - Network access restrictions (allowed IP ranges) apply to MCP like any other API request.
 
 ## Activity history

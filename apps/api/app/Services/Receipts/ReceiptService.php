@@ -591,6 +591,18 @@ class ReceiptService
         ];
     }
 
+    /** @return array<string, mixed> */
+    public function show(User $actor, int $receiptId): array
+    {
+        $this->access->authorize($actor, self::MODULE, ModuleCapability::View);
+        $receipt = $this->visibleReceipts($actor, ModuleCapability::View)->whereKey($receiptId)->firstOrFail();
+        $this->access->authorize($actor, self::MODULE, ModuleCapability::View, $receipt);
+        $presented = $this->present($receipt, $actor);
+        unset($presented['file_url'], $presented['mime_type']);
+
+        return ['receipt' => $presented];
+    }
+
     public function delete(User $actor, int $receiptId): void
     {
         $this->access->authorize($actor, self::MODULE, ModuleCapability::Edit);

@@ -135,6 +135,13 @@ class McpDomainReadWorkflowRegistry
                     return $result;
                 },
             ],
+            'show_visible_receipt' => [
+                'module' => 'receipts', 'scopes' => ['receipts:view'], 'title' => 'Show a visible receipt',
+                'description' => 'Show reviewed receipt details and visible linked records. Original files and file URLs are never returned.',
+                'schema' => ['type' => 'object', 'properties' => ['receipt_id' => ['type' => 'integer', 'minimum' => 1]], 'required' => ['receipt_id'], 'additionalProperties' => false],
+                'rules' => ['receipt_id' => ['required', 'integer', 'min:1']],
+                'execute' => fn (User $actor, array $data): array => $this->container->make(ReceiptService::class)->show($actor, (int) $data['receipt_id']),
+            ],
             'list_meal_plan_week' => [
                 'module' => 'meal_planning', 'scopes' => ['meal_planning:view', 'recipes:view'], 'title' => 'List a visible meal plan week',
                 'description' => 'Show a Monday-to-Sunday meal plan week. Recipe-linked slots also require Recipes view access.',
