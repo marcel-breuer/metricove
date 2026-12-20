@@ -31,6 +31,9 @@
 	let unitsBusy = $state(false);
 	let unitsMessage = $state('');
 	let unitsError = $state('');
+	let activityRetention = $state(90);
+	let retentionBusy = $state(false);
+	let retentionMessage = $state('');
 	let provider = $state<Provider>('disabled');
 	let baseUrl = $state('');
 	let model = $state('');
@@ -62,6 +65,7 @@
 			settings = result.ai;
 			networkAccess = result.network_access;
 			measurementUnits = result.measurement_units;
+			activityRetention = result.mcp_activity_retention_days ?? 90;
 			units = [...result.measurement_units.units];
 			allowedIpRanges = result.network_access.allowed_ip_ranges.join('\n');
 			provider = result.ai.provider;
@@ -250,6 +254,15 @@
 			{/if}
 		</Panel>
 		</section>
+		<Panel padding="large" class="mt-8 sm:p-8">
+			<h2 class="text-xl font-semibold">{$t('MCP activity retention')}</h2>
+			<p class="mt-2 text-sm text-ink-secondary">{$t('Retention period in days')}</p>
+			<div class="mt-4 flex max-w-md items-end gap-3">
+				<Input id="mcp-retention" type="number" min="7" max="365" variant="glass" bind:value={activityRetention} />
+				<Button type="button" disabled={retentionBusy} onclick={async () => { retentionBusy = true; try { const response = await fetch('/api/admin/settings/mcp-activity-retention', { method: 'PATCH', credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken() ?? '' }, body: JSON.stringify({ retention_days: activityRetention }) }); if (!response.ok) throw new Error('Retention period could not be saved.'); retentionMessage = 'Retention period saved.'; } catch { retentionMessage = 'Retention period could not be saved.'; } finally { retentionBusy = false; } }}>{$t('Save retention period')}</Button>
+			</div>
+			{#if retentionMessage}<p class="mt-3 text-sm text-ink-muted" role="status">{$t(retentionMessage)}</p>{/if}
+		</Panel>
 		<Panel padding="large" class="mt-8 sm:p-8">
 			<div class="mb-6">
 				<h2 class="text-xl font-semibold text-ink">{$t('Network access')}</h2>
