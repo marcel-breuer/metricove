@@ -21,17 +21,18 @@ class HouseholdSearchController extends Controller
         $query = is_string($input) ? trim($input) : $input;
         $validated = validator([
             'q' => $query,
-            'module' => $request->query('module'),
+            'modules' => $request->query('modules', $request->query('module') ? [$request->query('module')] : null),
         ], [
             'q' => ['required', 'string', 'min:2', 'max:100'],
-            'module' => ['nullable', 'string', 'in:tasks,notes,recipes,vehicles,utilities,tracking,shopping,pantry'],
+            'modules' => ['nullable', 'array', 'max:8'],
+            'modules.*' => ['string', 'distinct', 'in:tasks,notes,recipes,vehicles,utilities,tracking,shopping,pantry'],
         ])->validate();
         $actor = $request->user('web');
         abort_unless($actor instanceof User && $actor->is_active, 401);
 
         $results = $search->search($actor, $validated['q']);
-        if (isset($validated['module'])) {
-            $results = array_values(array_filter($results, fn (array $record): bool => $record['type'] === $validated['module']));
+        if (isset($validated['modules'])) {
+            $results = array_values(array_filter($results, fn (array $record): bool => in_array($record['type'], $validated['modules'], true)));
         }
 
         return response()->json(['results' => array_map(fn (array $record): array => array_diff_key($record, ['id' => true]), $results)]);
