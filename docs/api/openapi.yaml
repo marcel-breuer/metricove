@@ -406,6 +406,14 @@ paths:
             description: 'Search phrase, at least two characters and at most 100.'
             minLength: 2
             maxLength: 100
+        -
+          in: query
+          name: 'modules[]'
+          description: 'Filter to visible modules. Repeat the parameter to select multiple modules.'
+          required: false
+          schema:
+            type: string
+            description: 'Filter to visible modules. Repeat the parameter to select multiple modules.'
       responses:
         200:
           description: 'Successful response.'
@@ -448,6 +456,74 @@ paths:
           $ref: '#/components/responses/ValidationError'
       tags:
         - Search
+      security:
+        -
+          sessionCookie: {}
+  /api/search/recent:
+    get:
+      summary: 'Get search recent'
+      operationId: getApiSearchRecent
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+      tags:
+        - Search
+      security:
+        -
+          sessionCookie: {}
+    post:
+      summary: 'Create search recent'
+      operationId: postApiSearchRecent
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - Search
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                module:
+                  type: string
+                  description: ''
+                  enum:
+                    - tasks
+                    - notes
+                    - recipes
+                    - vehicles
+                    - utilities
+                    - tracking
+                    - shopping
+                    - pantry
+                title:
+                  type: string
+                  description: 'Must not be greater than 255 characters.'
+                url:
+                  type: string
+                  description: 'Must not be greater than 255 characters.'
+              required:
+                - module
+                - title
+                - url
       security:
         -
           sessionCookie: {}

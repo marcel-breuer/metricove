@@ -53,6 +53,16 @@ class HouseholdSearchTest extends TestCase
         $this->getJson('/api/search?q=tomato')->assertUnauthorized();
     }
 
+    public function test_recent_search_routes_require_authentication_and_validate_module_names(): void
+    {
+        $member = $this->member();
+        $this->actingAs($member, 'web')->getJson('/api/search/recent')->assertOk()->assertExactJson(['results' => []]);
+        $this->actingAs($member, 'web')->postJson('/api/search/recent', ['module' => 'unknown', 'title' => 'Private title', 'url' => '/modules/notes/1'])->assertUnprocessable();
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/search/recent')->assertUnauthorized();
+        $this->postJson('/api/search/recent', [])->assertUnauthorized();
+    }
+
     public function test_search_respects_explicit_private_record_view_grants(): void
     {
         $admin = $this->member(true);

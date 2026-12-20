@@ -67,6 +67,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 	let searchQuery = $state('');
 	let commandValue = $state('');
 	let searchResults = $state<HouseholdSearchResult[]>([]);
+	let recentResults = $state<HouseholdSearchResult[]>([]);
 	let searchModule = $state('');
 	let searchBusy = $state(false);
 	let searchError = $state('');
@@ -331,6 +332,8 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 	}
 
 	function openSearchResult(url: string): void {
+		const result = [...recentResults, ...searchResults].find((item) => item.url === url);
+		if (result) void apiRequest('/api/search/recent', 'POST', { module: result.type, title: result.title, url: result.url }).catch(() => undefined);
 		if (searchTimer) clearTimeout(searchTimer);
 		searchRequest++;
 		searchBusy = false;
@@ -346,6 +349,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 		drawerOpen = false;
 		searchModule = '';
 		searchOpen = true;
+		void apiRequest<{ results: HouseholdSearchResult[] }>('/api/search/recent').then((response) => { recentResults = response.results; }).catch(() => { recentResults = []; });
 	}
 
 	function selectSearchModule(module: string): void {
@@ -596,6 +600,15 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 			>
 				<Command.Input bind:value={searchQuery} oninput={(event) => updateSearch(event.currentTarget.value)} aria-label={$t('Search pages, records and actions')} placeholder={$t('Search pages, records and actions')} class="h-12 px-3 text-base" />
 				<Command.List class="max-h-[min(60dvh,28rem)] p-2">
+					{#if searchQuery.trim().length < 2 && recentResults.length > 0}
+						<Command.Group heading={$t('Recently opened')}>
+							{#each recentResults as result (`recent-${result.type}-${result.url}`)}
+								<Command.Item value={`${$t(searchTypeLabels[result.type] ?? 'Records')} ${result.title}`} onSelect={() => openSearchResult(result.url)} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
+									<ModuleIcon name={result.type} class="size-4" /><span class="min-w-0 flex-1 truncate">{result.title}</span><span class="text-xs text-ink-muted">{$t(searchTypeLabels[result.type] ?? 'Records')}</span>
+								</Command.Item>
+							{/each}
+						</Command.Group>
+					{/if}
 					{#if searchQuery.trim().length >= 2 && searchResults.length > 0}
 						<div class="flex flex-wrap gap-2 px-2 py-2" aria-label={$t('Filter results by module')}>
 							<button type="button" class="rounded-full border border-line px-3 py-1 text-xs text-ink-secondary hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-accent" aria-pressed={!searchModule} onclick={() => selectSearchModule('')}>{$t('All modules')}</button>

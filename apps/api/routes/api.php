@@ -64,6 +64,8 @@ Route::middleware('web')->group(function (): void {
 
     Route::middleware(['auth:web', 'active-member'])->group(function (): void {
         Route::get('/search', HouseholdSearchController::class)->name('search.index');
+        Route::get('/search/recent', [HouseholdSearchController::class, 'recent'])->name('search.recent');
+        Route::post('/search/recent', [HouseholdSearchController::class, 'remember'])->name('search.recent.remember');
         Route::get('/dashboard/today', TodayDashboardController::class)->name('dashboard.today');
         Route::get('/onboarding', [OnboardingController::class, 'index'])->name('onboarding.index');
         Route::patch('/onboarding', [OnboardingController::class, 'update'])->name('onboarding.update');
