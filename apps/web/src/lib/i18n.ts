@@ -223,7 +223,7 @@ const german: Record<string, string> = {
 	'Search with AI': 'Mit KI suchen', 'Search pages, records and actions': 'Seiten, Einträge und Aktionen suchen',
 	'Search your household': 'Haushalt durchsuchen', 'Find pages, actions and records you can access.': 'Finde Seiten, Aktionen und Einträge, auf die du zugreifen kannst.',
 	'Searching': 'Suche läuft', 'No results found': 'Keine Ergebnisse gefunden', 'Search is unavailable. Try again.': 'Die Suche ist nicht verfügbar. Versuche es erneut.',
-	'Ask assistant': 'Assistent fragen', 'Records': 'Einträge', 'Filter results by module': 'Ergebnisse nach Modul filtern', 'Recently opened': 'Zuletzt geöffnet',
+	'Ask assistant': 'Assistent fragen', 'Records': 'Einträge', 'Open form': 'Formular öffnen', 'Not sure what to add. Open the form to fill in the details.': 'Nicht eindeutig. Öffne das Formular, um die Angaben zu ergänzen.', 'The quick add could not be saved.': 'Das schnelle Hinzufügen konnte nicht gespeichert werden.', 'No shopping list is available for adding items.': 'Keine Einkaufsliste zum Hinzufügen von Artikeln verfügbar.', 'This quick add opens the form.': 'Dieses schnelle Hinzufügen öffnet das Formular.', 'Filter results by module': 'Ergebnisse nach Modul filtern', 'Recently opened': 'Zuletzt geöffnet',
 	'Skip to content': 'Zum Inhalt springen', 'Try again': 'Erneut versuchen',
 	'Core': 'Kern', 'Finance': 'Finanzen', 'Recipes': 'Rezepte', 'Meal Planning': 'Essensplanung', 'Meal planning': 'Essensplanung', 'Tasks': 'Aufgaben',
 	'Shopping': 'Einkauf', 'Utilities': 'Versorger', 'Vehicles': 'Fahrzeuge', 'Analytics': 'Analysen',

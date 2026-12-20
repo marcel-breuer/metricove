@@ -33,6 +33,8 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 	import * as Sheet from '#lib/components/ui/sheet/index.js';
 	import Button from '#lib/ui/Button.svelte';
 	import MobileTabBar from '#lib/ui/MobileTabBar.svelte';
+	import QuickAddButton from '#lib/ui/QuickAddButton.svelte';
+	import QuickAddPreview from '#lib/ui/QuickAddPreview.svelte';
 	import NotificationBell from '#lib/ui/NotificationBell.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import UndoToast from '#lib/ui/UndoToast.svelte';
@@ -44,6 +46,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 		type AppShellContext,
 		type AvailableModule
 	} from '#lib/app-shell';
+	import { quickAddModuleHref } from '#lib/quick-add-actions';
 	import { buildMobileTabLinks, buildNavigationGroups, buildQuickCreateGroups, isCommandShortcut, navigationAreaForModule, navigationOpenState, quickCreateHref, shouldOpenQuickCreate, type NavigationLink } from '#lib/navigation';
 
 	let { children }: LayoutProps = $props();
@@ -601,6 +604,13 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 			>
 				<Command.Input bind:value={searchQuery} oninput={(event) => updateSearch(event.currentTarget.value)} aria-label={$t('Search pages, records and actions')} placeholder={$t('Search pages, records and actions')} class="h-12 px-3 text-base" />
 				<Command.List class="max-h-[min(60dvh,28rem)] p-2">
+					<QuickAddPreview
+						query={searchQuery}
+						{modules}
+						isAdmin={currentUser?.is_admin === true}
+						onOpenForm={openSearchResult}
+						onSaved={(target) => openSearchResult(quickAddModuleHref(target))}
+					/>
 					{#if searchQuery.trim().length < 2 && recentResults.length > 0}
 						<Command.Group heading={$t('Recently opened')}>
 							{#each recentResults as result (`recent-${result.type}-${result.url}`)}
@@ -665,6 +675,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 			{/if}
 			{#if !loading && !shellError && currentUser}
 				<MobileTabBar links={mobileTabLinks} {isActive} onSearch={openCommandPalette} onMore={openMobileNavigation} />
+				<QuickAddButton onclick={openCommandPalette} />
 			{/if}
 		</main>
 	</div>
