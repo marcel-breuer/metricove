@@ -6,6 +6,7 @@ use App\Contracts\ModuleResource;
 use App\Enums\ModuleCapability;
 use App\Exceptions\ModuleDisabled;
 use App\Models\AnalyticsWidget;
+use App\Models\HouseholdReminder;
 use App\Models\HouseholdTask;
 use App\Models\MealPlanSlot;
 use App\Models\NoteFolder;
@@ -967,6 +968,7 @@ class McpWriteWorkflowRegistry
             'update_recipe', 'delete_recipe' => $this->authorizeResource($actor, 'recipes', 'edit', Recipe::class, (int) $arguments['recipe_id']),
             'cook_recipe' => $this->authorizeResource($actor, 'recipes', 'view', Recipe::class, (int) $arguments['recipe_id']),
             'update_note', 'archive_note', 'delete_note' => $this->authorizeOwnedNote($actor, (int) $arguments['note_id']),
+            'dismiss_reminder', 'mark_reminder_done' => HouseholdReminder::query()->where('recipient_user_id', $actor->id)->whereNull('dismissed_at')->findOrFail((int) $arguments['reminder_id']),
             'update_note_folder', 'delete_note_folder' => $this->authorizeNoteFolder($actor, (int) $arguments['folder_id'], 'edit'),
             'update_meal_plan_slot', 'delete_meal_plan_slot' => $this->authorizeResource($actor, 'meal_planning', 'edit', MealPlanSlot::class, (int) $arguments['slot_id']),
             'update_pantry_item', 'adjust_pantry_stock' => $this->authorizeResource($actor, 'pantry', 'edit', PantryItem::class, (int) $arguments['item_id']),

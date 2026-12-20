@@ -35,7 +35,7 @@ class McpWriteWorkflowService
     {
         $validated = $this->registry->validate($workflowName, $arguments);
         $definition = $this->registry->get($workflowName);
-        $actor = $this->access->assertTokenAllows($token, $definition['module'].':'.$definition['capability']);
+        $actor = $this->access->assertTokenAllows($token, $definition['module'] === 'reminders' ? 'core:reminders:edit' : $definition['module'].':'.$definition['capability']);
         $this->registry->assertRecipeUnitNotesFit($actor, $workflowName, $validated);
         $summary = isset($definition['preview']) ? ($definition['preview'])($actor, $validated) : null;
 

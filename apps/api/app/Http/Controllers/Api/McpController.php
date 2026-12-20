@@ -302,7 +302,9 @@ class McpController extends Controller
         $hasWriteTool = false;
         $batchTools = [];
         foreach ($writeRegistry->all() as $workflow) {
-            $candidateScopes = array_map(fn (string $capability): string => $workflow['module'].':'.$capability, $workflow['capabilities']);
+            $candidateScopes = $workflow['module'] === 'reminders'
+                ? ['core:reminders:edit']
+                : array_map(fn (string $capability): string => $workflow['module'].':'.$capability, $workflow['capabilities']);
             $hasScope = array_intersect($candidateScopes, $scopes) !== [];
             if (! $hasScope || array_diff($workflow['required_scopes'], $scopes) !== []) {
                 continue;
