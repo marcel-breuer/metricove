@@ -669,7 +669,15 @@ paths:
       summary: 'Get reminders'
       operationId: getApiReminders
       description: ''
-      parameters: {}
+      parameters:
+        -
+          in: query
+          name: include_snoozed
+          description: "Also return the signed-in member's snoozed reminders in a separate list."
+          required: false
+          schema:
+            type: boolean
+            description: "Also return the signed-in member's snoozed reminders in a separate list."
       responses:
         200:
           description: 'Successful response.'
@@ -1182,6 +1190,10 @@ paths:
                   enum:
                     - read
                     - dismiss
+                    - snooze
+                until:
+                  type: string
+                  description: 'Required when action is snooze. An ISO 8601 timestamp with timezone, in the future and at most 90 days away.'
               required:
                 - action
       security:

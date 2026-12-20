@@ -6,6 +6,7 @@ use App\Enums\ModuleCapability;
 use App\Exceptions\ModuleDisabled;
 use App\Exceptions\ModuleNotFound;
 use App\Mail\NotificationMail;
+use App\Models\HouseholdReminder;
 use App\Models\Notification;
 use App\Models\User;
 use App\Services\Modules\ModuleAccessService;
@@ -139,12 +140,31 @@ class NotificationService
 
     public function prune(): int
     {
-        return Notification::query()->where(fn ($query) => $query->where(fn ($old) => $old->whereNotNull('read_at')->where('created_at', '<', now()->subDays(30)))->orWhere('created_at', '<', now()->subDays(90)))->delete();
+        $readCutoff = now()->subDays(30);
+        $unreadCutoff = now()->subDays(90);
+
+        return Notification::query()
+            ->where(fn ($query) => $query->where(fn ($old) => $old->whereNotNull('read_at')->where('created_at', '<', $readCutoff))
+                ->orWhere('created_at', '<', $unreadCutoff))
+            ->whereNotExists(HouseholdReminder::query()->selectRaw('1')
+                ->where('notifications.source', 'reminder')
+                ->whereColumn('household_reminders.recipient_user_id', 'notifications.member_id')
+                ->whereRaw("notifications.dedupe_key = 'reminder:' || household_reminders.id")
+                ->where(fn ($query) => $query
+                    ->where('snoozed_until', '>=', $readCutoff)
+                    ->orWhere(fn ($unread) => $unread->whereNull('notifications.read_at')->where('snoozed_until', '>=', $unreadCutoff)))
+                ->toBase())
+            ->delete();
     }
 
     private function visible(User $member, Notification $notification): bool
     {
         if (! $notification->in_app || ! in_array(($this->preferences($member)[$notification->source] ?? 'in_app'), ['in_app', 'both'], true)) {
+            return false;
+        }
+        if ($notification->source === 'reminder' && preg_match('/^reminder:(\d+)$/D', $notification->dedupe_key, $matches)
+            && HouseholdReminder::query()->whereKey((int) $matches[1])->where('recipient_user_id', $member->id)
+                ->where('snoozed_until', '>', now())->exists()) {
             return false;
         }
         $subject = $notification->subject_type && $notification->subject_id ? $notification->subject_type::query()->find($notification->subject_id) : null;

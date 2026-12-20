@@ -19,7 +19,7 @@ Compact reads:
 
 ## Scopes
 
-A scope is `{module}:{capability}`: `view`, `create`, `edit` or `manage`. Core scopes are `core:profile:view` and `core:reminders:view`. A token can only be created with scopes its owner currently holds, and every call re-checks the owner's live grants.
+A scope is `{module}:{capability}`: `view`, `create`, `edit` or `manage`. Core scopes are `core:profile:view`, `core:reminders:view` and `core:reminders:edit`. A token can only be created with scopes its owner currently holds, and every call re-checks the owner's live grants.
 
 ## Resources
 
@@ -74,7 +74,7 @@ Bounded summaries backed by the same registry as the in-app assistant. Each requ
 | Tool | Module | Required scopes | Description |
 | --- | --- | --- | --- |
 | `show_current_member_profile` | Core | `core:profile:view` | Show the authenticated token owner’s basic profile and preferences. It never returns credentials or other members’ data. |
-| `list_visible_reminders` | Core | `core:reminders:view` | List the token owner’s open reminders for visible tasks and records, honoring their reminder preferences. It never returns other members’ reminders. |
+| `list_visible_reminders` | Core | `core:reminders:view` | List the token owner’s open reminders for visible tasks and records, honoring their reminder preferences and excluding snoozed reminders. |
 | `list_visible_vehicles` | Vehicles | `vehicles:view` | List vehicles currently visible to the member, including the ids needed by other vehicle tools. |
 | `show_visible_vehicle_cost_summary` | Vehicles | `vehicles:view` | Show one visible vehicle's annual costs by category and currency, plus visible distance and cost per kilometer. |
 | `show_visible_vehicle_cost_comparison` | Vehicles | `vehicles:view` | Compare annual costs across only the vehicles the member can view; currencies remain separate. |
@@ -165,6 +165,7 @@ Each tool below prepares a change when its effective module setting requires app
 | `preview_delete_note_folder` | Notes | `edit` | Prepare deletion of an owned note folder for member approval. |
 | `preview_dismiss_reminder` | Reminders | `edit` | Prepare permanently dismissing one of your own active reminders. |
 | `preview_mark_reminder_done` | Reminders | `edit` | Prepare marking one of your own reminders as read; it remains in your inbox. |
+| `preview_snooze_reminder` | Reminders | `core:reminders:edit` | Prepare postponing an owned reminder. Pass `reminder_id` and `until` as a timestamp with a timezone, in the future and at most 90 days away. |
 | `preview_add_task_checklist_item` | Tasks | `edit` | Prepare a checklist item on a visible task for member approval. Requires the task’s current version. |
 | `preview_update_task_checklist_item` | Tasks | `edit` | Prepare a version-checked checklist item change for member approval. |
 | `preview_set_task_checklist_item_completed` | Tasks | `edit` | Prepare checking or unchecking one task checklist item for member approval. |

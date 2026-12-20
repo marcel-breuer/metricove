@@ -82,7 +82,7 @@ class McpModulePermissionService
         if (str_starts_with($name, 'delete_') || str_starts_with($name, 'remove_') || str_starts_with($name, 'unfavorite_')) {
             return 'delete';
         }
-        foreach (['update_', 'complete_', 'cook_', 'favorite_', 'adjust_', 'correct_', 'move_', 'set_', 'archive_', 'reorder_', 'dismiss_', 'mark_'] as $prefix) {
+        foreach (['update_', 'complete_', 'cook_', 'favorite_', 'adjust_', 'correct_', 'move_', 'set_', 'archive_', 'reorder_', 'dismiss_', 'mark_', 'snooze_'] as $prefix) {
             if (str_starts_with($name, $prefix)) {
                 return 'update';
             }

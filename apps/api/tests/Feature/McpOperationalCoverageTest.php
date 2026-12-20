@@ -617,6 +617,42 @@ class McpOperationalCoverageTest extends TestCase
         $this->assertToolRejected($this->tool($secret, 'preview_dismiss_reminder', ['reminder_id' => $foreign->id]));
         $this->assertNull($foreign->fresh()->dismissed_at);
 
+        $this->assertNotContains('preview_snooze_reminder', $this->toolNames($viewOnly));
+        $this->assertContains('preview_snooze_reminder', $this->toolNames($secret));
+        $arguments = ['reminder_id' => $mine->id, 'until' => now()->addHour()->toISOString()];
+        $this->assertToolRejected($this->tool($viewOnly, 'preview_snooze_reminder', $arguments));
+        $this->assertToolRejected($this->tool($secret, 'preview_snooze_reminder', ['reminder_id' => $foreign->id] + $arguments));
+        foreach (['tomorrow', now()->subSecond()->toISOString(), now()->addDays(91)->toISOString()] as $invalidUntil) {
+            $this->assertToolRejected($this->tool($secret, 'preview_snooze_reminder', ['until' => $invalidUntil] + $arguments));
+        }
+        app(ModuleManagementService::class)->setEnabled($admin, 'vehicles', false);
+        $this->assertToolRejected($this->tool($secret, 'preview_snooze_reminder', $arguments));
+        $this->enable($admin, 'vehicles');
+
+        $snooze = $this->preview($secret, 'preview_snooze_reminder', $arguments);
+        $this->assertNull($mine->fresh()->snoozed_until);
+        $this->assertToolRejected($this->complete($secret, $snooze, expectSuccess: false));
+        $this->app['auth']->forgetGuards();
+        $this->flushHeaders();
+        $this->postJson('/api/profile/mcp/actions/'.$snooze.'/approve', [], ['Authorization' => 'Bearer '.$secret])->assertUnauthorized();
+        $this->assertNull($mine->fresh()->snoozed_until);
+
+        $this->approve($admin, $snooze);
+        $completion = ['preview_id' => $snooze, 'idempotency_key' => (string) Str::uuid()];
+        $this->assertSame('completed', $this->structured($this->tool($secret, 'complete_approved_mcp_change', $completion)->assertOk())['status']);
+        $this->assertSame($arguments['until'], $mine->fresh()->snoozed_until->toISOString());
+        $this->assertNull($foreign->fresh()->snoozed_until);
+        $this->assertSame([], $this->structured($this->tool($secret, 'list_visible_reminders', [])->assertOk())['reminders']);
+        $this->travel(1)->hours();
+        $this->assertSame('completed', $this->structured($this->tool($secret, 'complete_approved_mcp_change', $completion)->assertOk())['status']);
+        $this->assertToolRejected($this->tool($secret, 'complete_approved_mcp_change', ['idempotency_key' => (string) Str::uuid()] + $completion));
+
+        $stale = $this->preview($secret, 'preview_snooze_reminder', ['until' => now()->addSeconds(5)->toISOString()] + $arguments);
+        $this->approve($admin, $stale);
+        $this->travel(5)->seconds();
+        $this->assertToolRejected($this->complete($secret, $stale, expectSuccess: false));
+        $this->assertSame($arguments['until'], $mine->fresh()->snoozed_until->toISOString());
+
         $done = $this->preview($secret, 'preview_mark_reminder_done', ['reminder_id' => $mine->id]);
         $this->assertNull($mine->fresh()->read_at);
         $this->assertToolRejected($this->complete($secret, $done, expectSuccess: false));
@@ -639,6 +675,8 @@ class McpOperationalCoverageTest extends TestCase
             'module_permissions' => ['reminders' => ['level' => 'no_access']],
         ])->assertOk();
         $this->assertNotContains('preview_dismiss_reminder', $this->toolNames($secret));
+        $this->assertNotContains('preview_snooze_reminder', $this->toolNames($secret));
+        $this->assertToolRejected($this->tool($secret, 'preview_snooze_reminder', ['reminder_id' => $foreign->id, 'until' => now()->addHour()->toISOString()]));
     }
 
     private function admin(): User

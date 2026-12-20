@@ -612,6 +612,20 @@ class McpWriteWorkflowRegistry
                     return ['status' => 'deleted'];
                 },
             ],
+            'snooze_reminder' => [
+                'module' => 'reminders', 'capability' => 'edit', 'title' => 'Snooze a reminder',
+                'description' => 'Prepare snoozing one of your own active reminders until a future timestamp, at most 90 days away.',
+                'schema' => ['type' => 'object', 'properties' => [
+                    'reminder_id' => ['type' => 'integer', 'minimum' => 1],
+                    'until' => ['type' => 'string', 'format' => 'date-time', 'description' => 'Future timestamp with timezone, at most 90 days away.'],
+                ], 'required' => ['reminder_id', 'until'], 'additionalProperties' => false],
+                'rules' => ['reminder_id' => ['required', 'integer', 'min:1'], 'until' => ['required', ...ReminderService::SNOOZE_DATETIME_RULES]],
+                'execute' => function (User $actor, array $data): array {
+                    $until = $this->container->make(ReminderService::class)->snooze($actor, (int) $data['reminder_id'], $data['until']);
+
+                    return ['status' => 'snoozed', 'snoozed_until' => $until->toISOString()];
+                },
+            ],
             'dismiss_reminder' => [
                 'module' => 'reminders', 'capability' => 'edit', 'title' => 'Dismiss a reminder', 'description' => 'Prepare dismissal of one of your own active reminders. Dismissed reminders leave your inbox permanently.',
                 'schema' => ['type' => 'object', 'properties' => ['reminder_id' => ['type' => 'integer', 'minimum' => 1]], 'required' => ['reminder_id'], 'additionalProperties' => false],
@@ -826,7 +840,7 @@ class McpWriteWorkflowRegistry
     /** @param array<string, mixed> $arguments
      * @return array<string, mixed>
      */
-    public function validate(string $name, array $arguments): array
+    public function validate(string $name, array $arguments, bool $isStored = false): array
     {
         $workflow = $this->get($name);
         $properties = array_keys($workflow['schema']['properties']);
@@ -912,6 +926,10 @@ class McpWriteWorkflowRegistry
             throw ValidationException::withMessages(['arguments' => 'Provide at least one field to update.']);
         }
 
+        if ($name === 'snooze_reminder' && ! $isStored) {
+            ReminderService::snoozeDeadline($validated['until']);
+        }
+
         return $validated;
     }
 
@@ -969,6 +987,7 @@ class McpWriteWorkflowRegistry
             'cook_recipe' => $this->authorizeResource($actor, 'recipes', 'view', Recipe::class, (int) $arguments['recipe_id']),
             'update_note', 'archive_note', 'delete_note' => $this->authorizeOwnedNote($actor, (int) $arguments['note_id']),
             'dismiss_reminder', 'mark_reminder_done' => HouseholdReminder::query()->where('recipient_user_id', $actor->id)->whereNull('dismissed_at')->findOrFail((int) $arguments['reminder_id']),
+            'snooze_reminder' => $this->container->make(ReminderService::class)->availableForSnooze($actor, (int) $arguments['reminder_id']),
             'update_note_folder', 'delete_note_folder' => $this->authorizeNoteFolder($actor, (int) $arguments['folder_id'], 'edit'),
             'update_meal_plan_slot', 'delete_meal_plan_slot' => $this->authorizeResource($actor, 'meal_planning', 'edit', MealPlanSlot::class, (int) $arguments['slot_id']),
             'update_pantry_item', 'adjust_pantry_stock' => $this->authorizeResource($actor, 'pantry', 'edit', PantryItem::class, (int) $arguments['item_id']),

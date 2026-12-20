@@ -7,24 +7,28 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import Button from '#lib/ui/Button.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { csrfToken, type ApiResponse } from '#lib/auth';
-	import { formatDate } from '#lib/i18n';
-	import { t } from '#lib/i18n';
+	import { formatDate, formatDateTime, t } from '#lib/i18n';
 	type Reminder = { id: number; source_module: string; title: string; due_on: string; href: string; is_read: boolean };
+	type SnoozedReminder = Reminder & { snoozed_until: string };
+	type ReminderAction = { action: 'read' | 'dismiss' } | { action: 'snooze'; until: string };
 	type Preferences = { email_enabled: boolean; lead_days: number; sources: Record<string, boolean> };
-	type Response = ApiResponse & { reminders?: Reminder[]; unread_count?: number; preferences?: Preferences };
+	type Response = ApiResponse & { reminders?: Reminder[]; snoozed_reminders?: SnoozedReminder[]; preferences?: Preferences };
 	const defaultSources = { vehicles: true, utilities: true, pantry: true, tasks: true };
 	let reminders = $state<Reminder[]>([]);
+	let snoozedReminders = $state<SnoozedReminder[]>([]);
 	let emailEnabled = $state(false);
 	let leadDays = $state(3);
 	let sources = $state<Record<string, boolean>>({ ...defaultSources });
 	let loading = $state(true);
 	let saving = $state(false);
+	let updatingReminder = $state(false);
 	let error = $state('');
 	let message = $state('');
 
@@ -34,7 +38,7 @@
 		loading = true; error = '';
 		try {
 			const [inboxResponse, preferencesResponse] = await Promise.all([
-				fetch('/api/reminders', { credentials: 'same-origin', headers: { Accept: 'application/json' } }),
+				fetch('/api/reminders?include_snoozed=1', { credentials: 'same-origin', headers: { Accept: 'application/json' } }),
 				fetch('/api/reminders/preferences', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
 			]);
 			if (inboxResponse.status === 401 || preferencesResponse.status === 401) { await goto('/login'); return; }
@@ -42,6 +46,7 @@
 			const preferenceResult = (await preferencesResponse.json()) as Response;
 			if (!inboxResponse.ok || !preferencesResponse.ok || !preferenceResult.preferences) throw new Error(inbox.message ?? preferenceResult.message ?? 'Reminders are unavailable.');
 			reminders = inbox.reminders ?? [];
+			snoozedReminders = inbox.snoozed_reminders ?? [];
 			emailEnabled = preferenceResult.preferences.email_enabled;
 			leadDays = preferenceResult.preferences.lead_days;
 			sources = { ...defaultSources, ...preferenceResult.preferences.sources };
@@ -74,23 +79,34 @@
 		} finally { saving = false; }
 	}
 
-	async function updateReminder(reminder: Reminder, action: 'read' | 'dismiss'): Promise<void> {
+	function snoozeReminder(reminder: Reminder, duration: 'hour' | 'tomorrow' | 'week'): void {
+		const until = new Date();
+		if (duration === 'hour') {
+			until.setTime(until.getTime() + 60 * 60 * 1000);
+		} else {
+			until.setDate(until.getDate() + (duration === 'tomorrow' ? 1 : 7));
+		}
+		void updateReminder(reminder, { action: 'snooze', until: until.toISOString() });
+	}
+
+	async function updateReminder(reminder: Reminder, action: ReminderAction): Promise<void> {
 		error = ''; message = '';
 		const token = csrfToken();
 		if (!token) { error = 'Reload this page and try again.'; return; }
+		updatingReminder = true;
 		try {
 			const response = await fetch(`/api/reminders/${reminder.id}`, {
 				method: 'PATCH', credentials: 'same-origin',
 				headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': token },
-				body: JSON.stringify({ action })
+				body: JSON.stringify(action)
 			});
 			const result = (await response.json()) as Response;
 			if (response.status === 401) { await goto('/login'); return; }
 			if (!response.ok) throw new Error(result.message ?? 'The reminder could not be updated.');
 			await load();
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : 'The reminder could not be updated.';
-		}
+			error = action.action === 'snooze' ? 'The reminder could not be snoozed.' : (cause instanceof Error ? cause.message : 'The reminder could not be updated.');
+		} finally { updatingReminder = false; }
 	}
 </script>
 
@@ -118,15 +134,41 @@
 				{#each reminders as reminder (reminder.id)}
 					<li class="flex flex-wrap items-center justify-between gap-3 py-4 {reminder.is_read ? 'opacity-75' : ''}">
 						<div class="min-w-0"><p class="font-medium text-ink">{reminder.title}</p><p class="mt-1 text-sm text-ink-muted">{$t('Due')} · {formatDate(reminder.due_on)}</p><a href={reminder.href} class="mt-1 inline-flex text-sm font-medium text-accent-ink hover:text-accent-ink">{$t('Open record')} <span class="ml-1" aria-hidden="true">→</span></a></div>
-						<div class="flex gap-2">
-							{#if !reminder.is_read}<Button variant="secondary" size="small" type="button" onclick={() => void updateReminder(reminder, 'read')} class="min-h-10 rounded-lg border-line-strong bg-transparent px-3 text-sm font-normal text-ink-secondary hover:border-accent-ink focus-visible:outline-accent-ink">{$t('Mark read')}</Button>{/if}
-							<Button variant="secondary" size="small" type="button" onclick={() => void updateReminder(reminder, 'dismiss')} class="min-h-10 rounded-lg border-line-strong bg-transparent px-3 text-sm font-normal text-ink-secondary hover:border-danger focus-visible:outline-danger">{$t('Dismiss')}</Button>
+						<div class="flex flex-wrap gap-2">
+							{#if !reminder.is_read}<Button variant="secondary" size="small" type="button" disabled={updatingReminder} onclick={() => void updateReminder(reminder, { action: 'read' })} class="min-h-10 rounded-lg border-line-strong bg-transparent px-3 text-sm font-normal text-ink-secondary hover:border-accent-ink focus-visible:outline-accent-ink">{$t('Mark read')}</Button>{/if}
+							<DropdownMenu.Root>
+								<DropdownMenu.Trigger disabled={updatingReminder}>
+									{#snippet child({ props })}
+										<Button {...props} type="button" variant="secondary" size="small" class="min-h-10 rounded-lg border-line-strong bg-transparent px-3 text-sm font-normal text-ink-secondary hover:border-accent-ink focus-visible:outline-accent-ink">{$t('Snooze reminder')}</Button>
+									{/snippet}
+								</DropdownMenu.Trigger>
+								<DropdownMenu.Content variant="glass" align="end" sideOffset={4}>
+									<DropdownMenu.Item onSelect={() => snoozeReminder(reminder, 'hour')}>{$t('In one hour')}</DropdownMenu.Item>
+									<DropdownMenu.Item onSelect={() => snoozeReminder(reminder, 'tomorrow')}>{$t('Snooze until tomorrow')}</DropdownMenu.Item>
+									<DropdownMenu.Item onSelect={() => snoozeReminder(reminder, 'week')}>{$t('Next week')}</DropdownMenu.Item>
+								</DropdownMenu.Content>
+							</DropdownMenu.Root>
+							<Button variant="secondary" size="small" type="button" disabled={updatingReminder} onclick={() => void updateReminder(reminder, { action: 'dismiss' })} class="min-h-10 rounded-lg border-line-strong bg-transparent px-3 text-sm font-normal text-ink-secondary hover:border-danger focus-visible:outline-danger">{$t('Dismiss')}</Button>
 						</div>
 					</li>
 				{/each}
 			</ul>
 		{/if}
 	</Card>
+
+	{#if !loading && snoozedReminders.length > 0}
+		<Card as="section" variant="glass" class="mt-8 rounded-[20px] p-5 sm:p-6" aria-labelledby="snoozed-heading">
+			<h2 id="snoozed-heading" class="text-xl font-semibold text-ink">{$t('Snoozed reminders')}</h2>
+			<ul class="mt-3 divide-y divide-line">
+				{#each snoozedReminders as reminder (reminder.id)}
+					<li class="py-3">
+						<p class="font-medium text-ink">{reminder.title}</p>
+						<p class="mt-1 text-sm text-ink-muted">{$t('Snoozed until {date}', { date: formatDateTime(reminder.snoozed_until) })}</p>
+					</li>
+				{/each}
+			</ul>
+		</Card>
+	{/if}
 
 	<Card as="section" variant="glass" class="mt-8 rounded-[20px] p-5 sm:p-6" aria-labelledby="settings-heading">
 		<div><h2 id="settings-heading" class="text-xl font-semibold text-ink">{$t('Reminder settings')}</h2><p class="mt-1 text-sm text-ink-muted">{$t('Email is optional and uses the SMTP settings configured for this installation.')}</p></div>
