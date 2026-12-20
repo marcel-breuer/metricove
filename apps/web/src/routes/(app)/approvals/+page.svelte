@@ -7,6 +7,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import { Card } from '#lib/components/ui/card/index.js';
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { formatDateTime, t } from '#lib/i18n';
 	import { refreshUnreadCount } from '#lib/notifications';
 	import {
@@ -89,11 +90,11 @@
 	{/if}
 	<Card variant="glass" class="mt-7 rounded-[20px] p-5 sm:p-6">
 		<div class="flex flex-wrap items-center justify-between gap-3">
-			<label class="flex items-center gap-3 text-sm text-ink-secondary">
-				<input type="checkbox" class="size-4" checked={allSelected} disabled={pending.length === 0} onchange={toggleAll} />
-				{$t('Select all pending')}
-			</label>
-			<div class="flex gap-2">
+			<div class="flex items-center gap-3 text-sm text-ink-secondary">
+				<Checkbox id="select-all-pending" checked={allSelected} disabled={pending.length === 0} onCheckedChange={toggleAll} />
+				<label for="select-all-pending">{$t('Select all pending')}</label>
+			</div>
+			<div class="flex flex-wrap gap-2">
 				<Button size="small" disabled={selected.length === 0 || deciding} onclick={() => void decide(selected, 'approve')}>{$t('Approve selected')}</Button>
 				<Button variant="secondary" size="small" disabled={selected.length === 0 || deciding} onclick={() => void decide(selected, 'reject')}>{$t('Reject selected')}</Button>
 			</div>
@@ -109,7 +110,7 @@
 						<Card as="article" variant="inset" class="p-4">
 							<div class="flex items-start gap-3">
 								{#if action.state === 'pending'}
-									<input type="checkbox" class="mt-1 size-4" aria-label={$t(action.action)} checked={selected.includes(action.id)} onchange={() => toggle(action.id)} />
+									<Checkbox class="mt-1" aria-label={$t(action.action)} checked={selected.includes(action.id)} onCheckedChange={() => toggle(action.id)} />
 								{/if}
 								<div class="min-w-0 flex-1">
 									<h2 class="font-semibold text-ink">{action.meter ?? $t(action.action)}</h2>

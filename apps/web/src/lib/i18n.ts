@@ -235,7 +235,7 @@ const german: Record<string, string> = {
 	'Your modules': 'Deine Module', 'Administration': 'Verwaltung', 'Loading account': 'Konto wird geladen',
 	'Profile & account': 'Profil und Konto', 'Your household, in one private place': 'Dein Haushalt, an einem privaten Ort',
 	'Search your household with AI': 'Haushalt mit KI durchsuchen', 'Search your household with AI…': 'Haushalt mit KI durchsuchen…',
-	'Search with AI': 'Mit KI suchen', 'Search pages, records and actions': 'Seiten, Einträge und Aktionen suchen',
+	'Search with AI': 'Mit KI suchen', 'Search results': 'Suchergebnisse', 'Search pages, records and actions': 'Seiten, Einträge und Aktionen suchen',
 	'Search your household': 'Haushalt durchsuchen', 'Find pages, actions and records you can access.': 'Finde Seiten, Aktionen und Einträge, auf die du zugreifen kannst.',
 	'Searching': 'Suche läuft', 'No results found': 'Keine Ergebnisse gefunden', 'Search is unavailable. Try again.': 'Die Suche ist nicht verfügbar. Versuche es erneut.',
 	'Ask assistant': 'Assistent fragen', 'Records': 'Einträge', 'Open form': 'Formular öffnen', 'Not sure what to add. Open the form to fill in the details.': 'Nicht eindeutig. Öffne das Formular, um die Angaben zu ergänzen.', 'The quick add could not be saved.': 'Das schnelle Hinzufügen konnte nicht gespeichert werden.', 'No shopping list is available for adding items.': 'Keine Einkaufsliste zum Hinzufügen von Artikeln verfügbar.', 'This quick add opens the form.': 'Dieses schnelle Hinzufügen öffnet das Formular.', 'Filter results by module': 'Ergebnisse nach Modul filtern', 'Recently opened': 'Zuletzt geöffnet',

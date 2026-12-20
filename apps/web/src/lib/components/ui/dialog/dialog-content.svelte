@@ -41,9 +41,8 @@
 		{#if showCloseButton}
 			<DialogPrimitive.Close data-slot="dialog-close">
 				{#snippet child({ props })}
-					<Button variant="ghost" class="absolute top-4 right-4" size="icon-sm" {...props}>
-						<XIcon  />
-						<span class="sr-only">{$t('Close dialog')}</span>
+					<Button variant="ghost" class="absolute top-4 right-4" size="icon-sm" {...props} aria-label={$t('Close dialog')}>
+						<XIcon aria-hidden="true" />
 					</Button>
 				{/snippet}
 			</DialogPrimitive.Close>
