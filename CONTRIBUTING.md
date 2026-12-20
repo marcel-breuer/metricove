@@ -3,7 +3,7 @@
 Metricove is an MIT-licensed, community-friendly project. Contributions to code, documentation, tests and accessibility are welcome.
 
 ## Before you begin
-- Read [README.md](README.md), [AGENTS.md](AGENTS.md), the [architecture overview](docs/architecture/overview.md) and any relevant [skills](.agent/skills/README.md).
+- Read [README.md](README.md), [AGENTS.md](AGENTS.md), the [architecture overview](docs/architecture/overview.md) and any relevant [skills](.agents/skills/README.md).
 - Search [issues](https://github.com/marcel-breuer/metricove/issues). Open an issue before implementing significant new features or changing public module contracts.
 - Never include credentials, private instance details, personal data, or references to unrelated projects in commits, screenshots, issue bodies or PR descriptions.
 

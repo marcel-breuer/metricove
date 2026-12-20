@@ -1,6 +1,6 @@
 # Metricove — Repository Agent Rules
 
-These instructions apply to humans and AI assistants (Codex, Copilot, Claude Code, etc.). This file is the **canonical repository-wide source of agent rules**. Tool-specific adapters reference it rather than duplicating rules. Read the closest local `AGENTS.md` if present, plus only the relevant [.agent/skills](.agent/skills/README.md).
+These instructions apply to humans and AI assistants (Codex, Copilot, Claude Code, etc.). This file is the **canonical repository-wide source of agent rules**. Tool-specific adapters reference it rather than duplicating rules. Read the closest local `AGENTS.md` if present, plus only the relevant [.agents/skills](.agents/skills/README.md).
 
 ## Product boundaries — do not violate
 1. **Exactly one household per installation.** No multi-tenant accounts or multiple households per deployment.
@@ -29,13 +29,13 @@ These instructions apply to humans and AI assistants (Codex, Copilot, Claude Cod
 6. Open **one issue-linked pull request**, assign the issue to the maintainer, report exact validation commands/results and known limitations. Merge only when branch protection and required checks pass.
 7. Use Conventional Commits and Semantic Versioning. A separate GitHub Issue documents each release or testing change.
 
-**Security review always wins over convenience.** No shortcuts by hiding navigation instead of enforcing server-side checks. Never assert unexecuted tests passed. For work on dependencies, containers, permissions, AI or modules, load the corresponding [skill](.agent/skills/README.md).
+**Security review always wins over convenience.** No shortcuts by hiding navigation instead of enforcing server-side checks. Never assert unexecuted tests passed. For work on dependencies, containers, permissions, AI or modules, load the corresponding [skill](.agents/skills/README.md).
 
 ## UI analysis and design changes
 
 > UI is built with the latest shadcn. Use shadcn components for all new and changed UI, add them via the shadcn CLI, apply the glass look through the theme and variants, and keep the existing design tokens and colors. Do not introduce another component library or hand-rolled replacements for components shadcn provides.
 
-Metricove uses shadcn-svelte in its SvelteKit UI. For new UI views, redesigns, and targeted UI reviews, use the repository skill `$ui-polish` (vendored from unslop) at [.agents/skills/ui-polish/SKILL.md](.agents/skills/ui-polish/SKILL.md). Audit the rendered interface before proposing or making visual changes, then follow the skill's direction and review steps. Preserve Metricove's branding, design tokens, shared component APIs, responsive behavior, accessibility, and localization rules in [Frontend components and i18n](.agent/skills/frontend-components-i18n/SKILL.md). Keep existing product behavior and agent rules; make only changes supported by the audit, and do not introduce a full redesign without the user's request.
+Metricove uses shadcn-svelte in its SvelteKit UI. For new UI views, redesigns, and targeted UI reviews, use the repository skill `$ui-polish` (vendored from unslop) at [.agents/skills/ui-polish/SKILL.md](.agents/skills/ui-polish/SKILL.md). Audit the rendered interface before proposing or making visual changes, then follow the skill's direction and review steps. Preserve Metricove's branding, design tokens, shared component APIs, responsive behavior, accessibility, and localization rules in [Frontend components and i18n](.agents/skills/frontend-components-i18n/SKILL.md). Keep existing product behavior and agent rules; make only changes supported by the audit, and do not introduce a full redesign without the user's request.
 
 ## CI/CD-Pipeline
 
