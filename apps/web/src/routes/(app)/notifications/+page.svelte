@@ -16,6 +16,8 @@
 
 	let items = $state<NotificationItem[]>([]);
 	let busy = $state(true);
+	let page = $state(1);
+	let hasMore = $state(false);
 	let error = $state('');
 	const hasUnread = $derived(items.some((item) => !item.read_at));
 
@@ -23,11 +25,14 @@
 		void load();
 	});
 
-	async function load(): Promise<void> {
+	async function load(nextPage = 1): Promise<void> {
 		busy = true;
 		error = '';
 		try {
-			items = await fetchNotifications();
+			const result = await fetchNotifications(nextPage);
+			items = nextPage === 1 ? result.notifications : [...items, ...result.notifications];
+			page = nextPage;
+			hasMore = result.hasMore;
 			await refreshUnreadCount();
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : $t('Notifications are unavailable.');
@@ -76,7 +81,7 @@
 			<h2 class="text-xl font-semibold text-ink">{$t('Your notifications')}</h2>
 			<Button variant="secondary" size="small" onclick={() => void readAll()} disabled={!hasUnread}>{$t('Mark all read')}</Button>
 		</div>
-		{#if busy}
+		{#if busy && items.length === 0}
 			<p class="py-8 text-sm text-ink-muted">{$t('Loading notifications…')}</p>
 		{:else if items.length === 0}
 			<p class="py-8 text-sm text-ink-muted">{$t('No notifications yet.')}</p>
@@ -97,6 +102,11 @@
 					</li>
 				{/each}
 			</ul>
+			{#if hasMore}
+				<div class="mt-4 flex justify-center">
+					<Button variant="secondary" size="small" onclick={() => void load(page + 1)} disabled={busy}>{$t('Load more')}</Button>
+				</div>
+			{/if}
 		{/if}
 	</Card>
 </section>

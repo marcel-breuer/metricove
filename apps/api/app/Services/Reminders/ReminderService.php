@@ -147,22 +147,6 @@ class ReminderService
         $reminder->save();
     }
 
-    /** Mark currently visible inbox reminders as read for this member. */
-    public function markAllRead(User $member): int
-    {
-        $ids = [];
-        HouseholdReminder::query()->where('recipient_user_id', $member->id)->whereNull('dismissed_at')
-            ->orderBy('id')->chunkById(100, function ($rows) use ($member, &$ids): void {
-                foreach ($rows as $row) {
-                    if (($this->sourcePreferences($member)[$row->source_module] ?? false) && $this->resolve($member, $row) !== null) {
-                        $ids[] = $row->id;
-                    }
-                }
-            });
-
-        return $ids === [] ? 0 : HouseholdReminder::query()->whereIn('id', $ids)->whereNull('read_at')->update(['read_at' => now()]);
-    }
-
     /** Prune dismissed and expired inbox entries. */
     public function prune(): int
     {

@@ -5,17 +5,23 @@ namespace App\Services\Notifications;
 use App\Enums\ModuleCapability;
 use App\Exceptions\ModuleDisabled;
 use App\Exceptions\ModuleNotFound;
+use App\Mail\NotificationMail;
 use App\Models\Notification;
 use App\Models\User;
 use App\Services\Modules\ModuleAccessService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class NotificationService
 {
     private const SOURCES = ['reminder', 'task_due', 'task_assigned', 'mcp_approval'];
+
+    /** Reminder emails keep their own opt-in and delivery path in ReminderService. */
+    private const EMAIL_SOURCES = ['task_due', 'task_assigned', 'mcp_approval'];
 
     public function __construct(private readonly ModuleAccessService $access) {}
 
@@ -41,7 +47,7 @@ class NotificationService
         $current = $this->preferences($member);
         foreach ($preferences as $source => $value) {
             if (! in_array($source, self::SOURCES, true) || ! is_string($value) || ! in_array($value, ['in_app', 'email', 'both', 'off'], true)) {
-                throw \Illuminate\Validation\ValidationException::withMessages(['preferences' => 'Notification preferences contain an unsupported source or channel.']);
+                throw ValidationException::withMessages(['preferences' => 'Notification preferences contain an unsupported source or channel.']);
             }
             $current[$source] = $value;
         }
@@ -76,7 +82,7 @@ class NotificationService
         if (! $notification instanceof Notification || ! $this->visible($member, $notification)) {
             throw new NotFoundHttpException;
         }
-        $notification->read_at ??= now();
+        $notification->read_at ??= now()->toImmutable();
         $notification->save();
     }
 
@@ -99,13 +105,22 @@ class NotificationService
 
     private function persistNotification(User $member, string $source, string $module, ?Model $subject, string $key, array $params, string $dedupe): void
     {
-        if (! in_array($source, self::SOURCES, true) || ! in_array(($this->preferences($member)[$source] ?? 'in_app'), ['in_app', 'both'], true) || $subject === null || ! $this->canView($member, $module, $subject)) {
+        if (! in_array($source, self::SOURCES, true) || $subject === null) {
             return;
         }
-        Notification::query()->firstOrCreate(['member_id' => $member->id, 'dedupe_key' => $dedupe], [
+        $channel = $this->preferences($member)[$source];
+        if ($channel === 'off' || ! $this->canView($member, $module, $subject)) {
+            return;
+        }
+        // The row also records that an email-only notification was already sent; the inbox hides it again in visible().
+        $notification = Notification::query()->firstOrCreate(['member_id' => $member->id, 'dedupe_key' => $dedupe], [
             'source' => $source, 'module' => $module, 'subject_type' => $subject->getMorphClass(), 'subject_id' => $subject->getKey(),
-            'title_key' => $key, 'title_params' => $params,
+            'title_key' => $key, 'title_params' => $params, 'in_app' => in_array($channel, ['in_app', 'both'], true),
         ]);
+        if ($notification->wasRecentlyCreated && in_array($channel, ['email', 'both'], true) && in_array($source, self::EMAIL_SOURCES, true) && filled($member->email)) {
+            Mail::to($member->email)->send(new NotificationMail($key));
+            $notification->forceFill(['emailed_at' => now()])->save();
+        }
     }
 
     public function prune(): int
@@ -115,7 +130,7 @@ class NotificationService
 
     private function visible(User $member, Notification $notification): bool
     {
-        if (! in_array(($this->preferences($member)[$notification->source] ?? 'in_app'), ['in_app', 'both'], true)) {
+        if (! $notification->in_app || ! in_array(($this->preferences($member)[$notification->source] ?? 'in_app'), ['in_app', 'both'], true)) {
             return false;
         }
         $subject = $notification->subject_type && $notification->subject_id ? $notification->subject_type::query()->find($notification->subject_id) : null;

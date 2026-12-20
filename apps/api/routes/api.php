@@ -74,7 +74,6 @@ Route::middleware('web')->group(function (): void {
         Route::get('/notifications/preferences', [NotificationController::class, 'preferences'])->name('notifications.preferences');
         Route::put('/notifications/preferences', [NotificationController::class, 'updatePreferences'])->name('notifications.preferences.update');
         Route::post('/notifications/{notification}/read', [NotificationController::class, 'read'])->whereNumber('notification')->name('notifications.read');
-        Route::post('/reminders/read-all', [ReminderController::class, 'markAllRead'])->name('reminders.read-all');
         Route::get('/reminders/preferences', [ReminderController::class, 'preferences'])->name('reminders.preferences');
         Route::patch('/reminders/preferences', [ReminderController::class, 'updatePreferences'])->name('reminders.preferences.update');
         Route::patch('/reminders/{reminder}', [ReminderController::class, 'update'])

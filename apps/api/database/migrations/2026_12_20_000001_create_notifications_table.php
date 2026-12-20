@@ -19,6 +19,8 @@ return new class extends Migration
             $table->json('title_params')->default('{}');
             $table->string('dedupe_key', 191);
             $table->timestamp('read_at')->nullable();
+            $table->timestamp('emailed_at')->nullable();
+            $table->boolean('in_app')->default(true);
             $table->timestamps();
             $table->unique(['member_id', 'dedupe_key']);
             $table->index(['member_id', 'read_at', 'created_at']);

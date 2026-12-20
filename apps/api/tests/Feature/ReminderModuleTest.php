@@ -136,7 +136,7 @@ class ReminderModuleTest extends TestCase
         $this->assertDatabaseMissing('household_reminders', ['recipient_user_id' => $owner->id, 'source_module' => 'utilities']);
     }
 
-    public function test_member_can_mark_all_visible_reminders_read_and_prune_removes_expired_rows(): void
+    public function test_prune_removes_only_old_past_due_rows_and_keeps_dismissed_rows_in_their_window(): void
     {
         [$admin, $owner] = $this->members();
         $this->enableSources($admin);
@@ -146,10 +146,12 @@ class ReminderModuleTest extends TestCase
         $service->updatePreferences($owner, ['lead_days' => 7]);
         $service->generate();
 
-        $this->actingAs($owner, 'web')->postJson('/api/reminders/read-all')->assertOk()->assertJsonPath('updated', 3);
-        $this->actingAs($owner, 'web')->getJson('/api/reminders')->assertOk()->assertJsonPath('unread_count', 0);
+        $first = HouseholdReminder::query()->where('recipient_user_id', $owner->id)->orderBy('id')->first();
+        $first->update(['dismissed_at' => now()]);
+        $this->assertSame(0, $service->prune(), 'Fresh rows, dismissed or not, must stay so generate() cannot resurrect them.');
 
-        HouseholdReminder::query()->where('recipient_user_id', $owner->id)->update(['created_at' => now()->subDays(91)]);
+        HouseholdReminder::query()->where('recipient_user_id', $owner->id)
+            ->update(['created_at' => now()->subDays(91), 'due_on' => now()->subDays(1)->toDateString()]);
         $this->assertSame(3, $service->prune());
     }
 

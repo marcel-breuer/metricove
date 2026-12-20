@@ -2,8 +2,8 @@
 
 use App\Models\AiContextEntry;
 use App\Models\HouseholdSettings;
-use App\Models\McpActivityLog;
 use App\Models\HouseholdTask;
+use App\Models\McpActivityLog;
 use App\Models\User;
 use App\Services\Notifications\NotificationService;
 use App\Services\Reminders\ReminderService;
@@ -44,21 +44,21 @@ Artisan::command('metricove:generate-task-reminders', function (ReminderService 
 
 Schedule::command('metricove:generate-task-reminders')->everyMinute()->withoutOverlapping();
 
-Artisan::command('metricove:prune-reminders', function (ReminderService $reminders): void {
-    $this->info('Pruned '.$reminders->prune().' expired reminders.');
-})->purpose('Prune expired household reminder inbox entries');
+Artisan::command('metricove:prune-reminders', function (ReminderService $reminders, NotificationService $notifications): void {
+    $this->info('Pruned '.$reminders->prune().' expired reminders and '.$notifications->prune().' old notifications.');
+})->purpose('Prune expired household reminder and notification inbox entries');
 Schedule::command('metricove:prune-reminders')->daily()->withoutOverlapping();
 
 Artisan::command('notifications:scan-tasks', function (NotificationService $notifications): void {
     HouseholdTask::query()->where('is_completed', false)->whereNotNull('due_at')->where('due_at', '<=', now()->addDay())
         ->with(['assignee', 'createdBy'])->chunkById(100, function ($tasks) use ($notifications): void {
             foreach ($tasks as $task) {
-                $recipients = collect([$task->assignee, $task->createdBy])->filter(fn ($user): bool => $user instanceof User)->unique('id');
-                foreach ($recipients as $recipient) {
-                    $source = (int) $recipient->id === (int) $task->assignee_user_id ? 'task_due' : 'task_assigned';
-                    $notifications->notify($recipient, $source, 'tasks', $task, $source === 'task_due' ? 'Task due' : 'Task assigned', [], $source.':'.$task->id.':'.$task->due_at?->format('Y-m-d'));
+                // The assignee answers for a task; the creator only hears about unassigned ones.
+                $recipient = $task->assignee ?? $task->createdBy;
+                if ($recipient instanceof User) {
+                    $notifications->notify($recipient, 'task_due', 'tasks', $task, 'Task due', [], 'task_due:'.$task->id.':'.$recipient->id.':'.$task->due_at?->format('Y-m-d'));
                 }
             }
         });
-})->purpose('Create permission-aware task due and assignment notifications');
+})->purpose('Create permission-aware task due notifications');
 Schedule::command('notifications:scan-tasks')->everyFifteenMinutes()->withoutOverlapping();

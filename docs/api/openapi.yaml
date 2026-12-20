@@ -697,28 +697,6 @@ paths:
         in: path
         name: notification
         required: true
-  /api/reminders/read-all:
-    post:
-      summary: 'Create reminders read all'
-      operationId: postApiRemindersReadAll
-      description: ''
-      parameters: {}
-      responses:
-        200:
-          description: 'Successful response.'
-        401:
-          $ref: '#/components/responses/Unauthenticated'
-        403:
-          $ref: '#/components/responses/Forbidden'
-        409:
-          $ref: '#/components/responses/Conflict'
-        422:
-          $ref: '#/components/responses/ValidationError'
-      tags:
-        - Reminders
-      security:
-        -
-          sessionCookie: {}
   /api/reminders/preferences:
     get:
       summary: 'Get reminders preferences'

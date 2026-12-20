@@ -7,8 +7,7 @@ export type NotificationItem = {
 	module: string;
 	title_key: string;
 	title_params: Record<string, string>;
-	subject_type: string | null;
-	subject_id: number | null;
+	subject_id: string | null;
 	read_at: string | null;
 	created_at: string;
 };
@@ -42,9 +41,13 @@ export async function refreshUnreadCount(): Promise<void> {
 	}
 }
 
-export async function fetchNotifications(): Promise<NotificationItem[]> {
-	const result = await apiRequest<{ notifications: NotificationItem[] }>('/api/notifications');
-	return result.notifications;
+export type NotificationPage = { notifications: NotificationItem[]; hasMore: boolean };
+
+export async function fetchNotifications(page = 1): Promise<NotificationPage> {
+	const result = await apiRequest<{ notifications: NotificationItem[]; meta: { current_page: number; last_page: number } }>(
+		`/api/notifications?page=${page}`
+	);
+	return { notifications: result.notifications, hasMore: result.meta.current_page < result.meta.last_page };
 }
 
 export async function markNotificationRead(id: number): Promise<void> {
