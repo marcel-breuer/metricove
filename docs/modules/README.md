@@ -332,3 +332,9 @@ Converted: checking off a shopping item and archiving or restoring a note. Not c
 The command palette groups record title matches by module and shows counts for each visible group. `GET /api/search?q=...` accepts repeated `modules[]` filters. Search results and module counts are restricted to enabled modules and records the current member can view. The palette shows up to ten recently opened visible records before a query is entered. Recent items are stored per member; `GET /api/search/recent` rechecks visibility and drops stale entries, and `POST /api/search/recent` records an opened `{module,title,url}` result. Members cannot read or change another member's recent items.
 
 Keyboard: the palette uses arrow keys to move through groups and results, Enter to open, Esc to close; the module filter chips are regular buttons in the tab order and are announced with their pressed state.
+
+## Quick add
+
+The command palette and a floating button on mobile accept short, rule-based phrases in English and German, for example `milk 2 l to shopping`, `Milch 2 l auf die Einkaufsliste`, `task take out bins friday`, `Aufgabe Müll rausbringen Freitag`, `note call the electrician`, `electricity 12345 today` and `odometer 55000 today`. The parser is deterministic and runs in the browser; no AI provider is involved.
+
+A preview of the parsed record is always shown before anything is saved. Shopping items, tasks and notes are saved with **Save** through the normal module API, so permissions and validation apply as usual (a weekday means the next such day at 09:00; items go to the first list the member may add to). Meter and odometer readings need a meter or vehicle choice, and ambiguous phrases are not guessed: both open the regular form instead. Only targets the member can create in enabled modules are offered, using the same rules as the New menu.

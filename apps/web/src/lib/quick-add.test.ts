@@ -8,7 +8,7 @@ describe('parseQuickAdd', () => {
   ['odometer 55000 today', 'odometer-reading'], ['Kilometerstand 55000 heute', 'odometer-reading'],
   ['task take out bins friday', 'task'], ['Aufgabe Müll rausbringen Freitag', 'task'],
   ['note call the electrician', 'note'], ['Notiz Termin beim Arzt', 'note']
- ] as const)('parses %s', (input, target) => expect(parseQuickAdd(input)?.target).toBe(target));
+ ] as const)('parses %s', (input, target) => expect((parseQuickAdd(input) as { target?: string } | null)?.target).toBe(target));
  it('returns ambiguous for incomplete target phrases', () => expect(parseQuickAdd('task bins')).toEqual({ ambiguous: true, candidates: ['task'] }));
  it('returns null for unrelated and empty input', () => { expect(parseQuickAdd('hello world')).toBeNull(); expect(parseQuickAdd(' ')).toBeNull(); });
 });
