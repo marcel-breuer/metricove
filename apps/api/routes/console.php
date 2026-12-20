@@ -9,6 +9,7 @@ use App\Models\HouseholdTask;
 use App\Models\McpActivityLog;
 use App\Models\User;
 use App\Services\Analytics\AnalyticsService;
+use App\Services\Automations\AutomationRunner;
 use App\Services\Notifications\NotificationService;
 use App\Services\Reminders\ReminderService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -95,3 +96,8 @@ Artisan::command('analytics:send-monthly-digest', function (AnalyticsService $an
     });
 })->purpose('Send opted-in monthly analytics summaries');
 Schedule::command('analytics:send-monthly-digest')->monthlyOn(1, '08:00')->withoutOverlapping();
+
+Artisan::command('automations:scan', function (AutomationRunner $runner): void {
+    $runner->scan();
+})->purpose('Evaluate enabled household automations');
+Schedule::command('automations:scan')->everyFifteenMinutes()->withoutOverlapping();

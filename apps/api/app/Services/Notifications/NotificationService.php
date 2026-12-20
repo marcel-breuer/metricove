@@ -123,6 +123,20 @@ class NotificationService
         }
     }
 
+    public function notifyAutomation(User $member, string $module, Model $subject, string $title, string $dedupe): void
+    {
+        $this->access->authorize($member, $module, ModuleCapability::View, $subject);
+        Notification::query()->firstOrCreate(['member_id' => $member->id, 'dedupe_key' => $dedupe], [
+            'source' => 'automation',
+            'module' => $module,
+            'subject_type' => $subject->getMorphClass(),
+            'subject_id' => $subject->getKey(),
+            'title_key' => 'Automation notification',
+            'title_params' => ['title' => $title],
+            'in_app' => true,
+        ]);
+    }
+
     public function prune(): int
     {
         return Notification::query()->where(fn ($query) => $query->where(fn ($old) => $old->whereNotNull('read_at')->where('created_at', '<', now()->subDays(30)))->orWhere('created_at', '<', now()->subDays(90)))->delete();

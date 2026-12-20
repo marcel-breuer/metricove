@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\AssistantController;
 use App\Http\Controllers\Api\AuthenticationController;
 use App\Http\Controllers\Api\DataExportController;
 use App\Http\Controllers\Api\HealthController;
+use App\Http\Controllers\Api\HouseholdAutomationController;
 use App\Http\Controllers\Api\HouseholdSearchController;
 use App\Http\Controllers\Api\HouseholdTaskController;
 use App\Http\Controllers\Api\IngredientCatalogController;
@@ -71,6 +72,14 @@ Route::middleware('web')->group(function (): void {
         Route::get('/onboarding', [OnboardingController::class, 'index'])->name('onboarding.index');
         Route::patch('/onboarding', [OnboardingController::class, 'update'])->name('onboarding.update');
         Route::get('/reminders', [ReminderController::class, 'index'])->name('reminders.index');
+        Route::prefix('automations')->name('automations.')->controller(HouseholdAutomationController::class)->group(function (): void {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::put('/{rule}', 'update')->whereNumber('rule')->name('update');
+            Route::patch('/{rule}/enabled', 'toggle')->whereNumber('rule')->name('enabled');
+            Route::get('/{rule}/runs', 'history')->whereNumber('rule')->name('runs');
+            Route::delete('/{rule}', 'destroy')->whereNumber('rule')->name('destroy');
+        });
         Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
         Route::get('/notifications/unread-count', [NotificationController::class, 'count'])->name('notifications.count');
         Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');

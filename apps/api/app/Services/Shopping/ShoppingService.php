@@ -177,23 +177,34 @@ class ShoppingService
             $list = $this->findListForMutation($actor, $listId, [ModuleCapability::Create, ModuleCapability::Manage]);
             $this->authorizeListCapability($actor, $list, ModuleCapability::Create);
             $ingredient = $this->ingredients->findOrCreate($actor, $data['name'], isset($data['ingredient_id']) ? (int) $data['ingredient_id'] : null);
-            $item = $list->items()->create([
-                'created_by_user_id' => $actor->id,
-                'ingredient_id' => $ingredient->id,
-                'name' => $ingredient->name,
-                'quantity' => $quantity['quantity'],
-                'unit' => $quantity['unit'],
-                'sort_order' => ((int) $list->items()->max('sort_order')) + 100,
-                'is_checked' => false,
-                'version' => 1,
-            ]);
-            $this->bumpList($list);
-            $this->recordEvent($list, $item, $actor, 'item_added', null, $this->itemSnapshot($item));
+            $item = $this->appendItem($list, $actor, $ingredient->id, $ingredient->name, $quantity['quantity'], $quantity['unit']);
 
             return [$item, $this->canUse($actor, $list, ModuleCapability::Edit)];
         }, 3);
 
         return $this->presentItem($item, $canEdit);
+    }
+
+    public function automationDestination(User $actor, int $listId): ShoppingList
+    {
+        $this->access->authorize($actor, self::MODULE, ModuleCapability::View);
+        $list = $this->findListForMutation($actor, $listId, [ModuleCapability::Create, ModuleCapability::Manage]);
+        $this->authorizeListCapability($actor, $list, ModuleCapability::Create);
+
+        return $list;
+    }
+
+    /** Add free text without publishing the name to the household ingredient catalogue. */
+    public function addAutomationItem(User $actor, int $listId, string $name): void
+    {
+        DB::transaction(function () use ($actor, $listId, $name): void {
+            $list = $this->automationDestination($actor, $listId);
+            if ($list->items()->where('is_checked', false)->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->exists()) {
+                return;
+            }
+
+            $this->appendItem($list, $actor, null, $name, null, null);
+        }, 3);
     }
 
     /** @return array{item: array<string, mixed>, added: bool} */
@@ -221,18 +232,7 @@ class ShoppingService
                 return ['item' => $this->presentItem($existing, $this->canUse($actor, $list, ModuleCapability::Edit)), 'added' => false];
             }
 
-            $item = $list->items()->create([
-                'created_by_user_id' => $actor->id,
-                'ingredient_id' => $pantryItem->ingredient_id,
-                'name' => $name,
-                'quantity' => $quantity,
-                'unit' => $pantryItem->unit,
-                'sort_order' => ((int) $list->items()->max('sort_order')) + 100,
-                'is_checked' => false,
-                'version' => 1,
-            ]);
-            $this->bumpList($list);
-            $this->recordEvent($list, $item, $actor, 'item_added', null, $this->itemSnapshot($item));
+            $item = $this->appendItem($list, $actor, $pantryItem->ingredient_id, $name, $quantity, $pantryItem->unit);
 
             return ['item' => $this->presentItem($item, $this->canUse($actor, $list, ModuleCapability::Edit)), 'added' => true];
         }, 3);
@@ -488,6 +488,25 @@ class ShoppingService
         if ($actual !== $expected) {
             throw new ConflictHttpException($message);
         }
+    }
+
+    private function appendItem(ShoppingList $list, User $actor, ?int $ingredientId, string $name, ?string $quantity, ?string $unit): ShoppingItem
+    {
+        /** @var ShoppingItem $item */
+        $item = $list->items()->create([
+            'created_by_user_id' => $actor->id,
+            'ingredient_id' => $ingredientId,
+            'name' => $name,
+            'quantity' => $quantity,
+            'unit' => $unit,
+            'sort_order' => ((int) $list->items()->max('sort_order')) + 100,
+            'is_checked' => false,
+            'version' => 1,
+        ]);
+        $this->bumpList($list);
+        $this->recordEvent($list, $item, $actor, 'item_added', null, $this->itemSnapshot($item));
+
+        return $item;
     }
 
     private function bumpList(ShoppingList $list): void

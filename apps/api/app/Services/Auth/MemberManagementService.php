@@ -29,6 +29,7 @@ class MemberManagementService
             $this->authorizeAndLockActor($actor);
 
             return HouseholdAuditEvent::query()
+                ->where(fn ($events) => $events->where('action', 'not like', 'automation.%')->orWhere('actor_user_id', $actor->id))
                 ->orderByDesc('id')
                 ->limit(100)
                 ->get();
