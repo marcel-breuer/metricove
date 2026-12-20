@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\AnalyticsMonthlyDigest;
 use App\Models\HouseholdSettings;
 use App\Models\ModuleUserPermission;
 use App\Models\User;
@@ -14,6 +15,8 @@ use App\Models\VehicleOdometerReading;
 use App\Services\Modules\ModuleManagementService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class AnalyticsModuleTest extends TestCase
@@ -32,6 +35,42 @@ class AnalyticsModuleTest extends TestCase
         $this->getJson('/api/analytics/reports?year=2026&month=12')->assertOk()->assertJsonPath('sections', []);
         auth()->guard('web')->logout();
         $this->getJson('/api/analytics/reports?year=2026&month=12')->assertUnauthorized();
+    }
+
+    public function test_report_excludes_another_members_private_readings(): void
+    {
+        $admin = $this->member(true);
+        $viewer = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $owner = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $this->enable($admin, ['analytics', 'utilities']);
+        $this->grant($viewer, 'analytics', ['view' => true]);
+        $this->grant($viewer, 'utilities', ['view' => true]);
+        $meter = UtilityMeter::query()->create([
+            'owner_user_id' => null, 'created_by_user_id' => $admin->id, 'name' => 'Shared meter',
+            'meter_type' => 'electricity', 'unit' => 'kWh', 'is_private' => false,
+        ]);
+        CarbonImmutable::setTestNow('2026-12-15 12:00:00');
+        $this->utilityReading($meter, $owner, true, '987.000000', '2026-12-10');
+
+        $response = $this->actingAs($viewer, 'web')->getJson('/api/analytics/reports?year=2026&month=12')->assertOk();
+        $this->assertSame(0, $response->json('sections.utilities.current'));
+        $this->assertStringNotContainsString('987.000000', $response->getContent());
+        CarbonImmutable::setTestNow();
+    }
+
+    public function test_opted_in_monthly_digest_is_sent_once(): void
+    {
+        Mail::fake();
+        $admin = $this->member(true);
+        $recipient = User::factory()->create(['is_admin' => false, 'is_active' => true, 'monthly_digest_enabled' => true]);
+        $this->enable($admin, ['analytics', 'utilities']);
+        $this->grant($recipient, 'analytics', ['view' => true]);
+        $this->grant($recipient, 'utilities', ['view' => true]);
+
+        Artisan::call('analytics:send-monthly-digest');
+        Artisan::call('analytics:send-monthly-digest');
+
+        Mail::assertSent(AnalyticsMonthlyDigest::class, 1);
     }
 
     public function test_utility_and_vehicle_values_are_grouped_by_unit_and_hidden_readings_break_intervals(): void

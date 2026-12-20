@@ -7,6 +7,7 @@ export type CurrencyDisplay = 'code' | 'symbol';
 
 const german: Record<string, string> = {
 	'Monthly report and yearly review': 'Monatsbericht und Jahresrückblick',
+	'Cost': 'Kosten',
 	'Compare a period with the one before it.': 'Vergleiche einen Zeitraum mit dem vorherigen.',
 	'Year': 'Jahr', 'Period': 'Zeitraum', 'Full year': 'Ganzes Jahr', 'View report': 'Bericht anzeigen', 'Print report': 'Bericht drucken',
 	'Compared with': 'Verglichen mit', 'Previous period': 'Vorheriger Zeitraum', 'Change': 'Veränderung',

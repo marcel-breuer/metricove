@@ -25,6 +25,7 @@
 		type AnalyticsResponse,
 		type AnalyticsWidget
 	} from '#lib/analytics';
+	import { fetchAnalyticsReport, type AnalyticsReport } from '#lib/analytics-reports';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	const access = $derived(shell.modules.find((module) => module.key === 'analytics'));
@@ -57,7 +58,6 @@
 	let editGroup = $state<'unit' | 'record'>('unit');
 	let reportYear = $state(new Date().getFullYear());
 	let reportMonth = $state<number | null>(new Date().getMonth() + 1);
-	type AnalyticsReport = AnalyticsResponse & { period: { from: string; to: string }; comparison: { from: string; to: string }; sections: Record<string, { current: number | string; previous: number | string; delta: number; percent_delta: number | null }> };
 	let report = $state<AnalyticsReport | null>(null);
 	const reportLabels: Record<string, string> = { utilities: 'Utilities', vehicles: 'Vehicles', tasks: 'Completed tasks', meal_planning: 'Meals cooked', shopping: 'Shopping activity', pantry: 'Pantry activity' };
 	const monthLabels: Record<number, string> = { 1: 'January', 2: 'February', 3: 'March', 4: 'April', 5: 'May', 6: 'June', 7: 'July', 8: 'August', 9: 'September', 10: 'October', 11: 'November', 12: 'December' };
@@ -108,9 +108,7 @@
 	async function loadReport(): Promise<void> {
 		error = '';
 		try {
-			const query = new URLSearchParams({ year: String(reportYear) });
-			if (reportMonth !== null) query.set('month', String(reportMonth));
-				report = await api<AnalyticsReport>(`/api/analytics/reports?${query}`);
+			report = await fetchAnalyticsReport(reportYear, reportMonth);
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'Analytics could not be loaded.';
 		}
@@ -246,6 +244,12 @@
 						<p class="mt-3 text-2xl tabular-nums text-ink">{values.current}</p>
 						<p class="mt-1 text-sm text-ink-secondary">{$t('Previous period')}: {values.previous}</p>
 						<p class="mt-1 text-sm text-ink-secondary">{$t('Change')}: {values.delta} {values.percent_delta === null ? '' : `(${formatNumber(values.percent_delta, { maximumFractionDigits: 1 })}%)`}</p>
+						{#if 'current_cost' in values}
+							<p class="mt-2 text-sm text-ink-secondary">{$t('Cost')}: {values.current_cost} ({$t('Previous period')}: {values.previous_cost})</p>
+						{/if}
+						{#if 'current_readings' in values}
+							<p class="mt-2 text-sm text-ink-secondary">{$t('Readings')}: {values.current_readings} ({$t('Previous period')}: {values.previous_readings})</p>
+						{/if}
 					</Card>
 				{/each}
 			</div>

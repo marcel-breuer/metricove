@@ -156,7 +156,9 @@ class AnalyticsService
             $readings = DB::table('utility_readings')->whereIn('utility_meter_id', $meterIds)->where(function ($query) use ($actor, $readingType): void {
                 $query->where('is_private', false)->orWhere('owner_user_id', $actor->id)->orWhereExists(fn (QueryBuilder $permissions) => $permissions->selectRaw('1')->from('resource_user_permissions')->whereColumn('resource_user_permissions.resource_id', 'utility_readings.id')->where('resource_user_permissions.resource_type', $readingType)->where('resource_user_permissions.user_id', $actor->id)->where('resource_user_permissions.capability', ModuleCapability::View->value));
             });
-            $sections['utilities'] = ['current' => (clone $readings)->whereBetween('reading_date', [$start->toDateString(), $end->toDateString()])->count(), 'previous' => (clone $readings)->whereBetween('reading_date', [$previousStart->toDateString(), $previousEnd->toDateString()])->count()];
+            $currentConsumption = $this->utilityConsumption($actor, $start->toDateString(), $end->toDateString(), 'change', 'unit');
+            $previousConsumption = $this->utilityConsumption($actor, $previousStart->toDateString(), $previousEnd->toDateString(), 'change', 'unit');
+            $sections['utilities'] = ['current' => array_sum(array_map(static fn (array $days): float => array_sum(array_map('floatval', $days)), $currentConsumption)), 'previous' => array_sum(array_map(static fn (array $days): float => array_sum(array_map('floatval', $days)), $previousConsumption)), 'current_readings' => (clone $readings)->whereBetween('reading_date', [$start->toDateString(), $end->toDateString()])->count(), 'previous_readings' => (clone $readings)->whereBetween('reading_date', [$previousStart->toDateString(), $previousEnd->toDateString()])->count()];
         }
         if (isset($sections['vehicles'])) {
             $vehicleIds = $this->visibleResources($actor, Vehicle::class, 'vehicles', Vehicle::query())->pluck('id');
@@ -164,7 +166,9 @@ class AnalyticsService
             $costs = DB::table('vehicle_costs')->whereIn('vehicle_id', $vehicleIds)->where(function ($query) use ($actor, $costType): void {
                 $query->where('is_private', false)->orWhere('owner_user_id', $actor->id)->orWhereExists(fn (QueryBuilder $permissions) => $permissions->selectRaw('1')->from('resource_user_permissions')->whereColumn('resource_user_permissions.resource_id', 'vehicle_costs.id')->where('resource_user_permissions.resource_type', $costType)->where('resource_user_permissions.user_id', $actor->id)->where('resource_user_permissions.capability', ModuleCapability::View->value));
             });
-            $sections['vehicles'] = ['current' => (clone $costs)->whereBetween('period_start', [$start->toDateString(), $end->toDateString()])->sum('amount'), 'previous' => (clone $costs)->whereBetween('period_start', [$previousStart->toDateString(), $previousEnd->toDateString()])->sum('amount')];
+            $currentDistance = $this->vehicleDistance($actor, $start->toDateString(), $end->toDateString(), 'change', 'unit');
+            $previousDistance = $this->vehicleDistance($actor, $previousStart->toDateString(), $previousEnd->toDateString(), 'change', 'unit');
+            $sections['vehicles'] = ['current' => array_sum(array_map(static fn (array $days): float => array_sum(array_map('floatval', $days)), $currentDistance)), 'previous' => array_sum(array_map(static fn (array $days): float => array_sum(array_map('floatval', $days)), $previousDistance)), 'current_cost' => (clone $costs)->whereBetween('period_start', [$start->toDateString(), $end->toDateString()])->sum('amount'), 'previous_cost' => (clone $costs)->whereBetween('period_start', [$previousStart->toDateString(), $previousEnd->toDateString()])->sum('amount')];
         }
         if (isset($sections['tasks'])) {
             $tasks = $this->visibleResources($actor, HouseholdTask::class, 'household_tasks', HouseholdTask::query())->select('household_tasks.id');
@@ -189,7 +193,7 @@ class AnalyticsService
         foreach ($sections as &$section) {
             $current = (float) $section['current'];
             $previous = (float) $section['previous'];
-            $section = ['current' => $section['current'], 'previous' => $section['previous'], 'delta' => $current - $previous, 'percent_delta' => $previous == 0.0 ? null : (($current - $previous) / abs($previous)) * 100];
+            $section = [...$section, 'delta' => $current - $previous, 'percent_delta' => $previous == 0.0 ? null : (($current - $previous) / abs($previous)) * 100];
         }
         unset($section);
 
