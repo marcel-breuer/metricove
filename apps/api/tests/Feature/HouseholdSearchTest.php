@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\ModuleCapability;
 use App\Models\HouseholdSettings;
 use App\Models\ModuleUserPermission;
+use App\Models\RecentItem;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\Modules\ModuleAccessService;
@@ -53,6 +54,70 @@ class HouseholdSearchTest extends TestCase
         $this->getJson('/api/search?q=tomato')->assertUnauthorized();
     }
 
+    public function test_recent_search_routes_require_authentication_and_validate_module_names(): void
+    {
+        $member = $this->member();
+        $this->actingAs($member, 'web')->getJson('/api/search/recent')->assertOk()->assertExactJson(['results' => []]);
+        $this->actingAs($member, 'web')->postJson('/api/search/recent', ['module' => 'unknown', 'title' => 'Private title', 'url' => '/modules/notes/1'])->assertUnprocessable();
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/search/recent')->assertUnauthorized();
+        $this->postJson('/api/search/recent', [])->assertUnauthorized();
+    }
+
+    public function test_recent_records_are_member_scoped_deduplicated_capped_and_dropped_when_no_longer_visible(): void
+    {
+        $admin = $this->member(true);
+        $owner = $this->member();
+        $other = $this->member();
+        foreach ([$admin, $owner, $other] as $member) {
+            $this->grantNotes($member);
+        }
+        app(ModuleManagementService::class)->setEnabled($admin, 'notes', true);
+        $ids = [];
+        foreach (range(1, 11) as $number) {
+            $ids[$number] = (int) $this->actingAs($owner, 'web')->postJson('/api/notes', ['title' => "Recent note {$number}", 'body' => 'x'])->assertCreated()->json('note.id');
+        }
+
+        foreach ([1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as $number) {
+            $this->actingAs($owner, 'web')->postJson('/api/search/recent', [
+                'module' => 'notes', 'title' => "Recent note {$number}", 'url' => "/modules/notes/{$ids[$number]}",
+            ])->assertCreated();
+        }
+        $this->assertSame(10, RecentItem::query()->where('user_id', $owner->id)->count());
+        $recent = $this->actingAs($owner, 'web')->getJson('/api/search/recent')->assertOk()->assertJsonCount(10, 'results')
+            ->assertJsonPath('results.0.title', 'Recent note 11')->assertJsonMissingPath('results.0.id');
+        $this->assertNotContains('Recent note 1', array_column($recent->json('results'), 'title'));
+
+        // Another member never sees these and cannot plant a record they cannot view.
+        $this->actingAs($other, 'web')->getJson('/api/search/recent')->assertOk()->assertExactJson(['results' => []]);
+        $this->actingAs($other, 'web')->postJson('/api/search/recent', [
+            'module' => 'notes', 'title' => 'Recent note 11', 'url' => "/modules/notes/{$ids[11]}",
+        ])->assertNotFound();
+        $this->assertSame(0, RecentItem::query()->where('user_id', $other->id)->count());
+        $this->actingAs($owner, 'web')->postJson('/api/search/recent', [
+            'module' => 'notes', 'title' => 'Recent note 11', 'url' => '/modules/notes/999999',
+        ])->assertNotFound();
+
+        // Disabling the module hides the entries and removes the stale rows.
+        app(ModuleManagementService::class)->setEnabled($admin, 'notes', false);
+        $this->actingAs($owner, 'web')->getJson('/api/search/recent')->assertOk()->assertExactJson(['results' => []]);
+        $this->assertSame(0, RecentItem::query()->where('user_id', $owner->id)->count());
+    }
+
+    public function test_module_filter_accepts_repeated_modules_and_rejects_unknown_ones(): void
+    {
+        $admin = $this->member(true);
+        $owner = $this->member();
+        $this->grantNotes($admin);
+        $this->grantNotes($owner);
+        app(ModuleManagementService::class)->setEnabled($admin, 'notes', true);
+        $this->actingAs($owner, 'web')->postJson('/api/notes', ['title' => 'Filter probe', 'body' => 'x'])->assertCreated();
+
+        $this->actingAs($owner, 'web')->getJson('/api/search?q=probe&modules[]=notes&modules[]=tasks')->assertOk()->assertJsonCount(1, 'results');
+        $this->actingAs($owner, 'web')->getJson('/api/search?q=probe&modules[]=tasks')->assertOk()->assertExactJson(['results' => []]);
+        $this->actingAs($owner, 'web')->getJson('/api/search?q=probe&modules[]=bogus')->assertUnprocessable();
+    }
+
     public function test_search_respects_explicit_private_record_view_grants(): void
     {
         $admin = $this->member(true);
@@ -78,6 +143,11 @@ class HouseholdSearchTest extends TestCase
         $this->actingAs($viewer, 'web')->getJson('/api/search?q=bicycle')->assertOk()
             ->assertJsonPath('results.0.title', 'Private blue bicycle');
         $this->actingAs($admin, 'web')->getJson('/api/search?q=bicycle')->assertOk()->assertExactJson(['results' => []]);
+        $this->actingAs($viewer, 'web')->getJson('/api/search?q=bicycle&module=vehicles')->assertOk()
+            ->assertJsonCount(1, 'results')
+            ->assertJsonPath('results.0.title', 'Private blue bicycle');
+        $this->actingAs($viewer, 'web')->getJson('/api/search?q=bicycle&module=notes')->assertOk()->assertExactJson(['results' => []]);
+        $this->actingAs($viewer, 'web')->getJson('/api/search?q=bicycle&module=unknown')->assertUnprocessable();
     }
 
     private function member(bool $admin = false): User

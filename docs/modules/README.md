@@ -324,3 +324,9 @@ Sources: due reminders (`reminder`), due tasks (`task_due`), task assignments (`
 Reversible actions show a toast with an **Undo** button for about six seconds instead of asking for confirmation. The toast is announced through a polite live region, the button is keyboard reachable, and the timer pauses while the pointer or focus is on the toast. Undo calls the normal API with the `expected_version` returned by the original action, so permission and version checks apply again; a failed undo is reported instead of being retried.
 
 Converted: checking off a shopping item and archiving or restoring a note. Not converted: completing a task (there is no reopen endpoint), and permanent deletes of persistent records, which keep their confirmation dialog because they cannot be restored.
+
+## Global search
+
+The command palette groups record title matches by module and shows counts for each visible group. `GET /api/search?q=...` accepts repeated `modules[]` filters. Search results and module counts are restricted to enabled modules and records the current member can view. The palette shows up to ten recently opened visible records before a query is entered. Recent items are stored per member; `GET /api/search/recent` rechecks visibility and drops stale entries, and `POST /api/search/recent` records an opened `{module,title,url}` result. Members cannot read or change another member's recent items.
+
+Keyboard: the palette uses arrow keys to move through groups and results, Enter to open, Esc to close; the module filter chips are regular buttons in the tab order and are announced with their pressed state.
