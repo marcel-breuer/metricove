@@ -312,8 +312,15 @@ class McpController extends Controller
                 $tool = $message['params']['name'] ?? null;
                 if (is_string($tool)) {
                     $responseMessage = $responseMessages[$index] ?? $responsePayload;
-                    $error = is_array($responseMessage) && (isset($responseMessage['error']) || ($responseMessage['result']['isError'] ?? false));
-                    $result = ! isset($toolMetadata[$tool]) ? 'error' : ($error ? (in_array($psrResponse->getStatusCode(), [401, 403], true) ? 'denied' : 'error') : 'success');
+                    // A protocol-level error for a registered tool means this token may not call it; a tool-level isError is a failed run.
+                    $protocolError = is_array($responseMessage) && isset($responseMessage['error']);
+                    $toolError = is_array($responseMessage) && ($responseMessage['result']['isError'] ?? false);
+                    $result = match (true) {
+                        ! isset($toolMetadata[$tool]) => 'error',
+                        $protocolError => 'denied',
+                        $toolError => 'error',
+                        default => 'success',
+                    };
                     [$module, $type] = $toolMetadata[$tool] ?? ['core', 'read'];
                     $activityRecorder->record($token, $tool, $module, $type, $result);
                 }

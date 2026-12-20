@@ -713,6 +713,59 @@ class McpAccessTest extends TestCase
             ->assertOk()->assertJsonPath('result.isError', true);
     }
 
+    public function test_activity_attributes_module_and_type_from_the_tool_registry(): void
+    {
+        $admin = $this->admin();
+        $this->enableModule($admin, 'notes');
+        $this->grant($admin, 'notes', ['view' => true, 'create' => true, 'edit' => true]);
+        $secret = $this->createToken($admin, ['notes:view', 'notes:create', 'notes:edit']);
+
+        $this->mcp($secret, 'tools/call', ['name' => 'list_visible_notes', 'arguments' => (object) []])->assertOk();
+        $this->mcp($secret, 'tools/call', ['name' => 'preview_create_note', 'arguments' => ['title' => 'Activity probe', 'body' => 'activity-body-sentinel']])->assertOk();
+
+        $this->assertDatabaseHas('mcp_activity_logs', ['tool_name' => 'list_visible_notes', 'module' => 'notes', 'type' => 'read', 'result' => 'success']);
+        $this->assertDatabaseHas('mcp_activity_logs', ['tool_name' => 'preview_create_note', 'module' => 'notes', 'type' => 'write', 'result' => 'success']);
+        $this->assertDatabaseMissing('mcp_activity_logs', ['module' => 'list']);
+        $this->assertDatabaseMissing('mcp_activity_logs', ['module' => 'preview']);
+    }
+
+    public function test_activity_records_a_tool_the_token_may_not_use_without_storing_arguments(): void
+    {
+        $admin = $this->admin();
+        $this->enableModule($admin, 'notes');
+        $this->grant($admin, 'notes', ['view' => true, 'create' => true, 'edit' => true]);
+        $secret = $this->createToken($admin, ['notes:view']);
+
+        $this->mcp($secret, 'tools/call', ['name' => 'preview_create_note', 'arguments' => ['title' => 'denied-title-sentinel', 'body' => 'x']]);
+
+        $row = DB::table('mcp_activity_logs')->where('tool_name', 'preview_create_note')->first();
+        $this->assertNotNull($row);
+        $this->assertSame('denied', $row->result);
+        $this->assertStringNotContainsString('denied-title-sentinel', json_encode($row, JSON_THROW_ON_ERROR));
+    }
+
+    public function test_activity_list_paginates_combines_filters_and_ignores_foreign_tokens(): void
+    {
+        $owner = $this->admin();
+        $other = User::factory()->create(['is_admin' => true, 'is_active' => true]);
+        $token = McpAccessToken::query()->create(['user_id' => $owner->id, 'name' => 'Agent', 'token_hash' => hash('sha256', 'a'), 'scopes' => []]);
+        $foreign = McpAccessToken::query()->create(['user_id' => $other->id, 'name' => 'Other', 'token_hash' => hash('sha256', 'b'), 'scopes' => []]);
+        foreach (range(1, 30) as $i) {
+            McpActivityLog::query()->create(['mcp_access_token_id' => $token->id, 'user_id' => $owner->id, 'tool_name' => 'list_visible_notes', 'module' => 'notes', 'type' => 'read', 'result' => 'success', 'created_at' => now()->subMinutes($i)]);
+        }
+        McpActivityLog::query()->create(['mcp_access_token_id' => $token->id, 'user_id' => $owner->id, 'tool_name' => 'preview_create_note', 'module' => 'notes', 'type' => 'write', 'result' => 'success']);
+        McpActivityLog::query()->create(['mcp_access_token_id' => $foreign->id, 'user_id' => $other->id, 'tool_name' => 'list_visible_notes', 'module' => 'notes', 'type' => 'read', 'result' => 'success']);
+
+        $this->actingAs($owner, 'web');
+        $this->getJson('/api/profile/mcp/activity')->assertOk()->assertJsonPath('total', 31)->assertJsonCount(25, 'data');
+        $this->getJson('/api/profile/mcp/activity?page=2')->assertOk()->assertJsonCount(6, 'data');
+        $this->getJson('/api/profile/mcp/activity?module=notes&type=write')->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.tool_name', 'preview_create_note');
+        $this->getJson('/api/profile/mcp/activity?token='.$foreign->id)->assertOk()->assertJsonPath('total', 0);
+        $this->getJson('/api/profile/mcp/activity?type=bogus')->assertUnprocessable();
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/profile/mcp/activity')->assertUnauthorized();
+    }
+
     private function admin(): User
     {
         HouseholdSettings::query()->whereKey(1)->update(['setup_completed_at' => now()]);
