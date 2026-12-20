@@ -6,6 +6,14 @@ export type NumberLocale = 'de-DE' | 'en-US' | 'en-GB';
 export type CurrencyDisplay = 'code' | 'symbol';
 
 const german: Record<string, string> = {
+	'Monthly report and yearly review': 'Monatsbericht und Jahresrückblick',
+	'Compare a period with the one before it.': 'Vergleiche einen Zeitraum mit dem vorherigen.',
+	'Year': 'Jahr', 'Period': 'Zeitraum', 'Full year': 'Ganzes Jahr', 'View report': 'Bericht anzeigen', 'Print report': 'Bericht drucken',
+	'Compared with': 'Verglichen mit', 'Previous period': 'Vorheriger Zeitraum', 'Change': 'Veränderung',
+	'Completed tasks': 'Erledigte Aufgaben', 'Meals cooked': 'Gekochte Mahlzeiten', 'Shopping activity': 'Einkaufsaktivität', 'Pantry activity': 'Vorratsaktivität',
+	'January': 'Januar', 'February': 'Februar', 'March': 'März', 'April': 'April', 'May': 'Mai', 'June': 'Juni', 'July': 'Juli', 'August': 'August', 'September': 'September', 'October': 'Oktober', 'November': 'November', 'December': 'Dezember',
+	'Monthly analytics email': 'Monatliche Analyse-E-Mail',
+	'Send me a monthly summary of records visible to my account.': 'Sende mir monatlich eine Zusammenfassung der für mein Konto sichtbaren Einträge.',
 	'Success': 'Erfolgreich', 'Denied': 'Abgelehnt', 'Error': 'Fehler', 'Result': 'Ergebnis',
 	'Activity': 'Aktivität', 'MCP tool activity contains metadata only. Arguments and field values are never stored.': 'Die MCP-Aktivität enthält nur Metadaten. Argumente und Feldwerte werden nie gespeichert.', 'Token': 'Zugriffstoken', 'All tokens': 'Alle Tokens', 'All modules': 'Alle Module', 'All types': 'Alle Typen', 'Read': 'Lesen', 'Write': 'Schreiben', 'No MCP activity yet.': 'Noch keine MCP-Aktivität.', 'Time': 'Zeit', 'Tool': 'Werkzeug', 'Page {page} of {pages}': 'Seite {page} von {pages}', 'Activity could not be loaded.': 'Die Aktivität konnte nicht geladen werden.',
 	'MCP activity retention': 'Aufbewahrung der MCP-Aktivität', 'Retention period in days': 'Aufbewahrungsdauer in Tagen', 'Save retention period': 'Aufbewahrungsdauer speichern', 'Retention period saved.': 'Aufbewahrungsdauer gespeichert.', 'Retention period could not be saved.': 'Die Aufbewahrungsdauer konnte nicht gespeichert werden.',

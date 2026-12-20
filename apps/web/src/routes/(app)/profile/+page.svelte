@@ -43,6 +43,7 @@
 
 	let user: AuthUser | null = $state(null);
 	let name = $state('');
+	let monthlyDigestEnabled = $state(false);
 	let email = $state('');
 	let profileTab = $state<ProfileTab>('account');
 	let notificationPreferences = $state<NotificationPreferences>({ reminder: 'in_app', task_due: 'in_app', task_assigned: 'in_app', mcp_approval: 'in_app' });
@@ -207,6 +208,7 @@
 			}
 
 			user = result.user;
+			monthlyDigestEnabled = result.user.monthly_digest_enabled;
 			name = result.user.name;
 			email = result.user.email;
 			setUserPreferences(result.user);
@@ -258,7 +260,8 @@
 				},
 				body: JSON.stringify({
 					name, email, language: $uiLanguage, number_locale: $numberLocale,
-					default_currency: $defaultCurrency, currency_display: $currencyDisplay
+					default_currency: $defaultCurrency, currency_display: $currencyDisplay,
+					monthly_digest_enabled: monthlyDigestEnabled
 				})
 			});
 			const result = (await response.json()) as ApiResponse;
@@ -273,6 +276,7 @@
 			}
 
 			user = result.user;
+			monthlyDigestEnabled = result.user.monthly_digest_enabled;
 			name = result.user.name;
 			email = result.user.email;
 			setUserPreferences(result.user);
@@ -534,6 +538,13 @@
 						<div class="grid gap-2"><label class="text-sm font-[550] text-ink-secondary" for="default-currency">{$t('Currency')}</label><NativeSelect.Root variant="glass" id="default-currency" class="w-full" bind:value={$defaultCurrency}><NativeSelect.Option value="EUR">EUR</NativeSelect.Option><NativeSelect.Option value="USD">USD</NativeSelect.Option><NativeSelect.Option value="GBP">GBP</NativeSelect.Option><NativeSelect.Option value="CHF">CHF</NativeSelect.Option></NativeSelect.Root></div>
 						<div class="grid gap-2"><label class="text-sm font-[550] text-ink-secondary" for="currency-display">{$t('Currency display')}</label><NativeSelect.Root variant="glass" id="currency-display" class="w-full" bind:value={$currencyDisplay}><NativeSelect.Option value="code">{$t('Currency code (EUR)')}</NativeSelect.Option><NativeSelect.Option value="symbol">{$t('Currency symbol (€)')}</NativeSelect.Option></NativeSelect.Root></div>
 					</div>
+					<label class="flex items-start gap-3 text-sm text-ink-secondary">
+						<input type="checkbox" bind:checked={monthlyDigestEnabled} class="mt-1 size-4 accent-accent-ink" />
+						<span>
+							<span class="block font-medium text-ink">{$t('Monthly analytics email')}</span>
+							<span class="block">{$t('Send me a monthly summary of records visible to my account.')}</span>
+						</span>
+					</label>
 					{#if message}<Notice tone="success" message={$t(message)} />{/if}{#if error}<Notice tone="error" message={$t(error)} />{/if}
 					<Button size="medium" variant="primary" type="submit" disabled={busy}>{busy ? $t('Saving…') : $t(ACTION_LABELS.save)}</Button>
 				</form>

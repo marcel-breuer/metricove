@@ -55,6 +55,12 @@
 	let editChart = $state<AnalyticsChartType>('line');
 	let editMeasure = $state<'change' | 'value'>('change');
 	let editGroup = $state<'unit' | 'record'>('unit');
+	let reportYear = $state(new Date().getFullYear());
+	let reportMonth = $state<number | null>(new Date().getMonth() + 1);
+	type AnalyticsReport = AnalyticsResponse & { period: { from: string; to: string }; comparison: { from: string; to: string }; sections: Record<string, { current: number | string; previous: number | string; delta: number; percent_delta: number | null }> };
+	let report = $state<AnalyticsReport | null>(null);
+	const reportLabels: Record<string, string> = { utilities: 'Utilities', vehicles: 'Vehicles', tasks: 'Completed tasks', meal_planning: 'Meals cooked', shopping: 'Shopping activity', pantry: 'Pantry activity' };
+	const monthLabels: Record<number, string> = { 1: 'January', 2: 'February', 3: 'March', 4: 'April', 5: 'May', 6: 'June', 7: 'July', 8: 'August', 9: 'September', 10: 'October', 11: 'November', 12: 'December' };
 
 	$effect(() => {
 		if (!shell.loading && canView) void loadDashboard();
@@ -96,6 +102,17 @@
 			error = cause instanceof Error ? cause.message : 'Analytics could not be loaded.';
 		} finally {
 			loading = false;
+		}
+	}
+
+	async function loadReport(): Promise<void> {
+		error = '';
+		try {
+			const query = new URLSearchParams({ year: String(reportYear) });
+			if (reportMonth !== null) query.set('month', String(reportMonth));
+				report = await api<AnalyticsReport>(`/api/analytics/reports?${query}`);
+		} catch (cause) {
+			error = cause instanceof Error ? cause.message : 'Analytics could not be loaded.';
 		}
 	}
 
@@ -206,6 +223,34 @@
 
 	{#if error}<Notice tone="error" message={error} class="mt-5" />{/if}
 	{#if message}<Notice tone="success" message={message} class="mt-5" />{/if}
+
+	<Card as="section" variant="glass" class="mt-6 p-4 sm:p-6 print:break-after-page" aria-labelledby="report-heading">
+		<div class="flex flex-wrap items-end justify-between gap-4 print:hidden">
+			<div>
+				<h2 id="report-heading" class="text-xl font-semibold text-ink">{$t('Monthly report and yearly review')}</h2>
+				<p class="mt-1 text-sm text-ink-secondary">{$t('Compare a period with the one before it.')}</p>
+			</div>
+			<div class="flex flex-wrap items-end gap-3">
+				<label class="text-sm text-ink-secondary">{$t('Year')}<Input type="number" min="2000" max="2100" bind:value={reportYear} class="mt-1 w-28" /></label>
+				<label class="text-sm text-ink-secondary">{$t('Period')}<NativeSelect.Root variant="glass" bind:value={reportMonth} class="mt-1 w-40"><NativeSelect.Option value={null}>{$t('Full year')}</NativeSelect.Option>{#each Object.entries(monthLabels) as [value, label] (value)}<NativeSelect.Option value={Number(value)}>{$t(label)}</NativeSelect.Option>{/each}</NativeSelect.Root></label>
+				<Button size="small" variant="secondary" onclick={loadReport}>{$t('View report')}</Button>
+				<Button size="small" variant="secondary" onclick={() => window.print()}>{$t('Print report')}</Button>
+			</div>
+		</div>
+		{#if report}
+			<p class="mt-4 text-sm text-ink-secondary">{report.period.from} – {report.period.to} · {$t('Compared with')} {report.comparison.from} – {report.comparison.to}</p>
+			<div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+				{#each Object.entries(report.sections) as [key, values] (key)}
+					<Card as="article" variant="default" class="p-4">
+						<h3 class="font-semibold text-ink">{$t(reportLabels[key] ?? key)}</h3>
+						<p class="mt-3 text-2xl tabular-nums text-ink">{values.current}</p>
+						<p class="mt-1 text-sm text-ink-secondary">{$t('Previous period')}: {values.previous}</p>
+						<p class="mt-1 text-sm text-ink-secondary">{$t('Change')}: {values.delta} {values.percent_delta === null ? '' : `(${formatNumber(values.percent_delta, { maximumFractionDigits: 1 })}%)`}</p>
+					</Card>
+				{/each}
+			</div>
+		{/if}
+	</Card>
 
 	{#if canCreate}
 		<Modal bind:open={createOpen} title={$t('Add a chart')} description={$t('Available charts follow your current module access.')}>
