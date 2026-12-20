@@ -18,6 +18,7 @@ class ApiContractGenerator extends OpenApiGenerator
         'admin' => 'Administration',
         'ai' => 'AI assistant',
         'analytics' => 'Analytics',
+        'automations' => 'Household automations',
         'auth' => 'Authentication',
         'health' => 'Health',
         'invitations' => 'Setup and invitations',

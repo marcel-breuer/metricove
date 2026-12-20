@@ -26,6 +26,10 @@ Each module must operate independently where sensible. Cross-module interactions
 ## AI architecture
 An optional local or remote AI provider adapter supports narrow, typed domain tools. Supported remote choices include Claude, Gemini and OpenRouter alongside OpenAI-compatible endpoints. Laravel applies the same authorization logic regardless of UI, REST or MCP caller. No direct LLM-supplied SQL. Writes require preview, explicit human approval, idempotency and audit. Core operations do not require an AI provider.
 
+## Household automation execution
+
+The scheduler runs `automations:scan` every 15 minutes. Each rule executes in a database transaction that serializes changes to household access and locks the rule before checking its current configuration. The runner resolves the active owner, rechecks module and resource access through the shared policy service, and calls the existing Shopping, Tasks or Notifications service. The action, run record and trigger state commit together. The catalogue writes only local application data and defines no user-authored code or callable commands. See the [household automation contract](../modules/README.md#household-automations) for trigger and privacy semantics.
+
 ## Data integrity and operations
 Money and physical quantities are decimal with explicit currency/units. Schema changes are versioned Laravel migrations; background jobs are idempotent and verify active module state at execution time. Persistent database/media backups and restore drills, secure secrets, healthchecks and tested upgrades are release requirements.
 

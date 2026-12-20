@@ -487,6 +487,11 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 							<a {...props} href="/profile" aria-current={isActive('/profile') ? 'page' : undefined}>{$t('Profile & account')}</a>
 						{/snippet}
 					</DropdownMenu.Item>
+					<DropdownMenu.Item class={accountItemClass}>
+						{#snippet child({ props })}
+							<a {...props} href="/settings/automations" aria-current={isActive('/settings/automations') ? 'page' : undefined}>{$t('Automations')}</a>
+						{/snippet}
+					</DropdownMenu.Item>
 					<DropdownMenu.Item class={accountItemClass} onSelect={() => void signOut()}>{$t('Sign out')}</DropdownMenu.Item>
 				</DropdownMenu.Group>
 			</DropdownMenu.Content>

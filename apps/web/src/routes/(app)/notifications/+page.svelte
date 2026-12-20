@@ -45,6 +45,7 @@
 	}
 
 	function href(item: NotificationItem): string {
+		if (item.source === 'automation') return '/settings/automations';
 		if (item.source === 'mcp_approval') return '/approvals';
 		if (item.module === 'tasks' && item.subject_id) return `/modules/tasks?task=${item.subject_id}`;
 		if (item.module && item.subject_id) return `/modules/${item.module}/${item.subject_id}`;
@@ -96,7 +97,7 @@
 				{#each items as item (item.id)}
 					<li class="flex items-center justify-between gap-4 py-4">
 						<div>
-							<p class={item.read_at ? 'text-ink-muted' : 'font-medium text-ink'}>{$t(item.title_key)}</p>
+							<p class={item.read_at ? 'text-ink-muted' : 'font-medium text-ink'}>{$t(item.title_key)}{#if item.source === 'automation' && item.title_params.title} · {item.title_params.title}{/if}</p>
 							<p class="text-xs text-ink-muted">{item.created_at}</p>
 						</div>
 						<div class="flex gap-2">

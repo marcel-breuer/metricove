@@ -16,6 +16,8 @@ tags:
   -
     name: Health
   -
+    name: 'Household automations'
+  -
     name: 'Meal planning'
   -
     name: Modules
@@ -680,6 +682,281 @@ paths:
       security:
         -
           sessionCookie: {}
+  /api/automations:
+    get:
+      summary: 'Get automations'
+      operationId: listOwnedRulesAndSummariesOfHouseholdSharedRules
+      description: ''
+      parameters:
+        -
+          in: query
+          name: page
+          description: 'Page number, starting at 1.'
+          required: false
+          schema:
+            type: integer
+            description: 'Page number, starting at 1.'
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+      tags:
+        - 'Household automations'
+      security:
+        -
+          sessionCookie: {}
+    post:
+      summary: 'Create automations'
+      operationId: createAPausedAutomationEnableItToBeginEvaluation
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - 'Household automations'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: 'Must not be greater than 120 characters.'
+                visibility:
+                  type: string
+                  description: ''
+                  enum:
+                    - private
+                    - household
+                trigger:
+                  type: string
+                  description: ''
+                  enum:
+                    - pantry_low
+                    - meter_overdue
+                    - vehicle_service
+                    - task_completed
+                subject_id:
+                  type: integer
+                  description: 'Must be at least 1.'
+                trigger_threshold:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Required for meter_overdue (1–365 days) and vehicle_service (1–1,000,000 odometer units). Omit for the other triggers. Must be at least 1. Must not be greater than 1000000.'
+                action:
+                  type: string
+                  description: ''
+                  enum:
+                    - add_shopping_item
+                    - create_task
+                    - create_notification
+                shopping_list_id:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Required for add_shopping_item. Omit for the other actions. Must be at least 1.'
+                action_text:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Action title or shopping item name. Omit for a pantry refill using the original item and missing quantity. Must not be greater than 180 characters.'
+              required:
+                - name
+                - visibility
+                - trigger
+                - subject_id
+                - action
+      security:
+        -
+          sessionCookie: {}
+  '/api/automations/{rule}':
+    put:
+      summary: 'Replace automations'
+      operationId: replaceTheConfigurationOfAnOwnedAutomation
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - 'Household automations'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: 'Must not be greater than 120 characters.'
+                visibility:
+                  type: string
+                  description: ''
+                  enum:
+                    - private
+                    - household
+                trigger:
+                  type: string
+                  description: ''
+                  enum:
+                    - pantry_low
+                    - meter_overdue
+                    - vehicle_service
+                    - task_completed
+                subject_id:
+                  type: integer
+                  description: 'Must be at least 1.'
+                trigger_threshold:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Required for meter_overdue (1–365 days) and vehicle_service (1–1,000,000 odometer units). Omit for the other triggers. Must be at least 1. Must not be greater than 1000000.'
+                action:
+                  type: string
+                  description: ''
+                  enum:
+                    - add_shopping_item
+                    - create_task
+                    - create_notification
+                shopping_list_id:
+                  type:
+                    - integer
+                    - 'null'
+                  description: 'Required for add_shopping_item. Omit for the other actions. Must be at least 1.'
+                action_text:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Action title or shopping item name. Omit for a pantry refill using the original item and missing quantity. Must not be greater than 180 characters.'
+              required:
+                - name
+                - visibility
+                - trigger
+                - subject_id
+                - action
+      security:
+        -
+          sessionCookie: {}
+    delete:
+      summary: 'Delete automations'
+      operationId: deleteAnOwnedAutomationAndItsRunHistory
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - 'Household automations'
+      security:
+        -
+          sessionCookie: {}
+    parameters:
+      -
+        in: path
+        name: rule
+        required: true
+  '/api/automations/{rule}/enabled':
+    patch:
+      summary: 'Update automations enabled'
+      operationId: enableOrPauseAnOwnedAutomation
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - 'Household automations'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled:
+                  type: boolean
+                  description: ''
+              required:
+                - enabled
+      security:
+        -
+          sessionCookie: {}
+    parameters:
+      -
+        in: path
+        name: rule
+        required: true
+  '/api/automations/{rule}/runs':
+    get:
+      summary: 'Get automations runs'
+      operationId: listTheLast50AttemptedRunsOfAnOwnedAutomation
+      description: ''
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+      tags:
+        - 'Household automations'
+      security:
+        -
+          sessionCookie: {}
+    parameters:
+      -
+        in: path
+        name: rule
+        required: true
   /api/notifications:
     get:
       summary: 'Get notifications'
