@@ -39,7 +39,8 @@ class HouseholdSearchController extends Controller
         abort_unless($match !== null, 404);
         DB::transaction(function () use ($actor, $data): void {
             RecentItem::query()->updateOrCreate(['user_id' => $actor->id, 'module' => $data['module'], 'subject_id' => $data['url']], ['title' => $data['title'], 'url' => $data['url'], 'opened_at' => now()]);
-            RecentItem::query()->where('user_id', $actor->id)->orderByDesc('opened_at')->skip(10)->take(100)->delete();
+            $keep = RecentItem::query()->where('user_id', $actor->id)->orderByDesc('opened_at')->limit(10)->pluck('id');
+            RecentItem::query()->where('user_id', $actor->id)->whereNotIn('id', $keep)->delete();
         });
 
         return response()->json(['saved' => true], 201);

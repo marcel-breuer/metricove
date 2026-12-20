@@ -1,4 +1,5 @@
 <script lang="ts">
+import { recentSearchRecords, rememberSearchRecord } from '#lib/search';
 type HouseholdSearchResult = { type: string; title: string; url: string };
 
 	import { iconButton } from '#lib/ui/styles';
@@ -317,8 +318,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 		}
 		searchBusy = true;
 		searchTimer = setTimeout(() => {
-			const moduleParam = searchModule ? `&module=${encodeURIComponent(searchModule)}` : '';
-			void apiRequest<{ results: HouseholdSearchResult[] }>(`/api/search?q=${encodeURIComponent(query.trim())}${moduleParam}`)
+			void apiRequest<{ results: HouseholdSearchResult[] }>(`/api/search?q=${encodeURIComponent(query.trim())}`)
 				.then((response) => {
 					if (request === searchRequest) searchResults = response.results;
 				})
@@ -333,7 +333,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 
 	function openSearchResult(url: string): void {
 		const result = [...recentResults, ...searchResults].find((item) => item.url === url);
-		if (result) void apiRequest('/api/search/recent', 'POST', { module: result.type, title: result.title, url: result.url }).catch(() => undefined);
+		if (result) void rememberSearchRecord(result).catch(() => undefined);
 		if (searchTimer) clearTimeout(searchTimer);
 		searchRequest++;
 		searchBusy = false;
@@ -349,7 +349,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 		drawerOpen = false;
 		searchModule = '';
 		searchOpen = true;
-		void apiRequest<{ results: HouseholdSearchResult[] }>('/api/search/recent').then((response) => { recentResults = response.results; }).catch(() => { recentResults = []; });
+		void recentSearchRecords().then((results) => { recentResults = results; }).catch(() => { recentResults = []; });
 	}
 
 	function selectSearchModule(module: string): void {
@@ -362,6 +362,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 		for (const result of searchResults) groups.set(result.type, [...(groups.get(result.type) ?? []), result]);
 		return [...groups.entries()];
 	});
+	let visibleSearchGroups = $derived(searchGroups.filter(([module]) => !searchModule || module === searchModule));
 
 	function askAssistant(): void {
 		const question = searchQuery.trim();
@@ -638,7 +639,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 							{/each}
 						</Command.Group>
 					{/each}
-					{#each searchGroups as [module, results] (module)}
+					{#each visibleSearchGroups as [module, results] (module)}
 						<Command.Group heading={`${$t(searchTypeLabels[module] ?? 'Records')} · ${results.length}`}>
 							{#each results as result (`${result.type}-${result.title}-${result.url}`)}
 								<Command.Item value={`${$t(searchTypeLabels[result.type] ?? 'Records')} ${result.title}`} onSelect={() => openSearchResult(result.url)} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">

@@ -1,5 +1,9 @@
 # Optional module contract
 
+## Global search
+
+The command palette groups record title matches by module and shows counts for each visible group. `GET /api/search?q=...` accepts repeated `modules[]` filters. Search results and module counts are restricted to enabled modules and records the current member can view. The palette shows up to ten recently opened visible records before a query is entered. Recent items are stored per member; `GET /api/search/recent` rechecks visibility and drops stale entries, and `POST /api/search/recent` records an opened `{module,title,url}` result. Members cannot read or change another member's recent items.
+
 ## Scope
 The always-enabled Core owns accounts, household setup, invitation identity, admin status, module states, access permissions and audit. Feature modules are versioned code bundled with the installation; the admin can enable or disable them without discarding existing data.
 
