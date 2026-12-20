@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\McpAccessToken;
+use App\Models\User;
 use App\Services\AI\AssistantToolRegistry;
 use App\Services\Mcp\AssistantReadToolHandler;
 use App\Services\Mcp\McpAccessService;
@@ -12,6 +13,7 @@ use App\Services\Mcp\McpApiReference;
 use App\Services\Mcp\McpCompactToolHandler;
 use App\Services\Mcp\McpDomainReadToolHandler;
 use App\Services\Mcp\McpDomainReadWorkflowRegistry;
+use App\Services\Mcp\McpHouseholdOverview;
 use App\Services\Mcp\McpWriteCompleteToolHandler;
 use App\Services\Mcp\McpWriteStatusToolHandler;
 use App\Services\Mcp\McpWriteToolHandler;
@@ -62,6 +64,7 @@ class McpController extends Controller
         McpApiReference $apiReference,
         HouseholdSearchService $householdSearch,
         McpActivityRecorder $activityRecorder,
+        McpHouseholdOverview $overview,
     ): Response {
         $psrFactory = new Psr17Factory;
         $requestFactory = new PsrHttpFactory($psrFactory, $psrFactory, $psrFactory, $psrFactory);
@@ -116,6 +119,64 @@ class McpController extends Controller
             'text/markdown',
         );
 
+        $resourceReads = [
+            'metricove://mcp/household-overview' => ['household_overview', ['core:profile:view']],
+            'metricove://mcp/current-meal-plan-week' => ['list_meal_plan_week', ['meal_planning:view', 'recipes:view']],
+            'metricove://mcp/pantry-snapshot' => ['list_visible_pantry_items', ['pantry:view']],
+            'metricove://mcp/open-tasks' => ['list_visible_tasks', ['tasks:view']],
+        ];
+        foreach ($resourceReads as $uri => [$readName, $requiredScopes]) {
+            if (array_diff($requiredScopes, $scopes) !== []) {
+                continue;
+            }
+            $server->addResource(
+                function () use ($readName, $actor, $scopes, $registry, $domainReadRegistry, $overview): string {
+                    /** @var User $resourceActor */
+                    $resourceActor = $actor;
+                    if ($readName === 'household_overview') {
+                        return json_encode($overview->read($resourceActor, $scopes), JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
+                    }
+                    $args = $readName === 'list_meal_plan_week' ? ['week_start' => now()->startOfWeek()->toDateString()] : [];
+                    try {
+                        $result = $domainReadRegistry->execute($readName, $resourceActor, $args);
+                    } catch (\InvalidArgumentException $exception) {
+                        $result = $registry->execute($resourceActor, $readName, $args);
+                    }
+
+                    return json_encode($result, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
+                },
+                $uri,
+                str_replace(['metricove://mcp/', '-'], ['', '_'], $uri),
+                ucfirst(str_replace('-', ' ', substr($uri, strlen('metricove://mcp/')))),
+                'Permission-filtered read-only data for the token owner.',
+                'application/json',
+            );
+        }
+
+        if (in_array('meal_planning:view', $scopes, true) && in_array('recipes:view', $scopes, true) && in_array('shopping:create', $scopes, true)) {
+            $server->addPrompt(
+                fn (): array => [['role' => 'user', 'content' => 'Plan meals for the current week using list_meal_plan_week and available recipe reads. Check pantry with list_visible_pantry_items and existing lists with list_visible_shopping_lists. Prepare a shopping list only with the matching preview_* tool. Show the preview and wait for explicit approval in Metricove before completing the write with complete_approved_mcp_change.']],
+                'plan_meals_and_shopping_list', 'Plan meals and shopping', 'Plan this week using visible meals, recipes and pantry, then prepare a shopping list through the approval flow.',
+            );
+        }
+        if (in_array('utilities:view', $scopes, true) && in_array('utilities:create', $scopes, true)) {
+            $server->addPrompt(
+                fn (): array => [['role' => 'user', 'content' => 'Run a monthly meter reading round. Use list_visible_utility_meters and the relevant reading history tools, then ask me for any missing readings. Prepare each entry with preview_utility_reading and wait for approval in Metricove before calling complete_approved_utility_reading with a fresh UUID idempotency key.']],
+                'monthly_meter_reading_round', 'Monthly meter reading round', 'Review visible meters and prepare readings for explicit approval.',
+            );
+        }
+        if (in_array('vehicles:view', $scopes, true)) {
+            $server->addPrompt(
+                fn (): array => [['role' => 'user', 'content' => 'Check visible vehicle costs for the current year with show_visible_vehicle_cost_comparison and inspect relevant records with list_visible_vehicle_records. Summarize costs by currency. Propose any changes only with a matching preview_* tool and wait for approval in Metricove before completion.']],
+                'vehicle_cost_check', 'Vehicle cost check', 'Review visible vehicle costs and suggest approved follow-ups.',
+            );
+        }
+        if (in_array('pantry:view', $scopes, true) && in_array('pantry:edit', $scopes, true)) {
+            $server->addPrompt(
+                fn (): array => [['role' => 'user', 'content' => 'Review expiring pantry items using list_visible_pantry_items. Suggest a cleanup plan, then prepare changes only with matching pantry preview_* tools. Show each preview and wait for my explicit approval in Metricove before calling complete_approved_mcp_change.']],
+                'pantry_expiry_cleanup', 'Pantry expiry clean-up', 'Review expiring visible pantry items and prepare approved changes.',
+            );
+        }
         $server->addPrompt(
             fn (): array => [['role' => 'user', 'content' => 'Review my household for the coming week using only the Metricove read tools available to this token. Check open reminders, due tasks, the meal plan week, shopping lists and pantry items that expire soon. Summarize what needs attention, grouped by module, and propose follow-ups. Do not make changes; if a change is useful, name the preview tool you would use and wait for my instruction.']],
             'weekly_household_review',
