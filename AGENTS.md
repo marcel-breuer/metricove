@@ -37,21 +37,17 @@ These instructions apply to humans and AI assistants (Codex, Copilot, Claude Cod
 
 Metricove uses shadcn-svelte in its SvelteKit UI. For new UI views, redesigns, and targeted UI reviews, use the repository skill `$ui-polish` (vendored from unslop) at [.agents/skills/ui-polish/SKILL.md](.agents/skills/ui-polish/SKILL.md). Audit the rendered interface before proposing or making visual changes, then follow the skill's direction and review steps. Preserve Metricove's branding, design tokens, shared component APIs, responsive behavior, accessibility, and localization rules in [Frontend components and i18n](.agent/skills/frontend-components-i18n/SKILL.md). Keep existing product behavior and agent rules; make only changes supported by the audit, and do not introduce a full redesign without the user's request.
 
-## CI/CD-Pipeline (Stand 2026-12-04)
+## CI/CD-Pipeline
 
-PR- und Main-CI führt Backend- und Frontend-Tests aus. Formatierung, PHPStan, Frontend-Typecheck und die PostgreSQL-spezifischen Backend-Tests laufen ebenfalls in GitHub Actions. Composer- und Bun-Abhängigkeitsaudits laufen wöchentlich sowie manuell; sie blockieren keine Pull Requests.
+PR- und Main-CI führt Backend- und Frontend-Tests aus. Formatierung, PHPStan, Frontend-Typecheck und die PostgreSQL-spezifischen Backend-Tests laufen ebenfalls in GitHub Actions. Abhängigkeitsaudits laufen nur wöchentlich/manuell und blockieren keine Pull Requests.
 
 **Behaltene Workflows**
 - `quality-gates.yml` (PR und push auf `main`): Backend-Unit-/Feature-Tests (`composer test`, PHP 8.4, SQLite), Pint (`composer pint:check`), PHPStan (`composer analyse`), Frontend-Unit-Tests (`bun test`), Svelte-Typecheck (`bun run check`) und die vollständige Backend-Test-Suite auf PostgreSQL. Die PostgreSQL-Umgebung führt auch die drei PostgreSQL-spezifischen Concurrency-Regressionstests mit `pcntl`/`posix` aus. Required für Release-Automation.
 - `dependency-audit.yml` (wöchentlich und manuell): Composer- und Bun-Abhängigkeitsaudits.
-- `compose-build.yml` (nur push auf `main`): Compose-Konfiguration prüfen, Release-Images für AMD64/ARM64 validieren (ohne Veröffentlichung), Upgrade-/Rollback- und Backup-/Restore-Smoke-Tests. Nur noch Release-Gate, keine PR-Läufe mehr.
+- `dependabot-auto-merge.yml` (Dependabot-PRs): wartet auf alle Checks des PR und merged dann automatisch.
+- `compose-build.yml` (nur push auf `main`): Compose-Konfiguration prüfen, Release-Images für AMD64/ARM64 validieren (ohne Veröffentlichung), Upgrade-/Rollback- und Backup-/Restore-Smoke-Tests. Release-Gate, keine PR-Läufe.
 - `release-please.yml` (push auf `main`, manuell): Release-PR erstellen/aktualisieren, Tags und GitHub-Releases erzeugen. Wartet auf erfolgreiche `quality-gates.yml`- und `compose-build.yml`-Läufe für denselben Commit.
 - `publish-images.yml` (Release `published`): Container-Images für API, Web und Gateway veröffentlichen. Prüft Tag-Format, CHANGELOG-Eintrag und erfolgreiche Main-CI für den Release-Commit.
-
-**Entfernte Workflows und Jobs**
-- `dependabot-auto-merge.yml`: Auto-Merge von Dependabot-PRs entfernt; Dependabot-PRs werden manuell gemergt.
-- `quality-gates.yml`: Commit-/PR-Titel-Prüfung (Conventional Commits) und Frontend-Build-only-Prüfung bleiben entfernt. Security-Audits laufen separat nach Zeitplan statt bei jedem PR.
-- `compose-build.yml` PR-Trigger: entfernt, da PR-Läufe nur Build-Validierung ohne Release-Bezug waren.
 
 **Regel: Vor jedem PR lokal alle Pipeline-Schritte ausführen**
 Vor dem PR die Befehle der PR-relevanten Jobs lokal ausführen und die Ergebnisse in die PR-Beschreibung schreiben:
