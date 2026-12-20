@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import RowActions from '#lib/ui/RowActions.svelte';
 	import { chartTip } from '#lib/ui/chart-tip';
 	import { ACTION_LABELS } from '#lib/action-labels';
@@ -596,7 +598,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 </svelte:head>
 
 {#if loading}
-	<Alert variant="glass" role="status" class="p-6 text-sm text-ink-secondary">{$t("Loading vehicle…")}</Alert>
+	<Skeleton variant="list" label={$t("Loading vehicle…")} />
 {:else if !canView}
 	<Card as="section" variant="warning" class="mx-auto max-w-2xl p-6 sm:p-8"><p class="text-sm font-medium text-warning">{$t("Read-only permission for Vehicles is required.")}</p><h1 class="mt-2 text-2xl font-semibold text-ink">{$t("This vehicle is private to its authorized members.")}</h1><p class="mt-3 text-sm leading-6 text-ink-muted">{$t("An administrator can enable Vehicles and grant the specific module permission. Private vehicle records still require an explicit record grant.")}</p><Button href="/modules/vehicles" variant="secondary" class="mt-6 border-line-strong bg-transparent text-ink-secondary hover:not-disabled:border-accent-ink hover:not-disabled:bg-transparent">{$t("Back to Vehicles")}</Button></Card>
 {:else if vehicle}
@@ -742,7 +744,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 
 			<section aria-labelledby="odometer-history-heading">
 				<div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-sm font-medium text-accent-ink">{$t("Odometer history")}</p><h2 id="odometer-history-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Chronological timeline")}</h2></div><span class="text-xs text-ink-subtle">{odometerReadings.length} {$t("recent readings")}</span></div>
-				{#if odometerReadings.length === 0}<Card variant="glass" class="mt-4 rounded-[20px] p-6"><h3 class="font-semibold text-ink">{$t("No odometer readings yet.")}</h3><p class="mt-2 text-sm leading-6 text-ink-muted">{$t("Record the current odometer to begin the vehicle timeline.")}</p></Card>
+				{#if odometerReadings.length === 0}<EmptyState title="No odometer readings yet." description="Record the current odometer to begin the vehicle timeline." class="mt-4" />
 				{:else}<ol class="mt-4 space-y-3">{#each [...odometerReadings].reverse() as reading (`${reading.source ?? 'odometer'}-${reading.id}`)}<Card as="li" variant="glass" class="p-4 sm:p-5"><div class="flex flex-wrap items-start justify-between gap-4"><div><time datetime={reading.reading_date} class="font-semibold text-ink">{formatDate(reading.reading_date)}</time><p class="mt-2 text-2xl font-semibold tracking-tight text-ink">{formatMeasurement(reading.value, reading.unit)} <span class="text-sm font-medium text-ink-muted">{reading.unit}</span></p>{#if reading.source === 'fuel' || reading.source === 'charging' || reading.source === 'maintenance'}<p class="mt-1 text-xs text-ink-subtle">{$t(reading.source === 'fuel' ? 'From a fuel entry' : reading.source === 'charging' ? 'From a charging entry' : 'From a service record')}</p>{/if}{#if reading.note}<Markdown class="mt-2 text-sm text-ink-muted" value={reading.note} />{/if}</div><div class="min-w-36 text-left sm:text-right"><span class="block text-xs text-ink-subtle">{$t("Since previous")}</span><span class="mt-1 block text-base font-semibold text-accent-ink">{formatMeasurement(reading.distance_since_previous, reading.unit)} {reading.distance_since_previous === null ? '' : reading.unit}</span>{#if reading.days_since_previous !== null}<span class="mt-1 block text-xs text-ink-subtle">{$t('{count} days since the previous reading', { count: reading.days_since_previous })}</span>{/if}</div></div>
 							<div class="mt-4 flex flex-wrap gap-3 border-t border-line pt-3">{#if reading.can_edit}<RowActions onEdit={() => beginCorrection(reading)} onDelete={() => { deleteTarget = { id: reading.id, type: 'odometer' }; deleteOpen = true; }} />{/if}{#if reading.revision_count > 0}<Button type="button" onclick={() => void loadRevisions(reading.id)} variant="ghost" size="small" class="rounded-lg px-2 text-sm font-medium text-ink-secondary">{$t(revisionsByReading[reading.id]?.length ? 'Hide correction history' : 'Correction history')}</Button>{/if}</div>
 							{#if editingReadingId === reading.id}
@@ -761,7 +763,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 									{/snippet}
 								</Modal>
 							{/if}
-							{#if revisionsByReading[reading.id]?.length}<ol class="mt-3 space-y-2 rounded-xl bg-page p-3" aria-label={$t("Odometer correction history")}>{#each revisionsByReading[reading.id] as revision (revision.id)}<li class="border-l-2 border-line-strong pl-3 text-sm"><p class="font-medium text-ink-secondary">{formatDate(revision.old_reading_date)}: {formatMeasurement(revision.old_value, reading.unit)} → {formatDate(revision.new_reading_date)}: {formatMeasurement(revision.new_value, reading.unit)} {reading.unit}</p>{#if revision.reason}<p class="mt-1 text-ink-muted">{revision.reason}</p>{/if}<time class="mt-1 block text-xs text-ink-subtle">{formatDateTime(revision.changed_at)}</time></li>{/each}</ol>{:else if revisionsLoading === reading.id}<Alert variant="plain" role="status" class="mt-3 text-xs text-ink-subtle">{$t("Loading correction history…")}</Alert>{/if}
+							{#if revisionsByReading[reading.id]?.length}<ol class="mt-3 space-y-2 rounded-xl bg-page p-3" aria-label={$t("Odometer correction history")}>{#each revisionsByReading[reading.id] as revision (revision.id)}<li class="border-l-2 border-line-strong pl-3 text-sm"><p class="font-medium text-ink-secondary">{formatDate(revision.old_reading_date)}: {formatMeasurement(revision.old_value, reading.unit)} → {formatDate(revision.new_reading_date)}: {formatMeasurement(revision.new_value, reading.unit)} {reading.unit}</p>{#if revision.reason}<p class="mt-1 text-ink-muted">{revision.reason}</p>{/if}<time class="mt-1 block text-xs text-ink-subtle">{formatDateTime(revision.changed_at)}</time></li>{/each}</ol>{:else if revisionsLoading === reading.id}<Skeleton variant="list" label={$t("Loading correction history…")} class="mt-3" />{/if}
 				</Card>{/each}</ol>{/if}
 				{#if hasMoreOdometerReadings}<div class="mt-4 flex justify-center"><Button type="button" variant="secondary" onclick={() => void loadMoreOdometerReadings()} disabled={loadingMoreOdometerReadings} aria-live="polite" class="min-h-11 rounded-xl border-line-strong bg-transparent px-5 text-sm font-semibold text-ink-secondary hover:not-disabled:border-accent-ink hover:not-disabled:bg-surface-subtle hover:not-disabled:text-accent-ink">{$t(loadingMoreOdometerReadings ? 'Loading…' : 'Load older odometer readings')}</Button></div>{/if}
 			</section>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import RowActions from '#lib/ui/RowActions.svelte';
 	import { Alert } from '#lib/components/ui/alert/index.js';
@@ -200,7 +201,7 @@
 	{#if error && recipe}<Notice tone="error" message={error} />{/if}
 
 	{#if shell.loading || loading}
-		<Alert variant="glass" class="p-5 max-sm:p-4 text-sm text-ink-muted" role="status">{$t('Loading recipe…')}</Alert>
+		<Skeleton variant="list" label={$t('Loading recipe…')} />
 	{:else if !canView}
 		<Notice tone="info" message="Recipes is enabled, but your account does not have read-only permission. Ask a household administrator to grant it." />
 	{:else if !recipe}

@@ -8,6 +8,8 @@
 	import Badge from '#lib/ui/Badge.svelte';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import Notice from '#lib/ui/Notice.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
+	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import { formatDate, t, uiLanguage } from '#lib/i18n';
 	import { goto } from '$app/navigation';
@@ -314,16 +316,9 @@
 	{/if}
 
 	{#if loading}
-		<Alert variant="plain" role="status" class="mx-auto flex min-h-64 max-w-2xl flex-col items-center justify-center py-12 text-center">
-			<span class="size-8 animate-spin rounded-full border-2 border-line-strong border-t-accent-ink" aria-hidden="true"></span>
-			<p class="mt-4 text-sm text-ink-secondary">{$t("Loading your charts…")}</p>
-		</Alert>
+		<Skeleton variant="list" label={$t('Loading your charts…')} class="mt-6" />
 	{:else if widgets.length === 0}
-		<Card variant="glass" class="mt-6 rounded-[20px] border-dashed px-5 py-14 text-center">
-			<div class="mx-auto grid size-14 place-items-center rounded-2xl border border-line-strong bg-page text-xl text-accent-ink" aria-hidden="true">⌁</div>
-			<h2 class="mt-4 text-xl font-semibold text-ink">{$t("Your dashboard is ready to configure.")}</h2>
-			<p class="mx-auto mt-2 max-w-lg text-sm leading-6 text-ink-muted">{$t('Add a chart to compare reading values or changes across the utility and vehicle records you can view.')}</p>
-		</Card>
+		<EmptyState class="mt-6" title="Your dashboard is ready to configure." description="Add a chart to compare reading values or changes across the utility and vehicle records you can view." actionLabel={canCreate ? ACTION_LABELS.add : undefined} onAction={canCreate ? () => (createOpen = true) : undefined} />
 	{:else}
 		<div class="mt-6 grid gap-4 xl:grid-cols-2">
 			{#each widgets as widget (widget.id)}

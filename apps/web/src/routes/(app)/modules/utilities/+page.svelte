@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
@@ -129,9 +131,9 @@
 		<section class="mt-8" aria-labelledby="meters-heading">
 			<div class="flex flex-wrap items-center justify-between gap-3"><div><h2 id="meters-heading" class="text-xl font-semibold text-ink">{$t("Meters")}</h2><p class="mt-1 text-sm text-ink-muted">{$t("Private meters are visible to their owner. Shared meters are visible to members with read-only permission for Utilities.")}</p></div><Button variant="ghost" type="button" onclick={() => void loadMeters()} disabled={loading} class="rounded-lg border border-line-strong px-3 py-2 text-sm font-medium text-ink-secondary hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink disabled:opacity-50">{$t("Refresh")}</Button></div>
 			{#if loading}
-				<Alert variant="glass" role="status" class="mt-5 rounded-xl px-4 py-5 text-sm text-ink-secondary">{$t("Loading meters…")}</Alert>
+				<Skeleton variant="list" label={$t("Loading meters…")} class="mt-5" />
 			{:else if meters.length === 0}
-				<Card variant="glass" class="mt-5 rounded-[20px] p-6 sm:p-8"><h3 class="text-lg font-semibold text-ink">{$t("No meters yet.")}</h3><p class="mt-2 max-w-2xl text-sm leading-6 text-ink-muted">{$t("Add a private meter for your own records, or ask an active administrator to create one shared across the household.")}</p></Card>
+				<EmptyState title="No meters yet." description="Add a private meter for your own records, or ask an active administrator to create one shared across the household." class="mt-5" />
 			{:else}
 				<ul class="mt-5 grid gap-3 md:grid-cols-2">
 					{#each meters as meter (meter.id)}

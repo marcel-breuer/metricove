@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import Button from '#lib/ui/Button.svelte';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -200,7 +201,7 @@
 						<Button type="button" onclick={() => void loadInvitations()} variant="secondary" size="small" class="rounded-lg border-line-strong bg-transparent text-sm font-medium shadow-none hover:not-disabled:border-accent-ink">{$t("Refresh")}</Button>
 					</div>
 					{#if loading}
-						<Alert variant="plain" role="status" class="mt-5 text-sm text-ink-secondary">{$t("Loading invitations…")}</Alert>
+						<Skeleton variant="list" label={$t("Loading invitations…")} class="mt-5" />
 					{:else if invitations.length === 0}
 						<p class="mt-5 text-sm text-ink-muted">{$t("There are no pending invitations.")}</p>
 					{:else}

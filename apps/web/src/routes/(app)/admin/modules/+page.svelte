@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { t } from '#lib/i18n';
@@ -226,7 +227,7 @@
 			</div>
 
 			{#if loading}
-				<Alert variant="plain" role="status" class="mt-6 text-sm text-ink-secondary">{$t("Loading modules…")}</Alert>
+				<Skeleton variant="list" label={$t("Loading modules…")} class="mt-6" />
 			{:else if modules.length === 0}
 				<Card as="p" variant="glass" class="mt-6 rounded-xl p-5 text-sm text-ink-muted">{$t("No modules are registered.")}</Card>
 			{:else}

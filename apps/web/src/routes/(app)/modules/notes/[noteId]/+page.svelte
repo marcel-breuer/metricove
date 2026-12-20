@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
@@ -125,7 +126,7 @@
 	{#if error && note}<Notice tone="error" message={error} />{/if}
 
 	{#if shell.loading || loading}
-		<Alert variant="glass" class="p-5 max-sm:p-4 text-sm text-ink-muted" role="status">{$t('Loading note…')}</Alert>
+		<Skeleton variant="list" label={$t('Loading note…')} />
 	{:else if !canView}
 		<Panel><h1 class="text-lg font-semibold">{$t('Notes are not available')}</h1><p class="mt-2 text-sm leading-6 text-ink-muted">{$t('Ask a household administrator to enable Notes and give your account read-only permission.')}</p></Panel>
 	{:else if !note}

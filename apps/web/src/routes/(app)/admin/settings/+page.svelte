@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
@@ -225,7 +226,7 @@
 			<h3 id="assistant-heading" class="text-lg font-semibold">{$t('Assistant')}</h3>
 		<Panel padding="large" class="mt-8 sm:p-8">
 			{#if loading}
-				<Alert variant="plain" role="status" class="text-sm text-ink-secondary">{$t("Loading settings…")}</Alert>
+				<Skeleton variant="list" label={$t("Loading settings…")} />
 			{:else if settings}
 				<form class="space-y-6" onsubmit={saveSettings} aria-busy={busy}>
 					<div>

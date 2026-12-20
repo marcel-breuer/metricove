@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { Alert } from '#lib/components/ui/alert/index.js';
@@ -227,7 +228,7 @@
 			</div>
 
 			{#if loading}
-				<Alert variant="plain" role="status" class="mt-6 text-sm text-ink-secondary">{$t("Loading members…")}</Alert>
+				<Skeleton variant="list" label={$t("Loading members…")} class="mt-6" />
 			{:else if members.length === 0}
 				<p class="mt-6 text-sm text-ink-muted">{$t("There are no household members to show.")}</p>
 			{:else}
@@ -263,7 +264,7 @@
 				<p class="mt-1 text-sm text-ink-muted">{$t("The latest 100 role and account status changes.")}</p>
 			</div>
 			{#if loading}
-				<Alert variant="plain" role="status" class="mt-5 text-sm text-ink-secondary">{$t("Loading access history…")}</Alert>
+				<Skeleton variant="list" label={$t("Loading access history…")} class="mt-5" />
 			{:else if events.length === 0}
 				<p class="mt-5 text-sm text-ink-muted">{$t("No member changes have been recorded.")}</p>
 			{:else}

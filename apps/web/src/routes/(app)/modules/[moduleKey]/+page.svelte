@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import Button from '#lib/ui/Button.svelte';
@@ -28,7 +29,7 @@
 </svelte:head>
 
 {#if shell.loading}
-	<Alert variant="glass" role="status" class="p-6 text-sm text-ink-secondary">{$t("Loading module access…")}</Alert>
+	<Skeleton variant="list" label={$t("Loading module access…")} />
 {:else if module}
 	<section class="mx-auto max-w-4xl">
 		<PageHeading area={navigationAreaForModule(module.key)} title={module.label} description={module.description} />

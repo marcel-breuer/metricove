@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
@@ -219,12 +221,9 @@
 				<Button variant="ghost" type="button" onclick={() => void loadTrackers()} disabled={loading} class="rounded-lg border border-line-strong px-3 py-2 text-sm font-medium text-ink-secondary hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink disabled:opacity-50">{$t("Refresh")}</Button>
 			</div>
 			{#if loading}
-				<Alert variant="glass" role="status" class="mt-5 rounded-xl px-4 py-5 text-sm text-ink-secondary">{$t("Loading trackers…")}</Alert>
+				<Skeleton variant="list" label={$t("Loading trackers…")} class="mt-5" />
 			{:else if trackers.length === 0}
-				<Card variant="glass" class="mt-5 rounded-[20px] p-6 sm:p-8">
-					<h3 class="text-lg font-semibold text-ink">{$t("No trackers yet.")}</h3>
-					<p class="mt-2 max-w-2xl text-sm leading-6 text-ink-muted">{$t("Create a private tracker for yourself, or ask an administrator to create a household template. Existing measurements are never visible to administrators unless their owner shares them.")}</p>
-				</Card>
+				<EmptyState title="No trackers yet." description="Create a private tracker for yourself, or ask an administrator to create a household template. Existing measurements are never visible to administrators unless their owner shares them." class="mt-5" />
 			{:else}
 				<Card as="ul" variant="glass" class="mt-5 divide-y divide-line rounded-[20px]">
 					{#each trackers as tracker (tracker.id)}

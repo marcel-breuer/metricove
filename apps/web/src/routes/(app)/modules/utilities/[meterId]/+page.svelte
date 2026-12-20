@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { chartTip } from '#lib/ui/chart-tip';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -313,7 +315,7 @@
 </svelte:head>
 
 {#if loading}
-	<Alert variant="glass" role="status" class="p-6 text-sm text-ink-secondary">{$t("Loading meter…")}</Alert>
+	<Skeleton variant="list" label={$t("Loading meter…")} />
 {:else if !canView}
 	<Card as="section" variant="warning" class="mx-auto max-w-2xl p-6 sm:p-8"><p class="text-sm font-medium text-warning">{$t("Read-only permission for Utilities is required.")}</p><h1 class="mt-2 text-2xl font-semibold text-ink">{$t("This meter is private to its authorized members.")}</h1><p class="mt-3 text-sm leading-6 text-ink-muted">{$t("An administrator can enable Utilities and grant the specific module permission. Private meter records still require an explicit record grant.")}</p><a href="/modules/utilities" class="mt-6 inline-flex rounded-xl border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink-secondary hover:border-accent-ink">{$t("Back to Utilities")}</a></Card>
 {:else if meter}
@@ -408,7 +410,7 @@
 			<section aria-labelledby="history-heading">
 				<div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-sm font-medium text-accent-ink">{$t("Reading history")}</p><h2 id="history-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Chronological record")}</h2></div><span class="text-xs text-ink-subtle">{readings.length} {$t("recent readings")}</span></div>
 				{#if readings.length === 0}
-					<Card variant="glass" class="mt-4 rounded-[20px] p-6"><h3 class="font-semibold text-ink">{$t("No readings yet.")}</h3><p class="mt-2 text-sm leading-6 text-ink-muted">{$t("Save the current register value. The next reading will establish the first usage interval.")}</p></Card>
+					<EmptyState title="No readings yet." description="Save the current register value. The next reading will establish the first usage interval." class="mt-4" />
 				{:else}
 				<ol class="mt-4 space-y-3">
 					{#each [...readings].reverse() as reading (reading.id)}
@@ -436,7 +438,7 @@
 							{/if}
 							{#if revisionsByReading[reading.id]?.length}
 							<Card variant="inset" class="mt-3 p-3"><ol class="space-y-2" aria-label={$t("Correction history")}>{#each revisionsByReading[reading.id] as revision (revision.id)}<li class="border-l-2 border-line-strong pl-3 text-sm"><p class="font-medium text-ink-secondary">{formatDate(revision.old_reading_date)}: {formatMeasurement(revision.old_value, reading.unit)} → {formatDate(revision.new_reading_date)}: {formatMeasurement(revision.new_value, reading.unit)} {reading.unit}</p>{#if revision.reason}<p class="mt-1 text-ink-muted">{revision.reason}</p>{/if}<time class="mt-1 block text-xs text-ink-subtle">{formatDateTime(revision.changed_at)}</time></li>{/each}</ol></Card>
-							{:else if revisionsLoading === reading.id}<Alert variant="plain" role="status" class="mt-3 text-xs text-ink-subtle">{$t("Loading correction history…")}</Alert>{/if}
+							{:else if revisionsLoading === reading.id}<Skeleton variant="list" label={$t("Loading correction history…")} class="mt-3" />{/if}
 						</Card>
 					{/each}
 				</ol>
