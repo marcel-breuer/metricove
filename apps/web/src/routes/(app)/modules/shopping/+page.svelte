@@ -5,6 +5,7 @@
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import RowActions from '#lib/ui/RowActions.svelte';
 	import IngredientCombobox from '#lib/ui/IngredientCombobox.svelte';
+	import ItemCategoryField from './ItemCategoryField.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
@@ -73,6 +74,7 @@
 	let quickIngredientId = $state<number | null>(null);
 	let quickQuantity = $state('');
 	let quickUnit = $state('');
+	let quickCategory = $state('');
 	let quickNameInput = $state<HTMLInputElement | null>(null);
 	let quickPairSubmitted = $state(false);
 	let filter = $state<'open' | 'checked' | 'all'>('open');
@@ -93,6 +95,7 @@
 	let editIngredientId = $state<number | null>(null);
 	let editQuantity = $state('');
 	let editUnit = $state('');
+	let editCategory = $state('');
 	let editPairSubmitted = $state(false);
 	const requestedWeekStart = page.url.searchParams.get('week_start');
 	let suggestionWeekStart = $state(requestedWeekStart && /^\d{4}-\d{2}-\d{2}$/.test(requestedWeekStart) ? requestedWeekStart : mondayDate());
@@ -139,14 +142,10 @@
 
 	const openItems = $derived(items.filter((item) => !item.is_checked));
 	const checkedItems = $derived(items.filter((item) => item.is_checked));
-	const visibleItems = $derived.by(() => {
-		let result = items.filter((item) => filter === 'all' || (filter === 'checked' ? item.is_checked : !item.is_checked));
-		if (shoppingMode && filter === 'all') {
-			const groups = groupShoppingItems(result);
-			result = [...groups.open, ...(shouldCollapseCheckedItems(shoppingMode, checkedExpanded) ? [] : groups.checked)];
-		}
-		if (sortMode === 'name') result = [...result].sort((a, b) => a.name.localeCompare(b.name));
-		return result;
+	const visibleGroups = $derived.by(() => {
+		const collapseChecked = filter === 'all' && shouldCollapseCheckedItems(shoppingMode, checkedExpanded);
+		const visible = items.filter((item) => filter === 'all' ? !collapseChecked || !item.is_checked : item.is_checked === (filter === 'checked'));
+		return groupShoppingItems(visible, shoppingMode || sortMode === 'name', $uiLanguage);
 	});
 
 	$effect(() => {
@@ -348,12 +347,14 @@
 				name: quickName,
 				ingredient_id: quickIngredientId,
 				quantity: quickQuantity.trim() ? canonicalizeDecimalInput(quickQuantity, $numberLocale) : null,
-				unit: quickUnit.trim() || null
+				unit: quickUnit.trim() || null,
+				category: quickCategory.trim() || null
 			});
 			quickName = '';
 			quickIngredientId = null;
 			quickQuantity = '';
 			quickUnit = '';
+			quickCategory = '';
 			quickPairSubmitted = false;
 			message = 'Item added to the list.';
 			await refresh();
@@ -538,6 +539,7 @@
 		editIngredientId = item.ingredient_id ?? null;
 		editQuantity = formatQuantityInput(item.quantity, $numberLocale);
 		editUnit = item.unit ?? '';
+		editCategory = item.category ?? '';
 		editPairSubmitted = false;
 		error = '';
 	}
@@ -555,7 +557,8 @@
 				name: editName,
 				ingredient_id: editIngredientId,
 				quantity: editQuantity.trim() ? canonicalizeDecimalInput(editQuantity, $numberLocale) : null,
-				unit: editUnit.trim() || null
+				unit: editUnit.trim() || null,
+				category: editCategory.trim() || null
 			});
 			editingItemId = null;
 			editItemModalOpen = false;
@@ -585,10 +588,19 @@
 		error = '';
 		message = '';
 		try {
-			await api<ShoppingListsResponse>('/api/shopping/items/' + item.id, 'DELETE');
-			message = 'Item removed. Its activity remains in the list history.';
+			const path = '/api/shopping/items/' + item.id;
+			const { deleted_version } = await api<ShoppingListsResponse>(path, 'DELETE');
 			itemToRemove = null;
 			removeModalOpen = false;
+			if (deleted_version !== undefined) {
+				showUndo({
+					message: 'Shopping item removed.',
+					undo: async () => {
+						await api<ShoppingListsResponse>(path + '/restore', 'POST', { expected_version: deleted_version });
+						await refresh();
+					}
+				});
+			}
 			await refresh();
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'The item could not be removed.';
@@ -646,6 +658,7 @@
 		quickIngredientId = draft?.ingredientId ?? null;
 		quickQuantity = draft?.quantity ?? '';
 		quickUnit = draft?.unit ?? '';
+		quickCategory = '';
 		quickPairSubmitted = false;
 		addItemModalOpen = true;
 	}
@@ -663,13 +676,13 @@
 	}
 
 	function isFirstInGroup(item: ShoppingItem): boolean {
-		const group = items.filter((entry) => entry.is_checked === item.is_checked)
+		const group = items.filter((entry) => entry.is_checked === item.is_checked && (entry.category ?? null) === (item.category ?? null))
 			.sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
 		return group[0]?.id === item.id;
 	}
 
 	function isLastInGroup(item: ShoppingItem): boolean {
-		const group = items.filter((entry) => entry.is_checked === item.is_checked)
+		const group = items.filter((entry) => entry.is_checked === item.is_checked && (entry.category ?? null) === (item.category ?? null))
 			.sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
 		return group.at(-1)?.id === item.id;
 	}
@@ -685,6 +698,7 @@
 			item_checked: 'checked off ' + subject,
 			item_unchecked: 'restored ' + subject,
 			item_deleted: 'removed ' + subject,
+			item_restored: $t('restored deleted item {item}', { item: subject }),
 			item_reordered: 'reordered ' + subject
 		};
 		return actor + (action[entry.type] ?? 'changed the list');
@@ -791,7 +805,7 @@
 					{#if activeList.can_add_items}
 					<Button size="small" variant="secondary" type="button" onclick={() => openAddItem()}>{$t(ACTION_LABELS.add)}</Button>
 						<Modal bind:open={addItemModalOpen} title={$t('Add item · {list}', { list: activeList.name })}>
-						<form onsubmit={addItem} class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_5rem_7.5rem_auto] sm:items-end">
+						<form onsubmit={addItem} class="grid gap-3 sm:grid-cols-2 sm:items-end">
 							<label class="min-w-0 text-xs font-medium text-ink-muted">{$t("Item")}
 								<IngredientCombobox bind:inputRef={quickNameInput} bind:value={quickName} bind:ingredientId={quickIngredientId} label={$t('Item')} maxlength={180} required placeholder={$t("Apples, olive oil…")} class="mt-1.5" />
 							</label>
@@ -808,7 +822,8 @@
 								</NativeSelect.Root>
 								{#if quickPairError === 'unit'}<span id="shopping-quick-unit-error" class="mt-1 block text-xs text-danger">{$t('Enter both a quantity and its unit, or leave both empty.')}</span>{/if}
 							</label>
-							<Button size="medium" variant="primary" type="submit" disabled={saving} class="min-h-11 disabled:opacity-60">{$t(saving ? 'Adding…' : ACTION_LABELS.add)}</Button>
+							<ItemCategoryField bind:value={quickCategory} categories={activeList.categories ?? []} label={$t('Shopping category (optional)')} />
+							<Button size="medium" variant="primary" type="submit" disabled={saving} class="min-h-11 disabled:opacity-60 sm:col-span-2">{$t(saving ? 'Adding…' : ACTION_LABELS.add)}</Button>
 						</form>
 						<p class="mt-3 text-xs text-ink-subtle">{$t("Add both quantity and unit, or leave both blank. No unit conversions are applied.")}</p>
 						</Modal>
@@ -899,9 +914,14 @@
 						</header>
 						{#if activeList.can_edit}<Modal bind:open={renameModalOpen} title={$t('Rename shopping list')}><form onsubmit={renameList} class="space-y-4"><label class="block text-sm font-medium text-ink-secondary" for="shopping-list-name">{$t('List name')}<Input variant="glass" id="shopping-list-name" bind:value={activeList.name} maxlength={160} required class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink max-sm:text-base" /></label><Button variant="ghost" type="submit" disabled={saving} class="min-h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent">{$t('Rename')}</Button></form></Modal>{/if}
 
-						{#if visibleItems.length}
-							<ul aria-label={$t("Shopping items")} class="divide-y divide-line">
-								{#each visibleItems as item (item.id)}
+						{#if visibleGroups.length || (shoppingMode && checkedItems.length > 0 && filter === 'all')}
+							<div class="divide-y divide-line">
+								{#each visibleGroups as group (group.category)}
+									{@const heading = group.category ?? $t('Uncategorized')}
+									<section aria-label={heading}>
+										<h3 class="bg-surface/50 px-4 py-2 text-sm font-semibold text-ink-secondary sm:px-5">{heading}</h3>
+										<ul aria-label={heading} class="divide-y divide-line">
+											{#each group.items as item (item.id)}
 									<li use:swipeActions={{ complete: item.can_edit ? () => void setChecked(item, !item.is_checked) : undefined, delete: item.can_edit ? () => { itemToRemove = item; removeModalOpen = true; } : undefined }} class="flex min-h-14 min-w-0 items-start gap-3 px-4 py-4 sm:items-center sm:px-5 {shoppingMode ? 'text-lg' : ''}">
 										<Checkbox checked={item.is_checked} disabled={!item.can_edit} aria-label={$t(item.is_checked ? 'Restore {item} to the list' : 'Check off {item}', { item: item.name })} onCheckedChange={(checked) => void setChecked(item, checked === true)} class="mt-1 size-5 shrink-0 rounded border-line-strong bg-page text-accent-ink focus:ring-2 focus:ring-accent-ink/40 disabled:opacity-50 sm:mt-0" />
 										<div class="min-w-0 flex-1">
@@ -914,8 +934,8 @@
 													<Button variant="ghost" type="button" onclick={() => void setChecked(item, false)} class="min-h-10 rounded-lg border border-accent-ink/30 px-2.5 text-xs font-medium text-accent-ink hover:bg-accent/10">{$t("Put back")}</Button>
 													{#if canAddToPantry && !item.pantry_received}<Button variant="ghost" type="button" onclick={() => askToAddToPantry([item])} class="min-h-10 rounded-lg border border-line-strong px-2.5 text-xs text-ink-secondary hover:border-accent-ink/60">{$t('Add to pantry')}</Button>{/if}
 												{:else}
-												<Button variant="ghost" type="button" disabled={sortMode !== 'manual' || isFirstInGroup(item)} onclick={() => void moveItem(item, 'up')} aria-label={$t('Move {item} up', { item: item.name })} class="min-h-10 w-10 rounded-lg border border-line-strong text-sm text-ink-secondary hover:border-accent-ink/60 disabled:opacity-30">↑</Button>
-												<Button variant="ghost" type="button" disabled={sortMode !== 'manual' || isLastInGroup(item)} onclick={() => void moveItem(item, 'down')} aria-label={$t('Move {item} down', { item: item.name })} class="min-h-10 w-10 rounded-lg border border-line-strong text-sm text-ink-secondary hover:border-accent-ink/60 disabled:opacity-30">↓</Button>
+												<Button variant="ghost" type="button" disabled={shoppingMode || sortMode !== 'manual' || isFirstInGroup(item)} onclick={() => void moveItem(item, 'up')} aria-label={$t('Move {item} up', { item: item.name })} class="min-h-10 w-10 rounded-lg border border-line-strong text-sm text-ink-secondary hover:border-accent-ink/60 disabled:opacity-30">↑</Button>
+												<Button variant="ghost" type="button" disabled={shoppingMode || sortMode !== 'manual' || isLastInGroup(item)} onclick={() => void moveItem(item, 'down')} aria-label={$t('Move {item} down', { item: item.name })} class="min-h-10 w-10 rounded-lg border border-line-strong text-sm text-ink-secondary hover:border-accent-ink/60 disabled:opacity-30">↓</Button>
 												{/if}
 											<RowActions onEdit={() => startEdit(item)} onRemove={() => { itemToRemove = item; removeModalOpen = true; }} />
 											</div>
@@ -924,7 +944,7 @@
 									{#if editingItemId === item.id}
 										<li>
 											<Modal bind:open={editItemModalOpen} title={$t('Edit shopping item')} description={item.name}>
-											<form onsubmit={(event) => saveItem(event, item)} class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_8rem_8rem_auto_auto]">
+											<form onsubmit={(event) => saveItem(event, item)} class="grid gap-3 sm:grid-cols-2">
 												<label class="text-xs font-medium text-ink-muted">{$t("Item name")}
 								<IngredientCombobox bind:value={editName} bind:ingredientId={editIngredientId} label={$t('Item name')} maxlength={180} required class="mt-1" />
 												</label>
@@ -941,17 +961,21 @@
 													</NativeSelect.Root>
 													{#if editPairError === 'unit'}<span id="shopping-edit-unit-error" class="mt-1 block text-xs text-danger">{$t('Enter both a quantity and its unit, or leave both empty.')}</span>{/if}
 												</label>
+												<ItemCategoryField bind:value={editCategory} categories={activeList.categories ?? []} label={$t('Shopping category (optional)')} />
 												<Button size="medium" variant="primary" type="submit" disabled={saving} class="self-end">{$t(ACTION_LABELS.save)}</Button>
 											<Button size="medium" variant="ghost" type="button" onclick={() => { editingItemId = null; editItemModalOpen = false; }} class="self-end">{$t(ACTION_LABELS.cancel)}</Button>
 											</form>
 										</Modal>
 										</li>
 									{/if}
+											{/each}
+										</ul>
+									</section>
 								{/each}
 								{#if shoppingMode && checkedItems.length > 0 && filter === 'all'}
-									<li><Button variant="ghost" type="button" aria-expanded={checkedExpanded} onclick={() => (checkedExpanded = !checkedExpanded)} class="min-h-11 w-full justify-start px-5 text-sm font-medium">{$t(checkedExpanded ? 'Hide checked items' : '{count} checked items', { count: checkedItems.length })}</Button></li>
+									<Button variant="ghost" type="button" aria-expanded={checkedExpanded} onclick={() => (checkedExpanded = !checkedExpanded)} class="min-h-11 w-full justify-start px-5 text-sm font-medium">{$t(checkedExpanded ? 'Hide checked items' : '{count} checked items', { count: checkedItems.length })}</Button>
 								{/if}
-							</ul>
+							</div>
 						{:else}
 							<EmptyState
 								variant="compact"
@@ -989,7 +1013,7 @@
 					</Card>
 {#if pantryTransferItems.length}<ConfirmModal bind:open={pantryTransferOpen} title={$t('Add checked items to pantry?')} message={$t('Copy {count} checked shopping item(s) to your private pantry?', { count: pantryTransferItems.length })} confirmLabel={$t('Add to pantry')} onConfirm={() => void addCheckedItemsToPantry()} />{/if}
 {#if pendingRecipeDraft}<Modal bind:open={recipeReviewOpen} title={$t('Review recipe ingredients')} description={pendingRecipeDraft.servings ? $t('Recipe quantities for {recipe} start from {count} servings.', { recipe: pendingRecipeDraft.recipeTitle, count: pendingRecipeDraft.servings }) : $t('Recipe serving count is missing. Set it before adding ingredients.')}><div class="space-y-3"><label class="block text-sm font-medium text-ink-secondary" for="recipe-shopping-servings">{$t('Servings for shopping list')}<Input id="recipe-shopping-servings" type="number" min="1" max="1000" step="1" bind:value={recipeTargetServings} class="mt-1.5 min-h-11 w-full" /></label>{#if !validRecipeTargetServings}<p class="text-sm text-warning" role="alert">{$t('Enter servings from 1 to 1000.')}</p>{/if}<ul class="max-h-64 divide-y divide-line overflow-y-auto rounded-xl border border-line px-3">{#each pendingRecipeDraft.items as item, index}<li class="space-y-2 py-3 text-sm text-ink-secondary"><div class="flex flex-wrap items-baseline justify-between gap-2"><span>{item.name}</span>{#if item.quantity}<span class="text-ink-muted">{formatMeasurement(recipeShoppingPreview[index].quantity)} {displayUnit(recipeShoppingPreview[index].unit)}</span>{/if}</div>{#if item.quantity}{#if recipeShoppingUnitOptions(item.unit, shell.measurementUnits).length > 1}<div class="flex flex-wrap items-center gap-2"><label class="text-xs text-ink-muted" for="recipe-shopping-unit-{index}">{$t('Convert to')}</label><NativeSelect.Root id="recipe-shopping-unit-{index}" variant="glass" value={recipeTargetUnits[index] ?? item.unit} onchange={(event) => (recipeTargetUnits = { ...recipeTargetUnits, [index]: event.currentTarget.value })} class="w-fit">{#each recipeShoppingUnitOptions(item.unit, shell.measurementUnits) as unit}<NativeSelect.Option value={unit}>{unitLabel(unit, $uiLanguage)}</NativeSelect.Option>{/each}</NativeSelect.Root></div>{/if}{#if recipeShoppingPreview[index].rounded}<p class="text-xs text-warning">{$t('Rounded to shopping-list precision.')}</p>{/if}{#if !recipeShoppingPreview[index].supported}<p class="text-xs text-warning" role="alert">{$t('This amount cannot be scaled safely. Edit the recipe quantity or unit.')}</p>{/if}{/if}</li>{/each}</ul><div class="flex justify-end gap-2"><Button variant="ghost" type="button" onclick={() => { recipeReviewOpen = false; pendingRecipeDraft = undefined; recipeTargetServings = ''; recipeTargetUnits = {}; }} class="min-h-10 rounded-lg border border-line-strong px-3">{$t('Cancel')}</Button><Button variant="primary" type="button" disabled={saving || !recipeSourceServingsAvailable || !validRecipeTargetServings || recipeShoppingPreview.some((item) => item.quantity && !item.supported)} onclick={() => void addRecipeItemsToShopping()} class="min-h-10 rounded-lg px-4">{$t('Add ingredients')}</Button></div></div></Modal>{/if}
-{#if itemToRemove}<ConfirmModal bind:open={removeModalOpen} title={$t('Remove shopping item?')} message={$t('Remove this item? Its activity will remain in the list history.')} confirmLabel={$t(ACTION_LABELS.remove)} onConfirm={() => void removeItem(itemToRemove!)} />{/if}
+{#if itemToRemove}<ConfirmModal bind:open={removeModalOpen} title={$t('Remove shopping item?')} message={$t('You can undo this removal.')} confirmLabel={$t(ACTION_LABELS.remove)} onConfirm={() => void removeItem(itemToRemove!)} />{/if}
 				</section>
 			{/if}
 		</div>

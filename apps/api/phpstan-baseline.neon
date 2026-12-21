@@ -469,15 +469,9 @@ parameters:
 			path: app/Services/Shopping/ShoppingService.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$sort_order\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Services/Shopping/ShoppingService.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$version\.$#'
 			identifier: property.notFound
-			count: 3
+			count: 1
 			path: app/Services/Shopping/ShoppingService.php
 
 		-
@@ -537,48 +531,6 @@ parameters:
 		-
 			message: '#^Offset ''unit'' on array\{name\: string, quantity\: string, unit\: string, ingredient_id\?\: int\|null\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
-			count: 1
-			path: app/Services/Shopping/ShoppingService.php
-
-		-
-			message: '#^Parameter \#1 \$callback of function array_map expects \(callable\(Illuminate\\Database\\Eloquent\\Model\)\: mixed\)\|null, Closure\(App\\Models\\ShoppingItem\)\: array\<string, mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Services/Shopping/ShoppingService.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\<string, mixed\>, Closure\(App\\Models\\ShoppingItem\)\: array\<string, mixed\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Services/Shopping/ShoppingService.php
-
-		-
-			message: '#^Parameter \#1 \$item of method App\\Services\\Shopping\\ShoppingService\:\:itemSnapshot\(\) expects App\\Models\\ShoppingItem, Illuminate\\Database\\Eloquent\\Model given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Services/Shopping/ShoppingService.php
-
-		-
-			message: '#^Parameter \#1 \$item of method App\\Services\\Shopping\\ShoppingService\:\:itemSnapshot\(\) expects App\\Models\\ShoppingItem, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 2
-			path: app/Services/Shopping/ShoppingService.php
-
-		-
-			message: '#^Parameter \#1 \$value of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:search\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|Illuminate\\Database\\Eloquent\\Model, Closure\(App\\Models\\ShoppingItem\)\: bool given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Services/Shopping/ShoppingService.php
-
-		-
-			message: '#^Parameter \#2 \$item of method App\\Services\\Shopping\\ShoppingService\:\:recordEvent\(\) expects App\\Models\\ShoppingItem\|null, Illuminate\\Database\\Eloquent\\Model given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Services/Shopping/ShoppingService.php
-
-		-
-			message: '#^Parameter \#2 \$item of method App\\Services\\Shopping\\ShoppingService\:\:recordEvent\(\) expects App\\Models\\ShoppingItem\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
 			count: 1
 			path: app/Services/Shopping/ShoppingService.php
 

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\ModuleCapability;
 use App\Models\HouseholdSettings;
 use App\Models\ModuleUserPermission;
+use App\Models\ShoppingItem;
 use App\Models\ShoppingList;
 use App\Models\User;
 use App\Services\Modules\ModuleAccessService;
@@ -71,10 +72,9 @@ class ShoppingModuleTest extends TestCase
         $this->assertContains('item_checked', $types);
         $this->assertContains('item_unchecked', $types);
         $this->assertContains('item_reordered', $types);
-        $removed = collect($history)->firstWhere('type', 'item_deleted');
-        $this->assertSame('Oat milk', $removed['before']['name']);
-        $this->assertNull($removed['after']);
-        $this->assertNull($removed['item_id']);
+        $this->assertNotContains('item_deleted', $types);
+        $this->assertNotContains($secondId, collect($history)->pluck('item_id'));
+        $this->assertSoftDeleted('shopping_items', ['id' => $secondId]);
         $this->assertDatabaseHas('shopping_items', ['id' => $firstId, 'is_checked' => false, 'quantity' => '1.500']);
     }
 
@@ -251,6 +251,90 @@ class ShoppingModuleTest extends TestCase
         $this->enable($admin, true);
         $this->actingAs($admin, 'web')->getJson("/api/shopping/lists/{$listId}")
             ->assertOk()->assertJsonPath('items.0.name', 'Pasta');
+    }
+
+    public function test_category_suggestions_and_versioned_undo_follow_live_items(): void
+    {
+        $owner = $this->member(true);
+        $this->grant($owner, ['view' => true, 'create' => true, 'edit' => true]);
+        $this->enable($owner, true);
+        $this->actingAs($owner, 'web');
+        $list = $this->postJson('/api/shopping/lists', ['name' => 'Groceries'])->assertCreated()->json('list.id');
+        $otherList = $this->postJson('/api/shopping/lists', ['name' => 'Other groceries'])->assertCreated()->json('list.id');
+        $this->postJson("/api/shopping/lists/{$otherList}/items", ['name' => 'Flour', 'category' => 'Baking'])->assertCreated();
+        $id = $this->postJson("/api/shopping/lists/{$list}/items", ['name' => 'Beans', 'category' => '  Dry   goods  '])
+            ->assertCreated()->assertJsonPath('item.category', 'Dry goods')->json('item.id');
+        $this->postJson("/api/shopping/lists/{$list}/items", ['name' => 'Overlong category', 'category' => str_repeat('a', 41)])
+            ->assertUnprocessable()->assertJsonValidationErrors('category');
+        $path = "/api/shopping/items/{$id}";
+        $this->patchJson($path, ['expected_version' => 1, 'category' => ''])
+            ->assertOk()->assertJsonPath('item.category', null);
+        $this->patchJson($path, ['expected_version' => 2, 'category' => 'Canned'])
+            ->assertOk()->assertJsonPath('item.category', 'Canned');
+        $this->getJson("/api/shopping/lists/{$list}")
+            ->assertOk()->assertJsonPath('list.categories', ['Canned'])->assertJsonPath('list.item_count', 1);
+
+        $version = $this->deleteJson($path)->assertOk()->assertJsonPath('deleted_version', 4)->json('deleted_version');
+        $this->getJson("/api/shopping/lists/{$list}")
+            ->assertOk()->assertJsonPath('list.categories', [])->assertJsonPath('list.item_count', 0)
+            ->assertJsonPath('list.open_item_count', 0)->assertJsonCount(0, 'items');
+        $this->getJson("/api/shopping/lists/{$list}/history")->assertOk()->assertJsonCount(1, 'events');
+        $this->patchJson($path, ['expected_version' => $version, 'category' => 'Hidden'])->assertNotFound();
+        $this->postJson("{$path}/restore", ['expected_version' => $version])
+            ->assertOk()->assertJsonPath('item.category', 'Canned')->assertJsonPath('item.version', 5);
+        $this->getJson("/api/shopping/lists/{$list}/history")->assertOk()
+            ->assertJsonPath('events.0.type', 'item_restored')->assertJsonPath('events.0.after.category', 'Canned');
+        $this->deleteJson($path)->assertOk()->assertJsonPath('deleted_version', 6);
+        $this->postJson("{$path}/restore", ['expected_version' => $version])->assertConflict();
+        $this->assertSoftDeleted('shopping_items', ['id' => $id]);
+    }
+
+    public function test_deleted_items_require_the_same_permissions_to_restore_as_to_delete(): void
+    {
+        $owner = $this->member(true);
+        $reader = $this->member();
+        $otherEditor = $this->member();
+        $this->enable($owner, true);
+        $this->grant($owner, ['view' => true, 'create' => true, 'edit' => true, 'manage' => true]);
+        $this->grant($reader, ['view' => true]);
+        $this->grant($otherEditor, ['view' => true, 'edit' => true]);
+        $this->actingAs($owner, 'web');
+        $private = $this->postJson('/api/shopping/lists', ['name' => 'Private'])->assertCreated()->json('list.id');
+        $shared = $this->postJson('/api/shopping/lists', ['name' => 'Shared', 'visibility' => 'household'])->assertCreated()->json('list.id');
+        $privateId = $this->addItem($owner, $private, 'Tea')->assertCreated()->json('item.id');
+        $sharedId = $this->addItem($owner, $shared, 'Coffee')->assertCreated()->json('item.id');
+        $this->deleteJson("/api/shopping/items/{$privateId}")->assertOk();
+        $this->deleteJson("/api/shopping/items/{$sharedId}")->assertOk();
+
+        $payload = ['expected_version' => 2];
+        $this->actingAs($otherEditor, 'web')->postJson("/api/shopping/items/{$privateId}/restore", $payload)->assertNotFound();
+        $this->actingAs($reader, 'web')->postJson("/api/shopping/items/{$sharedId}/restore", $payload)->assertForbidden();
+        $this->enable($owner, false);
+        $this->actingAs($owner, 'web')->postJson("/api/shopping/items/{$privateId}/restore", $payload)->assertNotFound();
+        $this->enable($owner, true);
+        $this->actingAs($otherEditor, 'web')->postJson("/api/shopping/items/{$sharedId}/restore", $payload)->assertOk();
+        $this->assertSoftDeleted('shopping_items', ['id' => $privateId]);
+    }
+
+    public function test_prune_permanently_removes_only_expired_deleted_items(): void
+    {
+        $owner = $this->member(true);
+        $this->grant($owner, ['view' => true, 'create' => true, 'edit' => true]);
+        $this->enable($owner, true);
+        $list = $this->actingAs($owner, 'web')->postJson('/api/shopping/lists', ['name' => 'Groceries'])->assertCreated()->json('list.id');
+        $old = $this->addItem($owner, $list, 'Old')->assertCreated()->json('item.id');
+        $new = $this->addItem($owner, $list, 'New')->assertCreated()->json('item.id');
+        $active = $this->addItem($owner, $list, 'Active')->assertCreated()->json('item.id');
+        $this->deleteJson("/api/shopping/items/{$old}")->assertOk();
+        $this->deleteJson("/api/shopping/items/{$new}")->assertOk();
+        ShoppingItem::withTrashed()->whereKey($old)->update(['deleted_at' => now()->subDays(31)]);
+
+        $this->artisan('shopping:prune-deleted-items')->expectsOutput('Pruned 1 deleted shopping items.')->assertSuccessful();
+        $this->assertDatabaseMissing('shopping_items', ['id' => $old]);
+        $this->assertSoftDeleted('shopping_items', ['id' => $new]);
+        $this->assertDatabaseHas('shopping_items', ['id' => $active, 'deleted_at' => null]);
+        $this->postJson("/api/shopping/items/{$old}/restore", ['expected_version' => 2])->assertNotFound();
+        $this->getJson("/api/shopping/lists/{$list}/history")->assertOk()->assertJsonCount(2, 'events');
     }
 
     private function addItem(User $member, int $listId, string $name, ?string $quantity = null, ?string $unit = null)

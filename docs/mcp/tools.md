@@ -55,7 +55,7 @@ Bounded summaries backed by the same registry as the in-app assistant. Each requ
 | `list_visible_recipes` | Recipes |
 | `show_visible_meal_plans` | Meal Planning |
 | `list_visible_pantry_items` | Pantry (visible items include optional `min_quantity` and `is_low_stock`) |
-| `list_visible_shopping_lists` | Shopping |
+| `list_visible_shopping_lists` | Shopping lists with category suggestions and item categories |
 | `show_visible_analytics` | Analytics |
 | `list_visible_tasks` | Tasks |
 
@@ -98,8 +98,8 @@ Bounded summaries backed by the same registry as the in-app assistant. Each requ
 | `show_visible_vehicle` | Vehicles | `vehicles:view` | Show one authorized vehicle with bounded odometer, maintenance, insurance and cost records. |
 | `list_visible_vehicle_odometer_revisions` | Vehicles | `vehicles:view` | List the bounded audit history for one authorized odometer reading. |
 | `list_visible_pantry_movements` | Pantry | `pantry:view` | List the bounded stock movement history for one authorized pantry item. |
-| `show_visible_shopping_list` | Shopping | `shopping:view` | Show one authorized shopping list and its currently visible items. |
-| `list_visible_shopping_history` | Shopping | `shopping:view` | List the bounded activity history for one authorized shopping list. |
+| `show_visible_shopping_list` | Shopping | `shopping:view` | Show one authorized shopping list with category suggestions and each visible item’s category. |
+| `list_visible_shopping_history` | Shopping | `shopping:view` | List bounded activity for one authorized shopping list, excluding removed items. |
 | `list_visible_task_assignees` | Tasks | `tasks:view` | List active household members who can be assigned to a visible task. |
 | `list_visible_task_history` | Tasks | `tasks:view` | List the bounded completion history for one authorized task. |
 | `list_visible_analytics_metrics` | Analytics | `analytics:view` | List only metrics enabled by the member’s current source module permissions. |
@@ -144,11 +144,11 @@ Each tool below prepares a change when its effective module setting requires app
 | `preview_delete_recipe` | Recipes | `edit` | Prepare deletion of a recipe for member approval. |
 | `preview_delete_meal_plan_slot` | Meal Planning | `edit` | Prepare removal of a meal plan slot for member approval. |
 | `preview_adjust_pantry_stock` | Pantry | `edit` | Prepare a stock adjustment for member approval. |
-| `preview_create_shopping_item` | Shopping | `create` | Prepare a shopping list item for member approval. |
-| `preview_update_shopping_item` | Shopping | `edit` | Prepare a version-checked shopping item update for member approval. |
+| `preview_create_shopping_item` | Shopping | `create` | Prepare a shopping list item with an optional free-text `category` of up to 40 characters for member approval. |
+| `preview_update_shopping_item` | Shopping | `edit` | Prepare a version-checked shopping item update for member approval. Pass `category: null` to clear its category. |
 | `preview_move_shopping_item` | Shopping | `edit` | Prepare a version-checked shopping list reorder for member approval. |
 | `preview_set_shopping_item_checked` | Shopping | `edit` | Prepare a reversible check-off for member approval. |
-| `preview_delete_shopping_item` | Shopping | `edit` | Prepare removal of a shopping list item for member approval. |
+| `preview_delete_shopping_item` | Shopping | `edit` | Prepare soft deletion of a shopping list item for member approval. |
 | `preview_delete_tracker_entry` | Tracking | `edit` | Prepare deletion of a tracker entry for member approval. |
 | `preview_correct_vehicle_odometer_reading` | Vehicles | `edit` | Prepare an odometer correction for member approval. |
 | `preview_delete_analytics_widget` | Analytics | `edit` | Prepare removal of a personal analytics widget for member approval. |
