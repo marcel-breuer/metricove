@@ -769,7 +769,7 @@
 				description={canCreateList ? 'No lists yet. Create one to start collecting what you need.' : 'Ask a household administrator to create a shared list or give you permission to create one.'}
 			/>
 		{:else}
-		<div class="grid gap-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
+		<div class="grid gap-5 lg:grid-cols-[minmax(0,min(17rem,30%))_minmax(0,1fr)]">
 			<aside class="space-y-4">
 				<Card as="section" variant="glass" class="overflow-hidden p-0" aria-labelledby="shopping-list-heading">
 					<div class="flex items-center justify-between gap-3 px-4 py-3">
@@ -922,14 +922,14 @@
 										<h3 class="bg-surface/50 px-4 py-2 text-sm font-semibold text-ink-secondary sm:px-5">{heading}</h3>
 										<ul aria-label={heading} class="divide-y divide-line">
 											{#each group.items as item (item.id)}
-									<li use:swipeActions={{ complete: item.can_edit ? () => void setChecked(item, !item.is_checked) : undefined, delete: item.can_edit ? () => { itemToRemove = item; removeModalOpen = true; } : undefined }} class="flex min-h-14 min-w-0 items-start gap-3 px-4 py-4 sm:items-center sm:px-5 {shoppingMode ? 'text-lg' : ''}">
+									<li use:swipeActions={{ complete: item.can_edit ? () => void setChecked(item, !item.is_checked) : undefined, delete: item.can_edit ? () => { itemToRemove = item; removeModalOpen = true; } : undefined }} class="flex min-h-14 min-w-0 flex-wrap items-start gap-3 px-4 py-4 sm:items-center sm:px-5 {shoppingMode ? 'text-lg' : ''}">
 										<Checkbox checked={item.is_checked} disabled={!item.can_edit} aria-label={$t(item.is_checked ? 'Restore {item} to the list' : 'Check off {item}', { item: item.name })} onCheckedChange={(checked) => void setChecked(item, checked === true)} class="mt-1 size-5 shrink-0 rounded border-line-strong bg-page text-accent-ink focus:ring-2 focus:ring-accent-ink/40 disabled:opacity-50 sm:mt-0" />
-										<div class="min-w-0 flex-1">
+										<div class="min-w-0 flex-1 basis-32">
 											<p class="break-words {shoppingMode ? 'text-lg' : 'text-sm'} font-medium {item.is_checked ? 'text-ink-subtle line-through' : 'text-ink'}">{item.name}</p>
 							<p class="mt-1 text-xs text-ink-subtle">{#if item.quantity}{formatMeasurement(item.quantity, item.unit)} {displayUnit(item.unit ?? '')}{:else}{$t("Quantity not set")}{/if}{#if item.is_checked && item.checked_at}<span> {$t("· Checked")} {formatDate(item.checked_at)}</span>{/if}{#if item.pantry_received}<span> · {$t('Added to your private pantry')}</span>{/if}</p>
 										</div>
 										{#if item.can_edit}
-											<div class="flex shrink-0 flex-wrap items-center justify-end gap-1">
+											<div class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
 												{#if item.is_checked}
 													<Button variant="ghost" type="button" onclick={() => void setChecked(item, false)} class="min-h-10 rounded-lg border border-accent-ink/30 px-2.5 text-xs font-medium text-accent-ink hover:bg-accent/10">{$t("Put back")}</Button>
 													{#if canAddToPantry && !item.pantry_received}<Button variant="ghost" type="button" onclick={() => askToAddToPantry([item])} class="min-h-10 rounded-lg border border-line-strong px-2.5 text-xs text-ink-secondary hover:border-accent-ink/60">{$t('Add to pantry')}</Button>{/if}

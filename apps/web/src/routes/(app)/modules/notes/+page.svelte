@@ -159,10 +159,10 @@
 	{#if !shell.loading && !canView}
 		<Panel><h2 class="text-lg font-semibold">{$t('Notes are not available')}</h2><p class="mt-2 text-sm leading-6 text-ink-muted">{$t('Ask a household administrator to enable Notes and give your account read-only permission.')}</p></Panel>
 	{:else}
-		<div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
+		<div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_min(18rem,33%)]">
 			<Panel>
 				<h2 class="text-lg font-semibold">{$t('Your notebook')}</h2>
-				<div class="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_12rem_12rem] md:items-end">
+				<div class="mt-4 grid gap-3 md:grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] md:items-end">
 					<form class="flex gap-2" onsubmit={applySearch}><Label for="note-search" class="sr-only">{$t('Search notes')}</Label><Input variant="glass" id="note-search" bind:value={searchInput} placeholder={$t('Search title, text or tags')} class="min-w-0 flex-1" /><Button type="submit" variant="secondary">{$t('Search')}</Button></form>
 					<div class="{field} gap-1"><Label for="note-folder-filter" class="text-xs text-ink-muted">{$t('Folder')}</Label><NativeSelect.Root variant="glass" id="note-folder-filter" bind:value={folderFilter} onchange={() => { pagination.current_page = 1; void loadNotes(); }}><NativeSelect.Option value="">{$t('All folders')}</NativeSelect.Option>{#each folders as folder (folder.id)}<NativeSelect.Option value={String(folder.id)}>{folder.name}</NativeSelect.Option>{/each}</NativeSelect.Root>
 						{#if foldersLoading}

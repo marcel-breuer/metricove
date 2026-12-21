@@ -70,6 +70,18 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 	let shellError = $state('');
 	let signOutError = $state('');
 	let drawerOpen = $state(false);
+	let headerElement = $state<HTMLElement | null>(null);
+	// A header that wraps to a large share of the viewport (text resize, 400% zoom) must scroll away instead of covering content.
+	let headerTall = $state(false);
+	$effect(() => {
+		if (!headerElement) return;
+		const update = () => { headerTall = (headerElement?.offsetHeight ?? 0) > window.innerHeight * 0.3; };
+		const observer = new ResizeObserver(update);
+		observer.observe(headerElement);
+		window.addEventListener('resize', update);
+		update();
+		return () => { observer.disconnect(); window.removeEventListener('resize', update); };
+	});
 	let searchOpen = $state(false);
 	let drawerOpener: HTMLElement | null = null;
 	let searchOpener: HTMLElement | null = null;
@@ -523,9 +535,9 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 	</aside>
 
 	<div class="min-w-0 flex-1">
-		<header class="sticky top-0 z-20 border-b glass-chrome px-4 sm:px-7 lg:px-10">
-			<div class="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-3 py-2 sm:flex-nowrap sm:py-3">
-				<div class="flex min-w-0 flex-1 items-center gap-3 sm:flex-none">
+		<header bind:this={headerElement} class="{headerTall ? 'relative' : 'sticky top-0'} z-20 border-b glass-chrome px-4 sm:px-7 lg:px-10">
+			<div class="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-3 py-2 sm:py-3">
+				<div class="flex min-w-0 flex-1 items-center gap-3 sm:flex-[0_1_auto]">
 					<Sheet.Root bind:open={drawerOpen}>
 					<Sheet.Trigger aria-label={$t('Open navigation')} class="{iconButton} lg:hidden" onclick={(event) => {
 						drawerOpener = event.currentTarget;
@@ -579,13 +591,13 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 					type="button"
 					onclick={openCommandPalette}
 					aria-keyshortcuts="Meta+K Control+K"
-					class="hidden w-full min-w-0 items-center gap-2 rounded-xl border border-control-line bg-control py-1 pr-1 pl-3 focus-within:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink sm:mx-auto sm:w-auto sm:max-w-2xl sm:flex-1 lg:flex"
+					class="hidden w-full min-w-0 items-center gap-2 rounded-xl border border-control-line bg-control py-1 pr-1 pl-3 focus-within:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink sm:mx-auto sm:w-auto sm:max-w-2xl sm:flex-[1_1_16rem] lg:flex"
 				>
 					<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5 shrink-0 text-ink-muted">
 						<circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.7" />
 						<path d="m16 16 4.2 4.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
 					</svg>
-					<span class="min-h-9 min-w-0 flex-1 content-center text-left text-sm text-ink-subtle">{$t('Search pages, records and actions')}</span>
+					<span class="min-h-9 min-w-0 flex-1 content-center text-left text-sm text-ink-subtle [overflow-wrap:anywhere]">{$t('Search pages, records and actions')}</span>
 					<kbd aria-hidden="true" class="hidden shrink-0 rounded border border-line px-1.5 py-0.5 text-[0.6875rem] text-ink-muted md:inline">⌘ K / Ctrl K</kbd>
 				</button>
 			</div>
