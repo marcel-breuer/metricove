@@ -16,6 +16,8 @@ for (const theme of ['light', 'dark']) {
 			test(`axe ${path}`, async ({ page }) => {
 				await page.goto(path);
 				await page.waitForLoadState('networkidle');
+				await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+				await expect(page.getByText('Your session is unavailable')).toHaveCount(0);
 				const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
 				expect(results.violations.filter((violation) => ['serious', 'critical'].includes(violation.impact ?? ''))).toEqual([]);
 			});
@@ -25,6 +27,8 @@ for (const theme of ['light', 'dark']) {
 			await page.setViewportSize({ width: 320, height: 800 });
 			for (const path of routes) {
 				await page.goto(path);
+				await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+				await expect(page.getByText('Your session is unavailable')).toHaveCount(0);
 				await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 			}
 		});
