@@ -1,10 +1,26 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { assertAccessibilityTree, assertAxe, assertPageRendered, assertReflow } from './accessibility';
+import { detailCases } from './detail-cases';
 import { mockApi } from './fixtures/api';
 
-const routes = ['/setup', '/login', '/', '/modules/shopping', '/modules/tasks', '/modules/notes', '/reminders', '/settings/automations', '/profile', '/approvals'];
+const routes = ['/', '/modules/tasks', '/modules/notes', '/reminders', '/settings/automations', '/profile', '/approvals'];
 
 test.beforeEach(async ({ page }) => mockApi(page));
+
+async function openPage(page: Page, path: string, title?: string): Promise<void> {
+	if (path === '/login' || path === '/setup') {
+		await page.route('**/api/auth/session', (route) =>
+			route.fulfill({ status: 401, json: { message: 'Unauthenticated.' } })
+		);
+	}
+	if (path === '/setup') {
+		await page.route('**/api/setup/status', (route) => route.fulfill({ json: { setup_required: true } }));
+	}
+	await page.goto(path);
+	await assertPageRendered(page, title);
+	if (path === '/setup') await expect(page.getByRole('heading', { name: 'Create your administrator account' })).toBeVisible();
+	if (path === '/login') await expect(page.getByRole('textbox', { name: 'Email address' })).toBeVisible();
+}
 
 for (const theme of ['light', 'dark']) {
 	test.describe(`${theme} theme`, () => {
@@ -12,28 +28,43 @@ for (const theme of ['light', 'dark']) {
 			await page.addInitScript((value) => localStorage.setItem('metricove-theme', value), theme);
 		});
 
-		for (const path of routes) {
-			test(`axe ${path}`, async ({ page }) => {
-				await page.goto(path);
-				await page.waitForLoadState('networkidle');
-				await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-				await expect(page.getByText('Your session is unavailable')).toHaveCount(0);
-				await expect(page.getByRole('heading', { level: 1, name: /^(500|404)$/ })).toHaveCount(0);
-				const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-				expect(results.violations.filter((violation) => ['serious', 'critical'].includes(violation.impact ?? ''))).toEqual([]);
+		for (const { path, title, verify } of [
+			{ path: '/setup', title: 'Set up your household.', verify: undefined },
+			{ path: '/login', title: 'Sign in', verify: undefined },
+			...routes.map((path) => ({ path, title: undefined, verify: undefined })),
+			...detailCases
+		]) {
+			test(`axe and page structure ${path}`, async ({ page }) => {
+				await openPage(page, path, title);
+				if (verify) {
+					await verify(page.getByRole('main'));
+					await assertAccessibilityTree(page);
+				}
+				await assertAxe(page);
+			});
+
+			test(`zoom, text resize and reflow ${path}`, async ({ page }) => {
+				await page.setViewportSize({ width: 1280, height: 720 });
+				await openPage(page, path, title);
+				await verify?.(page.getByRole('main'));
+
+				await test.step('200% text resize', async () => {
+					await page.evaluate(() => document.documentElement.style.setProperty('font-size', '200%'));
+					await assertReflow(page);
+					await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
+				});
+
+				for (const [zoom, viewport] of [
+					['200%', { width: 640, height: 360 }],
+					['400%', { width: 320, height: 256 }]
+				] as const) {
+					await test.step(`${zoom} zoom layout (${viewport.width} × ${viewport.height} CSS px)`, async () => {
+						await page.setViewportSize(viewport);
+						await assertReflow(page);
+					});
+				}
 			});
 		}
-
-		test('reflows at 320px without horizontal overflow', async ({ page }) => {
-			await page.setViewportSize({ width: 320, height: 800 });
-			for (const path of routes) {
-				await page.goto(path);
-				await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-				await expect(page.getByText('Your session is unavailable')).toHaveCount(0);
-				await expect(page.getByRole('heading', { level: 1, name: /^(500|404)$/ })).toHaveCount(0);
-				await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-			}
-		});
 
 		for (const [label, query] of [['results', 'groceries'], ['empty results', 'zzzz']] as const) {
 			test(`axe command palette with ${label}`, async ({ page }) => {
@@ -46,8 +77,7 @@ for (const theme of ['light', 'dark']) {
 				await dialog.getByRole('combobox').fill(query);
 				await expect(dialog.getByRole('combobox')).toBeFocused();
 				await expect(dialog.getByText(query === 'zzzz' ? 'No results found' : 'Weekly groceries').first()).toBeVisible();
-				const results = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-				expect(results.violations.filter((violation) => ['serious', 'critical'].includes(violation.impact ?? ''))).toEqual([]);
+				await assertAxe(page, '[role="dialog"]');
 			});
 		}
 
@@ -55,8 +85,7 @@ for (const theme of ['light', 'dark']) {
 			await page.goto('/settings/automations');
 			await page.getByRole('button', { name: 'New rule' }).click();
 			await expect(page.getByRole('dialog')).toBeVisible();
-			const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-			expect(results.violations.filter((violation) => ['serious', 'critical'].includes(violation.impact ?? ''))).toEqual([]);
+			await assertAxe(page);
 		});
 	});
 }

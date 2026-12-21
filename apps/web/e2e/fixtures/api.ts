@@ -1,23 +1,24 @@
 import type { Page } from '@playwright/test';
+import { detailResponses, pantryNote } from './details';
 
 export async function mockApi(page: Page): Promise<void> {
 	await page.route('**/api/**', async (route) => {
 		const url = new URL(route.request().url());
 		const path = url.pathname;
+		if (Object.hasOwn(detailResponses, path)) {
+			await route.fulfill({ json: detailResponses[path] });
+			return;
+		}
 		if (url.pathname.endsWith('/setup/status')) {
 			await route.fulfill({ json: { setup_required: false } });
 			return;
 		}
 		if (path.endsWith('/auth/session')) {
-			await route.fulfill({ json: { user: { id: 1, name: 'Test User', email: 'test@example.com', is_admin: true, language: 'en', number_locale: 'en-US', default_currency: 'USD', currency_display: 'code', monthly_digest_enabled: false }, household: { measurement_units: [] } } });
+			await route.fulfill({ json: { user: { id: 1, name: 'Test User', email: 'test@example.com', is_admin: true, language: 'en', number_locale: 'en-US', default_currency: 'USD', currency_display: 'code', monthly_digest_enabled: false }, household: { measurement_units: ['g', 'ml'] } } });
 			return;
 		}
 		if (path === '/api/modules') {
-			await route.fulfill({ json: { available_modules: ['shopping', 'tasks', 'notes'].map((key) => ({ key, enabled: true, capabilities: { view: true, create: true, edit: true, manage: true } })) } });
-			return;
-		}
-		if (path === '/api/shopping/lists') {
-			await route.fulfill({ json: { lists: [{ id: 1, name: 'Weekly groceries', visibility: 'household', is_private: false, version: 1, item_count: 1, open_item_count: 1, can_edit: true, can_add_items: true, created_at: null, updated_at: null }], items: [{ id: 1, name: 'Apples', quantity: '4', unit: null, sort_order: 1, is_checked: false, checked_at: null, checked_by: null, pantry_received: false, version: 1, can_edit: true, created_at: null, updated_at: null }] } });
+			await route.fulfill({ json: { available_modules: ['shopping', 'tasks', 'notes', 'recipes', 'tracking', 'utilities', 'vehicles', 'meal_planning'].map((key) => ({ key, enabled: true, capabilities: { view: true, create: true, edit: true, manage: true } })) } });
 			return;
 		}
 		if (path === '/api/tasks') {
@@ -25,11 +26,11 @@ export async function mockApi(page: Page): Promise<void> {
 			return;
 		}
 		if (path === '/api/notes/folders') {
-			await route.fulfill({ json: { folders: [] } });
+			await route.fulfill({ json: { folders: [{ ...pantryNote.folder, version: 1, note_count: 1 }] } });
 			return;
 		}
 		if (path === '/api/notes') {
-			await route.fulfill({ json: { notes: [{ id: 1, title: 'Pantry inventory', body: 'Check pantry', tags: [], visibility: 'private', version: 1, updated_at: null }], pagination: { current_page: 1, last_page: 1, per_page: 20, total: 1 } } });
+			await route.fulfill({ json: { notes: [{ ...pantryNote, body: null, markdown_html: null }], pagination: { current_page: 1, last_page: 1, per_page: 20, total: 1 } } });
 			return;
 		}
 		if (path === '/api/reminders') {
