@@ -481,7 +481,7 @@ class McpAccessTest extends TestCase
         $secret = $this->createToken($admin, ['recipes:create', 'recipes:edit']);
         $base = ['name' => 'Salt', 'quantity' => '1', 'unit' => 'TL', 'note' => str_repeat('x', 159)];
 
-        $this->completeMcpRecipeWrite($admin, $secret, 'preview_create_recipe', [
+        $this->completeMcpWrite($admin, $secret, 'preview_create_recipe', [
             'title' => 'Salt test', 'instructions' => 'Season.', 'servings' => 2, 'visibility' => 'private',
             'ingredients' => [$base],
         ]);
@@ -491,7 +491,7 @@ class McpAccessTest extends TestCase
             'note' => str_repeat('x', 159).' · Check unit: TL',
         ]);
 
-        $this->completeMcpRecipeWrite($admin, $secret, 'preview_update_recipe', [
+        $this->completeMcpWrite($admin, $secret, 'preview_update_recipe', [
             'recipe_id' => $recipeId,
             'ingredients' => [['name' => 'Salt', 'quantity' => '2', 'unit' => 'TL']],
         ]);
@@ -671,6 +671,49 @@ class McpAccessTest extends TestCase
         $this->assertNotContains('preview_create_vehicle', array_column($afterDisable, 'name'));
     }
 
+    public function test_shopping_mcp_reads_and_approved_writes_include_live_item_categories(): void
+    {
+        $admin = $this->admin();
+        $this->enableModule($admin, 'shopping');
+        $this->grant($admin, 'shopping', ['view' => true, 'create' => true, 'edit' => true]);
+        $list = $this->actingAs($admin, 'web')->postJson('/api/shopping/lists', ['name' => 'Groceries'])
+            ->assertCreated()->json('list.id');
+        $secret = $this->createToken($admin, ['shopping:view', 'shopping:create', 'shopping:edit']);
+        $this->completeMcpWrite($admin, $secret, 'preview_create_shopping_item', [
+            'list_id' => $list, 'name' => 'Oats', 'category' => '  Dry   goods  ',
+        ]);
+        $item = $this->mcp($secret, 'tools/call', [
+            'name' => 'show_visible_shopping_list', 'arguments' => ['list_id' => $list],
+        ])->assertOk()->assertJsonPath('result.structuredContent.list.categories', ['Dry goods'])
+            ->assertJsonPath('result.structuredContent.items.0.category', 'Dry goods')
+            ->json('result.structuredContent.items.0');
+        $this->completeMcpWrite($admin, $secret, 'preview_update_shopping_item', [
+            'item_id' => $item['id'], 'expected_version' => $item['version'], 'category' => 'Breakfast',
+        ]);
+        $this->mcp($secret, 'tools/call', [
+            'name' => 'list_visible_shopping_lists', 'arguments' => (object) [],
+        ])->assertOk()->assertJsonPath('result.structuredContent.lists.0.items.0.category', 'Breakfast');
+        $this->completeMcpWrite($admin, $secret, 'preview_update_shopping_item', [
+            'item_id' => $item['id'], 'expected_version' => $item['version'] + 1, 'category' => null,
+        ]);
+        $this->mcp($secret, 'tools/call', [
+            'name' => 'show_visible_shopping_list', 'arguments' => ['list_id' => $list],
+        ])->assertOk()->assertJsonPath('result.structuredContent.items.0.category', null);
+        $this->completeMcpWrite($admin, $secret, 'preview_update_shopping_item', [
+            'item_id' => $item['id'], 'expected_version' => $item['version'] + 2, 'category' => 'Breakfast',
+        ]);
+        $this->actingAs($admin, 'web')->deleteJson('/api/shopping/items/'.$item['id'])->assertOk();
+        $this->mcp($secret, 'tools/call', [
+            'name' => 'show_visible_shopping_list', 'arguments' => ['list_id' => $list],
+        ])->assertOk()->assertJsonPath('result.structuredContent.list.categories', [])
+            ->assertJsonPath('result.structuredContent.list.open_item_count', 0)
+            ->assertJsonCount(0, 'result.structuredContent.items');
+        $this->mcp($secret, 'tools/call', [
+            'name' => 'list_visible_shopping_history', 'arguments' => ['list_id' => $list],
+        ])->assertOk()->assertJsonCount(1, 'result.structuredContent.events')
+            ->assertJsonPath('result.structuredContent.events.0.type', 'list_created');
+    }
+
     public function test_mcp_read_tools_respect_resource_privacy_and_token_scope(): void
     {
         $admin = $this->admin();
@@ -822,7 +865,7 @@ class McpAccessTest extends TestCase
     }
 
     /** @param array<string, mixed> $arguments */
-    private function completeMcpRecipeWrite(User $admin, string $secret, string $tool, array $arguments): void
+    private function completeMcpWrite(User $admin, string $secret, string $tool, array $arguments): void
     {
         $response = $this->mcp($secret, 'tools/call', ['name' => $tool, 'arguments' => $arguments])->assertOk();
         $preview = $response->json('result.structuredContent');

@@ -431,6 +431,8 @@ Route::middleware('web')->group(function (): void {
                 ->middleware('module.enabled:shopping')->whereNumber('item')->name('items.move');
             Route::delete('/items/{item}', [ShoppingController::class, 'deleteItem'])
                 ->middleware('module.enabled:shopping')->whereNumber('item')->name('items.destroy');
+            Route::post('/items/{item}/restore', [ShoppingController::class, 'restoreItem'])
+                ->middleware('module.enabled:shopping')->whereNumber('item')->name('items.restore');
         });
 
         Route::prefix('tasks')->name('tasks.')->group(function (): void {

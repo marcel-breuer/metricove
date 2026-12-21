@@ -91,7 +91,7 @@ class ShoppingService
             $this->authorizeListCapability($actor, $list, ModuleCapability::Create);
             $this->assertVersion($list->version, $expectedVersion, 'The shopping list changed. Review the meal suggestions again.');
 
-            $sortOrder = ((int) $list->items()->max('sort_order')) + 100;
+            $sortOrder = ((int) $list->items()->withTrashed()->max('sort_order')) + 100;
             $created = [];
             foreach ($normalized as $suggestion) {
                 $ingredient = $this->ingredients->findOrCreate($actor, $suggestion['name'], $suggestion['ingredient_id']);
@@ -177,7 +177,7 @@ class ShoppingService
             $list = $this->findListForMutation($actor, $listId, [ModuleCapability::Create, ModuleCapability::Manage]);
             $this->authorizeListCapability($actor, $list, ModuleCapability::Create);
             $ingredient = $this->ingredients->findOrCreate($actor, $data['name'], isset($data['ingredient_id']) ? (int) $data['ingredient_id'] : null);
-            $item = $this->appendItem($list, $actor, $ingredient->id, $ingredient->name, $quantity['quantity'], $quantity['unit']);
+            $item = $this->appendItem($list, $actor, $ingredient->id, $ingredient->name, $quantity['quantity'], $quantity['unit'], $this->normalizeCategory($data['category'] ?? null));
 
             return [$item, $this->canUse($actor, $list, ModuleCapability::Edit)];
         }, 3);
@@ -270,6 +270,13 @@ class ShoppingService
                     $changed = true;
                 }
             }
+            if (array_key_exists('category', $data)) {
+                $category = $this->normalizeCategory($data['category']);
+                if ($category !== $item->category) {
+                    $item->category = $category;
+                    $changed = true;
+                }
+            }
 
             $eventType = 'item_updated';
             if (array_key_exists('sort_order', $data) && (int) $data['sort_order'] !== $item->sort_order) {
@@ -355,7 +362,7 @@ class ShoppingService
             [$list, $item] = $this->lockItemForMutation($actor, $itemId, [ModuleCapability::Edit, ModuleCapability::Manage]);
             $this->authorizeListCapability($actor, $list, ModuleCapability::Edit);
             $this->assertVersion($item->version, (int) $data['expected_version'], 'This shopping item changed since it was loaded. Refresh it and retry.');
-            $items = $list->items()->where('is_checked', $item->is_checked)
+            $items = $list->items()->where('is_checked', $item->is_checked)->where('category', $item->category)
                 ->orderBy('sort_order')->orderBy('id')->lockForUpdate()->get();
             $position = $items->search(fn (ShoppingItem $candidate): bool => $candidate->id === $item->id);
             $neighborPosition = $data['direction'] === 'up' ? $position - 1 : $position + 1;
@@ -377,16 +384,46 @@ class ShoppingService
         }, 3);
     }
 
-    public function deleteItem(User $actor, int $itemId): void
+    public function deleteItem(User $actor, int $itemId): int
     {
-        DB::transaction(function () use ($actor, $itemId): void {
+        return DB::transaction(function () use ($actor, $itemId): int {
             [$list, $item] = $this->lockItemForMutation($actor, $itemId, [ModuleCapability::Edit, ModuleCapability::Manage]);
             $this->authorizeListCapability($actor, $list, ModuleCapability::Edit);
-            $before = $this->itemSnapshot($item);
-            $this->recordEvent($list, $item, $actor, 'item_deleted', $before, null);
+            $this->recordEvent($list, $item, $actor, 'item_deleted', $this->itemSnapshot($item), null);
+            $item->version++;
+            $item->save();
             $item->delete();
             $this->bumpList($list);
+
+            return $item->version;
         }, 3);
+    }
+
+    /** @return array<string, mixed> */
+    public function restoreItem(User $actor, int $itemId, int $expectedVersion): array
+    {
+        [$item, $canEdit] = DB::transaction(function () use ($actor, $itemId, $expectedVersion): array {
+            [$list, $item] = $this->lockItemForMutation($actor, $itemId, [ModuleCapability::Edit, ModuleCapability::Manage], withTrashed: true);
+            $this->authorizeListCapability($actor, $list, ModuleCapability::Edit);
+            $message = 'This shopping item changed since it was removed.';
+            $this->assertVersion($item->version, $expectedVersion, $message);
+            if (! $item->trashed()) {
+                throw new ConflictHttpException($message);
+            }
+            $item->version++;
+            $item->restore();
+            $this->bumpList($list);
+            $this->recordEvent($list, $item, $actor, 'item_restored', null, $this->itemSnapshot($item));
+
+            return [$item, $this->canUse($actor, $list, ModuleCapability::Edit)];
+        }, 3);
+
+        return $this->presentItem($item, $canEdit);
+    }
+
+    public function pruneDeletedItems(): int
+    {
+        return ShoppingItem::onlyTrashed()->where('deleted_at', '<', now()->subDays(30))->forceDelete();
     }
 
     /** @return list<array<string, mixed>> */
@@ -396,7 +433,11 @@ class ShoppingService
         $list = $this->visibleLists($actor, [ModuleCapability::View], ShoppingList::query())
             ->whereKey($listId)->firstOrFail();
 
-        return $list->events()->with('actor')->orderByDesc('created_at')->orderByDesc('id')->limit(100)->get()
+        return $list->events()
+            ->where(fn (Builder $events): Builder => $events
+                ->whereIn('event_type', ['list_created', 'list_renamed'])
+                ->orWhereHas('shoppingItem'))
+            ->with('actor')->orderByDesc('created_at')->orderByDesc('id')->limit(100)->get()
             ->map(fn (ShoppingListEvent $event): array => [
                 'id' => $event->id,
                 'type' => $event->event_type,
@@ -415,12 +456,12 @@ class ShoppingService
     }
 
     /** @return array{ShoppingList, ShoppingItem} */
-    private function lockItemForMutation(User $actor, int $itemId, array $capabilities): array
+    private function lockItemForMutation(User $actor, int $itemId, array $capabilities, bool $withTrashed = false): array
     {
         $list = $this->visibleLists($actor, $capabilities, ShoppingList::query())
-            ->whereHas('items', fn (Builder $items): Builder => $items->whereKey($itemId))
+            ->whereIn('id', ShoppingItem::withTrashed($withTrashed)->whereKey($itemId)->select('shopping_list_id'))
             ->lockForUpdate()->firstOrFail();
-        $item = $list->items()->whereKey($itemId)->lockForUpdate()->firstOrFail();
+        $item = $list->items()->withTrashed($withTrashed)->whereKey($itemId)->lockForUpdate()->firstOrFail();
 
         return [$list, $item];
     }
@@ -490,7 +531,7 @@ class ShoppingService
         }
     }
 
-    private function appendItem(ShoppingList $list, User $actor, ?int $ingredientId, string $name, ?string $quantity, ?string $unit): ShoppingItem
+    private function appendItem(ShoppingList $list, User $actor, ?int $ingredientId, string $name, ?string $quantity, ?string $unit, ?string $category = null): ShoppingItem
     {
         /** @var ShoppingItem $item */
         $item = $list->items()->create([
@@ -499,7 +540,8 @@ class ShoppingService
             'name' => $name,
             'quantity' => $quantity,
             'unit' => $unit,
-            'sort_order' => ((int) $list->items()->max('sort_order')) + 100,
+            'category' => $category,
+            'sort_order' => ((int) $list->items()->withTrashed()->max('sort_order')) + 100,
             'is_checked' => false,
             'version' => 1,
         ]);
@@ -535,7 +577,7 @@ class ShoppingService
     /** @return Builder<ShoppingList> */
     private function withCounts(Builder $query): Builder
     {
-        return $query->withCount('items')
+        return $query->with('itemCategories')->withCount('items')
             ->withCount(['items as open_items_count' => fn (Builder $items): Builder => $items->where('is_checked', false)]);
     }
 
@@ -550,6 +592,7 @@ class ShoppingService
             'visibility' => $list->isPrivate() ? 'private' : 'household',
             'is_private' => $list->isPrivate(),
             'version' => (int) $list->version,
+            'categories' => $list->itemCategories->pluck('category')->all(),
             'item_count' => (int) ($list->items_count ?? $list->items()->count()),
             'open_item_count' => (int) ($list->open_items_count ?? $list->items()->where('is_checked', false)->count()),
             'can_edit' => $canEdit,
@@ -565,6 +608,7 @@ class ShoppingService
         return [
             'id' => $item->id,
             'ingredient_id' => $item->ingredient_id === null ? null : (int) $item->ingredient_id,
+            'category' => $item->category,
             'name' => $item->ingredient_id !== null ? $item->ingredient->name : $item->name,
             'quantity' => $item->quantity === null ? null : (string) $item->quantity,
             'unit' => $item->unit,
@@ -594,10 +638,18 @@ class ShoppingService
     {
         return [
             'name' => $item->name,
+            'category' => $item->category,
             'quantity' => $item->quantity === null ? null : (string) $item->quantity,
             'unit' => $item->unit,
             'sort_order' => (int) $item->sort_order,
             'is_checked' => (bool) $item->is_checked,
         ];
+    }
+
+    private function normalizeCategory(mixed $category): ?string
+    {
+        $category = is_string($category) ? trim(preg_replace('/\s+/u', ' ', $category) ?? '') : '';
+
+        return $category === '' ? null : $category;
     }
 }

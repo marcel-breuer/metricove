@@ -5,11 +5,27 @@ export function resolveSwipeAction(deltaX: number, deltaY: number, threshold = 6
 	return deltaX < 0 ? 'complete' : 'delete';
 }
 
-/** Open items first (by name, shopping items carry no category), checked items last in their current order. */
-export function groupShoppingItems<T extends { is_checked: boolean; name: string }>(items: T[]) {
-	const open = items.filter((item) => !item.is_checked).sort((a, b) => a.name.localeCompare(b.name));
-	const checked = items.filter((item) => item.is_checked);
-	return { open, checked, checkedCount: checked.length };
+export function groupShoppingItems<T extends { is_checked: boolean; name: string; category?: string | null }>(
+	items: readonly T[],
+	sortByName = false,
+	locale?: string
+): { category: string | null; items: T[] }[] {
+	const groups = new Map<string | null, T[]>();
+	for (const item of items) {
+		const category = item.category || null;
+		const group = groups.get(category);
+		if (group) group.push(item);
+		else groups.set(category, [item]);
+	}
+
+	const collator = new Intl.Collator(locale);
+	return [...groups.entries()]
+		.sort(([a], [b]) => a === null ? 1 : b === null ? -1 : collator.compare(a, b))
+		.map(([category, items]) => ({
+			category,
+			items: items.sort((a, b) => Number(a.is_checked) - Number(b.is_checked)
+				|| (sortByName ? collator.compare(a.name, b.name) : 0))
+		}));
 }
 
 export function shouldCollapseCheckedItems(shoppingMode: boolean, expanded: boolean): boolean {

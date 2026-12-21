@@ -69,6 +69,31 @@ class ApiContractGenerator extends OpenApiGenerator
                     ],
                 ],
             ],
+            'ShoppingList' => [
+                'type' => 'object',
+                'required' => ['id', 'categories', 'item_count', 'open_item_count'],
+                'properties' => [
+                    'id' => ['type' => 'integer'],
+                    'categories' => [
+                        'type' => 'array',
+                        'uniqueItems' => true,
+                        'items' => ['type' => 'string', 'maxLength' => 40],
+                        'description' => 'Category suggestions from the current items on this list.',
+                    ],
+                    'item_count' => ['type' => 'integer'],
+                    'open_item_count' => ['type' => 'integer'],
+                ],
+            ],
+            'ShoppingItem' => [
+                'type' => 'object',
+                'required' => ['id', 'name', 'category', 'version'],
+                'properties' => [
+                    'id' => ['type' => 'integer'],
+                    'name' => ['type' => 'string'],
+                    'category' => ['type' => ['string', 'null'], 'maxLength' => 40],
+                    'version' => ['type' => 'integer'],
+                ],
+            ],
             'TodayLayout' => [
                 'type' => 'object',
                 'required' => ['layout'],
@@ -319,6 +344,39 @@ class ApiContractGenerator extends OpenApiGenerator
                 ],
             ]]];
 
+        }
+
+        $routeName = $route?->getName();
+        if (str_starts_with($routeName ?? '', 'shopping.')) {
+            $list = ['$ref' => '#/components/schemas/ShoppingList'];
+            $item = ['$ref' => '#/components/schemas/ShoppingItem'];
+            $properties = match ($routeName) {
+                'shopping.lists.index' => ['lists' => ['type' => 'array', 'items' => $list]],
+                'shopping.lists.show' => ['list' => $list, 'items' => ['type' => 'array', 'items' => $item]],
+                'shopping.lists.store', 'shopping.lists.update' => ['list' => $list],
+                'shopping.items.store', 'shopping.items.update', 'shopping.items.checked',
+                'shopping.items.pantry-receipt', 'shopping.items.restore' => ['item' => $item],
+                'shopping.items.destroy' => ['deleted_version' => [
+                    'type' => 'integer',
+                    'description' => 'Pass this as expected_version to undo this deletion.',
+                ]],
+                default => [],
+            };
+            if ($properties !== []) {
+                $status = in_array($routeName, ['shopping.lists.store', 'shopping.items.store'], true) ? '201' : '200';
+                $success = $pathItem['responses']['200'];
+                unset($pathItem['responses']['200']);
+                $pathItem['responses'][$status] = $success + ['content' => ['application/json' => ['schema' => [
+                    'type' => 'object',
+                    'required' => array_keys($properties),
+                    'properties' => $properties,
+                ]]]];
+                ksort($pathItem['responses']);
+            }
+            if ($routeName === 'shopping.items.restore') {
+                $pathItem['summary'] = 'Restore a deleted shopping item';
+                $pathItem['description'] = 'Restores a soft-deleted item with the version returned by DELETE and the same permissions. Stale deletion versions return 409 and purged items return 404.';
+            }
         }
 
         foreach ($middleware as $name) {

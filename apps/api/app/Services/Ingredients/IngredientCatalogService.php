@@ -90,6 +90,7 @@ class IngredientCatalogService
                     if ($this->can($actor, 'shopping', ModuleCapability::View)) {
                         $tables['shopping'] = fn () => DB::table('shopping_items')
                             ->whereColumn('shopping_items.ingredient_id', 'ingredients.id')
+                            ->whereNull('shopping_items.deleted_at')
                             ->whereIn('shopping_list_id', DB::table('shopping_lists')->select('id')->where('is_private', false));
                     }
                     if ($this->can($actor, 'pantry', ModuleCapability::View)) {
@@ -216,7 +217,7 @@ class IngredientCatalogService
             if ($module === 'recipes') {
                 $query->whereIn($parentId, DB::table($parentTable)->where('is_private', false)->select('id'));
             } elseif ($module === 'shopping') {
-                $query->whereIn($parentId, DB::table($parentTable)->where('is_private', false)->select('id'));
+                $query->whereNull('deleted_at')->whereIn($parentId, DB::table($parentTable)->where('is_private', false)->select('id'));
             } else {
                 $query->where('is_private', false);
             }

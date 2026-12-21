@@ -9,14 +9,23 @@ describe('list interactions', () => {
 		expect(resolveSwipeAction(-90, 100)).toBeNull();
 	});
 
-	test('sorts open shopping items and keeps checked items grouped', () => {
-		const groups = groupShoppingItems([
-			{ name: 'Milk', is_checked: true },
-			{ name: 'Bread', is_checked: false },
-			{ name: 'Apples', is_checked: false }
-		]);
-		expect(groups.open.map((item) => item.name)).toEqual(['Apples', 'Bread']);
-		expect(groups.checkedCount).toBe(1);
+	test('groups categories alphabetically with uncategorized last and preserves manual order', () => {
+		const items = [
+			{ name: 'Yogurt', category: 'Dairy', is_checked: true },
+			{ name: 'Pear', category: 'Produce', is_checked: false },
+			{ name: 'Salt', category: null, is_checked: false },
+			{ name: 'Apple', category: 'Produce', is_checked: false },
+			{ name: 'Milk', category: 'Dairy', is_checked: false },
+			{ name: 'Pepper', is_checked: false }
+		];
+		const groups = groupShoppingItems(items);
+		expect(groups.map(({ category }) => category)).toEqual(['Dairy', 'Produce', null]);
+		expect(groups.map(({ items }) => items.map(({ name }) => name)))
+			.toEqual([['Milk', 'Yogurt'], ['Pear', 'Apple'], ['Salt', 'Pepper']]);
+		expect(groupShoppingItems(items, true, 'en').map(({ items }) => items.map(({ name }) => name)))
+			.toEqual([['Milk', 'Yogurt'], ['Apple', 'Pear'], ['Pepper', 'Salt']]);
+		expect(items[0].name).toBe('Yogurt');
+		expect(groupShoppingItems([])).toEqual([]);
 	});
 
 	test('collapses checked items only in shopping mode when not expanded', () => {

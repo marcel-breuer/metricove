@@ -4,13 +4,16 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /** @property int|null $ingredient_id */
 class ShoppingItem extends Model
 {
+    use SoftDeletes;
+
     protected $fillable = [
         'shopping_list_id', 'created_by_user_id', 'checked_by_user_id', 'ingredient_id', 'name',
-        'quantity', 'unit', 'sort_order', 'is_checked', 'checked_at', 'pantry_received_at', 'version',
+        'quantity', 'unit', 'category', 'sort_order', 'is_checked', 'checked_at', 'pantry_received_at', 'version',
     ];
 
     protected function casts(): array

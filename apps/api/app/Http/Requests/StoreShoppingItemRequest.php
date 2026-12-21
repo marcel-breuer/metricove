@@ -27,6 +27,7 @@ class StoreShoppingItemRequest extends FormRequest
             'ingredient_id' => ['sometimes', 'nullable', 'integer', 'exists:ingredients,id'],
             'quantity' => ['nullable', 'string', 'regex:/\A(?:0|[1-9]\d{0,10})(?:\.\d{1,3})?\z/'],
             'unit' => ['nullable', 'string', 'max:40'],
+            'category' => ['nullable', 'string', 'max:40'],
         ];
     }
 }

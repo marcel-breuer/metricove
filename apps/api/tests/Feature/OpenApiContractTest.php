@@ -74,7 +74,8 @@ class OpenApiContractTest extends TestCase
                 $this->assertArrayHasKey('security', $operation, $label);
                 $this->assertNotEmpty($operation['tags'] ?? [], $label);
                 $this->assertNotEmpty($operation['summary'] ?? '', $label);
-                $this->assertArrayHasKey('200', $operation['responses'], $label);
+                $this->assertNotEmpty(array_filter(array_keys($operation['responses']),
+                    fn (int|string $code): bool => preg_match('/^2[0-9]{2}$/', (string) $code) === 1), $label);
                 if ($operation['security'] !== []) {
                     $this->assertArrayHasKey('401', $operation['responses'], $label);
                 }

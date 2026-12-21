@@ -6,6 +6,7 @@ export type ShoppingList = {
 	visibility: ShoppingVisibility;
 	is_private: boolean;
 	version: number;
+	categories: string[];
 	item_count: number;
 	open_item_count: number;
 	can_edit: boolean;
@@ -18,6 +19,7 @@ export type ShoppingItem = {
 	id: number;
 	ingredient_id?: number | null;
 	name: string;
+	category: string | null;
 	quantity: string | null;
 	unit: string | null;
 	sort_order: number;
@@ -80,6 +82,7 @@ export type ShoppingListsResponse = {
 	items?: ShoppingItem[];
 	item?: ShoppingItem;
 	events?: ShoppingActivity[];
+	deleted_version?: number;
 	message?: string;
 	errors?: Record<string, string[]>;
 };

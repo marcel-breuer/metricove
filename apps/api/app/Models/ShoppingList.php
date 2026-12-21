@@ -23,9 +23,17 @@ class ShoppingList extends Model implements ModuleResource
         ];
     }
 
+    /** @return HasMany<ShoppingItem, $this> */
     public function items(): HasMany
     {
         return $this->hasMany(ShoppingItem::class);
+    }
+
+    /** @return HasMany<ShoppingItem, $this> */
+    public function itemCategories(): HasMany
+    {
+        return $this->items()->select('shopping_list_id', 'category')
+            ->whereNotNull('category')->distinct()->orderBy('category');
     }
 
     public function events(): HasMany

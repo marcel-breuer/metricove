@@ -12,6 +12,7 @@ use App\Services\Analytics\AnalyticsService;
 use App\Services\Automations\AutomationRunner;
 use App\Services\Notifications\NotificationService;
 use App\Services\Reminders\ReminderService;
+use App\Services\Shopping\ShoppingService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -61,6 +62,11 @@ Artisan::command('metricove:prune-reminders', function (ReminderService $reminde
     $this->info('Pruned '.$reminders->prune().' expired reminders and '.$notifications->prune().' old notifications.');
 })->purpose('Prune expired household reminder and notification inbox entries');
 Schedule::command('metricove:prune-reminders')->daily()->withoutOverlapping();
+
+Artisan::command('shopping:prune-deleted-items', function (ShoppingService $shopping): void {
+    $this->info('Pruned '.$shopping->pruneDeletedItems().' deleted shopping items.');
+})->purpose('Permanently remove shopping items deleted more than 30 days ago');
+Schedule::command('shopping:prune-deleted-items')->daily()->withoutOverlapping();
 
 Artisan::command('notifications:scan-tasks', function (NotificationService $notifications): void {
     HouseholdTask::query()->where('is_completed', false)->whereNotNull('due_at')->where('due_at', '<=', now()->addDay())

@@ -93,6 +93,46 @@ components:
                 - integer
                 - 'null'
               description: 'Visible pantry items using this ingredient; null when Pantry usage cannot be viewed.'
+    ShoppingList:
+      type: object
+      required:
+        - id
+        - categories
+        - item_count
+        - open_item_count
+      properties:
+        id:
+          type: integer
+        categories:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            maxLength: 40
+          description: 'Category suggestions from the current items on this list.'
+        item_count:
+          type: integer
+        open_item_count:
+          type: integer
+    ShoppingItem:
+      type: object
+      required:
+        - id
+        - name
+        - category
+        - version
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        category:
+          type:
+            - string
+            - 'null'
+          maxLength: 40
+        version:
+          type: integer
     TodayLayout:
       type: object
       required:
@@ -7216,6 +7256,17 @@ paths:
       responses:
         200:
           description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - lists
+                properties:
+                  lists:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ShoppingList'
         401:
           $ref: '#/components/responses/Unauthenticated'
         403:
@@ -7236,8 +7287,17 @@ paths:
       description: ''
       parameters: {}
       responses:
-        200:
+        201:
           description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - list
+                properties:
+                  list:
+                    $ref: '#/components/schemas/ShoppingList'
         401:
           $ref: '#/components/responses/Unauthenticated'
         403:
@@ -7284,6 +7344,20 @@ paths:
       responses:
         200:
           description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - list
+                  - items
+                properties:
+                  list:
+                    $ref: '#/components/schemas/ShoppingList'
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ShoppingItem'
         401:
           $ref: '#/components/responses/Unauthenticated'
         403:
@@ -7306,6 +7380,15 @@ paths:
       responses:
         200:
           description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - list
+                properties:
+                  list:
+                    $ref: '#/components/schemas/ShoppingList'
         401:
           $ref: '#/components/responses/Unauthenticated'
         403:
@@ -7380,8 +7463,17 @@ paths:
       description: ''
       parameters: {}
       responses:
-        200:
+        201:
           description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - item
+                properties:
+                  item:
+                    $ref: '#/components/schemas/ShoppingItem'
         401:
           $ref: '#/components/responses/Unauthenticated'
         403:
@@ -7419,6 +7511,11 @@ paths:
                     - string
                     - 'null'
                   description: 'Must not be greater than 40 characters.'
+                category:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must not be greater than 40 characters.'
               required:
                 - name
       security:
@@ -7441,6 +7538,15 @@ paths:
       responses:
         200:
           description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - item
+                properties:
+                  item:
+                    $ref: '#/components/schemas/ShoppingItem'
         401:
           $ref: '#/components/responses/Unauthenticated'
         403:
@@ -7481,6 +7587,11 @@ paths:
                     - string
                     - 'null'
                   description: 'Must not be greater than 40 characters.'
+                category:
+                  type:
+                    - string
+                    - 'null'
+                  description: 'Must not be greater than 40 characters.'
                 sort_order:
                   type: integer
                   description: 'Must be at least 0. Must not be greater than 2147483647.'
@@ -7500,6 +7611,16 @@ paths:
       responses:
         200:
           description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - deleted_version
+                properties:
+                  deleted_version:
+                    type: integer
+                    description: 'Pass this as expected_version to undo this deletion.'
         401:
           $ref: '#/components/responses/Unauthenticated'
         403:
@@ -7532,6 +7653,15 @@ paths:
       responses:
         200:
           description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - item
+                properties:
+                  item:
+                    $ref: '#/components/schemas/ShoppingItem'
         401:
           $ref: '#/components/responses/Unauthenticated'
         403:
@@ -7580,6 +7710,15 @@ paths:
       responses:
         200:
           description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - item
+                properties:
+                  item:
+                    $ref: '#/components/schemas/ShoppingItem'
         401:
           $ref: '#/components/responses/Unauthenticated'
         403:
@@ -7655,6 +7794,59 @@ paths:
               required:
                 - expected_version
                 - direction
+      security:
+        -
+          sessionCookie: {}
+      x-metricove-module:
+        key: shopping
+        capability: resource-checked
+    parameters:
+      -
+        in: path
+        name: item
+        required: true
+  '/api/shopping/items/{item}/restore':
+    post:
+      summary: 'Restore a deleted shopping item'
+      operationId: postApiShoppingItemsItemRestore
+      description: 'Restores a soft-deleted item with the version returned by DELETE and the same permissions. Stale deletion versions return 409 and purged items return 404.'
+      parameters: {}
+      responses:
+        200:
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - item
+                properties:
+                  item:
+                    $ref: '#/components/schemas/ShoppingItem'
+        401:
+          $ref: '#/components/responses/Unauthenticated'
+        403:
+          $ref: '#/components/responses/Forbidden'
+        404:
+          $ref: '#/components/responses/NotFound'
+        409:
+          $ref: '#/components/responses/Conflict'
+        422:
+          $ref: '#/components/responses/ValidationError'
+      tags:
+        - Shopping
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                expected_version:
+                  type: integer
+                  description: 'Must be at least 1.'
+              required:
+                - expected_version
       security:
         -
           sessionCookie: {}

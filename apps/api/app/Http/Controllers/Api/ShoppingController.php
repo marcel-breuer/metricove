@@ -7,6 +7,7 @@ use App\Http\Requests\ImportMealSuggestionsRequest;
 use App\Http\Requests\MoveShoppingItemRequest;
 use App\Http\Requests\PreviewMealSuggestionsRequest;
 use App\Http\Requests\ReceiveShoppingItemRequest;
+use App\Http\Requests\RestoreShoppingItemRequest;
 use App\Http\Requests\SetShoppingItemCheckedRequest;
 use App\Http\Requests\StoreShoppingItemRequest;
 use App\Http\Requests\StoreShoppingListRequest;
@@ -113,9 +114,18 @@ class ShoppingController extends Controller
 
     public function deleteItem(Request $request, int $item, ShoppingService $shopping): JsonResponse
     {
-        $shopping->deleteItem($this->actor($request), $item);
+        return response()->json([
+            'message' => 'Shopping item removed.',
+            'deleted_version' => $shopping->deleteItem($this->actor($request), $item),
+        ]);
+    }
 
-        return response()->json(['message' => 'Shopping item removed.']);
+    public function restoreItem(RestoreShoppingItemRequest $request, int $item, ShoppingService $shopping): JsonResponse
+    {
+        return response()->json([
+            'message' => 'Shopping item restored.',
+            'item' => $shopping->restoreItem($this->actor($request), $item, (int) $request->validated('expected_version')),
+        ]);
     }
 
     private function actor(Request $request): User
