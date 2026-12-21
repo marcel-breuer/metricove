@@ -21,7 +21,7 @@ export async function mockApi(page: Page): Promise<void> {
 			return;
 		}
 		if (path === '/api/tasks') {
-			await route.fulfill({ json: { tasks: [{ id: 1, title: 'Water the plants', description: '', visibility: 'private', status: 'open', version: 1, can_edit: true, due_date: null, assignees: [], checklist_items: [] }] } });
+			await route.fulfill({ json: { tasks: [{ id: 1, title: 'Water the plants', description: null, due_at: null, timezone: 'UTC', priority: 'medium', recurrence_frequency: null, recurrence_interval: 1, visibility: 'private', is_completed: false, completed_at: null, occurrence_number: 1, version: 1, assignee: null, can_edit: true, can_edit_checklist: true, can_complete: true, checklist_items: [] }] } });
 			return;
 		}
 		if (path === '/api/notes/folders') {
@@ -44,6 +44,18 @@ export async function mockApi(page: Page): Promise<void> {
 			await route.fulfill({ json: { rules: [{ id: 1, name: 'Weekly task reminder', visibility: 'private', trigger: 'task_completed', action: 'create_notification', owner_user_id: 1, enabled: true, can_manage: true, subject_id: null, trigger_threshold: null, shopping_list_id: null, action_text: null, last_run: null }], meta: { current_page: 1, last_page: 1 } } });
 			return;
 		}
+		if (path === '/api/profile/mcp') {
+			await route.fulfill({ json: { endpoint: 'https://example.test/mcp', allowed_scopes: [], module_permissions: {}, tokens: [], actions: [] } });
+			return;
+		}
+		if (path === '/api/notifications/preferences') {
+			await route.fulfill({ json: { preferences: { reminder: 'in_app', task_due: 'in_app', task_assigned: 'in_app', mcp_approval: 'in_app' } } });
+			return;
+		}
+		if (path === '/api/tasks/assignees') {
+			await route.fulfill({ json: { assignees: [{ id: 1, name: 'Test User' }] } });
+			return;
+		}
 		if (path === '/api/approvals') {
 			await route.fulfill({ json: [] });
 			return;
@@ -63,6 +75,18 @@ export async function mockApi(page: Page): Promise<void> {
 		if (path === '/api/search') {
 			const query = url.searchParams.get('q');
 			await route.fulfill({ json: { results: query === 'groceries' ? [{ type: 'tasks', title: 'Weekly groceries', url: '/modules/tasks' }] : [] } });
+			return;
+		}
+		if (path === '/api/dashboard/today') {
+			await route.fulfill({ json: { date: '2026-12-21', first_run: false, onboarding_modules: [], cards: { due: { tasks: [{ id: 1, title: 'Water the plants', description: null, due_at: '2026-12-21T09:00:00Z', timezone: 'UTC', priority: 'medium', recurrence_frequency: null, recurrence_interval: 1, visibility: 'private', is_completed: false, completed_at: null, occurrence_number: 1, version: 1, assignee: null, can_edit: true, can_edit_checklist: true, can_complete: true, checklist_items: [], due_state: 'today' }], reminders: [] } } } });
+			return;
+		}
+		if (path === '/api/onboarding') {
+			await route.fulfill({ json: { dismissed: true, steps: [] } });
+			return;
+		}
+		if (path === '/api/profile/today-layout') {
+			await route.fulfill({ json: { layout: [] } });
 			return;
 		}
 		if (path === '/api/profile') {

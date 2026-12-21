@@ -18,6 +18,7 @@ for (const theme of ['light', 'dark']) {
 				await page.waitForLoadState('networkidle');
 				await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
 				await expect(page.getByText('Your session is unavailable')).toHaveCount(0);
+				await expect(page.getByRole('heading', { level: 1, name: /^(500|404)$/ })).toHaveCount(0);
 				const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
 				expect(results.violations.filter((violation) => ['serious', 'critical'].includes(violation.impact ?? ''))).toEqual([]);
 			});
@@ -29,9 +30,26 @@ for (const theme of ['light', 'dark']) {
 				await page.goto(path);
 				await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
 				await expect(page.getByText('Your session is unavailable')).toHaveCount(0);
+				await expect(page.getByRole('heading', { level: 1, name: /^(500|404)$/ })).toHaveCount(0);
 				await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 			}
 		});
+
+		for (const [label, query] of [['results', 'groceries'], ['empty results', 'zzzz']] as const) {
+			test(`axe command palette with ${label}`, async ({ page }) => {
+				await page.goto('/');
+				await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+				await page.waitForLoadState('networkidle');
+				await page.keyboard.press('Control+K');
+				const dialog = page.getByRole('dialog');
+				await expect(dialog).toBeVisible();
+				await dialog.getByRole('combobox').fill(query);
+				await expect(dialog.getByRole('combobox')).toBeFocused();
+				await expect(dialog.getByText(query === 'zzzz' ? 'No results found' : 'Weekly groceries').first()).toBeVisible();
+				const results = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+				expect(results.violations.filter((violation) => ['serious', 'critical'].includes(violation.impact ?? ''))).toEqual([]);
+			});
+		}
 
 		test('axe open automation dialog', async ({ page }) => {
 			await page.goto('/settings/automations');
