@@ -566,7 +566,7 @@
 										{#if task.recurrence_frequency}<span>{describeRecurrence(task)}</span>{/if}
 									</div>
 								</div>
-								<div class="flex shrink-0 flex-wrap gap-2">
+								<div class="flex max-w-full flex-wrap gap-2 sm:max-w-[50%] sm:justify-end">
 									{#if task.can_complete}<Button size="small" onclick={() => void completeTask(task)}>{$t(task.recurrence_frequency ? 'Complete occurrence' : 'Complete')}</Button>{/if}
 									{#if task.can_edit}<RowActions onEdit={() => editTask(task)} onDelete={() => { deleteTarget = task; deleteOpen = true; }} />{/if}
 									<Button variant="ghost" size="small" onclick={() => void toggleHistory(task)}>{$t(historyOpen === task.id ? 'Hide history' : 'History')}</Button>
