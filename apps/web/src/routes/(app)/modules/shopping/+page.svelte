@@ -778,7 +778,7 @@
 					</div>
 					<nav aria-label={$t("Shopping lists")}>
 						{#each lists as list (list.id)}
-							<Button variant="ghost" type="button" onclick={() => chooseList(list.id)} aria-current={activeListId === list.id ? 'page' : undefined} aria-label={$t('Shopping list {name}: {summary}', { name: list.name, summary: listSummary(list) })} class="group flex w-full min-w-0 flex-col items-stretch rounded-none border-0 border-t border-line px-3 py-3 text-left text-ink transition-colors focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-ink hover:bg-surface-subtle {activeListId === list.id ? 'bg-surface-subtle' : ''}">
+							<Button variant="ghost" type="button" onclick={() => chooseList(list.id)} aria-current={activeListId === list.id ? 'page' : undefined} class="group flex w-full min-w-0 flex-col items-stretch rounded-none border-0 border-t border-line px-3 py-3 text-left text-ink transition-colors focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-ink hover:bg-surface-subtle {activeListId === list.id ? 'bg-surface-subtle' : ''}">
 								<span class="flex min-w-0 items-center gap-2">
 									<span class="min-w-0 flex-1 truncate text-sm font-medium text-ink">{list.name}</span>
 									<ChevronRight aria-hidden="true" class="size-4 shrink-0 text-ink-subtle" />

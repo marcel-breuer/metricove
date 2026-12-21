@@ -640,8 +640,8 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 					{/if}
 					{#if searchBusy}<Command.Loading class="px-3 py-2"><Skeleton variant="line" label={$t("Searching")} /></Command.Loading>{/if}
 					{#if searchError}<ErrorState class="mx-3 my-2" message={searchError} retry={() => updateSearch(searchQuery)} />{/if}
-					{#if !searchBusy && !searchError}<Command.Empty class="px-3 py-4"><EmptyState variant="compact" title={$t('No results found')} /></Command.Empty>{/if}
 					<Command.List aria-label={$t('Search results')}>
+						{#if !searchBusy && !searchError}<Command.Empty class="px-3 py-4"><EmptyState variant="compact" title={$t('No results found')} /></Command.Empty>{/if}
 						{#if searchQuery.trim().length < 2 && recentResults.length > 0}
 							<Command.Group heading={$t('Recently opened')}>
 								{#each recentResults as result (`recent-${result.type}-${result.url}`)}

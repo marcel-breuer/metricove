@@ -43,6 +43,7 @@ PR- und Main-CI führt Backend- und Frontend-Tests aus. Formatierung, PHPStan, F
 
 **Behaltene Workflows**
 - `quality-gates.yml` (PR und push auf `main`): Backend-Unit-/Feature-Tests (`composer test`, PHP 8.4, SQLite), Pint (`composer pint:check`), PHPStan (`composer analyse`), Frontend-Unit-Tests (`bun test`), Svelte-Typecheck (`bun run check`) und die vollständige Backend-Test-Suite auf PostgreSQL. Die PostgreSQL-Umgebung führt auch die drei PostgreSQL-spezifischen Concurrency-Regressionstests mit `pcntl`/`posix` aus. Required für Release-Automation.
+- `quality-gates.yml`, Job `Frontend accessibility` (PR und push auf `main`): Playwright Chromium führt die gerenderten axe-Prüfungen und 320px-Reflow-Checks aus. Für Branch Protection muss der Maintainer den neuen Check `Frontend accessibility` als required status check ergänzen.
 - `dependency-audit.yml` (wöchentlich und manuell): Composer- und Bun-Abhängigkeitsaudits.
 - `dependabot-auto-merge.yml` (Dependabot-PRs): wartet auf alle Checks des PR und merged dann automatisch.
 - `compose-build.yml` (nur push auf `main`): Compose-Konfiguration prüfen, Release-Images für AMD64/ARM64 validieren (ohne Veröffentlichung), Upgrade-/Rollback- und Backup-/Restore-Smoke-Tests. Release-Gate, keine PR-Läufe.
@@ -55,6 +56,7 @@ Vor dem PR die Befehle der PR-relevanten Jobs lokal ausführen und die Ergebniss
 - `cd apps/api && composer pint:check && composer analyse`
 - `cd apps/web && bun install --frozen-lockfile && bun test`
 - `cd apps/web && bun run check`
+- `cd apps/web && bun run test:e2e` (Playwright Chromium muss installiert sein)
 - PostgreSQL-spezifische Backend-Regressionen laufen im PostgreSQL-Job; lokal müssen sie mit `DB_CONNECTION=pgsql` und installierten `pcntl`-/`posix`-Extensions ausgeführt werden.
 - Bei Änderungen an `compose.yaml` oder Dockerfiles: `docker compose --env-file .env.example config --quiet` und die Smoke-Skripte aus `compose-build.yml`
 - Release-Workflows nur syntaktisch prüfen. Keine echten Releases, Tags oder Images veröffentlichen.
