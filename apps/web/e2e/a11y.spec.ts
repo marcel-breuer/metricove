@@ -32,5 +32,13 @@ for (const theme of ['light', 'dark']) {
 				await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 			}
 		});
+
+		test('axe open automation dialog', async ({ page }) => {
+			await page.goto('/settings/automations');
+			await page.getByRole('button', { name: 'New rule' }).click();
+			await expect(page.getByRole('dialog')).toBeVisible();
+			const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+			expect(results.violations.filter((violation) => ['serious', 'critical'].includes(violation.impact ?? ''))).toEqual([]);
+		});
 	});
 }

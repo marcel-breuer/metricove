@@ -56,6 +56,15 @@ export async function mockApi(page: Page): Promise<void> {
 			await route.fulfill({ json: { available: false } });
 			return;
 		}
+		if (path === '/api/search/recent') {
+			await route.fulfill({ json: { results: [{ type: 'tasks', title: 'Weekly groceries', url: '/modules/tasks' }] } });
+			return;
+		}
+		if (path === '/api/search') {
+			const query = url.searchParams.get('q');
+			await route.fulfill({ json: { results: query === 'groceries' ? [{ type: 'tasks', title: 'Weekly groceries', url: '/modules/tasks' }] : [] } });
+			return;
+		}
 		if (path === '/api/profile') {
 			await route.fulfill({ json: { user: { id: 1, name: 'Test User', email: 'test@example.com', language: 'en' } } });
 			return;
