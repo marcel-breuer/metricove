@@ -1,0 +1,32 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+import { mockApi } from './fixtures/api';
+
+const routes = ['/setup', '/login', '/', '/modules/shopping', '/modules/tasks', '/modules/notes', '/reminders', '/settings/automations', '/profile', '/approvals'];
+
+test.beforeEach(async ({ page }) => mockApi(page));
+
+for (const theme of ['light', 'dark']) {
+	test.describe(`${theme} theme`, () => {
+		test.beforeEach(async ({ page }) => {
+			await page.addInitScript((value) => localStorage.setItem('metricove-theme', value), theme);
+		});
+
+		for (const path of routes) {
+			test(`axe ${path}`, async ({ page }) => {
+				await page.goto(path);
+				await page.waitForLoadState('networkidle');
+				const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+				expect(results.violations.filter((violation) => ['serious', 'critical'].includes(violation.impact ?? ''))).toEqual([]);
+			});
+		}
+
+		test('reflows at 320px without horizontal overflow', async ({ page }) => {
+			await page.setViewportSize({ width: 320, height: 800 });
+			for (const path of routes) {
+				await page.goto(path);
+				await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+			}
+		});
+	});
+}
