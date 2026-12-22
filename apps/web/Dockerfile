@@ -1,7 +1,7 @@
 # The SvelteKit build output is platform-independent JavaScript. Build it on the
 # native builder platform so multi-arch builds do not run Bun/Vite under QEMU,
 # where the ARM64 build intermittently hangs.
-FROM --platform=$BUILDPLATFORM oven/bun:1.4.5-slim AS dependencies
+FROM --platform=$BUILDPLATFORM oven/bun:1.5.0-slim AS dependencies
 
 WORKDIR /app
 
@@ -13,7 +13,7 @@ FROM dependencies AS build
 COPY apps/web/ ./
 RUN bun run --bun build
 
-FROM oven/bun:1.4.5-slim AS runtime
+FROM oven/bun:1.5.0-slim AS runtime
 
 LABEL org.opencontainers.image.source="https://github.com/marcel-breuer/metricove"
 
