@@ -41,6 +41,15 @@ class AssistantToolRegistry
         );
     }
 
+    /** @return list<array{name: string, module: string}> */
+    public function activityMetadata(): array
+    {
+        return array_map(
+            fn (AssistantTool $tool): array => ['name' => $tool->name(), 'module' => $tool->moduleKey()],
+            $this->tools,
+        );
+    }
+
     /** @return list<string> */
     public function modulesFor(User $actor): array
     {
