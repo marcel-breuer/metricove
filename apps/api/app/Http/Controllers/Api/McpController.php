@@ -400,6 +400,9 @@ class McpController extends Controller
         foreach ($writeRegistry->all() as $workflow) {
             $toolMetadata[$workflow['name']] = [$workflow['module'], 'write'];
         }
+        foreach ($registry->activityMetadata() as $assistantTool) {
+            $toolMetadata[$assistantTool['name']] = [$assistantTool['module'], 'read'];
+        }
         $transport = new StreamableHttpTransport(
             $psrRequest,
             $psrFactory,
@@ -411,31 +414,27 @@ class McpController extends Controller
         // Record only the registered tool name and outcome. Never retain MCP arguments or result payloads.
         try {
             $payload = json_decode((string) $request->getContent(), true);
-            $messages = is_array($payload) && array_is_list($payload) ? $payload : [$payload];
-            $responseBody = $psrResponse->getBody();
-            $responsePayload = json_decode((string) $responseBody, true);
-            if ($responseBody->isSeekable()) {
-                $responseBody->rewind();
-            }
-            $responseMessages = is_array($responsePayload) && array_is_list($responsePayload) ? $responsePayload : [$responsePayload];
-            foreach ($messages as $index => $message) {
-                if (! is_array($message) || ($message['method'] ?? null) !== 'tools/call') {
-                    continue;
+            if (is_array($payload) && ! array_is_list($payload)) {
+                $responseBody = $psrResponse->getBody();
+                $responsePayload = json_decode((string) $responseBody, true);
+                if ($responseBody->isSeekable()) {
+                    $responseBody->rewind();
                 }
-                $tool = $message['params']['name'] ?? null;
-                if (is_string($tool)) {
-                    $responseMessage = $responseMessages[$index] ?? $responsePayload;
-                    // A protocol-level error for a registered tool means this token may not call it; a tool-level isError is a failed run.
-                    $protocolError = is_array($responseMessage) && isset($responseMessage['error']);
-                    $toolError = is_array($responseMessage) && ($responseMessage['result']['isError'] ?? false);
-                    $result = match (true) {
-                        ! isset($toolMetadata[$tool]) => 'error',
-                        $protocolError => 'denied',
-                        $toolError => 'error',
-                        default => 'success',
-                    };
-                    [$module, $type] = $toolMetadata[$tool] ?? ['core', 'read'];
-                    $activityRecorder->record($token, $tool, $module, $type, $result);
+                if (($payload['method'] ?? null) === 'tools/call') {
+                    $tool = $payload['params']['name'] ?? null;
+                    if (is_string($tool)) {
+                        // A protocol-level error for a registered tool means this token may not call it; a tool-level isError is a failed run.
+                        $protocolError = is_array($responsePayload) && isset($responsePayload['error']);
+                        $toolError = is_array($responsePayload) && ($responsePayload['result']['isError'] ?? false);
+                        $result = match (true) {
+                            ! isset($toolMetadata[$tool]) => 'error',
+                            $protocolError => 'denied',
+                            $toolError => 'error',
+                            default => 'success',
+                        };
+                        [$module, $type] = $toolMetadata[$tool] ?? ['core', 'read'];
+                        $activityRecorder->record($token, $tool, $module, $type, $result);
+                    }
                 }
             }
         } catch (\Throwable) {

@@ -64,6 +64,46 @@ class McpAccessTest extends TestCase
         $this->mcp($secret, 'tools/call', ['name' => 'show_current_member_profile', 'arguments' => (object) []])->assertOk();
     }
 
+    public function test_assistant_registry_reads_record_their_module_and_denied_calls_are_recorded(): void
+    {
+        $admin = $this->admin();
+        $this->enableModule($admin, 'shopping');
+        $this->grant($admin, 'shopping', ['view' => true]);
+        $secret = $this->createToken($admin, ['shopping:view']);
+
+        $this->mcp($secret, 'tools/call', [
+            'name' => 'list_visible_shopping_lists', 'arguments' => (object) [],
+        ])->assertOk();
+
+        $this->assertDatabaseHas('mcp_activity_logs', [
+            'tool_name' => 'list_visible_shopping_lists', 'module' => 'shopping', 'type' => 'read', 'result' => 'success',
+        ]);
+
+        $deniedSecret = $this->createToken($admin, ['core:profile:view']);
+        $this->mcp($deniedSecret, 'tools/call', [
+            'name' => 'list_visible_shopping_lists', 'arguments' => (object) [],
+        ]);
+        $this->assertDatabaseHas('mcp_activity_logs', [
+            'tool_name' => 'list_visible_shopping_lists', 'module' => 'shopping', 'type' => 'read', 'result' => 'denied',
+        ]);
+    }
+
+    public function test_rejected_mcp_batches_do_not_record_embedded_tool_calls_for_either_protocol_revision(): void
+    {
+        $admin = $this->admin();
+        $secret = $this->createToken($admin, ['core:profile:view']);
+        $batch = [
+            ['jsonrpc' => '2.0', 'id' => 'batch-known', 'method' => 'tools/call', 'params' => ['name' => 'show_current_member_profile', 'arguments' => (object) []]],
+            ['jsonrpc' => '2.0', 'id' => 'batch-unknown', 'method' => 'tools/call', 'params' => ['name' => 'unknown_tool', 'arguments' => (object) []]],
+        ];
+
+        $this->mcpBatch($secret, $batch, '2026-07-28')->assertStatus(400);
+        $this->assertDatabaseCount('mcp_activity_logs', 0);
+
+        $this->mcpBatch($secret, $batch, '2025-06-18')->assertStatus(400);
+        $this->assertDatabaseCount('mcp_activity_logs', 0);
+    }
+
     public function test_mcp_clients_can_read_the_generated_http_api_contract(): void
     {
         $admin = $this->admin();
@@ -960,5 +1000,19 @@ class McpAccessTest extends TestCase
             'Authorization' => 'Bearer '.$secret,
             'MCP-Protocol-Version' => '2025-06-18',
         ])->postJson('/api/mcp', $message);
+    }
+
+    /** @param list<array<string, mixed>> $messages */
+    private function mcpBatch(string $secret, array $messages, string $protocolVersion): TestResponse
+    {
+        $headers = [
+            'Authorization' => 'Bearer '.$secret,
+            'MCP-Protocol-Version' => $protocolVersion,
+        ];
+        if ($protocolVersion === '2026-07-28') {
+            $headers['Mcp-Method'] = 'tools/call';
+        }
+
+        return $this->withHeaders($headers)->postJson('/api/mcp', $messages);
     }
 }
