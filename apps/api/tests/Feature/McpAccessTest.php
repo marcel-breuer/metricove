@@ -714,6 +714,42 @@ class McpAccessTest extends TestCase
             ->assertJsonPath('result.structuredContent.events.0.type', 'list_created');
     }
 
+    public function test_handshake_era_mcp_clients_can_initialize_and_use_shopping_reads(): void
+    {
+        $admin = $this->admin();
+        $this->enableModule($admin, 'shopping');
+        $this->grant($admin, 'shopping', ['view' => true, 'create' => true]);
+        $list = $this->actingAs($admin, 'web')->postJson('/api/shopping/lists', ['name' => 'Handshake groceries'])
+            ->assertCreated()->json('list.id');
+        $secret = $this->createToken($admin, ['shopping:view']);
+
+        $initialized = $this->mcpHandshake($secret, 'initialize', [
+            'protocolVersion' => '2025-06-18',
+            'capabilities' => (object) [],
+            'clientInfo' => ['name' => 'Handshake client', 'version' => '1.0'],
+        ])->assertOk()
+            ->assertJsonPath('result.protocolVersion', '2025-06-18')
+            ->assertJsonPath('result.serverInfo.name', 'Metricove');
+        $this->assertFalse($initialized->headers->has('Mcp-Session-Id'));
+
+        $this->mcpHandshake($secret, 'notifications/initialized')->assertStatus(202);
+        $tools = $this->mcpHandshake($secret, 'tools/list')->assertOk()->json('result.tools');
+        $byName = array_column($tools, null, 'name');
+        $this->assertArrayHasKey('list_visible_shopping_lists', $byName);
+        $this->assertTrue($byName['list_visible_shopping_lists']['annotations']['readOnlyHint']);
+        $this->assertArrayNotHasKey('preview_create_shopping_item', $byName);
+
+        $listResponse = $this->mcpHandshake($secret, 'tools/call', [
+            'name' => 'list_visible_shopping_lists', 'arguments' => (object) [],
+        ])->assertOk();
+        $this->assertSame($list, $listResponse->json('result.structuredContent.lists.0.list.id'));
+    }
+
+    public function test_handshake_era_initialize_rejects_an_invalid_token(): void
+    {
+        $this->mcpHandshake('invalid-token', 'initialize')->assertUnauthorized();
+    }
+
     public function test_mcp_read_tools_respect_resource_privacy_and_token_scope(): void
     {
         $admin = $this->admin();
@@ -906,5 +942,23 @@ class McpAccessTest extends TestCase
         ]);
 
         return $response;
+    }
+
+    /** @param array<string, mixed> $params */
+    private function mcpHandshake(string $secret, string $method, array $params = []): TestResponse
+    {
+        $message = [
+            'jsonrpc' => '2.0',
+            'method' => $method,
+            'params' => $params,
+        ];
+        if ($method !== 'notifications/initialized') {
+            $message['id'] = (string) Str::uuid();
+        }
+
+        return $this->withHeaders([
+            'Authorization' => 'Bearer '.$secret,
+            'MCP-Protocol-Version' => '2025-06-18',
+        ])->postJson('/api/mcp', $message);
     }
 }

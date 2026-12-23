@@ -2,7 +2,7 @@
 
 Metricove ships a [Model Context Protocol](https://modelcontextprotocol.io) server so MCP clients can read and change household data under the member's module settings. It is a thin layer over the same domain services, policies and module gates as the web UI and the [REST API](../api/README.md). There is no parallel business logic and no privilege shortcut.
 
-- Endpoint: `POST /api/mcp` (stateless Streamable HTTP, JSON-RPC). `OPTIONS` answers CORS preflight.
+- Endpoint: `POST /api/mcp` (Streamable HTTP without sessions, JSON-RPC). It supports protocol revision `2026-07-28` and older clients that start with `initialize`. `OPTIONS` answers CORS preflight.
 - Authentication: a user-managed bearer token (`mtv_...`). OAuth discovery is not provided.
 - Catalogue: see the [tool catalogue](tools.md). Use `tools/list` for what your token can currently do.
 
