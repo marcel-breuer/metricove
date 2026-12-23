@@ -32,6 +32,7 @@ use Mcp\Server\Server;
 use Mcp\Server\Transport\Http\Middleware\CorsMiddleware;
 use Mcp\Server\Transport\Http\Middleware\DnsRebindingProtectionMiddleware;
 use Mcp\Server\Transport\StatelessHttpTransport;
+use Mcp\Server\Transport\StreamableHttpTransport;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Psr\Http\Message\ResponseInterface;
 use Symfony\Bridge\PsrHttpMessage\Factory\HttpFoundationFactory;
@@ -399,13 +400,13 @@ class McpController extends Controller
         foreach ($writeRegistry->all() as $workflow) {
             $toolMetadata[$workflow['name']] = [$workflow['module'], 'write'];
         }
-        $transport = new StatelessHttpTransport(
-            $server->buildStateless(),
+        $transport = new StreamableHttpTransport(
+            $psrRequest,
             $psrFactory,
             $psrFactory,
             middleware: $middleware,
         );
-        $psrResponse = $transport->handle($psrRequest);
+        $psrResponse = $server->build()->run($transport);
 
         // Record only the registered tool name and outcome. Never retain MCP arguments or result payloads.
         try {
