@@ -27,7 +27,7 @@
 	import { OFFLINE_SYNCED_EVENT, isNetworkFailure, pendingChanges, queueChange, readSnapshot, saveSnapshot } from '#lib/offline';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
-	import { canonicalizeDecimalInput, formatMeasurement, formatQuantityInput } from '#lib/number-format';
+	import { canonicalizeDecimalInput, formatMeasurement, formatNumber, formatQuantityInput } from '#lib/number-format';
 	import { formatDate as formatLocaleDate, numberLocale } from '#lib/i18n';
 	import { tick } from 'svelte';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -426,7 +426,7 @@
 			suggestionPreview = null;
 			selectedSuggestionIds = [];
 			suggestionQuantities = {};
-			message = `${added} meal suggestion${added === 1 ? '' : 's'} added to the list.`;
+			message = `${formatNumber(added)} meal suggestion${added === 1 ? '' : 's'} added to the list.`;
 			await refresh();
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'Meal suggestions could not be added.';
@@ -656,7 +656,7 @@
 	function openAddItem(draft?: App.PageState['pantryShoppingDraft']): void {
 		quickName = draft?.name ?? '';
 		quickIngredientId = draft?.ingredientId ?? null;
-		quickQuantity = draft?.quantity ?? '';
+		quickQuantity = formatQuantityInput(draft?.quantity, $numberLocale);
 		quickUnit = draft?.unit ?? '';
 		quickCategory = '';
 		quickPairSubmitted = false;
@@ -740,8 +740,8 @@
 	<PageHeading area="Kitchen" title="Shopping" description="Add what you need, check it off at the store and put it back if plans change. Shopping works on its own.">
 		{#snippet actions()}
 			{#if activeList}
-				<Badge>{openItems.length} {$t("to buy")}</Badge>
-				<Badge>{checkedItems.length} {$t("checked")}</Badge>
+				<Badge>{formatNumber(openItems.length)} {$t("to buy")}</Badge>
+				<Badge>{formatNumber(checkedItems.length)} {$t("checked")}</Badge>
 			{/if}
 			{#if canCreateList}
 				<Button size="medium" variant="primary" type="button" onclick={() => (listModalOpen = true)}>{$t('Create a list')}</Button>
@@ -870,7 +870,7 @@
 											</li>
 										{/each}
 										</ol>
-											{#if suggestionPreview.skipped.free_text_meals > 0}<p class="text-xs text-ink-subtle">{suggestionPreview.skipped.free_text_meals} {$t("free-text meal(s) have no recipe ingredients to suggest.")}</p>{/if}
+							{#if suggestionPreview.skipped.free_text_meals > 0}<p class="text-xs text-ink-subtle">{formatNumber(suggestionPreview.skipped.free_text_meals)} {$t("free-text meal(s) have no recipe ingredients to suggest.")}</p>{/if}
 											{#if suggestionPreview.skipped.unavailable_recipes > 0}<p class="text-xs text-ink-subtle">{$t("Some linked recipes are unavailable to your account and were skipped.")}</p>{/if}
 											{#if suggestionPreview.skipped.unsupported_quantities > 0}<p class="text-xs text-warning">{$t("Some quantities cannot be represented exactly in Shopping and were skipped.")}</p>{/if}
 											{#if selectedSuggestionCount === 0}<p class="text-xs text-ink-subtle">{$t('Select at least one ingredient to add.')}</p>{/if}

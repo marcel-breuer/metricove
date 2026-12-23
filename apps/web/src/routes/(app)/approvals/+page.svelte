@@ -11,6 +11,7 @@
 	import { formatDateTime, t } from '#lib/i18n';
 	import { refreshUnreadCount } from '#lib/notifications';
 	import {
+		approvalDetailText,
 		approvalFieldLabels,
 		decidable,
 		decideApprovals,
@@ -65,8 +66,10 @@
 		message = '';
 		try {
 			const { done, failed } = summarizeBulk(await decideApprovals(ids, decision));
-			message = decision === 'approve' ? `${done} ${$t('approved')}` : `${done} ${$t('rejected')}`;
-			if (failed.length > 0) error = `${failed.length} ${$t('could not be updated. They may have expired or changed.')}`;
+			message = decision === 'approve'
+				? $t('{count} approved', { count: done })
+				: $t('{count} rejected', { count: done });
+			if (failed.length > 0) error = $t('{count} could not be updated. They may have expired or changed.', { count: failed.length });
 			selected = [];
 			await load();
 			await refreshUnreadCount();
@@ -123,7 +126,7 @@
 										{#each Object.entries(action.details ?? {}) as [key, value] (key)}
 											<div class="grid grid-cols-[minmax(0,8rem)_1fr] gap-3">
 												<dt class="break-words text-ink-subtle">{label(key)}</dt>
-												<dd class="break-words text-ink-secondary">{typeof value === 'string' ? value : JSON.stringify(value)}</dd>
+												<dd class="break-words text-ink-secondary">{approvalDetailText(key, value)}</dd>
 											</div>
 										{/each}
 									</dl>

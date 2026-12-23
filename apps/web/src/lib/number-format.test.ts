@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { canonicalizeDecimalInput, formatCurrency, formatDecimalInput, formatMeasurement, formatNumber, formatQuantityInput, parseLocalizedDecimal } from './number-format';
+import { canonicalizeDecimalInput, formatCurrency, formatDecimalInput, formatMeasurement, formatNumber, formatQuantityInput, formatUnitPrice, parseLocalizedDecimal } from './number-format';
 
 describe('formatNumber', () => {
 	it('groups large integers and removes insignificant fractional zeroes', () => {
@@ -107,5 +107,13 @@ describe('formatQuantityInput', () => {
 		expect(formatQuantityInput('500.000', 'de-DE')).toBe('500');
 		expect(formatQuantityInput('1234.000', 'de-DE')).toBe('1234');
 		expect(canonicalizeDecimalInput(formatQuantityInput('0.500', 'de-DE'), 'de-DE')).toBe('0.5');
+	});
+});
+
+describe('formatUnitPrice', () => {
+	it('keeps stored precision beyond cents and pads to two decimals', () => {
+		expect(formatUnitPrice('1.7990', 'EUR', 'de-DE')).toContain('1,799');
+		expect(formatUnitPrice('0.324567', 'EUR', 'en-US')).toContain('0.324567');
+		expect(formatUnitPrice('0.4000', 'EUR', 'de-DE')).toMatch(/0,40(?!0)/);
 	});
 });

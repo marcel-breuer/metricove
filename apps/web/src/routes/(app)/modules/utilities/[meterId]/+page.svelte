@@ -27,7 +27,7 @@
 	import { clearQuickCreateFromUrl } from '#lib/navigation';
 	import Modal from '#lib/ui/Modal.svelte';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
-	import { canonicalizeDecimalInput, formatCurrency, formatDecimalInput, formatMeasurement } from '#lib/number-format';
+	import { canonicalizeDecimalInput, formatCurrency, formatDecimalInput, formatMeasurement, formatNumber, formatQuantityInput, formatUnitPrice } from '#lib/number-format';
 	import { MoreHorizontal, Plus } from '@lucide/svelte';
 	import { recordTabUrl } from '#lib/ui/record-tabs';
 	import type { UtilityMeter, UtilityReading, UtilityReadingRevision, UtilitiesResponse } from '#lib/utilities';
@@ -138,7 +138,7 @@
 			meterModalOpen = false;
 			readings = result.readings ?? [];
 			meterName = meter.name;
-			alertThreshold = meter.alert_threshold === null ? '' : formatDecimalInput(meter.alert_threshold, $numberLocale);
+			alertThreshold = meter.alert_threshold === null ? '' : formatQuantityInput(meter.alert_threshold, $numberLocale);
 			void loadTariffs(meter.id);
 		} catch {
 			loadError = 'The meter could not be loaded. Check your connection and try again.';
@@ -279,7 +279,7 @@
 		correctionModalOpen = true;
 		editingReadingId = reading.id;
 		correctionDate = reading.reading_date;
-		correctionValue = formatDecimalInput(reading.value, $numberLocale);
+		correctionValue = formatQuantityInput(reading.value, $numberLocale);
 		correctionNote = reading.note ?? '';
 		correctionReason = '';
 		message = '';
@@ -373,9 +373,9 @@
 
 		<RecordTabs tabs={meterTabs}>
 		<Tabs.Content value="overview" class="mt-8 space-y-8">
-		<div class="grid gap-3 sm:grid-cols-2"><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Latest interval")}</span><span class="mt-1 block text-lg font-semibold text-ink">{formatMeasurement(latestUsage?.consumption_since_previous, meter.unit)} <span class="text-sm font-medium text-ink-muted">{meter.unit}</span></span></Card><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Alerts")}</span><span class="mt-1 block text-lg font-semibold {alertCount > 0 ? 'text-warning' : 'text-ink'}">{alertCount}</span></Card></div>
+		<div class="grid gap-3 sm:grid-cols-2"><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Latest interval")}</span><span class="mt-1 block text-lg font-semibold text-ink">{formatMeasurement(latestUsage?.consumption_since_previous, meter.unit)} <span class="text-sm font-medium text-ink-muted">{meter.unit}</span></span></Card><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Alerts")}</span><span class="mt-1 block text-lg font-semibold {alertCount > 0 ? 'text-warning' : 'text-ink'}">{formatNumber(alertCount)}</span></Card></div>
 		<Card as="section" variant="glass" class="rounded-[20px] p-5 sm:p-7" aria-labelledby="trend-heading">
-			<div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-sm font-medium text-accent-ink">{$t("Consumption trend")}</p><h2 id="trend-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Usage between readings")}</h2></div><p class="text-xs text-ink-subtle">{$t("Latest")} {chartData.length} {$t("intervals ·")} {meter.unit}</p></div>
+			<div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-sm font-medium text-accent-ink">{$t("Consumption trend")}</p><h2 id="trend-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Usage between readings")}</h2></div><p class="text-xs text-ink-subtle">{$t("Latest")} {formatNumber(chartData.length)} {$t("intervals ·")} {meter.unit}</p></div>
 			{#if chartData.length === 0}
 				<Alert variant="plain" role="status" class="mt-5 rounded-xl border border-line bg-page px-4 py-5 text-sm text-ink-muted">{$t("Add a second dated reading to see consumption.")}</Alert>
 			{:else}
@@ -401,7 +401,7 @@
 			{:else if tariffsError}
 				<ErrorState message={$t('Tariffs or cost summary could not be loaded.')} retry={() => { if (meter) void loadTariffs(meter.id); }} class="mt-4" />
 			{/if}
-			{#if tariffs.length > 0}<ul class="mt-5 divide-y divide-line">{#each tariffs as tariff (tariff.id)}<li class="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0"><span class="text-sm font-medium text-ink">{$t('From')} {formatDate(tariff.valid_from)}</span><span class="flex flex-wrap items-center gap-2 text-sm tabular-nums text-ink-secondary">{formatCurrency(tariff.unit_price, costSummary?.currency ?? 'EUR', $numberLocale)}/{meter.unit}{#if tariff.base_fee_monthly} · {formatCurrency(tariff.base_fee_monthly, costSummary?.currency ?? 'EUR', $numberLocale)} {$t('monthly base fee')}{/if}{#if canEditTariffs}<Button size="small" variant="ghost" type="button" onclick={() => editTariff(tariff)}>{$t('Edit')}</Button><Button size="small" variant="ghost" type="button" onclick={() => { tariffToDelete = tariff; tariffDeleteOpen = true; }}>{$t('Delete')}</Button>{/if}</span></li>{/each}</ul>{:else}<EmptyState variant="compact" title={$t('No tariffs have been added.')} class="mt-4" />{/if}
+			{#if tariffs.length > 0}<ul class="mt-5 divide-y divide-line">{#each tariffs as tariff (tariff.id)}<li class="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0"><span class="text-sm font-medium text-ink">{$t('From')} {formatDate(tariff.valid_from)}</span><span class="flex flex-wrap items-center gap-2 text-sm tabular-nums text-ink-secondary">{formatUnitPrice(tariff.unit_price, costSummary?.currency ?? 'EUR', $numberLocale)}/{meter.unit}{#if tariff.base_fee_monthly} · {formatCurrency(tariff.base_fee_monthly, costSummary?.currency ?? 'EUR', $numberLocale)} {$t('monthly base fee')}{/if}{#if canEditTariffs}<Button size="small" variant="ghost" type="button" onclick={() => editTariff(tariff)}>{$t('Edit')}</Button><Button size="small" variant="ghost" type="button" onclick={() => { tariffToDelete = tariff; tariffDeleteOpen = true; }}>{$t('Delete')}</Button>{/if}</span></li>{/each}</ul>{:else}<EmptyState variant="compact" title={$t('No tariffs have been added.')} class="mt-4" />{/if}
 			{#if canCreateTariffs || (editingTariffId !== null && canEditTariffs)}<form class="mt-5 grid gap-3 border-t border-line pt-5 sm:grid-cols-2 lg:grid-cols-4" onsubmit={saveTariff}>
 				<label class="text-sm font-medium text-ink-secondary">{$t('Valid from')}<Input variant="glass" bind:value={tariffDate} type="date" required class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink" /></label>
 				<label class="text-sm font-medium text-ink-secondary">{$t('Price per unit')} ({meter.unit})<Input variant="glass" bind:value={tariffPrice} inputmode="decimal" required class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink" /></label>
@@ -428,7 +428,7 @@
 			{/if}
 
 			<section aria-labelledby="history-heading">
-				<div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-sm font-medium text-accent-ink">{$t("Reading history")}</p><h2 id="history-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Chronological record")}</h2></div><span class="text-xs text-ink-subtle">{readings.length} {$t("recent readings")}</span></div>
+				<div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-sm font-medium text-accent-ink">{$t("Reading history")}</p><h2 id="history-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Chronological record")}</h2></div><span class="text-xs text-ink-subtle">{formatNumber(readings.length)} {$t("recent readings")}</span></div>
 				{#if readings.length === 0}
 					<EmptyState title={$t('No readings yet.')} description="Save the current register value. The next reading will establish the first usage interval." class="mt-4" />
 				{:else}
@@ -436,7 +436,7 @@
 					{#each [...readings].reverse() as reading (reading.id)}
 						<Card as="li" variant={reading.alert ? 'warning' : 'glass'} class={['p-4 sm:p-5', reading.alert && 'border-warning/30 bg-warning/[0.06]']}>
 							<div class="flex flex-wrap items-start justify-between gap-4">
-								<div><div class="flex flex-wrap items-center gap-2"><time datetime={reading.reading_date} class="font-semibold text-ink">{formatDate(reading.reading_date)}</time>{#if reading.alert}<Badge class="bg-warning/15 px-2 py-0.5 font-semibold text-warning border-0 leading-4 whitespace-normal">{$t("Usage alert")}</Badge>{/if}{#if reading.revision_count > 0}<Badge class="border-line-strong px-2 py-0.5 text-ink-muted font-normal leading-4 whitespace-normal">{reading.revision_count} {$t(reading.revision_count === 1 ? 'correction' : 'corrections')}</Badge>{/if}</div><p class="mt-2 text-2xl font-semibold tracking-tight text-ink">{formatMeasurement(reading.value, reading.unit)} <span class="text-sm font-medium text-ink-muted">{reading.unit}</span></p></div>
+								<div><div class="flex flex-wrap items-center gap-2"><time datetime={reading.reading_date} class="font-semibold text-ink">{formatDate(reading.reading_date)}</time>{#if reading.alert}<Badge class="bg-warning/15 px-2 py-0.5 font-semibold text-warning border-0 leading-4 whitespace-normal">{$t("Usage alert")}</Badge>{/if}{#if reading.revision_count > 0}<Badge class="border-line-strong px-2 py-0.5 text-ink-muted font-normal leading-4 whitespace-normal">{formatNumber(reading.revision_count)} {$t(reading.revision_count === 1 ? 'correction' : 'corrections')}</Badge>{/if}</div><p class="mt-2 text-2xl font-semibold tracking-tight text-ink">{formatMeasurement(reading.value, reading.unit)} <span class="text-sm font-medium text-ink-muted">{reading.unit}</span></p></div>
 								<div class="min-w-36 text-left sm:text-right"><span class="block text-xs text-ink-subtle">{$t("Since previous")}</span><span class="mt-1 block text-base font-semibold {reading.alert ? 'text-warning' : 'text-accent-ink'}">{formatMeasurement(reading.consumption_since_previous, meter.unit)} {reading.consumption_since_previous === null ? '' : reading.unit}</span>{#if reading.days_since_previous !== null}<span class="mt-1 block text-xs text-ink-subtle">{$t('{count} days since the previous reading', { count: reading.days_since_previous })}</span>{/if}</div>
 							</div>
 							{#if reading.note}<Markdown class="mt-3 text-sm leading-6 text-ink-secondary" value={reading.note} />{/if}

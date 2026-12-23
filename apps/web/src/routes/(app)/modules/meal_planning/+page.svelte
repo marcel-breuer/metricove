@@ -15,6 +15,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import { t, uiLanguage } from '#lib/i18n';
+	import { formatNumber } from '#lib/number-format';
 	import { formatDate as formatLocaleDate } from '#lib/i18n';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -567,7 +568,7 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 							{#if day === localDateKey(new Date())}<span class="size-2 shrink-0 rounded-full bg-accent-ink" aria-hidden="true"></span>{/if}
 							<span class="text-sm font-medium text-ink">{formatDay(day, { weekday: 'long', month: 'short', day: 'numeric' })}</span>
 						</span>
-						<span class="text-xs text-ink-subtle">{slotsFor(day).length} {$t('meals')}</span>
+						<span class="text-xs text-ink-subtle">{formatNumber(slotsFor(day).length)} {$t('meals')}</span>
 					</summary>
 					<div class="space-y-2 px-2 pb-2">
 						{#each mealTypes as entry (entry.key)}

@@ -223,7 +223,7 @@
 			<div class="flex flex-wrap items-end justify-between gap-3">
 				<div>
 					<h3 id="module-list-heading" class="text-xl font-semibold">{$t("Available modules")}</h3>
-					<p class="mt-1 text-sm text-ink-muted">{modules.filter((module) => module.enabled && !module.always_enabled).length} {$t("optional module(s) enabled")}</p>
+					<p class="mt-1 text-sm text-ink-muted">{$t('{count} optional module(s) enabled', { count: modules.filter((module) => module.enabled && !module.always_enabled).length })}</p>
 				</div>
 				<div class="flex flex-wrap gap-2">
 					<Button variant="secondary" size="small" disabled={loading || busyKey !== '' || modules.every((module) => module.always_enabled || module.enabled)} onclick={() => void toggleAllModules()}>{$t('Enable all modules')}</Button>

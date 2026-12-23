@@ -1,5 +1,5 @@
 import { derived, get, writable } from 'svelte/store';
-import { setNumberFormatPreferences } from '#lib/number-format';
+import { formatNumber, setNumberFormatPreferences } from '#lib/number-format';
 
 export type UiLanguage = 'en' | 'de';
 export type NumberLocale = 'de-DE' | 'en-US' | 'en-GB';
@@ -1574,6 +1574,11 @@ Object.assign(routeGerman, {
 	"Loading run history": "Ausführungsverlauf wird geladen",
 	"Could not load run history.": "Der Ausführungsverlauf konnte nicht geladen werden.",
 	"This rule has no runs yet": "Diese Regel wurde noch nicht ausgeführt",
+	"{count} unread reminders": "{count} ungelesene Erinnerungen",
+	"{count} optional module(s) enabled": "{count} optionale Module aktiviert",
+	"{count} could not be updated. They may have expired or changed.": "{count} konnten nicht aktualisiert werden. Sie sind eventuell abgelaufen oder geändert.",
+	"{count} approved": "{count} genehmigt",
+	"{count} rejected": "{count} abgelehnt",
 });
 
 export const defaultCurrency = writable('EUR');
@@ -1583,10 +1588,13 @@ uiLanguage.subscribe((language) => {
 });
 numberLocale.subscribe((locale) => setNumberFormatPreferences(locale, get(currencyDisplay)));
 currencyDisplay.subscribe((display) => setNumberFormatPreferences(get(numberLocale), display));
-export const t = derived(uiLanguage, (language) => (message: string, values?: Record<string, string | number>) => {
+export const t = derived([uiLanguage, numberLocale], ([language, locale]) => (message: string, values?: Record<string, string | number>) => {
 	const translated = language === 'de' ? german[message] ?? routeGerman[message] ?? message : message;
 	return values
-		? translated.replace(/\{([^}]+)\}/g, (placeholder, key: string) => String(values[key] ?? placeholder))
+		? translated.replace(/\{([^}]+)\}/g, (placeholder, key: string) => {
+			const value = values[key] ?? placeholder;
+			return typeof value === 'number' ? formatNumber(value, { locale }) : value;
+		})
 		: translated;
 });
 

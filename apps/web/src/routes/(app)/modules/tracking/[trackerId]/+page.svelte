@@ -33,7 +33,7 @@
 	import { clearQuickCreateFromUrl } from '#lib/navigation';
 	import Modal from '#lib/ui/Modal.svelte';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
-	import { canonicalizeDecimalInput, formatDecimalInput, formatMeasurement } from '#lib/number-format';
+	import { canonicalizeDecimalInput, formatDecimalInput, formatMeasurement, formatNumber, formatQuantityInput } from '#lib/number-format';
 	import { recordTabUrl } from '#lib/ui/record-tabs';
 	import { MoreHorizontal, Plus } from '@lucide/svelte';
 	import {
@@ -212,7 +212,7 @@
 			else entryValues[field.key] = value === null || value === undefined
 				? ''
 				: field.type === 'number'
-					? formatDecimalInput(String(value), $numberLocale)
+					? formatQuantityInput(String(value), $numberLocale)
 					: String(value);
 		}
 		entryModalOpen = true;
@@ -297,7 +297,7 @@
 			if (!response.ok) { error = firstError(result) || result.message || 'The file could not be analyzed.'; return; }
 			for (const field of activeFields) {
 				const suggestion = result.suggestions?.[field.key];
-				if (suggestion !== undefined) entryValues[field.key] = field.type === 'number' ? formatDecimalInput(suggestion, $numberLocale) : suggestion;
+				if (suggestion !== undefined) entryValues[field.key] = field.type === 'number' ? formatQuantityInput(suggestion, $numberLocale) : suggestion;
 			}
 			attachmentNotice = result.message ?? (result.available ? 'Recognized values were added as suggestions. Please review them before saving.' : 'Automatic text recognition is unavailable. You can still attach the file and enter values manually.');
 		} catch {
@@ -369,8 +369,8 @@
 			type: field.type,
 			unit: field.unit ?? '',
 			required: field.required,
-			minimum: field.minimum === null ? '' : formatDecimalInput(field.minimum, $numberLocale),
-			maximum: field.maximum === null ? '' : formatDecimalInput(field.maximum, $numberLocale)
+			minimum: field.minimum === null ? '' : formatQuantityInput(field.minimum, $numberLocale),
+			maximum: field.maximum === null ? '' : formatQuantityInput(field.maximum, $numberLocale)
 		}));
 		await goto(recordTabUrl(page.url, 'fields'), { replaceState: true });
 		schemaOpen = true;
@@ -617,14 +617,14 @@
 		<RecordTabs tabs={trackerTabs}>
 		<Tabs.Content value="overview" class="mt-8">
 		<section aria-labelledby="overview-heading">
-			<div class="flex flex-wrap items-end justify-between gap-3"><div><h2 id="overview-heading" class="text-xl font-semibold text-ink">{$t("Latest measurements")}</h2><p class="mt-1 text-sm text-ink-muted">{entries.length} {$t("recent measurements")}</p></div></div>
+			<div class="flex flex-wrap items-end justify-between gap-3"><div><h2 id="overview-heading" class="text-xl font-semibold text-ink">{$t("Latest measurements")}</h2><p class="mt-1 text-sm text-ink-muted">{formatNumber(entries.length)} {$t("recent measurements")}</p></div></div>
 			{#if entries.length > 0}<Card variant="glass" class="mt-5 p-4"><ol class="divide-y divide-line">{#each entries.slice(0, 3) as entry (entry.id)}<li class="py-3 first:pt-0 last:pb-0"><time datetime={entry.recorded_at} class="text-sm font-medium text-ink-secondary">{formatDate(entry.recorded_at)}</time><p class="mt-1 text-sm text-ink-muted">{entry.values.map((value) => `${value.label}: ${valueForEntry(entry, value.key)}`).join(' · ') || '—'}</p></li>{/each}</ol></Card>{:else}<EmptyState variant="compact" title={$t('No measurements recorded.')} class="mt-5" />{/if}
 			{#if numericColumns.length > 0}
 				<div class="mt-5 grid gap-4 xl:grid-cols-2">
 					{#each numericColumns as field (field.key)}
 						{@const series = numericSeries(field)}
 						<Card as="article" variant="glass" class="p-4 sm:p-5">
-							<div class="flex items-start justify-between gap-3"><div><h3 class="font-semibold text-ink">{field.label}</h3><p class="mt-1 text-xs text-ink-muted">{series.length} {$t("saved values ·")} {field.unit ? field.unit : 'unit not set'}</p></div><Badge class="border-line-strong px-2.5 py-1 text-ink-muted font-normal leading-4 whitespace-normal">{field.unit ? field.unit : '—'}</Badge></div>
+							<div class="flex items-start justify-between gap-3"><div><h3 class="font-semibold text-ink">{field.label}</h3><p class="mt-1 text-xs text-ink-muted">{formatNumber(series.length)} {$t("saved values ·")} {field.unit ? field.unit : 'unit not set'}</p></div><Badge class="border-line-strong px-2.5 py-1 text-ink-muted font-normal leading-4 whitespace-normal">{field.unit ? field.unit : '—'}</Badge></div>
 							{#if series.length > 0}
 								<Card as="div" variant="inset" class="mt-4 overflow-hidden p-2" role="img" aria-label={field.label + ' measurement history'}>
 									<svg viewBox="0 0 1000 200" preserveAspectRatio="none" class="h-40 w-full">
@@ -645,7 +645,7 @@
 		</Tabs.Content>
 		<Tabs.Content value="history" class="mt-8">
 		<section aria-labelledby="history-heading">
-			<div class="flex flex-wrap items-end justify-between gap-3"><div><h2 id="history-heading" class="text-xl font-semibold text-ink">{$t("Measurement history")}</h2><p class="mt-1 text-sm text-ink-muted">{$t("The latest")} {entries.length} {$t("entries you can view, newest first.")}</p></div></div>
+			<div class="flex flex-wrap items-end justify-between gap-3"><div><h2 id="history-heading" class="text-xl font-semibold text-ink">{$t("Measurement history")}</h2><p class="mt-1 text-sm text-ink-muted">{$t("The latest")} {formatNumber(entries.length)} {$t("entries you can view, newest first.")}</p></div></div>
 			{#if entries.length === 0}
 				<EmptyState title={$t('No measurements recorded.')} description="This history only includes entries you own or that an owner explicitly shared with you." class="mt-5" />
 			{:else}
@@ -717,9 +717,9 @@
 					<Collapsible.Root>
 						<Collapsible.Trigger class="group flex w-full cursor-pointer items-center gap-1 text-left font-semibold text-ink-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
 							<ChevronRight aria-hidden="true" class="size-3 shrink-0 group-data-[state=open]:rotate-90" />
-							<span>{$t("Field history")} <span class="ml-1 text-sm font-normal text-ink-muted">({revisions.length})</span></span>
+							<span>{$t("Field history")} <span class="ml-1 text-sm font-normal text-ink-muted">({formatNumber(revisions.length)})</span></span>
 						</Collapsible.Trigger>
-						<Collapsible.Content><ol class="mt-4 divide-y divide-line">{#each revisions as revision (revision.version)}<li class="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"><span class="text-sm text-ink-secondary">{$t("Version")} {revision.version} · {revision.schema.name} · {revision.schema.fields.length} {$t(revision.schema.fields.length === 1 ? 'field' : 'fields')}</span><time datetime={revision.created_at} class="text-xs text-ink-subtle">{formatDate(revision.created_at)}</time></li>{/each}</ol></Collapsible.Content>
+						<Collapsible.Content><ol class="mt-4 divide-y divide-line">{#each revisions as revision (revision.version)}<li class="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"><span class="text-sm text-ink-secondary">{$t("Version")} {revision.version} · {revision.schema.name} · {formatNumber(revision.schema.fields.length)} {$t(revision.schema.fields.length === 1 ? 'field' : 'fields')}</span><time datetime={revision.created_at} class="text-xs text-ink-subtle">{formatDate(revision.created_at)}</time></li>{/each}</ol></Collapsible.Content>
 					</Collapsible.Root>
 				</Card>
 			{/if}

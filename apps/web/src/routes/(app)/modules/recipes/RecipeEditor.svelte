@@ -12,7 +12,7 @@
 	import Modal from '#lib/ui/Modal.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import { numberLocale, t, uiLanguage } from '#lib/i18n';
-	import { canonicalizeDecimalInput } from '#lib/number-format';
+	import { canonicalizeDecimalInput, formatQuantityInput } from '#lib/number-format';
 	import { groupedMeasurementUnitOptions, MEASUREMENT_UNITS, unitLabel } from '#lib/measurement-units';
 	import { emptyRecipeDraft, emptyRecipeIngredient, moveRecipeIngredient, recipeDraftFrom, type Recipe, type RecipeDraft, type RecipeResponse, type RecipeVisibility } from '#lib/recipes';
 	import { recipeRequest } from '#lib/api-client';
@@ -56,7 +56,8 @@
 	$effect(() => {
 		if (!open) return;
 		untrack(() => {
-			form = recipe ? recipeDraftFrom(recipe) : draft ? $state.snapshot(draft) : emptyRecipeDraft(visibilityOptions[0] ?? 'private');
+			const next = recipe ? recipeDraftFrom(recipe) : draft ? $state.snapshot(draft) : emptyRecipeDraft(visibilityOptions[0] ?? 'private');
+			form = { ...next, ingredients: next.ingredients.map((item) => ({ ...item, quantity: formatQuantityInput(item.quantity, $numberLocale) })) };
 			photoFile = null;
 			removePhoto = false;
 			error = '';

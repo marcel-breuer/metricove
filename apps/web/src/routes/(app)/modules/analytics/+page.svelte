@@ -209,7 +209,7 @@
 		return formatDate(date, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 	}
 
-	function displayedValue(value: string, currency: boolean): string {
+	function displayedValue(value: string | number, currency: boolean): string {
 		return currency
 			? formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 			: formatMeasurement(value);
@@ -255,23 +255,23 @@
 					<Card as="article" variant="default" class="p-4">
 						<h3 class="font-semibold text-ink">{$t(reportLabels[key] ?? key)}</h3>
 						{#if 'breakdown' in values}
-							<p class="mt-3 text-sm font-medium text-ink">{$t('Readings')}: {values.readings.current} ({$t('Previous period')}: {values.readings.previous})</p>
+							<p class="mt-3 text-sm font-medium text-ink">{$t('Readings')}: {formatNumber(values.readings.current)} ({$t('Previous period')}: {formatNumber(values.readings.previous)})</p>
 							{#each values.breakdown as row (row.label)}
-								<p class="mt-2 text-sm text-ink-secondary">{row.label}: {row.current} · {$t('Previous period')}: {row.previous} · {$t('Change')}: {row.delta} {row.percent_delta === null ? '' : `(${formatNumber(row.percent_delta, { maximumFractionDigits: 1 })}%)`}</p>
+								<p class="mt-2 text-sm text-ink-secondary">{row.label}: {displayedValue(row.current, false)} · {$t('Previous period')}: {displayedValue(row.previous, false)} · {$t('Change')}: {displayedValue(row.delta, false)} {row.percent_delta === null ? '' : `(${formatNumber(row.percent_delta, { maximumFractionDigits: 1 })}%)`}</p>
 							{/each}
 						{:else if 'distance_breakdown' in values}
 							<p class="mt-3 text-sm font-medium text-ink">{$t('Distance')}</p>
 							{#each values.distance_breakdown as row (row.label)}
-								<p class="mt-1 text-sm text-ink-secondary">{row.label}: {row.current} · {$t('Previous period')}: {row.previous} · {$t('Change')}: {row.delta} {row.percent_delta === null ? '' : `(${formatNumber(row.percent_delta, { maximumFractionDigits: 1 })}%)`}</p>
+								<p class="mt-1 text-sm text-ink-secondary">{row.label}: {displayedValue(row.current, false)} · {$t('Previous period')}: {displayedValue(row.previous, false)} · {$t('Change')}: {displayedValue(row.delta, false)} {row.percent_delta === null ? '' : `(${formatNumber(row.percent_delta, { maximumFractionDigits: 1 })}%)`}</p>
 							{/each}
 							<p class="mt-3 text-sm font-medium text-ink">{$t('Cost')}</p>
 							{#each values.cost_breakdown as row (row.label)}
-								<p class="mt-1 text-sm text-ink-secondary">{row.label}: {row.current} · {$t('Previous period')}: {row.previous} · {$t('Change')}: {row.delta} {row.percent_delta === null ? '' : `(${formatNumber(row.percent_delta, { maximumFractionDigits: 1 })}%)`}</p>
+								<p class="mt-1 text-sm text-ink-secondary">{row.label}: {displayedValue(row.current, true)} · {$t('Previous period')}: {displayedValue(row.previous, true)} · {$t('Change')}: {displayedValue(row.delta, true)} {row.percent_delta === null ? '' : `(${formatNumber(row.percent_delta, { maximumFractionDigits: 1 })}%)`}</p>
 							{/each}
 						{:else}
-							<p class="mt-3 text-2xl tabular-nums text-ink">{values.current}</p>
-							<p class="mt-1 text-sm text-ink-secondary">{$t('Previous period')}: {values.previous}</p>
-							<p class="mt-1 text-sm text-ink-secondary">{$t('Change')}: {values.delta} {values.percent_delta === null ? '' : `(${formatNumber(values.percent_delta, { maximumFractionDigits: 1 })}%)`}</p>
+							<p class="mt-3 text-2xl tabular-nums text-ink">{formatNumber(values.current)}</p>
+							<p class="mt-1 text-sm text-ink-secondary">{$t('Previous period')}: {formatNumber(values.previous)}</p>
+							<p class="mt-1 text-sm text-ink-secondary">{$t('Change')}: {formatNumber(values.delta)} {values.percent_delta === null ? '' : `(${formatNumber(values.percent_delta, { maximumFractionDigits: 1 })}%)`}</p>
 						{/if}
 					</Card>
 				{/each}

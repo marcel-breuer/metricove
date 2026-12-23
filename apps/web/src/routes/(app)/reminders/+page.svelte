@@ -124,7 +124,7 @@
 
 	<Card as="section" variant="glass" class="mt-8 rounded-[20px] p-5 sm:p-6" aria-labelledby="inbox-heading">
 		<div class="flex flex-wrap items-end justify-between gap-3">
-			<div><h2 id="inbox-heading" class="text-xl font-semibold text-ink">{$t('Upcoming')}</h2><p class="mt-1 text-sm text-ink-muted">{reminders.filter((reminder) => !reminder.is_read).length} {$t('unread reminders')}</p></div>
+			<div><h2 id="inbox-heading" class="text-xl font-semibold text-ink">{$t('Upcoming')}</h2><p class="mt-1 text-sm text-ink-muted">{$t('{count} unread reminders', { count: reminders.filter((reminder) => !reminder.is_read).length })}</p></div>
 			<Button variant="secondary" size="small" type="button" onclick={() => void load()} disabled={loading} class="rounded-lg border-line-strong bg-transparent px-3 py-2 text-sm font-medium text-ink-secondary hover:border-accent-ink focus-visible:outline-accent-ink disabled:opacity-50">{$t('Refresh')}</Button>
 		</div>
 		{#if loading}
