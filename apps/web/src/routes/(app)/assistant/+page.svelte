@@ -16,7 +16,8 @@
 	import MarkdownEditor from '#lib/ui/MarkdownEditor.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
-	import { t } from '#lib/i18n';
+	import { numberLocale, t } from '#lib/i18n';
+	import { formatNumber } from '#lib/number-format';
 	import { page } from '$app/state';
 	import { onMount, tick } from 'svelte';
 	import { csrfToken } from '#lib/auth';
@@ -281,7 +282,7 @@
 				<Label variant="field" for="assistant-project" class="block text-sm font-medium text-ink-secondary">{$t("Project context key")} <span class="font-normal text-ink-subtle">{$t("(optional)")}</span></Label>
 			<Input variant="glass" id="assistant-project" bind:value={questionProject} maxlength={120} placeholder={$t("e.g. budget-app")} class="mt-2 rounded-[10px] border-line-strong bg-page px-4 py-3 text-sm focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" disabled={!status.available || submitting} />
 			</div>
-			<p class="mt-2 text-right text-xs text-ink-subtle">{question.length}/4000</p>
+			<p class="mt-2 text-right text-xs text-ink-subtle">{formatNumber(question.length, { locale: $numberLocale })}/{formatNumber(4000, { locale: $numberLocale })}</p>
 
 			{#if status.requires_external_consent}
 				<label class="mt-4 flex items-start gap-3 rounded-xl border border-line-strong bg-page p-4 text-sm leading-6 text-ink-secondary">

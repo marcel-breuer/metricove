@@ -1,6 +1,7 @@
 import { apiRequest } from '#lib/api-client';
 import type { AvailableModule } from '#lib/app-shell';
 import { buildQuickCreateGroups, quickCreateRegistry } from '#lib/navigation';
+import { formatNumber } from '#lib/number-format';
 import type { QuickAddResult, QuickAddTarget } from '#lib/quick-add';
 
 export type QuickAddParsed = Extract<QuickAddResult, { target: QuickAddTarget }>;
@@ -43,7 +44,7 @@ export function quickAddPreview(parsed: QuickAddParsed, now: Date = new Date()):
 	if (parsed.target === 'shopping-item') {
 		return [
 			{ label: 'Name', value: fields.name },
-			{ label: 'Quantity', value: [fields.quantity, fields.unit].filter(Boolean).join(' ') }
+			{ label: 'Quantity', value: [fields.quantity && formatNumber(fields.quantity), fields.unit].filter(Boolean).join(' ') }
 		];
 	}
 	if (parsed.target === 'task') {
@@ -53,7 +54,7 @@ export function quickAddPreview(parsed: QuickAddParsed, now: Date = new Date()):
 		];
 	}
 	if (parsed.target === 'note') return [{ label: 'Title', value: fields.title }];
-	return [{ label: 'Value', value: fields.value }];
+	return [{ label: 'Value', value: formatNumber(fields.value) }];
 }
 
 export function quickAddFormHref(target: QuickAddTarget): string {

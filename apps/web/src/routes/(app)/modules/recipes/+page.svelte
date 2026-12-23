@@ -18,6 +18,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { t, uiLanguage } from '#lib/i18n';
+import { formatNumber } from '#lib/number-format';
 	import { getContext } from 'svelte';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import { clearQuickCreateFromUrl } from '#lib/navigation';
@@ -178,7 +179,7 @@
 <div class="mx-auto max-w-7xl space-y-8">
 	<PageHeading area="Kitchen" title="Recipes" description="A private collection for your household: clear quantities, useful notes and the way you like to make it.">
 		{#snippet actions()}
-			<Badge>{recipes.length} {$t(recipes.length === 1 ? 'recipe' : 'recipes')}</Badge>
+			<Badge>{formatNumber(recipes.length)} {$t(recipes.length === 1 ? 'recipe' : 'recipes')}</Badge>
 			{#if canAddRecipe}<Button variant="secondary" onclick={openImport}>{$t("Import recipe")}</Button><Button size="medium" variant="primary" onclick={createRecipe}>{$t(ACTION_LABELS.create)}</Button>{/if}
 		{/snippet}
 	</PageHeading>

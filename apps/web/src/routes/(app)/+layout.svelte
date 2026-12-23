@@ -42,7 +42,8 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 	import Notice from '#lib/ui/Notice.svelte';
 	import UndoToast from '#lib/ui/UndoToast.svelte';
 	import ModuleIcon from '#lib/ui/ModuleIcon.svelte';
-	import { setUserPreferences, t } from '#lib/i18n';
+	import { numberLocale, setUserPreferences, t } from '#lib/i18n';
+	import { formatNumber } from '#lib/number-format';
 	import { MEASUREMENT_UNITS } from '#lib/measurement-units';
 	import {
 		APP_SHELL_CONTEXT,
@@ -646,7 +647,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 						<div class="flex flex-wrap gap-2 px-2 py-2" role="group" aria-label={$t('Filter results by module')}>
 							<button type="button" class="rounded-full border border-line px-3 py-1 text-xs text-ink-secondary hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-accent" aria-pressed={!searchModule} onclick={() => selectSearchModule('')}>{$t('All modules')}</button>
 							{#each searchGroups as [module, results] (module)}
-								<button type="button" class="rounded-full border border-line px-3 py-1 text-xs text-ink-secondary hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-accent" aria-pressed={searchModule === module} onclick={() => selectSearchModule(module)}>{$t(searchTypeLabels[module] ?? 'Records')} <span class="tabular-nums">{results.length}</span></button>
+								<button type="button" class="rounded-full border border-line px-3 py-1 text-xs text-ink-secondary hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-accent" aria-pressed={searchModule === module} onclick={() => selectSearchModule(module)}>{$t(searchTypeLabels[module] ?? 'Records')} <span class="tabular-nums">{formatNumber(results.length, { locale: $numberLocale })}</span></button>
 							{/each}
 						</div>
 					{/if}
@@ -682,7 +683,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 							</Command.Group>
 						{/each}
 						{#each visibleSearchGroups as [module, results] (module)}
-							<Command.Group heading={`${$t(searchTypeLabels[module] ?? 'Records')} · ${results.length}`}>
+							<Command.Group heading={`${$t(searchTypeLabels[module] ?? 'Records')} · ${formatNumber(results.length, { locale: $numberLocale })}`}>
 								{#each results as result (`${result.type}-${result.title}-${result.url}`)}
 									<Command.Item value={`${$t(searchTypeLabels[result.type] ?? 'Records')} ${result.title}`} onSelect={() => openSearchResult(result.url)} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
 										<ModuleIcon name={result.type} class="size-4" /><span class="min-w-0 flex-1 truncate">{result.title}</span><span class="text-xs text-ink-muted">{$t(searchTypeLabels[result.type] ?? 'Records')}</span>

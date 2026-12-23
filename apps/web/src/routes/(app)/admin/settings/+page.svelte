@@ -8,7 +8,8 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
-	import { t, uiLanguage } from '#lib/i18n';
+	import { numberLocale, t, uiLanguage } from '#lib/i18n';
+	import { formatNumber } from '#lib/number-format';
 	import { onMount } from 'svelte';
 	import { csrfToken, firstError } from '#lib/auth';
 	import Button from '#lib/ui/Button.svelte';
@@ -220,7 +221,7 @@
 			<h3 id="measurement-units-heading" class="text-lg font-semibold">{$t('Measurement units')}</h3>
 			<p class="mt-1 text-sm text-ink-muted">{$t('Units offered for ingredients in recipes, shopping lists and pantry for everyone in the household.')}</p>
 			<Panel padding="large" class="mt-4 space-y-4">
-				<ul class="flex flex-wrap gap-2">{#each units as unit (unit)}<li><Badge class="inline-flex min-h-9 items-center gap-2 rounded-lg border-line-strong bg-page px-3 text-sm text-ink">{unitLabel(unit, $uiLanguage)}{#if measurementUnits?.in_use_counts[unit]}<span class="text-xs text-ink-muted" aria-label={$t('In use by {count} recipe ingredients', { count: measurementUnits.in_use_counts[unit] })}>{measurementUnits.in_use_counts[unit]}</span>{/if}<Button variant="ghost" size="small" type="button" aria-label={$t('Remove measurement unit {unit}', { unit: unitLabel(unit, $uiLanguage) })} onclick={() => units = units.filter((entry) => entry !== unit)} disabled={units.length <= 1 || (measurementUnits?.in_use_counts[unit] ?? 0) > 0} class="h-auto min-h-0 px-0 py-0 text-ink-muted hover:text-danger">×</Button></Badge></li>{/each}</ul>
+				<ul class="flex flex-wrap gap-2">{#each units as unit (unit)}<li><Badge class="inline-flex min-h-9 items-center gap-2 rounded-lg border-line-strong bg-page px-3 text-sm text-ink">{unitLabel(unit, $uiLanguage)}{#if measurementUnits?.in_use_counts[unit]}<span class="text-xs text-ink-muted" aria-label={$t('In use by {count} recipe ingredients', { count: measurementUnits.in_use_counts[unit] })}>{formatNumber(measurementUnits.in_use_counts[unit], { locale: $numberLocale })}</span>{/if}<Button variant="ghost" size="small" type="button" aria-label={$t('Remove measurement unit {unit}', { unit: unitLabel(unit, $uiLanguage) })} onclick={() => units = units.filter((entry) => entry !== unit)} disabled={units.length <= 1 || (measurementUnits?.in_use_counts[unit] ?? 0) > 0} class="h-auto min-h-0 px-0 py-0 text-ink-muted hover:text-danger">×</Button></Badge></li>{/each}</ul>
 				<div class="flex flex-col gap-2 sm:flex-row"><label class="sr-only" for="new-measurement-unit">{$t('Add a measurement unit')}</label><Input variant="glass" id="new-measurement-unit" bind:value={newUnit} maxlength={40} disabled={units.length >= 80} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addUnit(); } }} class="min-h-11 min-w-0 flex-1" /><Button type="button" variant="secondary" disabled={!newUnit.trim() || units.length >= 80} onclick={addUnit}>{$t('Add')}</Button></div>
 				{#if unitsMessage}<Notice tone="success" message={$t(unitsMessage)} />{/if}{#if unitsError}<Notice tone="error" message={localizedUnitsError(unitsError)} />{/if}
 				<div class="flex flex-wrap justify-between gap-2"><Button variant="ghost" type="button" disabled={loading || !measurementUnits || unitsBusy || measurementUnits.is_default} onclick={() => void saveUnits(true)}>{$t('Reset to defaults')}</Button><Button type="button" disabled={loading || unitsBusy || units.length < 1} onclick={() => void saveUnits()}>{unitsBusy ? $t('Saving…') : $t('Save')}</Button></div>

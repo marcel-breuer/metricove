@@ -34,7 +34,7 @@
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 import { MoreHorizontal, Plus } from '@lucide/svelte';
 import { recordTabUrl } from '#lib/ui/record-tabs';
-	import { canonicalizeDecimalInput, formatDecimalInput, formatMeasurement, formatCurrency } from '#lib/number-format';
+	import { canonicalizeDecimalInput, formatDecimalInput, formatMeasurement, formatCurrency, formatNumber, formatQuantityInput, formatUnitPrice } from '#lib/number-format';
 	import { calculateMissingFuelValue, type FuelCalculationField } from '#lib/vehicle-fuel';
 	import { CHARGING_DETAIL_SEPARATOR, calculateMissingChargingValue, chargingCostDetailParts, type ChargingCalculationField } from '#lib/vehicle-charging';
 	import { vehicleCostCategoryEntries, type VehicleCostSummary } from '#lib/vehicle-cost-summary';
@@ -412,7 +412,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 
 	function beginCorrection(reading: VehicleOdometerReading): void {
 		correctionModalOpen = true;
-		editingReadingId = reading.id; correctionDate = reading.reading_date; correctionValue = formatDecimalInput(reading.value, $numberLocale);
+		editingReadingId = reading.id; correctionDate = reading.reading_date; correctionValue = formatQuantityInput(reading.value, $numberLocale);
 		correctionNote = reading.note ?? ''; correctionReason = ''; message = ''; error = '';
 	}
 
@@ -507,13 +507,13 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 		costPeriodEnd = cost.period_end ?? '';
 		costPeriod = cost.period;
 		costDescription = cost.description ?? '';
-		costFuelLiters = cost.fuel_liters ? formatDecimalInput(cost.fuel_liters, $numberLocale) : '';
+		costFuelLiters = cost.fuel_liters ? formatQuantityInput(cost.fuel_liters, $numberLocale) : '';
 		costFuelUnitPrice = cost.fuel_unit_price ? formatDecimalInput(cost.fuel_unit_price, $numberLocale) : '';
-		costFuelOdometer = cost.fuel_odometer_value ? formatDecimalInput(cost.fuel_odometer_value, $numberLocale) : '';
+		costFuelOdometer = cost.fuel_odometer_value ? formatQuantityInput(cost.fuel_odometer_value, $numberLocale) : '';
 		costFuelFullTank = cost.fuel_full_tank;
-		costChargingKwh = cost.charging_kwh ? formatDecimalInput(cost.charging_kwh, $numberLocale) : '';
+		costChargingKwh = cost.charging_kwh ? formatQuantityInput(cost.charging_kwh, $numberLocale) : '';
 		costChargingUnitPrice = cost.charging_unit_price ? formatDecimalInput(cost.charging_unit_price, $numberLocale) : '';
-		costChargingOdometer = cost.charging_odometer_value ? formatDecimalInput(cost.charging_odometer_value, $numberLocale) : '';
+		costChargingOdometer = cost.charging_odometer_value ? formatQuantityInput(cost.charging_odometer_value, $numberLocale) : '';
 		costChargingChargerType = cost.charging_charger_type ?? 'ac';
 		costChargingStartSoc = cost.charging_start_soc === null ? '' : String(cost.charging_start_soc);
 		costChargingEndSoc = cost.charging_end_soc === null ? '' : String(cost.charging_end_soc);
@@ -555,7 +555,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 		const calculated = calculateMissingFuelValue({ amount: costAmount, fuel_liters: costFuelLiters, fuel_unit_price: costFuelUnitPrice, locale: $numberLocale });
 		if (calculated) {
 			if (calculated.field === 'amount') costAmount = formatDecimalInput(calculated.value, $numberLocale);
-			if (calculated.field === 'fuel_liters') costFuelLiters = formatDecimalInput(calculated.value, $numberLocale);
+			if (calculated.field === 'fuel_liters') costFuelLiters = formatQuantityInput(calculated.value, $numberLocale);
 			if (calculated.field === 'fuel_unit_price') costFuelUnitPrice = formatDecimalInput(calculated.value, $numberLocale);
 			costCalculatedFuelField = calculated.field;
 		} else if (costCalculatedFuelField === changed) {
@@ -573,7 +573,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 		const calculated = calculateMissingChargingValue({ amount: costAmount, charging_kwh: costChargingKwh, charging_unit_price: costChargingUnitPrice, locale: $numberLocale });
 		if (calculated) {
 			if (calculated.field === 'amount') costAmount = formatDecimalInput(calculated.value, $numberLocale);
-			if (calculated.field === 'charging_kwh') costChargingKwh = formatDecimalInput(calculated.value, $numberLocale);
+			if (calculated.field === 'charging_kwh') costChargingKwh = formatQuantityInput(calculated.value, $numberLocale);
 			if (calculated.field === 'charging_unit_price') costChargingUnitPrice = formatDecimalInput(calculated.value, $numberLocale);
 			costCalculatedChargingField = calculated.field;
 		} else if (costCalculatedChargingField === changed) costCalculatedChargingField = null;
@@ -663,7 +663,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 		{#if error}<Notice tone="error" message={error} class="mt-5" />{/if}
 		<RecordTabs tabs={vehicleTabs}>
 		<Tabs.Content value="overview" class="mt-8">
-		<div class="grid gap-3 sm:grid-cols-2"><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Latest odometer")}</span><span class="mt-1 block text-lg font-semibold text-ink">{formatMeasurement(latestOdometer?.value, vehicle.odometer_unit)} <span class="text-sm font-medium text-ink-muted">{vehicle.odometer_unit}</span></span></Card><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Active cover")}</span><span class="mt-1 block text-lg font-semibold text-ink">{activeInsuranceCount}</span></Card></div>
+		<div class="grid gap-3 sm:grid-cols-2"><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Latest odometer")}</span><span class="mt-1 block text-lg font-semibold text-ink">{formatMeasurement(latestOdometer?.value, vehicle.odometer_unit)} <span class="text-sm font-medium text-ink-muted">{vehicle.odometer_unit}</span></span></Card><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Active cover")}</span><span class="mt-1 block text-lg font-semibold text-ink">{formatNumber(activeInsuranceCount)}</span></Card></div>
 		<Card variant="glass" class="mt-5 rounded-[20px] p-5 sm:p-6" aria-labelledby="vehicle-cost-summary-heading">
 			<div class="flex flex-wrap items-end justify-between gap-3">
 				<div><p class="text-sm font-medium text-accent-ink">{$t("Vehicles")}</p><h2 id="vehicle-cost-summary-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Annual ownership cost")}</h2></div>
@@ -678,8 +678,8 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 				{#if costSummary.currencies.length === 0}<EmptyState variant="compact" title={$t('No costs recorded for this year.')} class="mt-4" />{:else}
 					<div class="mt-4 grid gap-3 lg:grid-cols-2">{#each costSummary.currencies as currency (currency.currency)}
 						<section class="rounded-xl border border-line bg-page/70 p-4" aria-label={$t("Annual costs in {currency}", { currency: currency.currency })}>
-							<div class="grid gap-4 sm:grid-cols-2"><div><p class="text-xs text-ink-muted">{$t("Cost per kilometer")}</p><p class="mt-1 text-xl font-semibold tabular-nums text-accent-ink">{currency.cost_per_km === null ? '—' : `${formatCurrency(currency.cost_per_km, currency.currency, $numberLocale, 'code')} / ${costSummary.distance_unit}`}</p></div><div><p class="text-xs text-ink-muted">{$t("Annual total")} · {currency.currency}</p><p class="mt-1 text-lg font-medium tabular-nums text-ink">{formatCurrency(currency.total, currency.currency, $numberLocale, 'code')}</p><p class="mt-1 text-xs tabular-nums text-ink-muted">{formatCurrency(currency.monthly_average, currency.currency, $numberLocale, 'code')} {$t("per month on average")}</p></div></div>
-							{#if vehicleCostCategoryEntries(currency).length}<ul class="mt-4 grid gap-2 border-t border-line pt-3 text-sm">{#each vehicleCostCategoryEntries(currency) as entry (entry.category)}<li class="flex justify-between gap-3"><span class="text-ink-secondary">{$t(entry.category === 'fuel' ? 'Fuel' : entry.category === 'charging' ? 'Electric charging' : entry.category === 'insurance' ? 'Insurance' : entry.category === 'maintenance' ? 'Maintenance' : 'Other')}</span><span class="tabular-nums text-ink">{formatCurrency(entry.amount, currency.currency, $numberLocale, 'code')}</span></li>{/each}</ul>{/if}
+							<div class="grid gap-4 sm:grid-cols-2"><div><p class="text-xs text-ink-muted">{$t("Cost per kilometer")}</p><p class="mt-1 text-xl font-semibold tabular-nums text-accent-ink">{currency.cost_per_km === null ? '—' : `${formatCurrency(currency.cost_per_km, currency.currency, $numberLocale)} / ${costSummary.distance_unit}`}</p></div><div><p class="text-xs text-ink-muted">{$t("Annual total")} · {currency.currency}</p><p class="mt-1 text-lg font-medium tabular-nums text-ink">{formatCurrency(currency.total, currency.currency, $numberLocale)}</p><p class="mt-1 text-xs tabular-nums text-ink-muted">{formatCurrency(currency.monthly_average, currency.currency, $numberLocale)} {$t("per month on average")}</p></div></div>
+							{#if vehicleCostCategoryEntries(currency).length}<ul class="mt-4 grid gap-2 border-t border-line pt-3 text-sm">{#each vehicleCostCategoryEntries(currency) as entry (entry.category)}<li class="flex justify-between gap-3"><span class="text-ink-secondary">{$t(entry.category === 'fuel' ? 'Fuel' : entry.category === 'charging' ? 'Electric charging' : entry.category === 'insurance' ? 'Insurance' : entry.category === 'maintenance' ? 'Maintenance' : 'Other')}</span><span class="tabular-nums text-ink">{formatCurrency(entry.amount, currency.currency, $numberLocale)}</span></li>{/each}</ul>{/if}
 						</section>
 					{/each}</div>
 				{/if}
@@ -768,7 +768,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 			{/if}
 
 			<section aria-labelledby="odometer-history-heading">
-				<div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-sm font-medium text-accent-ink">{$t("Odometer history")}</p><h2 id="odometer-history-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Chronological timeline")}</h2></div><span class="text-xs text-ink-subtle">{odometerReadings.length} {$t("recent readings")}</span></div>
+				<div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-sm font-medium text-accent-ink">{$t("Odometer history")}</p><h2 id="odometer-history-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Chronological timeline")}</h2></div><span class="text-xs text-ink-subtle">{formatNumber(odometerReadings.length)} {$t("recent readings")}</span></div>
 				{#if odometerReadings.length === 0}<EmptyState title={$t('No odometer readings yet.')} description="Record the current odometer to begin the vehicle timeline." class="mt-4" />
 				{:else}<ol class="mt-4 space-y-3">{#each [...odometerReadings].reverse() as reading (`${reading.source ?? 'odometer'}-${reading.id}`)}<Card as="li" variant="glass" class="p-4 sm:p-5"><div class="flex flex-wrap items-start justify-between gap-4"><div><time datetime={reading.reading_date} class="font-semibold text-ink">{formatDate(reading.reading_date)}</time><p class="mt-2 text-2xl font-semibold tracking-tight text-ink">{formatMeasurement(reading.value, reading.unit)} <span class="text-sm font-medium text-ink-muted">{reading.unit}</span></p>{#if reading.source === 'fuel' || reading.source === 'charging' || reading.source === 'maintenance'}<p class="mt-1 text-xs text-ink-subtle">{$t(reading.source === 'fuel' ? 'From a fuel entry' : reading.source === 'charging' ? 'From a charging entry' : 'From a service record')}</p>{/if}{#if reading.note}<Markdown class="mt-2 text-sm text-ink-muted" value={reading.note} />{/if}</div><div class="min-w-36 text-left sm:text-right"><span class="block text-xs text-ink-subtle">{$t("Since previous")}</span><span class="mt-1 block text-base font-semibold text-accent-ink">{formatMeasurement(reading.distance_since_previous, reading.unit)} {reading.distance_since_previous === null ? '' : reading.unit}</span>{#if reading.days_since_previous !== null}<span class="mt-1 block text-xs text-ink-subtle">{$t('{count} days since the previous reading', { count: reading.days_since_previous })}</span>{/if}</div></div>
 							<div class="mt-4 flex flex-wrap gap-3 border-t border-line pt-3">{#if reading.can_edit}<RowActions onEdit={() => beginCorrection(reading)} onDelete={() => { deleteTarget = { id: reading.id, type: 'odometer' }; deleteOpen = true; }} />{/if}{#if reading.revision_count > 0}<Button type="button" onclick={() => void loadRevisions(reading.id)} variant="ghost" size="small" class="rounded-lg px-2 text-sm font-medium text-ink-secondary">{$t(revisionsByReading[reading.id]?.length ? 'Hide correction history' : 'Correction history')}</Button>{/if}</div>
@@ -864,7 +864,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 					<Button size="medium" variant="ghost" type="button" onclick={() => (costModalOpen = false)}>{$t(ACTION_LABELS.cancel)}</Button>
 					<Button size="medium" variant="primary" type="submit" form="vehicle-cost-form" disabled={saving}>{$t(editingCostId ? ACTION_LABELS.save : ACTION_LABELS.add)}</Button>
 				{/snippet}
-			</Modal>{/if}<ol class="mt-4 space-y-3">{#each costs as cost (cost.id)}<Card as="li" variant="glass" class="rounded-xl p-4"><div class="flex flex-wrap items-start justify-between gap-2"><p class="font-semibold capitalize text-ink">{$t(cost.category === 'charging' ? 'Electric charging' : cost.category)}</p><span class="font-semibold text-accent-ink">{formatCurrency(cost.amount, cost.currency)}</span></div><p class="mt-1 text-xs capitalize text-ink-subtle">{$t(cost.period)} · {formatDate(cost.period_start)}{cost.period_end ? ` — ${formatDate(cost.period_end)}` : ''}</p>{#if cost.fuel_liters || cost.fuel_unit_price || cost.fuel_odometer_value || cost.fuel_full_tank}<p class="mt-2 text-xs text-ink-muted">{#if cost.fuel_liters && cost.fuel_unit_price}{formatMeasurement(cost.fuel_liters, "L")} {$t("liters")} × {formatCurrency(cost.fuel_unit_price, cost.currency)}/{$t("liter")}{:else if cost.fuel_liters}{formatMeasurement(cost.fuel_liters, "L")} {$t("liters")}{:else if cost.fuel_unit_price}{formatCurrency(cost.fuel_unit_price, cost.currency)}/{$t("liter")}{/if}{#if cost.fuel_odometer_value}{#if cost.fuel_liters || cost.fuel_unit_price} · {/if}{$t("Odometer reading")}: {formatMeasurement(cost.fuel_odometer_value, vehicle.odometer_unit)} {vehicle.odometer_unit}{/if}{#if cost.fuel_full_tank}{#if cost.fuel_liters || cost.fuel_unit_price || cost.fuel_odometer_value} · {/if}{$t("Full tank")}{/if}</p>{/if}{#if cost.category === 'fuel' && cost.fuel_consumption_l_per_100km !== null}<p class="mt-2 text-sm font-medium text-accent-ink">{$t("Fuel consumption")}: {formatMeasurement(cost.fuel_consumption_l_per_100km, "L/100 km", $numberLocale)} L/100 km</p>{:else if cost.category === 'fuel' && cost.fuel_consumption_unavailable_reason}<p class="mt-2 text-xs leading-5 text-ink-muted">{$t(fuelConsumptionReason(cost.fuel_consumption_unavailable_reason))}</p>{/if}{#if cost.category === 'charging'}
+			</Modal>{/if}<ol class="mt-4 space-y-3">{#each costs as cost (cost.id)}<Card as="li" variant="glass" class="rounded-xl p-4"><div class="flex flex-wrap items-start justify-between gap-2"><p class="font-semibold capitalize text-ink">{$t(cost.category === 'charging' ? 'Electric charging' : cost.category)}</p><span class="font-semibold text-accent-ink">{formatCurrency(cost.amount, cost.currency)}</span></div><p class="mt-1 text-xs capitalize text-ink-subtle">{$t(cost.period)} · {formatDate(cost.period_start)}{cost.period_end ? ` — ${formatDate(cost.period_end)}` : ''}</p>{#if cost.fuel_liters || cost.fuel_unit_price || cost.fuel_odometer_value || cost.fuel_full_tank}<p class="mt-2 text-xs text-ink-muted">{#if cost.fuel_liters && cost.fuel_unit_price}{formatMeasurement(cost.fuel_liters, "L")} {$t("liters")} × {formatUnitPrice(cost.fuel_unit_price, cost.currency)}/{$t("liter")}{:else if cost.fuel_liters}{formatMeasurement(cost.fuel_liters, "L")} {$t("liters")}{:else if cost.fuel_unit_price}{formatUnitPrice(cost.fuel_unit_price, cost.currency)}/{$t("liter")}{/if}{#if cost.fuel_odometer_value}{#if cost.fuel_liters || cost.fuel_unit_price} · {/if}{$t("Odometer reading")}: {formatMeasurement(cost.fuel_odometer_value, vehicle.odometer_unit)} {vehicle.odometer_unit}{/if}{#if cost.fuel_full_tank}{#if cost.fuel_liters || cost.fuel_unit_price || cost.fuel_odometer_value} · {/if}{$t("Full tank")}{/if}</p>{/if}{#if cost.category === 'fuel' && cost.fuel_consumption_l_per_100km !== null}<p class="mt-2 text-sm font-medium text-accent-ink">{$t("Fuel consumption")}: {formatMeasurement(cost.fuel_consumption_l_per_100km, "L/100 km", $numberLocale)} L/100 km</p>{:else if cost.category === 'fuel' && cost.fuel_consumption_unavailable_reason}<p class="mt-2 text-xs leading-5 text-ink-muted">{$t(fuelConsumptionReason(cost.fuel_consumption_unavailable_reason))}</p>{/if}{#if cost.category === 'charging'}
 					{@const chargingDetails = chargingCostDetailParts(cost, $t, vehicle.odometer_unit, $numberLocale)}{#if chargingDetails.length}<p class="mt-2 text-xs text-ink-muted">{chargingDetails.join(CHARGING_DETAIL_SEPARATOR)}</p>{/if}
 					{#if cost.charging_consumption_kwh_per_100km !== null}<p class="mt-2 text-sm font-medium text-accent-ink">{$t('Charging consumption')}: {formatMeasurement(cost.charging_consumption_kwh_per_100km, 'kWh/100 km', $numberLocale)} kWh/100 km</p>{/if}
 					{#if cost.charging_cost_per_km}<p class="mt-1 text-sm text-ink-secondary">{$t('Cost per km')}: {formatCurrency(cost.charging_cost_per_km, cost.currency)}/km</p>{/if}

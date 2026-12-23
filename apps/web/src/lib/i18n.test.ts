@@ -109,6 +109,15 @@ function unwrappedUserFacingProps(source: string): string[] {
 afterEach(() => setUserPreferences({ language: 'en', number_locale: 'en-US', default_currency: 'EUR', currency_display: 'code' }));
 
 describe('interface translations', () => {
+	it('formats numeric interpolation values with the selected number locale and preserves strings', () => {
+		setUserPreferences({ language: 'de', number_locale: 'de-DE' });
+		expect(get(t)('Count {value}', { value: 1234 })).toBe('Count 1.234');
+		expect(get(t)('Count {value}', { value: '1234' })).toBe('Count 1234');
+
+		setUserPreferences({ language: 'en', number_locale: 'en-US' });
+		expect(get(t)('Count {value}', { value: 1234 })).toBe('Count 1,234');
+	});
+
 	it('has German entries for every literal translation key used in web source', async () => {
 		const files = await sourceFiles(sourceRoot);
 		const missing = new Map<string, string[]>();

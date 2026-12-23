@@ -243,7 +243,7 @@
 			['Shopping', ingredient.usage_counts?.shopping],
 			['Pantry', ingredient.usage_counts?.pantry]
 		] as const;
-		return parts.filter(([, count]) => count !== null && count !== undefined).map(([label, count]) => `${$t(label)}: ${count}`).join(' · ');
+		return parts.filter(([, count]) => count !== null && count !== undefined).map(([label, count]) => `${$t(label)}: ${formatNumber(count)}`).join(' · ');
 	}
 
 	function recipeImpact(ingredient: CatalogIngredient): string {

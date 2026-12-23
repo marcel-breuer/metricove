@@ -20,6 +20,7 @@
 	import { get } from 'svelte/store';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 	import { formatDateTime, t } from '#lib/i18n';
+	import { formatNumber } from '#lib/number-format';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import { clearQuickCreateFromUrl } from '#lib/navigation';
 	import { OFFLINE_SYNCED_EVENT, isNetworkFailure, pendingChanges, queueChange, readSnapshot, saveSnapshot } from '#lib/offline';
@@ -438,7 +439,7 @@
 		const frequencyLabel = translate(task.recurrence_frequency[0].toUpperCase() + task.recurrence_frequency.slice(1));
 		return task.recurrence_interval === 1
 			? translate('Repeats {frequency}', { frequency: frequencyLabel })
-			: translate('Repeats every {interval} {frequency}', { interval: task.recurrence_interval, frequency: frequencyLabel });
+			: translate('Repeats every {interval} {frequency}', { interval: formatNumber(task.recurrence_interval), frequency: frequencyLabel });
 	}
 </script>
 
@@ -574,7 +575,7 @@
 							</div>
 							<div class="mt-4 border-t border-line pt-3">
 								<div class="flex flex-wrap items-center justify-between gap-2">
-									<p class="text-sm font-medium text-ink-secondary">{$t('Checklist')} <span class="text-xs text-ink-muted">{task.checklist_items.filter((item) => item.is_completed).length}/{task.checklist_items.length}</span></p>
+									<p class="text-sm font-medium text-ink-secondary">{$t('Checklist')} <span class="text-xs text-ink-muted">{formatNumber(task.checklist_items.filter((item) => item.is_completed).length)}/{formatNumber(task.checklist_items.length)}</span></p>
 									<Button variant="ghost" size="small" aria-expanded={checklistOpenId === task.id} onclick={() => (checklistOpenId = checklistOpenId === task.id ? null : task.id)}>{$t(checklistOpenId === task.id ? 'Hide checklist' : 'Show checklist')}</Button>
 								</div>
 								{#if checklistOpenId === task.id}
@@ -605,7 +606,7 @@
 										<form class="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2" onsubmit={(event) => void addChecklistItem(event, task)}>
 											<Label variant="field" class="gap-0 sm:col-span-2"><span class="mb-1 block text-xs text-ink-muted">{$t('New checklist item')}</span><Input variant="glass" required maxlength={180} bind:value={checklistTitle} placeholder={$t('e.g. Take a photo of the meter')} /></Label>
 											<Label variant="field" class="gap-0"><span class="mb-1 block text-xs text-ink-muted">{$t('Due date')}</span><Input variant="glass" type="datetime-local" bind:value={checklistDueInput} /></Label>
-											<Label variant="field" class="gap-0"><span class="mb-1 block text-xs text-ink-muted">{$t('Remind before due')}</span><NativeSelect.Root variant="glass" bind:value={checklistLead} disabled={!checklistDueInput}><option value="0">{$t('At due time')}</option><option value="15">15 {$t('minutes')}</option><option value="60">1 {$t('hour')}</option><option value="1440">1 {$t('day')}</option><option value="10080">1 {$t('week')}</option></NativeSelect.Root></Label>
+							<Label variant="field" class="gap-0"><span class="mb-1 block text-xs text-ink-muted">{$t('Remind before due')}</span><NativeSelect.Root variant="glass" bind:value={checklistLead} disabled={!checklistDueInput}><option value="0">{$t('At due time')}</option><option value="15">15 {$t('minutes')}</option><option value="60">1 {$t('hour')}</option><option value="1440">1 {$t('day')}</option><option value="10080">1 {$t('week')}</option></NativeSelect.Root></Label>
 											<div class="sm:col-span-2"><Button size="medium" variant="primary" type="submit">{$t(ACTION_LABELS.add)}</Button></div>
 										</form>
 									{/if}
@@ -615,7 +616,7 @@
 								<div class="mt-4 border-t border-line pt-4"><p class="text-xs font-semibold text-ink-muted">{$t('Completion history')}</p>
 									{#if historyLoading[task.id]}<Skeleton variant="line" label={$t('Loading completion history…')} class="mt-2" />
 								{:else if historyErrors[task.id]}<ErrorState message={$t('Completion history could not be loaded.')} retry={() => void loadHistory(task.id, true)} class="mt-2" />
-								{:else if (histories[task.id] ?? []).length === 0}<EmptyState variant="compact" title={$t('No completed occurrences yet.')} class="mt-2" />{:else}<ol class="mt-3 space-y-3">{#each histories[task.id] as completion (completion.id)}<Card as="li" variant="inset" class="rounded-xl p-3"><div class="flex flex-wrap justify-between gap-2 text-sm text-ink-secondary"><span>{$t('Occurrence')} {completion.occurrence_number} · {completion.completed_by ?? $t('Former member')}</span><time datetime={completion.completed_at}>{formatDateTime(completion.completed_at)}</time></div>{#if completion.checklist_items.length > 0}<ul class="mt-2 space-y-1 text-xs text-ink-muted">{#each completion.checklist_items as item, itemIndex (`${completion.id}-${itemIndex}`)}<li>{item.is_completed ? '✓' : '○'} {item.title}{#if item.completed_by} · {item.completed_by}{/if}</li>{/each}</ul>{/if}</Card>{/each}</ol>{/if}
+								{:else if (histories[task.id] ?? []).length === 0}<EmptyState variant="compact" title={$t('No completed occurrences yet.')} class="mt-2" />{:else}<ol class="mt-3 space-y-3">{#each histories[task.id] as completion (completion.id)}<Card as="li" variant="inset" class="rounded-xl p-3"><div class="flex flex-wrap justify-between gap-2 text-sm text-ink-secondary"><span>{$t('Occurrence')} {formatNumber(completion.occurrence_number)} · {completion.completed_by ?? $t('Former member')}</span><time datetime={completion.completed_at}>{formatDateTime(completion.completed_at)}</time></div>{#if completion.checklist_items.length > 0}<ul class="mt-2 space-y-1 text-xs text-ink-muted">{#each completion.checklist_items as item, itemIndex (`${completion.id}-${itemIndex}`)}<li>{item.is_completed ? '✓' : '○'} {item.title}{#if item.completed_by} · {item.completed_by}{/if}</li>{/each}</ul>{/if}</Card>{/each}</ol>{/if}
 								</div>
 							{/if}
 						</Card>

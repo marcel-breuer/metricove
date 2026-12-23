@@ -22,7 +22,7 @@
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import { defaultCurrency, formatDate, numberLocale, t } from '#lib/i18n';
-	import { canonicalizeDecimalInput, formatCurrency, formatDecimalInput } from '#lib/number-format';
+	import { canonicalizeDecimalInput, formatCurrency, formatDecimalInput, formatMeasurement, formatNumber, formatQuantityInput, formatUnitPrice } from '#lib/number-format';
 	import { calculateFuelTotal, calculateMissingFuelValue, currencyAmountsDiffer, type FuelCalculationField } from '#lib/vehicle-fuel';
 	import { createReceiptPdf, receiptFileSizeLimit, receiptPageLimit, receiptUploadKind } from '#lib/receipt-files';
 	import { vehicleCostCategories } from '#lib/vehicles';
@@ -138,7 +138,7 @@
 		const calculated = calculateMissingFuelValue({ amount, fuel_liters: fuelLiters, fuel_unit_price: fuelUnitPrice, locale: $numberLocale });
 		if (calculated) {
 			if (calculated.field === 'amount') amount = formatDecimalInput(calculated.value, $numberLocale);
-			if (calculated.field === 'fuel_liters') fuelLiters = formatDecimalInput(calculated.value, $numberLocale);
+			if (calculated.field === 'fuel_liters') fuelLiters = formatQuantityInput(calculated.value, $numberLocale);
 			if (calculated.field === 'fuel_unit_price') fuelUnitPrice = formatDecimalInput(calculated.value, $numberLocale);
 			calculatedFuelField = calculated.field;
 		} else if (calculatedFuelField === changed) {
@@ -514,9 +514,9 @@
 			fuelFullTank = false;
 			currency = result.suggestions?.currency ?? result.default_currency ?? $defaultCurrency;
 			taxAmount = formatDecimalInput(result.suggestions?.tax_amount, $numberLocale);
-			fuelLiters = formatDecimalInput(result.suggestions?.fuel_liters, $numberLocale);
+			fuelLiters = formatQuantityInput(result.suggestions?.fuel_liters, $numberLocale);
 			fuelUnitPrice = formatDecimalInput(result.suggestions?.fuel_unit_price, $numberLocale);
-			fuelOdometerValue = formatDecimalInput(result.suggestions?.fuel_odometer_value, $numberLocale);
+			fuelOdometerValue = formatQuantityInput(result.suggestions?.fuel_odometer_value, $numberLocale);
 			chargingKwh = ''; chargingUnitPrice = ''; chargingOdometerValue = ''; chargingChargerType = 'ac'; chargingStartSoc = ''; chargingEndSoc = ''; chargingFullCharge = false;
 			updateReceiptFuelCalculation('amount');
 			description = merchant ? get(t)('Invoice from') + ' ' + merchant : get(t)('Invoice expense');
@@ -704,10 +704,10 @@
 					<p id="receipt-upload-help" class="text-xs leading-5 text-ink-subtle">{$t('PDF up to 10 MB and 5 pages. Add up to 5 JPEG, PNG or iPhone HEIC photo pages; they are converted and combined on this device.')}</p>
 				{#if photoPages.length > 0}
 					<Card variant="inset" class="gap-0 p-3">
-						<p class="text-sm font-medium text-ink-secondary">{$t('Scan pages')} ({photoPages.length}/{receiptPageLimit})</p>
+						<p class="text-sm font-medium text-ink-secondary">{$t('Scan pages')} ({formatNumber(photoPages.length)}/{formatNumber(receiptPageLimit)})</p>
 						<ol class="mt-2 space-y-2">
 							{#each photoPages as photo, index (photo.name + index)}
-								<li class="flex items-center justify-between gap-3 text-sm text-ink-secondary"><span class="truncate">{index + 1}. {photo.name}</span><Button type="button" onclick={() => void removePhotoPage(index)} variant="ghost" size="small" aria-label={$t('Remove page')}>{$t(ACTION_LABELS.remove)}</Button></li>
+								<li class="flex items-center justify-between gap-3 text-sm text-ink-secondary"><span class="truncate">{formatNumber(index + 1)}. {photo.name}</span><Button type="button" onclick={() => void removePhotoPage(index)} variant="ghost" size="small" aria-label={$t('Remove page')}>{$t(ACTION_LABELS.remove)}</Button></li>
 							{/each}
 						</ol>
 						{#if preparingScan}<Alert variant="plain" role="status" class="mt-2 text-xs text-accent-ink">{$t('Preparing scan locally…')}</Alert>{/if}
@@ -889,7 +889,7 @@
 							<Button type="button" size="small" variant={quickFilter === 'unlinked' ? 'primary' : 'secondary'} aria-pressed={quickFilter === 'unlinked'} onclick={() => applyQuickFilter('unlinked')}>{$t('Unlinked')}</Button>
 								{#if preview && !reviewOpen}<Button type="button" size="small" variant="secondary" onclick={resumeReceiptReview}>{$t('Needs review')}</Button>{/if}
 						</div>
-						<Disclosure summary="More filters" hint={$t('Receipts found') + ': ' + pagination.total} defaultOpen={false}>
+						<Disclosure summary="More filters" hint={$t('Receipts found') + ': ' + formatNumber(pagination.total)} defaultOpen={false}>
 			<form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onsubmit={applyReceiptFilters} aria-label={$t('Filter receipts')}>
 				<Label variant="field" class="block gap-0">{$t('Invoice date from')}
 					<Input variant="glass" bind:value={dateFrom} type="date" class="mt-2 text-sm max-sm:text-base" />
@@ -934,7 +934,7 @@
 				<div class="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-4">
 					<Button type="submit" size="small" disabled={loading}>{$t('Apply filters')}</Button>
 					<Button type="button" variant="secondary" size="small" onclick={clearReceiptFilters} disabled={loading}>{$t('Clear filters')}</Button>
-					<span class="ml-auto text-sm text-ink-muted">{$t('Receipts found')}: {pagination.total}</span>
+					<span class="ml-auto text-sm text-ink-muted">{$t('Receipts found')}: {formatNumber(pagination.total)}</span>
 				</div>
 				</form>
 						</Disclosure>
@@ -961,7 +961,7 @@
 								<p class="mt-1 text-sm text-ink-muted">{formatDate(receipt.invoice_date)} · {formatCurrency(receipt.amount, receipt.currency)} · {$t(currentReceiptTarget(receipt))}</p>
 								{#if receipt.linked_expense}<p class="mt-2 text-sm text-ink-secondary">{$t('Linked expense')}: {formatCurrency(receipt.linked_expense.amount, receipt.linked_expense.currency)} · {formatDate(receipt.linked_expense.date)} · {receipt.linked_expense.category ?? $t('Uncategorized')}</p>{/if}
 								{#if receipt.invoice_number}<p class="mt-1 text-xs text-ink-subtle">{$t('Invoice number')}: {receipt.invoice_number}</p>{/if}
-								{#if receipt.fuel_liters && receipt.fuel_unit_price}<p class="mt-1 text-xs text-ink-muted">{receipt.fuel_liters} {$t('liters')} × {formatCurrency(receipt.fuel_unit_price, receipt.currency)}/{$t('liter')}{#if receipt.fuel_odometer_value} · {$t('Odometer reading')}: {receipt.fuel_odometer_value}{/if}{#if receipt.fuel_full_tank} · {$t('Full tank')}{/if}</p>{/if}
+								{#if receipt.fuel_liters && receipt.fuel_unit_price}<p class="mt-1 text-xs text-ink-muted">{formatMeasurement(receipt.fuel_liters, 'L')} {$t('liters')} × {formatUnitPrice(receipt.fuel_unit_price, receipt.currency)}/{$t('liter')}{#if receipt.fuel_odometer_value} · {$t('Odometer reading')}: {formatMeasurement(receipt.fuel_odometer_value)}{/if}{#if receipt.fuel_full_tank} · {$t('Full tank')}{/if}</p>{/if}
 								<Badge class="mt-2 px-2.5 py-1 font-medium {receipt.shared_with_household ? 'border-positive/30 bg-positive/10 text-positive' : 'border-line-strong text-ink-secondary'} leading-4 whitespace-normal">{$t(receipt.shared_with_household ? 'Shared with household' : 'Private')}</Badge>
 							</div>
 							<div class="flex shrink-0 flex-wrap gap-2">
@@ -1025,7 +1025,7 @@
 			{/if}
 			{#if pagination.last_page > 1}
 				<div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-					<p class="text-sm text-ink-muted">{$t('Page')} {pagination.current_page} {$t('of')} {pagination.last_page}</p>
+					<p class="text-sm text-ink-muted">{$t('Page')} {formatNumber(pagination.current_page)} {$t('of')} {formatNumber(pagination.last_page)}</p>
 					<div class="flex gap-2">
 						<Button type="button" variant="secondary" onclick={() => changeReceiptPage(receiptPage - 1)} disabled={loading || receiptPage <= 1} class="min-h-10 rounded-lg border-line-strong bg-transparent px-3 py-0 text-ink-secondary hover:not-disabled:bg-surface-subtle">{$t('Previous')}</Button>
 						<Button type="button" variant="secondary" onclick={() => changeReceiptPage(receiptPage + 1)} disabled={loading || receiptPage >= pagination.last_page} class="min-h-10 rounded-lg border-line-strong bg-transparent px-3 py-0 text-ink-secondary hover:not-disabled:bg-surface-subtle">{$t('Next')}</Button>

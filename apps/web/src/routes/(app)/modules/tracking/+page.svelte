@@ -24,7 +24,7 @@
 	import QuickRecordPicker from '#lib/ui/QuickRecordPicker.svelte';
 	import { clearQuickCreateFromUrl } from '#lib/navigation';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
-	import { canonicalizeDecimalInput } from '#lib/number-format';
+import { canonicalizeDecimalInput, formatNumber } from '#lib/number-format';
 	import { newTrackerField, type Tracker, type TrackerFieldDraft, type TrackerResponse } from '#lib/tracking';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
@@ -239,7 +239,7 @@
 										<Badge>{$t(visibilityLabel(tracker.visibility))}</Badge>
 									</span>
 									<MarkdownInline class="mt-1 block text-sm leading-5 text-ink-muted" value={tracker.description ?? tracker.fields.map((field) => field.label).join(' · ')} />
-									<span class="mt-2 block text-xs text-ink-subtle">{tracker.fields.length} {$t(tracker.fields.length === 1 ? 'field' : 'fields')} · {$t("Version")} {tracker.schema_version}</span>
+									<span class="mt-2 block text-xs text-ink-subtle">{formatNumber(tracker.fields.length)} {$t(tracker.fields.length === 1 ? 'field' : 'fields')} · {$t("Version")} {tracker.schema_version}</span>
 								</span>
 								<span class="inline-flex items-center gap-2 text-sm font-medium text-accent-ink group-hover:text-accent-ink">{$t("Open history")} <span aria-hidden="true">→</span></span>
 							</a>

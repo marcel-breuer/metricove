@@ -1,4 +1,4 @@
-import { formatCurrency, formatMeasurement, parseLocalizedDecimal } from './number-format';
+import { formatMeasurement, formatUnitPrice, parseLocalizedDecimal } from './number-format';
 import type { VehicleCost } from './vehicles';
 
 export type ChargingCalculationField = 'amount' | 'charging_kwh' | 'charging_unit_price';
@@ -74,7 +74,7 @@ export function chargingCostDetailParts(
 ): string[] {
 	const parts: string[] = [];
 	if (cost.charging_kwh) parts.push(`${formatMeasurement(cost.charging_kwh, 'kWh', locale)} ${translate('kWh')}`);
-	if (cost.charging_unit_price) parts.push(translate('{price} per kWh', { price: formatCurrency(cost.charging_unit_price, cost.currency, locale) }));
+	if (cost.charging_unit_price) parts.push(translate('{price} per kWh', { price: formatUnitPrice(cost.charging_unit_price, cost.currency, locale) }));
 	if (cost.charging_charger_type) parts.push(translate(cost.charging_charger_type === 'home' ? 'Home charger' : cost.charging_charger_type.toUpperCase()));
 	if (cost.charging_odometer_value) parts.push(`${translate('Odometer')} ${formatMeasurement(cost.charging_odometer_value, odometerUnit, locale)} ${odometerUnit}`);
 	if (cost.charging_start_soc !== null || cost.charging_end_soc !== null) parts.push(`${cost.charging_start_soc ?? '—'}% → ${cost.charging_end_soc ?? '—'}%`);

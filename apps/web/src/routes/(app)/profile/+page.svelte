@@ -25,7 +25,7 @@
 	} from '#lib/notifications';
 	import { csrfToken, firstError, type ApiResponse, type AuthUser } from '#lib/auth';
 	import { apiRequest } from '#lib/api-client';
-	import { formatMeasurement } from '#lib/number-format';
+	import { formatMeasurement, formatNumber } from '#lib/number-format';
 	import { unitLabel } from '#lib/measurement-units';
 	import Button from '#lib/ui/Button.svelte';
 	import IconChoiceGroup from '#lib/ui/IconChoiceGroup.svelte';
@@ -499,7 +499,7 @@
 				<Tabs.Trigger value="region" class="min-h-11 shrink-0 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Appearance & region')}</Tabs.Trigger>
 				<Tabs.Trigger value="security" class="min-h-11 shrink-0 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Security')}</Tabs.Trigger>
 				<Tabs.Trigger value="exports" class="min-h-11 shrink-0 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Data export')}</Tabs.Trigger>
-				<Tabs.Trigger value="integrations" class="flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Integrations')}{#if pendingActionCount > 0}<Badge tone="accent">{pendingActionCount}</Badge>{/if}</Tabs.Trigger>
+				<Tabs.Trigger value="integrations" class="flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Integrations')}{#if pendingActionCount > 0}<Badge tone="accent">{formatNumber(pendingActionCount)}</Badge>{/if}</Tabs.Trigger>
 			</Tabs.List>
 		{#if loading}
 			<Panel padding="large" class="mt-5"><Skeleton variant="list" label={$t('Loading your profile…')} /></Panel>

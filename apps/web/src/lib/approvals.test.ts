@@ -1,4 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { setNumberFormatPreferences } from './number-format';
 
 const calls: { path: string; body: unknown }[] = [];
 mock.module('#lib/api-client', () => ({
@@ -8,9 +9,22 @@ mock.module('#lib/api-client', () => ({
 	}
 }));
 
-const { decidable, decideApprovals, summarizeBulk } = await import('./approvals');
+const { approvalDetailText, decidable, decideApprovals, summarizeBulk } = await import('./approvals');
 
 describe('approval inbox helpers', () => {
+	it('localizes numeric fields but leaves ids, model years and text unchanged', () => {
+		setNumberFormatPreferences('de-DE', 'code');
+		try {
+			expect(approvalDetailText('quantity', '1.000')).toBe('1');
+			expect(approvalDetailText('odometer_value', 12000.5)).toBe('12.000,5');
+			expect(approvalDetailText('model_year', 2020)).toBe('2020');
+			expect(approvalDetailText('vehicle_id', 1234)).toBe('1234');
+			expect(approvalDetailText('title', '1.000')).toBe('1.000');
+		} finally {
+			setNumberFormatPreferences('en-US', 'code');
+		}
+	});
+
 	it('only offers pending previews for a decision', () => {
 		const actions = [
 			{ id: '1', state: 'pending' },

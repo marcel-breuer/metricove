@@ -1,4 +1,5 @@
 import { apiRequest } from '#lib/api-client';
+import { formatNumber } from '#lib/number-format';
 
 export const approvalFieldLabels: Record<string, string> = {
 	recipe_id: 'Recipe', tracker_id: 'Tracker', schema_version: 'Tracker schema version', recorded_at: 'Recorded at',
@@ -17,6 +18,18 @@ export const approvalFieldLabels: Record<string, string> = {
 	record_id: 'Record', cost_id: 'Cost entry', completed: 'Completed', due_at: 'Due', item_ids: 'Item order', week_start: 'Week starting',
 	reminder_lead_minutes: 'Reminder lead time (minutes)'
 };
+
+const approvalNumberFields = new Set([
+	'advance_payment_monthly', 'alert_threshold', 'amount', 'base_fee_monthly', 'end_soc', 'fuel_liters', 'fuel_odometer_value',
+	'fuel_unit_price', 'kwh', 'maximum', 'min_quantity', 'minimum', 'odometer', 'odometer_value', 'preparation_minutes', 'quantity',
+	'quantity_delta', 'recurrence_interval', 'reminder_lead_minutes', 'servings', 'start_soc', 'total_cost', 'unit_price', 'value'
+]);
+
+/** Localize known numeric fields only, so ids, versions and model years stay unchanged. */
+export function approvalDetailText(key: string, value: unknown): string {
+	if (approvalNumberFields.has(key) && (typeof value === 'number' || typeof value === 'string')) return formatNumber(value);
+	return typeof value === 'string' ? value : JSON.stringify(value);
+}
 
 export type ApprovalAction = {
 	id: string;

@@ -10,6 +10,7 @@
 	import Notice from '#lib/ui/Notice.svelte';
 	import { t } from '#lib/i18n';
 	import { formatDateTime } from '#lib/i18n';
+	import { formatNumber } from '#lib/number-format';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { csrfToken, firstError, type ApiResponse, type AuthUser } from '#lib/auth';
@@ -227,7 +228,7 @@
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				<div>
 					<h2 id="members-heading" class="text-xl font-semibold">{$t("Household members")}</h2>
-					<p class="mt-1 text-sm text-ink-muted">{activeAdminCount} {$t(activeAdminCount === 1 ? "active administrator" : "active administrators")}</p>
+					<p class="mt-1 text-sm text-ink-muted">{formatNumber(activeAdminCount)} {$t(activeAdminCount === 1 ? "active administrator" : "active administrators")}</p>
 				</div>
 				<Button variant="secondary" size="small" type="button" disabled={busy} onclick={() => void loadMembers()} class="border-line-strong text-ink-secondary hover:border-accent-ink">{$t("Refresh")}</Button>
 			</div>

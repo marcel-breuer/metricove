@@ -208,12 +208,13 @@ export function formatCurrency(
 	value: NumberInput,
 	currency: string,
 	locale: string = preferredLocale,
-	display: 'code' | 'symbol' = preferredCurrencyDisplay
+	display: 'code' | 'symbol' = preferredCurrencyDisplay,
+	maximumFractionDigits = 2
 ): string {
 	const formatted = formatNumber(value, {
 		locale,
 		minimumFractionDigits: 2,
-		maximumFractionDigits: 2
+		maximumFractionDigits
 	});
 
 	if (formatted === '—') return formatted;
@@ -226,4 +227,9 @@ export function formatCurrency(
 	const hasPrefix = parts.findIndex((part) => part.type === 'currency') < parts.findIndex((part) => part.type === 'integer');
 	const spacing = parts.some((part) => part.type === 'literal' && part.value.trim() === '') ? ' ' : '';
 	return hasPrefix ? `${sign}${symbol}${spacing}${unsigned}` : `${sign}${unsigned}${spacing}${symbol}`;
+}
+
+/** Keep the up to six decimal places the API stores for prices per unit, such as 1.799 per liter. */
+export function formatUnitPrice(value: NumberInput, currency: string, locale: string = preferredLocale): string {
+	return formatCurrency(value, currency, locale, preferredCurrencyDisplay, 6);
 }
