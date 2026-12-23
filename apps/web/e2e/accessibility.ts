@@ -30,7 +30,9 @@ export async function assertReflow(page: Page): Promise<void> {
 	await expect(heading).toBeInViewport();
 
 	// Cover header actions and the shared primary button variant, including links styled as buttons.
-	const issues = await main.locator('header :is(button, a[href]), :is(button, a[href]).bg-primary').evaluateAll((nodes) => {
+	const dialog = page.getByRole('dialog');
+	const actionRoot = await dialog.count() > 0 ? dialog : main;
+	const issues = await actionRoot.locator('header :is(button, a[href]), :is(button, a[href]).bg-primary').evaluateAll((nodes) => {
 		const actions = nodes.filter((node): node is HTMLElement =>
 			node instanceof HTMLElement && node.checkVisibility({ visibilityProperty: true }) && node.getClientRects().length > 0
 		);

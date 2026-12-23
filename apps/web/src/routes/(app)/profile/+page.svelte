@@ -2,7 +2,7 @@
 	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
-	import { MCP_SCOPE_PRESETS, presetPermissionOverrides, presetScopes, type McpPresetId } from '#lib/mcp-presets';
+	import { MCP_MODULES, MCP_MODULE_LABELS, scopeModuleCapability, type McpModulePermission } from '#lib/mcp-permissions';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
@@ -35,6 +35,9 @@
 	import ThemePicker from '#lib/ui/ThemePicker.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
+	import McpPermissionTable from '#lib/ui/McpPermissionTable.svelte';
+	import McpTokenDialog from '#lib/ui/McpTokenDialog.svelte';
+	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import { approvalFieldLabels } from '#lib/approvals';
 	import { currencyDisplay, defaultCurrency, formatDate, formatDateTime, numberLocale, setUserPreferences, t, uiLanguage } from '#lib/i18n';
 	import { getContext } from 'svelte';
@@ -110,16 +113,15 @@
 	let passwordBusy = $state(false);
 	let passwordMessage = $state('');
 	let passwordError = $state('');
-	type McpToken = { id: number; name: string; scopes: string[]; tool_profile: 'compact' | 'full'; expires_at: string | null; revoked_at: string | null; last_used_at: string | null; created_at: string | null };
-	type McpModulePermission = { level: 'no_access' | 'read_only' | 'write_with_approval' | 'write_without_approval'; approvals: { create?: boolean; update?: boolean; delete?: boolean } };
+	type McpToken = { id: number; name: string; scopes: string[]; permission_overrides?: Record<string, Partial<McpModulePermission>> | null; tool_profile: 'compact' | 'full'; expires_at: string | null; revoked_at: string | null; last_used_at: string | null; created_at: string | null };
 	type McpAction = { id: string; action: string; state: string; details?: Record<string, unknown>; meter?: string; reading_date?: string; value?: string; unit?: string; note?: string | null; token_name: string; expires_at: string };
 	let mcpEndpoint = $state('');
 	let allowedScopes = $state<string[]>([]);
-	const mcpModules = ['recipes', 'meal_planning', 'pantry', 'shopping', 'vehicles', 'notes', 'tasks', 'tracking', 'utilities', 'receipts', 'reminders', 'analytics'];
+	const mcpModules = MCP_MODULES;
 	let modulePermissions = $state<Record<string, McpModulePermission>>(Object.fromEntries(mcpModules.map((module) => [module, { level: 'write_with_approval', approvals: { delete: true } }])));
-	let selectedScopes = $state<string[]>([]);
-	let tokenPermissionOverrides = $state<Record<string, McpModulePermission>>({});
-	let selectedPreset = $state<McpPresetId | ''>('');
+	let savedModulePermissions = $state<Record<string, McpModulePermission>>({});
+	let permissionMessage = $state('');
+	let permissionError = $state('');
 	let mcpTokens = $state<McpToken[]>([]);
 	let activity = $state<McpActivityPage | null>(null);
 	let activityLoading = $state(false);
@@ -131,12 +133,8 @@
 	const activityTypeLabels: Record<McpActivityType, string> = { read: 'Read', write: 'Write' };
 	const activityResultLabels: Record<McpActivityResult, string> = { success: 'Success', denied: 'Denied', error: 'Error' };
 	let mcpActions = $state<McpAction[]>([]);
-	let tokenName = $state('');
-	let tokenExpiry = $state(90);
-	let tokenProfile = $state<'compact' | 'full'>('full');
-	let tokenCompleteOnApproval = $state(false);
-	let tokenNeverExpires = $state(false);
 	let newSecret = $state('');
+	let copyMessage = $state('');
 	let mcpMessage = $state('');
 	let mcpError = $state('');
 	let mcpBusy = $state(false);
@@ -154,37 +152,14 @@
 		if (profileTab === 'exports') void loadExports();
 	});
 
-	const scopeLabels: Record<string, string> = {
-		'core:profile:view': 'View your basic profile preferences',
-		'core:reminders:view': 'View your open reminders',
-		'tracking:view': 'View permitted tracking summaries',
-		'utilities:view': 'View permitted utility readings',
-		'utilities:create': 'Prepare utility readings for your approval',
-		'vehicles:view': 'View permitted vehicle odometer summaries'
-	};
-
 	const languageOptions = [
 		{ value: 'en', label: 'English', icon: 'language', marker: 'EN' },
 		{ value: 'de', label: 'German', icon: 'language', marker: 'DE' }
 	] as const;
 	const moduleScopeLabels: Record<string, string> = {
 		tracking: 'Tracking', utilities: 'Utilities', vehicles: 'Vehicles', finance: 'Finance', recipes: 'Recipes',
-		core: 'Core', meal_planning: 'Meal Planning', pantry: 'Pantry', shopping: 'Shopping', analytics: 'Analytics', tasks: 'Tasks', import: 'Import', notes: 'Notes', receipts: 'Receipts'
+		core: 'Core', profile: 'Profile', reminders: 'Reminders', meal_planning: 'Meal Planning', pantry: 'Pantry', shopping: 'Shopping', analytics: 'Analytics', tasks: 'Tasks', import: 'Import', notes: 'Notes', receipts: 'Receipts'
 	};
-
-	function scopeLabel(scope: string): string {
-		if (scopeLabels[scope]) return $t(scopeLabels[scope]);
-		const [module, capability] = scope.split(':');
-		const labels: Record<string, string> = { view: 'View access', create: 'Create access', edit: 'Edit access', manage: 'Manage access' };
-		return `${$t(labels[capability] || capability)} · ${$t(moduleScopeLabels[module] || module)}`;
-	}
-
-	function applyScopePreset(id: McpPresetId): void {
-		selectedPreset = id;
-		selectedScopes = presetScopes(id, allowedScopes);
-		tokenPermissionOverrides = presetPermissionOverrides(id, selectedScopes);
-	}
-
 
 	function approvalFieldLabel(key: string): string {
 		return $t(approvalFieldLabels[key] ?? key.replaceAll('_', ' '));
@@ -361,10 +336,11 @@
 			if (!response.ok) throw new Error('MCP access settings are unavailable.');
 			mcpEndpoint = result.endpoint;
 			allowedScopes = result.allowed_scopes;
-			modulePermissions = result.module_permissions;
+			const hadUnsavedPermissions = Object.keys(savedModulePermissions).length > 0 && JSON.stringify(modulePermissions) !== JSON.stringify(savedModulePermissions);
+			savedModulePermissions = structuredClone(result.module_permissions);
+			if (!hadUnsavedPermissions) modulePermissions = structuredClone(result.module_permissions);
 			mcpTokens = result.tokens;
 			mcpActions = result.actions;
-			selectedScopes = selectedScopes.filter((scope) => allowedScopes.includes(scope));
 			mcpReady = true;
 		} catch {
 			mcpLoadError = 'MCP access settings are unavailable. Reload and try again.';
@@ -385,25 +361,42 @@
 
 	async function saveMcpPermissions(event: SubmitEvent): Promise<void> {
 		event.preventDefault();
-		mcpError = '';
-		mcpMessage = '';
+		permissionError = '';
+		permissionMessage = '';
 		mcpBusy = true;
 		try {
 			const response = await submitMcp('PATCH', '/api/profile/mcp/permissions', { module_permissions: modulePermissions });
 			const result = await response.json();
 			if (!response.ok) throw new Error(firstError(result) || 'MCP permissions could not be saved.');
-			modulePermissions = result.module_permissions;
-			mcpMessage = 'MCP permissions saved.';
+			modulePermissions = structuredClone(result.module_permissions);
+			savedModulePermissions = structuredClone(result.module_permissions);
+			permissionMessage = 'MCP permissions saved.';
 			await loadMcpAccess();
 		} catch (cause) {
-			mcpError = cause instanceof Error ? cause.message : 'MCP permissions could not be saved.';
+			permissionError = cause instanceof Error ? cause.message : 'MCP permissions could not be saved.';
 		} finally {
 			mcpBusy = false;
 		}
 	}
 
-	function setDeleteApproval(module: string, requiresApproval: boolean): void {
-		modulePermissions = { ...modulePermissions, [module]: { ...modulePermissions[module], approvals: { ...modulePermissions[module].approvals, delete: requiresApproval } } };
+	function updateModulePermissions(next: Record<string, McpModulePermission>): void { modulePermissions = next; permissionMessage = ''; permissionError = ''; }
+	function tokenScopeSummary(scopes: string[]): { modules: number; capabilities: string[]; rows: { module: string; capabilities: string[] }[] } {
+		const labels: Record<string, string> = { view: 'View', create: 'Create', edit: 'Edit', manage: 'Manage' };
+		const groups = new Map<string, Set<string>>();
+		for (const scope of scopes) {
+			const mapped = scopeModuleCapability(scope);
+			if (!mapped) continue;
+			const set = groups.get(mapped.module) ?? new Set<string>(); set.add(labels[mapped.capability]); groups.set(mapped.module, set);
+		}
+		const rows = [...groups].map(([module, capabilities]) => ({ module: MCP_MODULE_LABELS[module] ?? module, capabilities: ['View', 'Create', 'Edit', 'Manage'].filter((label) => capabilities.has(label)) }));
+		return { modules: groups.size, capabilities: ['View', 'Create', 'Edit', 'Manage'].filter((label) => rows.some((row) => row.capabilities.includes(label))), rows };
+	}
+	function tokenRequiresApprovalForAllWrites(token: McpToken): boolean {
+		const writeModules = new Set(token.scopes.map(scopeModuleCapability).filter((mapped) => mapped && mapped.capability !== 'view').map((mapped) => mapped!.module));
+		return writeModules.size > 0 && [...writeModules].every((module) => {
+			const override = token.permission_overrides?.[module];
+			return override?.level === 'write_with_approval' || (['create', 'update', 'delete'] as const).every((action) => override?.approvals?.[action] === true);
+		});
 	}
 
 	async function submitMcp(method: string, path: string, body?: Record<string, unknown>): Promise<Response> {
@@ -420,36 +413,41 @@
 			...(body ? { body: JSON.stringify(body) } : {})
 		});
 	}
+	async function copyMcpValue(value: string): Promise<void> {
+		copyMessage = '';
+		try {
+			if (!navigator.clipboard?.writeText) { copyMessage = 'Copy unavailable. Select and copy the text manually.'; return; }
+			await navigator.clipboard.writeText(value);
+			copyMessage = 'Copied';
+		} catch {
+			copyMessage = 'Copy unavailable. Select and copy the text manually.';
+		}
+	}
 
-	async function createMcpToken(event: SubmitEvent): Promise<void> {
-		event.preventDefault();
+	async function createMcpToken(payload: { name: string; scopes: string[]; permission_overrides: Record<string, unknown>; expires_in_days: number | null; tool_profile: 'compact' | 'full'; complete_on_approval: boolean }): Promise<void> {
 		mcpMessage = '';
 		mcpError = '';
 		newSecret = '';
 		mcpBusy = true;
 		try {
 			const response = await submitMcp('POST', '/api/profile/mcp/tokens', {
-				name: tokenName,
-				scopes: selectedScopes,
-				permission_overrides: tokenPermissionOverrides,
-				expires_in_days: tokenNeverExpires ? null : tokenExpiry
-				,tool_profile: tokenProfile,
-				complete_on_approval: tokenCompleteOnApproval
+				name: payload.name,
+				scopes: payload.scopes,
+				permission_overrides: payload.permission_overrides,
+				expires_in_days: payload.expires_in_days,
+				tool_profile: payload.tool_profile,
+				complete_on_approval: payload.complete_on_approval
 			});
 			const result = await response.json();
 			if (!response.ok) {
-				mcpError = firstError(result) || 'The MCP token could not be created.';
-				return;
+				throw new Error(firstError(result) || 'The MCP token could not be created.');
 			}
 			newSecret = result.secret;
-			tokenProfile = 'full';
-			tokenCompleteOnApproval = false;
-			tokenName = '';
 			mcpCreateOpen = false;
-			mcpMessage = result.message;
 			await loadMcpAccess();
-		} catch {
-			mcpError = 'The MCP token could not be created. Check your connection and try again.';
+		} catch (cause) {
+			if (cause instanceof TypeError || cause instanceof SyntaxError) throw new Error('The MCP token could not be created. Check your connection and try again.');
+			throw cause;
 		} finally {
 			mcpBusy = false;
 		}
@@ -601,122 +599,38 @@
 			<ErrorState message={mcpLoadError} retry={() => void loadMcpAccess()} class="my-8" />
 		{/if}
 		{#if mcpReady}
-		<section class="mt-8 mb-12 grid gap-8 lg:grid-cols-2">
-			<Card variant="glass" class="p-6 sm:p-8">
-				<p class="text-sm font-medium text-ink-muted">{$t('MCP permissions')}</p>
-				<h2 class="mt-2 text-2xl font-semibold">{$t('Module access and approvals')}</h2>
-				<p class="mt-3 text-sm leading-6 text-ink-secondary">{$t('Choose what MCP tokens may do in each module. Your existing module grants still apply. Writes require approval by default; deletes keep approval unless you turn it off.')}</p>
-				<form class="mt-5 space-y-3" onsubmit={saveMcpPermissions}>
-					{#each mcpModules as module}
-						<div class="grid gap-3 rounded-lg border border-line p-3 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,0.8fr)] sm:items-center">
-							<label for="mcp-permission-{module}" class="text-sm font-medium text-ink">{$t(moduleScopeLabels[module] ?? module)}</label>
-							<NativeSelect.Root variant="glass" id="mcp-permission-{module}" class="w-full" bind:value={modulePermissions[module].level}>
-								<NativeSelect.Option value="no_access">{$t('No access')}</NativeSelect.Option>
-								<NativeSelect.Option value="read_only">{$t('Read only')}</NativeSelect.Option>
-								<NativeSelect.Option value="write_with_approval">{$t('Write with approval')}</NativeSelect.Option>
-								<NativeSelect.Option value="write_without_approval">{$t('Write without approval')}</NativeSelect.Option>
-							</NativeSelect.Root>
-							{#if modulePermissions[module].level === 'write_without_approval'}
-								<label class="flex items-center gap-2 text-xs text-ink-secondary sm:col-span-2"><Checkbox checked={modulePermissions[module].approvals.delete !== false} onCheckedChange={(checked) => setDeleteApproval(module, checked === true)} />{$t('Require approval for deletes')}</label>
-							{/if}
-						</div>
-					{/each}
-					<Button size="medium" variant="primary" type="submit" disabled={mcpBusy}>{mcpBusy ? $t('Saving…') : $t('Save MCP permissions')}</Button>
-				</form>
-			</Card>
-			<Card variant="glass" class="p-6 sm:p-8">
-				<p class="text-sm font-medium text-ink-muted">{$t('External access')}</p>
-				<h2 class="mt-2 text-2xl font-semibold">{$t('MCP access tokens')}</h2>
-				<p class="mt-3 text-sm leading-6 text-ink-secondary">{$t('Use this endpoint with a Metricove bearer token. Tokens are shown once, can expire within one year or never expire, and can be revoked here. MCP uses Metricove-managed tokens; OAuth authorization-server discovery is not provided.')}</p>
-				<a href="/mcp-docs" class="mt-3 inline-flex text-sm font-semibold text-accent-ink underline decoration-accent-ink/40 underline-offset-4">{$t('MCP documentation')}</a>
-				{#if mcpEndpoint}
-					<p class="mt-3 break-all rounded-lg bg-page px-3 py-2 font-mono text-xs text-accent-ink">{mcpEndpoint}</p>
-				{/if}
-				{#if allowedScopes.length > 0}
-					<Button size="medium" variant="secondary" type="button" onclick={() => (mcpCreateOpen = true)} class="mt-6 w-full">{$t(ACTION_LABELS.create)}</Button>
-					<Modal bind:open={mcpCreateOpen} title={$t('Create MCP token')}>
-					<form class="space-y-4" onsubmit={createMcpToken}>
-						<div>
-							<label for="mcp-token-name" class="mb-2 block text-sm font-medium text-ink-secondary">{$t("Token name")}</label>
-							<Input variant="glass" id="mcp-token-name" bind:value={tokenName} required maxlength={100} autocomplete="off" class="rounded-[10px] border-line-strong bg-page px-3 py-2.5 text-ink focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20" />
-						</div>
-		<div><label for="mcp-token-profile" class="mb-2 block text-sm font-medium text-ink-secondary">{$t('MCP tool profile')}</label><NativeSelect.Root variant="glass" id="mcp-token-profile" class="w-full" bind:value={tokenProfile}><NativeSelect.Option value="full">{$t('Full tool profile')}</NativeSelect.Option><NativeSelect.Option value="compact">{$t('Compact tool profile')}</NativeSelect.Option></NativeSelect.Root><p class="mt-1 text-xs text-ink-muted">{$t('Compact exposes search, get, and available write tools.')}</p></div>
-		<div class="flex items-start gap-3 text-sm text-ink-secondary"><Checkbox id="token-complete-on-approval" class="mt-1" bind:checked={tokenCompleteOnApproval} /><label for="token-complete-on-approval"><span class="font-medium text-ink">{$t('Complete on approval')}</span><span class="mt-1 block text-xs text-ink-muted">{$t('Metricove saves an approved change itself. The client can read the result with get_approved_mcp_change_status.')}</span></label></div>
-						<fieldset class="space-y-2">
-							<legend class="mb-2 text-sm font-medium text-ink-secondary">{$t('Scope preset')}</legend>
-							<div class="grid gap-2 sm:grid-cols-2">
-								{#each MCP_SCOPE_PRESETS as preset}
-									<Button type="button" variant={selectedPreset === preset.id ? 'secondary' : 'ghost'} disabled={presetScopes(preset.id, allowedScopes).length === 0} title={presetScopes(preset.id, allowedScopes).length === 0 ? $t('Not available: your account holds none of the scopes in this preset.') : undefined} onclick={() => applyScopePreset(preset.id)}>{$t(preset.label)}</Button>
-								{/each}
-							</div>
-							<p class="text-xs text-ink-muted">{$t('Presets select only scopes currently available to your account. You can adjust the selection below.')}</p>
-						</fieldset>
-						<fieldset class="space-y-2">
-							<legend class="mb-2 text-sm font-medium text-ink-secondary">{$t("Available scopes")}</legend>
-							{#each allowedScopes as scope}
-								<label class="flex items-start gap-3 rounded-lg border border-line px-3 py-2.5 text-sm text-ink-secondary">
-					<Checkbox checked={selectedScopes.includes(scope)} onCheckedChange={(checked) => { selectedScopes = checked ? [...selectedScopes, scope] : selectedScopes.filter((selectedScope) => selectedScope !== scope); }} class="mt-0.5" />
-									<span>{scopeLabel(scope)}<span class="mt-0.5 block font-mono text-xs text-ink-subtle">{scope}</span></span>
-								</label>
-							{/each}
-						</fieldset>
-						{#if !tokenNeverExpires}
-							<div>
-								<label for="mcp-token-expiry" class="mb-2 block text-sm font-medium text-ink-secondary">{$t("Expires in days")}</label>
-								<Input variant="glass" id="mcp-token-expiry" type="number" min={1} max={365} bind:value={tokenExpiry} required class="rounded-[10px] border-line-strong bg-page px-3 py-2.5 text-ink focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20" />
-							</div>
-						{/if}
-						<label class="flex items-start gap-3 text-sm text-ink-secondary">
-							<Checkbox bind:checked={tokenNeverExpires} class="mt-0.5" />
-							<span>{$t("Never expires")}</span>
-						</label>
-						{#if mcpError}<Notice tone="error" message={mcpError} />{/if}
-						<Button size="medium" variant="primary" type="submit" disabled={mcpBusy || selectedScopes.length === 0} class="w-full">{mcpBusy ? $t('Creating…') : $t(ACTION_LABELS.create)}</Button>
-					</form>
-					</Modal>
-				{:else if !loading}
-					<EmptyState variant="compact" title={$t('No MCP scopes are currently available. Ask a household admin to enable a module and grant your account access.')} class="mt-5" />
-				{/if}
-				{#if newSecret}
-					<Alert variant="warning" role="none" class="mt-5 border-warning/30 bg-warning/10 p-4">
-						<p class="text-sm font-semibold text-warning">{$t('Copy this token now. It will not be shown again.')}</p>
-						<code class="mt-3 block break-all rounded-lg bg-page p-3 text-xs text-ink">{newSecret}</code>
-					</Alert>
-				{/if}
-				{#if mcpMessage}<Notice tone="success" message={mcpMessage} class="mt-4" />{/if}
-				{#if mcpError}<Notice tone="error" message={mcpError} class="mt-4" />{/if}
-				<div class="mt-8 space-y-3">
-					<h3 class="text-base font-semibold">{$t('Your tokens')}</h3>
-					{#if mcpTokens.length === 0}<EmptyState title={$t('No tokens created yet.')} />{/if}
-					{#each mcpTokens as token}
-						<Card variant="inset" class="p-4">
-							<div class="flex flex-wrap items-start justify-between gap-3">
-								<div><p class="font-medium text-ink">{token.name}</p><p class="mt-1 text-xs text-ink-muted">{token.scopes.join(', ')}</p><p class="mt-1 text-xs text-ink-subtle">{token.expires_at ? `${$t('Expires')} ${formatDate(token.expires_at)}` : $t('Never expires')}{token.revoked_at ? ` · ${$t('revoked')}` : ''}</p></div>
-								{#if !token.revoked_at && (!token.expires_at || new Date(token.expires_at).getTime() > Date.now())}<Button type="button" variant="ghost" onclick={() => { tokenToRevoke = token; mcpRevokeOpen = true; }} class="rounded-lg border border-danger/30 px-3 py-2 text-xs font-semibold text-danger hover:bg-danger/10">{$t('Revoke')}</Button>{/if}
-							</div>
-						</Card>
-					{/each}
-				</div>
-			</Card>
-			{#if tokenToRevoke}<ConfirmModal bind:open={mcpRevokeOpen} title={$t('Revoke MCP token?')} message={$t('Revoke the token {name}?', { name: tokenToRevoke.name })} confirmLabel={$t('Revoke')} busy={mcpBusy} onConfirm={async () => { if (await revokeMcpToken(tokenToRevoke!.id)) { mcpRevokeOpen = false; tokenToRevoke = null; } }} />{/if}
-
-			<Card variant="glass" class="p-6 sm:p-8">
-				<p class="text-sm font-medium text-ink-muted">{$t('Human approval')}</p>
-				<h2 class="mt-2 text-2xl font-semibold">{$t('Pending MCP actions')}</h2>
+		<div class="mt-6 mb-12 space-y-6">
+			{#if mcpActions.length > 0}<Card variant="glass" class="p-6 sm:p-8">
+				<h2 class="text-2xl font-semibold">{$t('Pending MCP actions')}</h2>
 				<p class="mt-3 text-sm leading-6 text-ink-secondary">{$t('A connected MCP client cannot approve its own writes. Review each change here before the client can save it.')}</p>
-				<div class="mt-6 space-y-4">
-					{#if mcpActions.length === 0}<EmptyState variant="compact" title={$t('No pending actions.')} />{/if}
-					{#each mcpActions as action}
-						<Card as="article" variant="inset" class="p-4">
-							<div class="flex items-start justify-between gap-3"><h3 class="font-semibold text-ink">{action.meter ?? $t(action.action)}</h3><Badge class="border-accent-ink/20 bg-accent/10 px-2.5 py-1 text-accent-ink font-normal leading-4 whitespace-normal">{action.state}</Badge></div>
-							{#if action.meter}<dl class="mt-4 grid grid-cols-2 gap-3 text-sm"><div><dt class="text-ink-subtle">{$t('Date')}</dt><dd class="mt-1 text-ink-secondary">{formatDate(action.reading_date ?? '')}</dd></div><div><dt class="text-ink-subtle">{$t('Reading')}</dt><dd class="mt-1 text-ink-secondary">{formatMeasurement(action.value ?? '', action.unit ?? '')} {unitLabel(action.unit ?? '', $uiLanguage)}</dd></div>{#if action.note}<div class="col-span-2"><dt class="text-ink-subtle">{$t('Note')}</dt><dd class="mt-1 whitespace-pre-wrap text-ink-secondary">{action.note}</dd></div>{/if}</dl>{:else}<dl class="mt-4 space-y-2 text-sm">{#each Object.entries(action.details ?? {}) as [key, value]}<div class="grid grid-cols-[minmax(0,8rem)_1fr] gap-3"><dt class="break-words text-ink-subtle">{approvalFieldLabel(key)}</dt><dd class="break-words text-ink-secondary">{typeof value === 'string' ? value : JSON.stringify(value)}</dd></div>{/each}</dl>{/if}
-							<dl class="mt-4 grid grid-cols-2 gap-3 text-sm"><div class="col-span-2"><dt class="text-ink-subtle">{$t('Requested by')}</dt><dd class="mt-1 text-ink-secondary">{action.token_name}</dd></div><div class="col-span-2"><dt class="text-ink-subtle">{$t('Expires')}</dt><dd class="mt-1 text-ink-secondary">{formatDateTime(action.expires_at)}</dd></div></dl>
-							{#if action.state === 'pending'}<div class="mt-5 flex flex-wrap gap-3"><Button type="button" onclick={() => decideMcpAction(action.id, 'approve')} class="rounded-lg px-4 py-2.5">{$t('Approve')}</Button><Button type="button" variant="ghost" onclick={() => decideMcpAction(action.id, 'reject')} class="rounded-lg border border-line-strong px-4 py-2.5 text-ink-secondary hover:bg-surface-subtle">{$t('Reject')}</Button></div>{:else}<p class="mt-4 text-sm text-positive">{$t('Approved. The connected MCP client can complete this action until it expires.')}</p><Button type="button" variant="ghost" onclick={() => decideMcpAction(action.id, 'reject')} class="mt-3 rounded-lg border border-line-strong px-4 py-2.5 text-ink-secondary hover:bg-surface-subtle">{$t('Cancel approval')}</Button>{/if}
-						</Card>
-					{/each}
-				</div>
+				<div class="mt-6 space-y-4">{#each mcpActions as action (action.id)}<Card as="article" variant="inset" class="p-4"><div class="flex items-start justify-between gap-3"><h3 class="font-semibold text-ink">{action.meter ?? $t(action.action)}</h3><Badge>{$t(action.state === 'pending' ? 'Pending' : 'Approved')}</Badge></div>{#if action.meter}<dl class="mt-4 grid grid-cols-2 gap-3 text-sm"><div><dt class="text-ink-subtle">{$t('Date')}</dt><dd class="mt-1 text-ink-secondary">{formatDate(action.reading_date ?? '')}</dd></div><div><dt class="text-ink-subtle">{$t('Reading')}</dt><dd class="mt-1 text-ink-secondary">{formatMeasurement(action.value ?? '', action.unit ?? '')} {unitLabel(action.unit ?? '', $uiLanguage)}</dd></div>{#if action.note}<div class="col-span-2"><dt class="text-ink-subtle">{$t('Note')}</dt><dd class="mt-1 whitespace-pre-wrap text-ink-secondary">{action.note}</dd></div>{/if}</dl>{:else}<dl class="mt-4 space-y-2 text-sm">{#each Object.entries(action.details ?? {}) as [key, value]}<div class="grid grid-cols-[minmax(0,8rem)_1fr] gap-3"><dt class="break-words text-ink-subtle">{approvalFieldLabel(key)}</dt><dd class="break-words text-ink-secondary">{typeof value === 'string' ? value : JSON.stringify(value)}</dd></div>{/each}</dl>{/if}<dl class="mt-4 grid grid-cols-2 gap-3 text-sm"><div class="col-span-2"><dt class="text-ink-subtle">{$t('Requested by')}</dt><dd class="mt-1 text-ink-secondary">{action.token_name}</dd></div><div class="col-span-2"><dt class="text-ink-subtle">{$t('Expires')}</dt><dd class="mt-1 text-ink-secondary">{formatDateTime(action.expires_at)}</dd></div></dl>
+					{#if action.state === 'pending'}
+						<div class="mt-5 flex flex-wrap gap-3"><Button type="button" onclick={() => decideMcpAction(action.id, 'approve')}>{$t('Approve')}</Button><Button type="button" variant="secondary" onclick={() => decideMcpAction(action.id, 'reject')}>{$t('Reject')}</Button></div>
+					{:else}
+						<p class="mt-4 text-sm text-positive">{$t('Approved. The connected MCP client can complete this action until it expires.')}</p>
+						<Button type="button" variant="secondary" class="mt-3" onclick={() => decideMcpAction(action.id, 'reject')}>{$t('Cancel approval')}</Button>
+					{/if}
+				</Card>{/each}</div>
+			</Card>{/if}
+			<Card variant="glass" class="p-6 sm:p-8">
+				<h2 class="text-2xl font-semibold">{$t('MCP access tokens')}</h2><p class="mt-3 max-w-3xl text-sm leading-6 text-ink-secondary">{$t('Connect an MCP client with this endpoint and a token. A token is shown once and can be revoked here.')}</p><a href="/mcp-docs" class="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-accent-ink underline decoration-accent-ink/40 underline-offset-4">{$t('MCP documentation')}</a>
+				{#if mcpEndpoint}<div class="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-page px-3 py-2"><code class="min-w-0 flex-1 basis-full sm:basis-0 break-all font-mono text-xs text-accent-ink">{mcpEndpoint}</code><Button type="button" size="small" variant="secondary" onclick={() => void copyMcpValue(mcpEndpoint)}>{$t('Copy endpoint')}</Button></div>{/if}
+				{#if newSecret}<Alert variant="warning" role="none" class="mt-4 p-4"><p class="text-sm font-semibold">{$t('Copy this token now. It will not be shown again.')}</p><div class="mt-3 flex flex-wrap items-center gap-3"><code class="min-w-0 flex-1 basis-full sm:basis-0 break-all rounded-lg bg-page p-3 text-xs text-ink">{newSecret}</code><Button type="button" size="small" variant="secondary" onclick={() => void copyMcpValue(newSecret)}>{$t('Copy token')}</Button></div></Alert>{/if}
+				{#if copyMessage}<p role="status" aria-live="polite" class="mt-3 text-sm text-ink-muted">{$t(copyMessage)}</p>{/if}{#if mcpMessage}<Notice tone="success" message={mcpMessage} class="mt-3" />{/if}{#if mcpError}<Notice tone="error" message={mcpError} class="mt-3" />{/if}
+				<div class="mt-4 flex flex-wrap items-center justify-between gap-3"><h3 class="text-base font-semibold">{$t('Your tokens')}</h3><Button type="button" onclick={() => { mcpError = ''; mcpCreateOpen = true; }} disabled={allowedScopes.length === 0}>{$t('Create token')}</Button></div>
+				{#if mcpTokens.length === 0}<EmptyState title={$t('No tokens created yet.')} class="mt-4" />{/if}
+				<div class="mt-3 space-y-3">{#each mcpTokens.filter((token) => !token.revoked_at && (!token.expires_at || new Date(token.expires_at).getTime() > Date.now())) as token (token.id)}{@render tokenCard(token, true)}{/each}</div>
+				{@const inactiveTokens = mcpTokens.filter((token) => token.revoked_at || token.expires_at && new Date(token.expires_at).getTime() <= Date.now())}
+				{#if inactiveTokens.length > 0}<Disclosure summary={$t('Inactive tokens ({count})', { count: inactiveTokens.length })} defaultOpen={false} openFrom="(min-width: 9999px)" class="mt-4">{#each inactiveTokens as token (token.id)}{@render tokenCard(token, false)}{/each}</Disclosure>{/if}
 			</Card>
-		</section>
+			<Card variant="glass" class="p-6 sm:p-8"><h2 class="text-2xl font-semibold">{$t('Module access and approvals')}</h2><p class="mt-3 text-sm leading-6 text-ink-secondary">{$t('These settings apply to every token without its own rules. Your own module access still applies.')}</p><McpPermissionTable permissions={modulePermissions} savedPermissions={savedModulePermissions} busy={mcpBusy} message={permissionMessage} error={permissionError} onChange={updateModulePermissions} onSave={saveMcpPermissions} onDiscard={() => { modulePermissions = $state.snapshot(savedModulePermissions); permissionMessage = ''; permissionError = ''; }} /></Card>
+			{#if tokenToRevoke}<ConfirmModal bind:open={mcpRevokeOpen} title={$t('Revoke MCP token?')} message={$t('Revoke the token {name}?', { name: tokenToRevoke.name })} confirmLabel={$t('Revoke')} busy={mcpBusy} onConfirm={async () => { if (await revokeMcpToken(tokenToRevoke!.id)) { mcpRevokeOpen = false; tokenToRevoke = null; } }} />{/if}
+			<McpTokenDialog bind:open={mcpCreateOpen} allowedScopes={allowedScopes} savedPermissions={savedModulePermissions} busy={mcpBusy} onCreate={createMcpToken} />
+		</div>
+		{#snippet tokenCard(token: McpToken, active: boolean)}
+			{@const summary = tokenScopeSummary(token.scopes)}
+			<Card variant="inset" class="p-4"><div class="flex flex-wrap items-start justify-between gap-3"><div class="min-w-0"><p class="font-medium text-ink">{token.name}</p><p class="mt-1 text-sm text-ink-secondary">{$t('Modules: {count}', { count: summary.modules })} · {summary.capabilities.map((cap) => $t(cap)).join(', ') || $t('No permissions')}</p><p class="mt-1 text-xs text-ink-muted">{token.expires_at ? `${$t('Expires')} ${formatDate(token.expires_at)}` : $t('Never expires')} · {token.last_used_at ? `${$t('Last used')} ${formatDate(token.last_used_at)}` : $t('Never used')}</p>{#if active && tokenRequiresApprovalForAllWrites(token)}<p class="mt-2 text-xs text-ink-muted">{$t('Changes need approval')}</p>{/if}</div>{#if active}<Button type="button" variant="secondary" onclick={() => { tokenToRevoke = token; mcpRevokeOpen = true; }}>{$t('Revoke')}</Button>{/if}</div><Disclosure summary="Show permissions" defaultOpen={false} openFrom="(min-width: 9999px)" class="mt-3"><ul class="space-y-1 pt-2 text-sm text-ink-secondary">{#each summary.rows as row}<li>{$t(row.module)}: {row.capabilities.map((cap) => $t(cap)).join(', ')}</li>{/each}</ul></Disclosure></Card>
+		{/snippet}
 		{/if}
 		<section class="mb-12">
 			<Card variant="glass" class="p-6 sm:p-8">
