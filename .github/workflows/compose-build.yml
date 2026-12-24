@@ -85,12 +85,36 @@ jobs:
       - name: Set up QEMU for release image validation
         uses: docker/setup-qemu-action@v4
 
-      - name: Validate release images for AMD64 and ARM64 without publishing
-        timeout-minutes: 25
-        run: |
-          docker buildx build --platform linux/amd64,linux/arm64 --file apps/api/Dockerfile --target runtime --output "type=oci,dest=$RUNNER_TEMP/metricove-api.oci.tar" .
-          docker buildx build --platform linux/amd64,linux/arm64 --file apps/web/Dockerfile --target runtime --output "type=oci,dest=$RUNNER_TEMP/metricove-web.oci.tar" .
-          docker buildx build --platform linux/amd64,linux/arm64 --file docker/gateway/Dockerfile --target runtime --output "type=oci,dest=$RUNNER_TEMP/metricove-gateway.oci.tar" .
+      # publish-images reads these caches for the same commit. No cache-from: every main build stays fresh.
+      - name: Validate API release image for AMD64 and ARM64 without publishing
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          target: runtime
+          platforms: linux/amd64,linux/arm64
+          outputs: type=cacheonly
+          cache-to: type=gha,mode=max,scope=api
+
+      - name: Validate web release image for AMD64 and ARM64 without publishing
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          target: runtime
+          platforms: linux/amd64,linux/arm64
+          outputs: type=cacheonly
+          cache-to: type=gha,mode=max,scope=web
+
+      - name: Validate gateway release image for AMD64 and ARM64 without publishing
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/gateway/Dockerfile
+          target: runtime
+          platforms: linux/amd64,linux/arm64
+          outputs: type=cacheonly
+          cache-to: type=gha,mode=max,scope=gateway
 
   upgrade:
     name: Upgrade and rollback smoke
