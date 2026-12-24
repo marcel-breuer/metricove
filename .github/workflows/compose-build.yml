@@ -28,6 +28,7 @@ jobs:
     outputs:
       upgrade: ${{ steps.checks.outputs.upgrade }}
       backup: ${{ steps.checks.outputs.backup }}
+      release: ${{ steps.checks.outputs.release }}
     steps:
       - name: Check out source
         uses: actions/checkout@v7
@@ -44,6 +45,13 @@ jobs:
             echo "upgrade=$1" >> "$GITHUB_OUTPUT"
             echo "backup=$2" >> "$GITHUB_OUTPUT"
           }
+
+          # Only release commits (and manual runs) export the build cache: it costs about two minutes.
+          release=true
+          if git cat-file -e "$PUSH_BEFORE_SHA^{commit}" 2>/dev/null && git diff --quiet "$PUSH_BEFORE_SHA" "$GITHUB_SHA" -- .release-please-manifest.json; then
+            release=false
+          fi
+          echo "release=$release" >> "$GITHUB_OUTPUT"
 
           if [[ "$GITHUB_EVENT_NAME" != "push" ]] || ! git cat-file -e "$PUSH_BEFORE_SHA^{commit}" 2>/dev/null; then
             echo "Manual run or unknown previous commit; running all deployment smoke checks."
@@ -69,9 +77,20 @@ jobs:
           select_checks "$upgrade" "$backup"
 
   images:
-    name: Validate Compose and release images
+    name: Release image (${{ matrix.image }})
+    needs: select
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: api
+            dockerfile: apps/api/Dockerfile
+          - image: web
+            dockerfile: apps/web/Dockerfile
+          - image: gateway
+            dockerfile: docker/gateway/Dockerfile
     steps:
       - name: Check out source
         uses: actions/checkout@v7
@@ -85,36 +104,17 @@ jobs:
       - name: Set up QEMU for release image validation
         uses: docker/setup-qemu-action@v4
 
-      # publish-images reads these caches for the same commit. No cache-from: every main build stays fresh.
-      - name: Validate API release image for AMD64 and ARM64 without publishing
+      # publish-images reads this cache for the same commit. No cache-from: every main build stays fresh.
+      - name: Validate release image for AMD64 and ARM64 without publishing
+        timeout-minutes: 25
         uses: docker/build-push-action@v7
         with:
           context: .
-          file: apps/api/Dockerfile
+          file: ${{ matrix.dockerfile }}
           target: runtime
           platforms: linux/amd64,linux/arm64
           outputs: type=cacheonly
-          cache-to: type=gha,mode=max,scope=api
-
-      - name: Validate web release image for AMD64 and ARM64 without publishing
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: apps/web/Dockerfile
-          target: runtime
-          platforms: linux/amd64,linux/arm64
-          outputs: type=cacheonly
-          cache-to: type=gha,mode=max,scope=web
-
-      - name: Validate gateway release image for AMD64 and ARM64 without publishing
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: docker/gateway/Dockerfile
-          target: runtime
-          platforms: linux/amd64,linux/arm64
-          outputs: type=cacheonly
-          cache-to: type=gha,mode=max,scope=gateway
+          cache-to: ${{ needs.select.outputs.release == 'true' && format('type=gha,mode=max,scope={0}', matrix.image) || '' }}
 
   upgrade:
     name: Upgrade and rollback smoke
