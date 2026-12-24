@@ -13,6 +13,44 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Changed areas
+    runs-on: ubuntu-24.04
+    outputs:
+      api: ${{ steps.scope.outputs.api }}
+      web: ${{ steps.scope.outputs.web }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed areas
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          api=false
+          web=false
+          if ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            echo "No base commit; running every job."
+            api=true
+            web=true
+          else
+            base="$(git merge-base "$BASE_SHA" "$HEAD_SHA")"
+            files="$(git diff --name-only "$base" "$HEAD_SHA")"
+            if grep -Eq '^(apps/api/|\.github/workflows/quality-gates\.yml$)' <<< "$files"; then api=true; fi
+            if grep -E '^(apps/web/|\.github/workflows/quality-gates\.yml$)' <<< "$files" | grep -Fvxq 'apps/web/package.json'; then web=true; fi
+            # Release commits change only the version line of package.json.
+            manifest="$(git diff --unified=0 "$base" "$HEAD_SHA" -- apps/web/package.json | grep -E '^[+-][^+-]' || true)"
+            if grep -Evq '^([+-][[:space:]]*"version":.*)?$' <<< "$manifest"; then web=true; fi
+          fi
+          echo "api=$api" >> "$GITHUB_OUTPUT"
+          echo "web=$web" >> "$GITHUB_OUTPUT"
+          echo "api=$api web=$web"
+
   backend:
     name: Backend tests
     runs-on: ubuntu-24.04
@@ -108,6 +146,8 @@ jobs:
 
   frontend-accessibility:
     name: Frontend accessibility
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     steps:
       - name: Check out source
@@ -135,6 +175,8 @@ jobs:
 
   postgresql:
     name: Backend tests (PostgreSQL)
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-24.04
     services:
       postgres:
