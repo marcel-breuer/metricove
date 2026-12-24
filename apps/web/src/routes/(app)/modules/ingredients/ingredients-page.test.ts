@@ -18,7 +18,7 @@ describe('ingredient catalog page', () => {
 		expect(source).toContain('/merge');
 		expect(source).toContain('target_id: mergeTargetId');
 		expect(source).toContain("'DELETE'");
-		expect(source).toContain('disabled={total !== 0}');
+		expect(source).toContain('disabled={usageTotal(ingredient) !== 0}');
 		expect(source).toContain('confirmMergeOpen');
 		expect(source).toContain('recipeImpact(editing)');
 		expect(source).toContain('recipeImpact(mergeSource)');

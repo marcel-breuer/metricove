@@ -306,7 +306,6 @@
 			{:else}
 				<ul class="divide-y divide-line" aria-label={$t('Ingredient catalog')}>
 					{#each ingredients as ingredient (ingredient.id)}
-						{@const total = usageTotal(ingredient)}
 						<li class="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,1.3fr)_auto] sm:items-center sm:px-5">
 							<div class="min-w-0">
 								<p class="break-words text-sm font-semibold text-ink">{ingredient.name}</p>
@@ -318,9 +317,9 @@
 							<div class="flex flex-wrap items-center gap-2 sm:justify-end">
 								{#if canEdit}<Button size="small" variant="secondary" type="button" onclick={() => openEdit(ingredient)}>{$t(ACTION_LABELS.edit)}</Button>{/if}
 								{#if canManage}<Button size="small" variant="ghost" type="button" onclick={() => void openMerge(ingredient)}>{$t(ACTION_LABELS.merge)}</Button>{/if}
-								{#if canEdit}<Button size="small" variant="danger" type="button" disabled={total !== 0} title={$t(total === null ? 'Usage counts must be visible before deletion.' : total > 0 ? 'Ingredients with references cannot be deleted.' : 'Delete ingredient')} onclick={() => { deleting = ingredient; confirmDeleteOpen = true; }}>{$t(ACTION_LABELS.delete)}</Button>{/if}
+								{#if canEdit}<Button size="small" variant="danger" type="button" disabled={usageTotal(ingredient) !== 0} title={$t(usageTotal(ingredient) === null ? 'Usage counts must be visible before deletion.' : usageTotal(ingredient)! > 0 ? 'Ingredients with references cannot be deleted.' : 'Delete ingredient')} onclick={() => { deleting = ingredient; confirmDeleteOpen = true; }}>{$t(ACTION_LABELS.delete)}</Button>{/if}
 							</div>
-							{#if canEdit && total !== 0}<p class="text-xs text-ink-subtle sm:col-start-2">{$t(total === null ? 'Usage counts must be visible before deletion.' : 'Ingredients with references cannot be deleted.')}</p>{/if}
+							{#if canEdit && usageTotal(ingredient) !== 0}<p class="text-xs text-ink-subtle sm:col-start-2">{$t(usageTotal(ingredient) === null ? 'Usage counts must be visible before deletion.' : 'Ingredients with references cannot be deleted.')}</p>{/if}
 						</li>
 					{/each}
 				</ul>
