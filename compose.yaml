@@ -171,6 +171,8 @@ services:
   scheduler:
     <<: *api-image
     command: ["php", "/var/www/html/artisan", "schedule:work"]
+    # schedule:work has no SIGTERM handler, and PID 1 ignores unhandled signals.
+    init: true
     environment: *laravel-environment
     volumes:
       - app_storage:/var/www/html/storage/app
