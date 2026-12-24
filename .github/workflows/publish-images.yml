@@ -221,7 +221,6 @@ jobs:
           provenance: true
           sbom: true
           cache-from: type=gha,scope=api
-          cache-to: type=gha,mode=max,scope=api
 
       - name: Build and publish web image
         id: build_web
@@ -241,7 +240,6 @@ jobs:
           provenance: true
           sbom: true
           cache-from: type=gha,scope=web
-          cache-to: type=gha,mode=max,scope=web
 
       - name: Build and publish gateway image
         id: build_gateway
@@ -261,7 +259,6 @@ jobs:
           provenance: true
           sbom: true
           cache-from: type=gha,scope=gateway
-          cache-to: type=gha,mode=max,scope=gateway
 
       - name: Record immutable image digests in the GitHub Release
         uses: actions/github-script@v9
