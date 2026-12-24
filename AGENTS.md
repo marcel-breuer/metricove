@@ -46,7 +46,7 @@ PR- und Main-CI führt Backend- und Frontend-Tests aus. Formatierung, PHPStan, F
 - `quality-gates.yml`, Job `Frontend accessibility` (PR und push auf `main`, nur bei Änderungen unter `apps/web`): Playwright Chromium führt die gerenderten axe-Prüfungen und 320px-Reflow-Checks aus. Für Branch Protection muss der Maintainer den neuen Check `Frontend accessibility` als required status check ergänzen.
 - `dependency-audit.yml` (wöchentlich und manuell): Composer- und Bun-Abhängigkeitsaudits.
 - `dependabot-auto-merge.yml` (Dependabot-PRs): wartet auf alle Checks des PR und merged dann automatisch.
-- `compose-build.yml` (nur push auf `main`): Compose-Konfiguration prüfen, Release-Images für AMD64/ARM64 validieren (ohne Veröffentlichung), Upgrade-/Rollback- und Backup-/Restore-Smoke-Tests. Release-Gate, keine PR-Läufe.
+- `compose-build.yml` (nur push auf `main`): Compose-Konfiguration prüfen, Release-Images für AMD64/ARM64 validieren (ohne Veröffentlichung), Upgrade-/Rollback- und Backup-/Restore-Smoke-Tests. Die Smoke-Tests laufen bei Release-Commits, manuellen Läufen und Änderungen an Deployment-relevanten Dateien. Release-Gate, keine PR-Läufe.
 - `release-please.yml` (push auf `main`, manuell): Release-PR erstellen/aktualisieren, Tags und GitHub-Releases erzeugen. Wartet auf erfolgreiche `quality-gates.yml`- und `compose-build.yml`-Läufe für denselben Commit.
 - `publish-images.yml` (Release `published`): Container-Images für API, Web und Gateway veröffentlichen. Prüft Tag-Format, CHANGELOG-Eintrag und erfolgreiche Main-CI für den Release-Commit.
 

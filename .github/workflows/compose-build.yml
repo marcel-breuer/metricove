@@ -37,36 +37,36 @@ jobs:
       - name: Select deployment smoke checks
         id: checks
         env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" != "pull_request" ]]; then
-            echo "upgrade=true" >> "$GITHUB_OUTPUT"
-            echo "backup=true" >> "$GITHUB_OUTPUT"
+          select_checks() {
+            echo "upgrade=$1" >> "$GITHUB_OUTPUT"
+            echo "backup=$2" >> "$GITHUB_OUTPUT"
+          }
+
+          if [[ "$GITHUB_EVENT_NAME" != "push" ]] || ! git cat-file -e "$PUSH_BEFORE_SHA^{commit}" 2>/dev/null; then
+            echo "Manual run or unknown previous commit; running all deployment smoke checks."
+            select_checks true true
             exit 0
           fi
 
-          base_sha="$PR_BASE_SHA"
-          if [[ -z "$base_sha" ]] || ! git cat-file -e "$base_sha^{commit}" 2>/dev/null; then
-            echo "Could not resolve the pull request base; running all deployment smoke checks."
-            echo "upgrade=true" >> "$GITHUB_OUTPUT"
-            echo "backup=true" >> "$GITHUB_OUTPUT"
+          changed_files="$(git diff --name-only "$PUSH_BEFORE_SHA" "$GITHUB_SHA")"
+          # Release commits always run everything, so no version is published without the full smoke test.
+          if grep -Eq '^(\.release-please-manifest\.json|\.github/workflows/compose-build\.yml|compose\.yaml|\.env\.example|docker/.*|apps/(api|web)/Dockerfile|apps/api/composer\.(json|lock)|apps/web/bun\.lock|apps/api/config/.*)$' <<< "$changed_files"; then
+            select_checks true true
             exit 0
           fi
 
-          changed_files="$(git diff --name-only "$base_sha"..."$GITHUB_SHA")"
-          if grep -Eq '^(compose\.yaml|apps/api/Dockerfile|apps/web/Dockerfile|docker/gateway/Dockerfile|apps/api/database/migrations/.*|apps/api/app/Http/Controllers/Api/InitialSetupController\.php|apps/api/app/Services/Setup/.*|apps/api/app/Exceptions/SetupAlreadyCompleted\.php)$' <<< "$changed_files"; then
-            echo "upgrade=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "upgrade=false" >> "$GITHUB_OUTPUT"
+          upgrade=false
+          backup=false
+          if grep -Eq '^(scripts/smoke-compose-upgrade-rollback\.sh|apps/api/database/migrations/.*|apps/api/app/Http/Controllers/Api/InitialSetupController\.php|apps/api/app/Services/Setup/.*|apps/api/app/Exceptions/SetupAlreadyCompleted\.php)$' <<< "$changed_files"; then
+            upgrade=true
           fi
-
-          if grep -Eq '^(compose\.yaml|apps/api/Dockerfile|apps/web/Dockerfile|docker/gateway/Dockerfile|scripts/backup\.sh|scripts/restore-backup\.sh|apps/api/config/filesystems\.php|apps/api/config/backup\.php|apps/api/app/Services/Backup/.*)$' <<< "$changed_files"; then
-            echo "backup=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "backup=false" >> "$GITHUB_OUTPUT"
+          if grep -Eq '^(scripts/(backup|restore-backup|smoke-compose-backup-restore)\.sh|apps/api/database/migrations/.*|apps/api/app/Services/Backup/.*)$' <<< "$changed_files"; then
+            backup=true
           fi
+          select_checks "$upgrade" "$backup"
 
       - name: Validate Compose configuration
         run: docker compose --env-file .env.example config --quiet
@@ -77,13 +77,12 @@ jobs:
 
       - name: Prepare base-commit source for rollback smoke
         id: baseline
-        if: github.event_name == 'push' || steps.checks.outputs.upgrade == 'true'
+        if: steps.checks.outputs.upgrade == 'true'
         env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          base_sha="${PR_BASE_SHA:-$PUSH_BEFORE_SHA}"
+          base_sha="$PUSH_BEFORE_SHA"
           if [[ -z "$base_sha" || "$base_sha" =~ ^0+$ ]]; then
             base_sha="$(git rev-parse HEAD^)"
           fi
@@ -110,11 +109,11 @@ jobs:
           docker buildx build --platform linux/amd64,linux/arm64 --file docker/gateway/Dockerfile --target runtime --output "type=oci,dest=$RUNNER_TEMP/metricove-gateway.oci.tar" .
 
       - name: Verify upgrade, health, data persistence and rollback
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || steps.checks.outputs.upgrade == 'true'
+        if: steps.checks.outputs.upgrade == 'true'
         run: scripts/smoke-compose-upgrade-rollback.sh
 
       - name: Verify PostgreSQL and app_storage backup and restore
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || steps.checks.outputs.backup == 'true'
+        if: steps.checks.outputs.backup == 'true'
         env:
           APP_IMAGE_TAG: candidate
           BUILD_IMAGES: '0'
