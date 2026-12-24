@@ -1,7 +1,12 @@
 name: Release Please
 
+# Starts when the slowest main check finishes, so no runner sits idle waiting for it.
 on:
-  push:
+  workflow_run:
+    workflows:
+      - Docker Compose build
+    types:
+      - completed
     branches:
       - main
   workflow_dispatch:
@@ -16,6 +21,9 @@ concurrency:
 jobs:
   release-please:
     name: Create release PR or publish release
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
@@ -36,7 +44,8 @@ jobs:
       - name: Require successful CI for this main commit
         uses: actions/github-script@v9
         env:
-          EXPECTED_SHA: ${{ github.sha }}
+          # github.sha is the current main tip for workflow_run events, not the tested commit.
+          EXPECTED_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         with:
           script: |
             if (context.ref !== "refs/heads/main") {
