@@ -164,7 +164,7 @@ jobs:
         run: bunx playwright install --with-deps chromium
       - name: Run rendered accessibility checks
         working-directory: apps/web
-        run: bun run test:e2e
+        run: bun run test:e2e --workers=4
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7
@@ -218,4 +218,4 @@ jobs:
 
       - name: Run backend test suite against PostgreSQL
         working-directory: apps/api
-        run: composer test
+        run: composer test -- --parallel
