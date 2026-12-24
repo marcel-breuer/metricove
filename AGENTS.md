@@ -47,7 +47,7 @@ PR- und Main-CI führt Backend- und Frontend-Tests aus. Formatierung, PHPStan, F
 - `dependency-audit.yml` (wöchentlich und manuell): Composer- und Bun-Abhängigkeitsaudits.
 - `dependabot-auto-merge.yml` (Dependabot-PRs): wartet auf alle Checks des PR und merged dann automatisch.
 - `compose-build.yml` (nur push auf `main`): Compose-Konfiguration prüfen, Release-Images für AMD64/ARM64 validieren (ohne Veröffentlichung), Upgrade-/Rollback- und Backup-/Restore-Smoke-Tests. Die Smoke-Tests laufen bei Release-Commits, manuellen Läufen und Änderungen an Deployment-relevanten Dateien. Release-Gate, keine PR-Läufe.
-- `release-please.yml` (push auf `main`, manuell): Release-PR erstellen/aktualisieren, Tags und GitHub-Releases erzeugen. Wartet auf erfolgreiche `quality-gates.yml`- und `compose-build.yml`-Läufe für denselben Commit.
+- `release-please.yml` (nach erfolgreichem `compose-build.yml`-Lauf auf `main`, manuell): Release-PR erstellen/aktualisieren, Tags und GitHub-Releases erzeugen. Wartet auf erfolgreiche `quality-gates.yml`- und `compose-build.yml`-Läufe für denselben Commit.
 - `publish-images.yml` (Release `published`): Container-Images für API, Web und Gateway veröffentlichen. Prüft Tag-Format, CHANGELOG-Eintrag und erfolgreiche Main-CI für den Release-Commit.
 
 **Regel: Vor jedem PR lokal alle Pipeline-Schritte ausführen**
