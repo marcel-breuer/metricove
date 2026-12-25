@@ -253,7 +253,7 @@ class TodayDashboardTest extends TestCase
             'recurrence_interval' => 1, 'occurrence_number' => 1, 'version' => 1,
         ];
         HouseholdTask::query()->insert(array_map(fn (int $number): array => [
-            ...$row, 'title' => "Done {$number}", 'is_completed' => true, 'due_at' => now()->subDays(30),
+            ...$row, 'title' => "Done {$number}", 'is_completed' => true, 'due_at' => now()->subDays(30), 'completed_at' => now()->subDays(29),
         ], range(1, 200)));
 
         $this->actingAs($admin, 'web')->getJson('/api/dashboard/today')->assertOk()
