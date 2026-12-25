@@ -7,12 +7,16 @@ use App\Exceptions\ModuleDisabled;
 use App\Models\HouseholdSettings;
 use App\Models\HouseholdTask;
 use App\Models\ModuleUserPermission;
+use App\Models\PantryItem;
+use App\Models\Recipe;
 use App\Models\ResourceUserPermission;
 use App\Models\User;
 use App\Models\UtilityMeter;
 use App\Models\UtilityReading;
 use App\Services\Modules\ModuleAccessService;
 use App\Services\Modules\ModuleManagementService;
+use App\Services\Pantry\PantryService;
+use App\Services\Recipes\RecipeService;
 use App\Services\Tasks\HouseholdTaskService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -77,6 +81,46 @@ class BatchResourcePermissionTest extends TestCase
         app(ModuleManagementService::class)->setEnabled($admin, 'tasks', false);
         $assertMatches($owner);
         $this->assertFalse($access->resourcePermissions($owner, 'tasks', $capabilities, $tasks)($shared, ModuleCapability::View));
+    }
+
+    public function test_recipe_and_pantry_lists_keep_can_edit_and_do_not_query_per_row(): void
+    {
+        $admin = $this->member(true);
+        $member = $this->member();
+        foreach (['recipes', 'pantry'] as $module) {
+            $this->enable($admin, $module);
+            $this->grant($admin, $module, ['view', 'edit', 'manage']);
+            $this->grant($member, $module, ['view', 'edit', 'manage']);
+        }
+        $add = function (string $name, bool $private) use ($member): void {
+            $visibility = ['created_by_user_id' => $member->id, 'owner_user_id' => $private ? $member->id : null, 'is_private' => $private];
+            Recipe::query()->create([...$visibility, 'title' => $name, 'instructions' => 'Cook.', 'servings' => 1]);
+            PantryItem::query()->create([...$visibility, 'name' => $name, 'quantity' => '1', 'unit' => 'piece', 'version' => 1]);
+        };
+        $lists = function (User $actor): array {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $rows = [app(RecipeService::class)->index($actor), app(PantryService::class)->index($actor)];
+            DB::disableQueryLog();
+
+            return [count(DB::getQueryLog()), array_map(fn (array $list): array => array_column($list, 'can_edit'), $rows)];
+        };
+
+        $add('a shared', false);
+        $add('b mine', true);
+        [$few] = $lists($member);
+        foreach (range(1, 5) as $number) {
+            $add("c shared {$number}", false);
+        }
+        [$many, $asMember] = $lists($member);
+
+        $this->assertSame($few, $many);
+        // Household rows are editable by an admin only; private rows by their owner.
+        $this->assertSame([false, true, false, false, false, false, false], $asMember[0]);
+        $this->assertEqualsCanonicalizing([false, true, false, false, false, false, false], $asMember[1]);
+        [, $asAdmin] = $lists($admin);
+        $this->assertSame(array_fill(0, 6, true), $asAdmin[0]);
+        $this->assertSame(array_fill(0, 6, true), $asAdmin[1]);
     }
 
     public function test_one_long_lived_service_sees_permission_changes_on_the_next_call(): void
