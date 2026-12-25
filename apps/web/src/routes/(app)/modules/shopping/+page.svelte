@@ -14,7 +14,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import { showUndo } from '#lib/undo';
-	import { groupShoppingItems, shouldCollapseCheckedItems, swipeActions } from '#lib/list-interactions';
+	import { groupShoppingItems, shoppingGroupEdges, shouldCollapseCheckedItems, swipeActions } from '#lib/list-interactions';
 	import Badge from '#lib/ui/Badge.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import { t, uiLanguage, visibilityLabel } from '#lib/i18n';
@@ -29,7 +29,7 @@
 	import Modal from '#lib/ui/Modal.svelte';
 	import { canonicalizeDecimalInput, formatMeasurement, formatNumber, formatQuantityInput } from '#lib/number-format';
 	import { formatDate as formatLocaleDate, numberLocale } from '#lib/i18n';
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import UsersRound from '@lucide/svelte/icons/users-round';
 	import { groupedMeasurementUnitOptions, measurementPairError, unitLabel } from '#lib/measurement-units';
@@ -142,6 +142,7 @@
 
 	const openItems = $derived(items.filter((item) => !item.is_checked));
 	const checkedItems = $derived(items.filter((item) => item.is_checked));
+	const groupEdges = $derived(shoppingGroupEdges(items));
 	const visibleGroups = $derived.by(() => {
 		const collapseChecked = filter === 'all' && shouldCollapseCheckedItems(shoppingMode, checkedExpanded);
 		const visible = items.filter((item) => filter === 'all' ? !collapseChecked || !item.is_checked : item.is_checked === (filter === 'checked'));
@@ -192,7 +193,8 @@
 	const someSuggestionsSelected = $derived(selectedSuggestionCount > 0 && !allSuggestionsSelected);
 
 	$effect(() => {
-		if (!shell.loading && canView) void loadLists();
+		// untrack: loadLists reads activeListId, which it also sets, so tracking it would load everything twice.
+		if (!shell.loading && canView) void untrack(() => loadLists());
 		else if (!shell.loading) loading = false;
 	});
 
@@ -675,18 +677,6 @@
 			: selectedSuggestionIds.filter((selectedId) => selectedId !== id);
 	}
 
-	function isFirstInGroup(item: ShoppingItem): boolean {
-		const group = items.filter((entry) => entry.is_checked === item.is_checked && (entry.category ?? null) === (item.category ?? null))
-			.sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
-		return group[0]?.id === item.id;
-	}
-
-	function isLastInGroup(item: ShoppingItem): boolean {
-		const group = items.filter((entry) => entry.is_checked === item.is_checked && (entry.category ?? null) === (item.category ?? null))
-			.sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
-		return group.at(-1)?.id === item.id;
-	}
-
 	function eventLabel(entry: ShoppingActivity): string {
 		const subject = String(entry.after?.name ?? entry.before?.name ?? 'List');
 		const actor = entry.actor ? entry.actor + ' ' : '';
@@ -934,8 +924,8 @@
 													<Button variant="ghost" type="button" onclick={() => void setChecked(item, false)} class="min-h-10 rounded-lg border border-accent-ink/30 px-2.5 text-xs font-medium text-accent-ink hover:bg-accent/10">{$t("Put back")}</Button>
 													{#if canAddToPantry && !item.pantry_received}<Button variant="ghost" type="button" onclick={() => askToAddToPantry([item])} class="min-h-10 rounded-lg border border-line-strong px-2.5 text-xs text-ink-secondary hover:border-accent-ink/60">{$t('Add to pantry')}</Button>{/if}
 												{:else}
-												<Button variant="ghost" type="button" disabled={shoppingMode || sortMode !== 'manual' || isFirstInGroup(item)} onclick={() => void moveItem(item, 'up')} aria-label={$t('Move {item} up', { item: item.name })} class="min-h-10 w-10 rounded-lg border border-line-strong text-sm text-ink-secondary hover:border-accent-ink/60 disabled:opacity-30">↑</Button>
-												<Button variant="ghost" type="button" disabled={shoppingMode || sortMode !== 'manual' || isLastInGroup(item)} onclick={() => void moveItem(item, 'down')} aria-label={$t('Move {item} down', { item: item.name })} class="min-h-10 w-10 rounded-lg border border-line-strong text-sm text-ink-secondary hover:border-accent-ink/60 disabled:opacity-30">↓</Button>
+												<Button variant="ghost" type="button" disabled={shoppingMode || sortMode !== 'manual' || groupEdges.first.has(item.id)} onclick={() => void moveItem(item, 'up')} aria-label={$t('Move {item} up', { item: item.name })} class="min-h-10 w-10 rounded-lg border border-line-strong text-sm text-ink-secondary hover:border-accent-ink/60 disabled:opacity-30">↑</Button>
+												<Button variant="ghost" type="button" disabled={shoppingMode || sortMode !== 'manual' || groupEdges.last.has(item.id)} onclick={() => void moveItem(item, 'down')} aria-label={$t('Move {item} down', { item: item.name })} class="min-h-10 w-10 rounded-lg border border-line-strong text-sm text-ink-secondary hover:border-accent-ink/60 disabled:opacity-30">↓</Button>
 												{/if}
 											<RowActions onEdit={() => startEdit(item)} onRemove={() => { itemToRemove = item; removeModalOpen = true; }} />
 											</div>
