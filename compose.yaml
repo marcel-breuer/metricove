@@ -81,10 +81,11 @@ services:
 
   api:
     <<: *api-image
+    # optimize runs at start, not at build: it freezes this container's environment into the config cache.
     command:
       - sh
       - -lc
-      - if php artisan list --raw | grep -q '^scribe:generate[[:space:]]'; then php artisan scribe:generate --no-interaction; fi && exec /usr/local/sbin/php-fpm
+      - if php artisan list --raw | grep -q '^scribe:generate[[:space:]]'; then php artisan scribe:generate --no-interaction; fi && php artisan optimize --no-interaction && exec /usr/local/sbin/php-fpm
     environment:
       <<: *laravel-environment
       AI_PROVIDER: ${AI_PROVIDER:-disabled}
