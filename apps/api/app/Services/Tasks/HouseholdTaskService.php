@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\Modules\ModuleAccessService;
 use App\Services\Notifications\NotificationService;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -81,8 +82,10 @@ class HouseholdTaskService
                     ->orderBy('household_tasks.due_at', $direction);
         }
 
-        return $query->orderBy('household_tasks.id')->limit(200)->get()
-            ->map(fn (HouseholdTask $task): array => $this->present($actor, $task, $canManageShared))->all();
+        $tasks = $query->orderBy('household_tasks.id')->limit(200)->get();
+        $allows = $this->access->resourcePermissions($actor, self::MODULE, [ModuleCapability::View, ModuleCapability::Edit], $tasks);
+
+        return $tasks->map(fn (HouseholdTask $task): array => $this->present($actor, $task, $canManageShared, $allows))->all();
     }
 
     /** @return list<array{id: int, name: string}> */
@@ -776,12 +779,12 @@ class HouseholdTaskService
     }
 
     /** @return array<string, mixed> */
-    private function present(User $actor, HouseholdTask $task, ?bool $canManageShared = null): array
+    private function present(User $actor, HouseholdTask $task, ?bool $canManageShared = null, ?Closure $allows = null): array
     {
         $canManageShared ??= $this->canManageShared($actor);
 
         $task->loadMissing(['assignee', 'checklistItems.currentOccurrence.completedBy']);
-        $canEdit = $this->canEdit($actor, $task, $canManageShared);
+        $canEdit = $this->canEdit($actor, $task, $canManageShared, $allows);
 
         return [
             'id' => (int) $task->id,
@@ -817,16 +820,20 @@ class HouseholdTaskService
             })->values()->all(),
             'can_edit' => $canEdit,
             'can_edit_checklist' => $canEdit,
-            'can_complete' => $this->canComplete($actor, $task, $canManageShared),
+            'can_complete' => $this->canComplete($actor, $task, $canManageShared, $allows),
             'created_at' => $task->created_at?->toISOString(),
             'updated_at' => $task->updated_at?->toISOString(),
         ];
     }
 
-    private function canEdit(User $actor, HouseholdTask $task, bool $canManageShared): bool
+    private function canEdit(User $actor, HouseholdTask $task, bool $canManageShared, ?Closure $allows): bool
     {
         if (! $task->isPrivate()) {
             return $canManageShared;
+        }
+
+        if ($allows !== null) {
+            return $allows($task, ModuleCapability::View) && $task->ownerUserId() === $actor->id && $allows($task, ModuleCapability::Edit);
         }
 
         try {
@@ -842,10 +849,14 @@ class HouseholdTaskService
         }
     }
 
-    private function canComplete(User $actor, HouseholdTask $task, bool $canManageShared): bool
+    private function canComplete(User $actor, HouseholdTask $task, bool $canManageShared, ?Closure $allows): bool
     {
         if ($task->is_completed || ! $this->mayComplete($actor, $task, $canManageShared)) {
             return false;
+        }
+
+        if ($allows !== null) {
+            return $allows($task, ModuleCapability::View) && $allows($task, ModuleCapability::Edit);
         }
 
         try {
