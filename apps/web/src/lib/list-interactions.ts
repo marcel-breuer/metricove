@@ -28,6 +28,24 @@ export function groupShoppingItems<T extends { is_checked: boolean; name: string
 		}));
 }
 
+/** Ids of the first and last item of every category, per checked state, in manual order. One pass over all items. */
+export function shoppingGroupEdges(
+	items: readonly { id: number; sort_order: number; is_checked: boolean; category?: string | null }[]
+): { first: Set<number>; last: Set<number> } {
+	type Item = (typeof items)[number];
+	const edges = new Map<string, [Item, Item]>();
+	const before = (a: Item, b: Item) => (a.sort_order - b.sort_order || a.id - b.id) < 0;
+	for (const item of items) {
+		const key = JSON.stringify([item.is_checked, item.category ?? null]);
+		const edge = edges.get(key);
+		if (!edge) edges.set(key, [item, item]);
+		else if (before(item, edge[0])) edge[0] = item;
+		else if (before(edge[1], item)) edge[1] = item;
+	}
+	const pairs = [...edges.values()];
+	return { first: new Set(pairs.map(([first]) => first.id)), last: new Set(pairs.map(([, last]) => last.id)) };
+}
+
 export function shouldCollapseCheckedItems(shoppingMode: boolean, expanded: boolean): boolean {
 	return shoppingMode && !expanded;
 }

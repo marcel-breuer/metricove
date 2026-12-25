@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { groupShoppingItems, resolveSwipeAction, shouldCollapseCheckedItems } from './list-interactions';
+import { groupShoppingItems, resolveSwipeAction, shoppingGroupEdges, shouldCollapseCheckedItems } from './list-interactions';
 
 describe('list interactions', () => {
 	test('only resolves a horizontal swipe beyond the threshold', () => {
@@ -26,6 +26,17 @@ describe('list interactions', () => {
 			.toEqual([['Milk', 'Yogurt'], ['Apple', 'Pear'], ['Pepper', 'Salt']]);
 		expect(items[0].name).toBe('Yogurt');
 		expect(groupShoppingItems([])).toEqual([]);
+	});
+
+	test('marks the first and last item of each category and checked state by manual order', () => {
+		const item = (id: number, sort_order: number, category: string | null, is_checked = false) => ({ id, sort_order, category, is_checked });
+		const { first, last } = shoppingGroupEdges([
+			item(1, 2, 'Dairy'), item(2, 1, 'Dairy'), item(3, 3, 'Dairy'), item(4, 0, 'Dairy', true),
+			item(5, 5, null), item(6, 5, null)
+		]);
+		expect([...first].sort()).toEqual([2, 4, 5]);
+		expect([...last].sort()).toEqual([3, 4, 6]);
+		expect(shoppingGroupEdges([]).first.size).toBe(0);
 	});
 
 	test('collapses checked items only in shopping mode when not expanded', () => {
