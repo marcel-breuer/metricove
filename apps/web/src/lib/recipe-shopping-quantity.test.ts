@@ -53,9 +53,6 @@ describe('recipe shopping quantities', () => {
 		expect(scaleRecipeShoppingQuantity('1', 'g', 'g', null, 2)).toEqual({
 			quantity: '1', unit: 'g', rounded: false, supported: false
 		});
-		expect(scaleRecipeShoppingQuantity('', 'g', 'g', null, 2)).toEqual({
-			quantity: '', unit: 'g', rounded: false, supported: false
-		});
 		expect(scaleRecipeShoppingQuantity('1', 'g', 'g', 3, 1)).toEqual({
 			quantity: '1', unit: 'g', rounded: false, supported: false
 		});

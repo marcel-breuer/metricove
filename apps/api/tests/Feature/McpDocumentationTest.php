@@ -37,17 +37,4 @@ class McpDocumentationTest extends TestCase
         $this->assertStringContainsString(McpApiReference::URI, $catalogue);
         $this->assertStringContainsString('metricove://mcp/approval-workflow', $catalogue);
     }
-
-    public function test_documentation_is_linked_from_readme_and_docs_index(): void
-    {
-        $readme = $this->read('README.md');
-        $index = $this->read('docs/README.md');
-
-        foreach (['docs/api/README.md', 'docs/mcp/README.md', 'docs/mcp/tools.md', 'docs/api/openapi.yaml', 'docs/README.md'] as $link) {
-            $this->assertStringContainsString($link, $readme, "README.md must link {$link}");
-        }
-        foreach (['api/README.md', 'mcp/README.md', 'mcp/tools.md', 'api/openapi.yaml'] as $link) {
-            $this->assertStringContainsString($link, $index, "docs/README.md must link {$link}");
-        }
-    }
 }

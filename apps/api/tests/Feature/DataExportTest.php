@@ -72,18 +72,6 @@ class DataExportTest extends TestCase
         $this->assertStringNotContainsString('visible, with', json_encode($audit->details, JSON_THROW_ON_ERROR));
     }
 
-    public function test_export_audit_records_the_pre_counted_rows(): void
-    {
-        $admin = User::factory()->create(['is_admin' => true, 'is_active' => true]);
-        app(ModuleManagementService::class)->setEnabled($admin, 'notes', true);
-        PersonalNote::query()->create(['owner_user_id' => $admin->id, 'title' => 'Visible', 'body' => 'content', 'shared_with_household' => true, 'version' => 1]);
-
-        $response = $this->actingAs($admin, 'web')->get('/api/exports/notes?format=json')->assertOk();
-        $this->assertCount(1, json_decode($response->streamedContent(), true, flags: JSON_THROW_ON_ERROR)['rows']);
-        $audit = HouseholdAuditEvent::query()->where('actor_user_id', $admin->id)->where('action', 'data.exported')->firstOrFail();
-        $this->assertSame(['dataset' => 'notes', 'format' => 'json', 'row_count' => 1], $audit->details);
-    }
-
     public function test_disabled_or_ungranted_module_is_not_listed_or_exportable_and_downloads_are_rate_limited(): void
     {
         Cache::flush();

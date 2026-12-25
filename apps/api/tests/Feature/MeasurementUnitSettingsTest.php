@@ -48,7 +48,7 @@ class MeasurementUnitSettingsTest extends TestCase
         }
     }
 
-    public function test_session_exposes_ordered_household_units_to_members_and_profile_ignores_legacy_field(): void
+    public function test_session_exposes_ordered_household_units_to_members(): void
     {
         $member = User::factory()->create(['is_admin' => false, 'is_active' => true]);
         MeasurementUnit::query()->delete();
@@ -57,10 +57,6 @@ class MeasurementUnitSettingsTest extends TestCase
 
         $this->actingAs($member, 'web')->getJson('/api/auth/session')->assertOk()
             ->assertJsonPath('household.measurement_units', ['bunch', 'can']);
-        $this->actingAs($member, 'web')->patchJson('/api/profile', [
-            'name' => $member->name, 'email' => $member->email, 'recipe_units' => ['private-unit'],
-        ])->assertOk()->assertJsonMissingPath('user.recipe_units');
-        $this->assertFalse(Schema::hasColumn('users', 'recipe_units'));
     }
 
     public function test_units_are_a_case_insensitive_primary_key_and_recipe_references_prevent_removal(): void

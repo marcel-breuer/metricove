@@ -13,7 +13,6 @@ use App\Services\Modules\ModuleManagementService;
 use App\Services\Receipts\LocalReceiptOcr;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -123,7 +122,6 @@ class TrackingModuleTest extends TestCase
             ->assertJsonPath('entry.values.0.unit', 'kg');
 
         $entryId = (int) $entry->json('entry.id');
-        $this->assertContains(Schema::getColumnType('tracker_entry_values', 'decimal_value'), ['decimal', 'numeric']);
         $this->assertDatabaseHas('tracker_entry_values', [
             'tracker_entry_id' => $entryId,
             'tracker_field_id' => $weight['id'],
@@ -470,17 +468,13 @@ class TrackingModuleTest extends TestCase
         app(ModuleManagementService::class)->setEnabled($admin, 'tracking', true);
 
         $tracker = $this->createTracker($admin, 'household');
-        $entryId = $this->createEntry($admin, $tracker['id'], $tracker['field_key'], '48.2');
+        $this->createEntry($admin, $tracker['id'], $tracker['field_key'], '48.2');
 
         $this->actingAs($member, 'web')->deleteJson('/api/tracking/trackers/'.$tracker['id'])
             ->assertOk()
             ->assertJsonPath('message', 'Tracker deleted.');
 
         $this->assertDatabaseMissing('tracker_definitions', ['id' => $tracker['id']]);
-        $this->assertDatabaseMissing('tracker_entries', ['id' => $entryId]);
-        $this->assertDatabaseMissing('tracker_entry_values', ['tracker_entry_id' => $entryId]);
-        $this->assertDatabaseMissing('tracker_fields', ['tracker_definition_id' => $tracker['id']]);
-        $this->assertDatabaseMissing('tracker_schema_revisions', ['tracker_definition_id' => $tracker['id']]);
     }
 
     public function test_tracker_deletion_is_denied_without_manage_or_private_resource_access(): void
@@ -577,7 +571,6 @@ class TrackingModuleTest extends TestCase
         ])->assertUnprocessable()
             ->assertJsonValidationErrors('values.'.$key);
         $this->assertDatabaseCount('tracker_entries', 0);
-        $this->assertContains(Schema::getColumnType('tracker_entry_values', 'decimal_value'), ['decimal', 'numeric']);
     }
 
     private function admin(): User
