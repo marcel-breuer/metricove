@@ -24,7 +24,7 @@ class HouseholdSearchService
     private const SOURCES = [
         ['tasks', HouseholdTask::class, 'title', '/modules/tasks', 'is_private'],
         ['notes', PersonalNote::class, 'title', '/modules/notes/%d', 'shared_with_household'],
-        ['recipes', Recipe::class, 'name', '/modules/recipes/%d', 'is_private'],
+        ['recipes', Recipe::class, 'title', '/modules/recipes/%d', 'is_private'],
         ['vehicles', Vehicle::class, 'name', '/modules/vehicles/%d', 'is_private'],
         ['utilities', UtilityMeter::class, 'name', '/modules/utilities/%d', 'is_private'],
         ['tracking', TrackerDefinition::class, 'name', '/modules/tracking/%d', 'is_private'],
