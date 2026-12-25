@@ -8,6 +8,7 @@ use App\Models\UtilityMeter;
 use App\Models\UtilityReading;
 use App\Services\Modules\ModuleAccessService;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -142,13 +143,12 @@ class UtilityService
             ->values();
         $context = $recent->count() > 200 ? $recent->shift() : null;
         $candidates = $context instanceof UtilityReading ? collect([$context])->concat($recent) : $recent;
+        $allows = $this->access->resourcePermissions($actor, self::MODULE, [ModuleCapability::View, ModuleCapability::Edit], [$meter, ...$candidates]);
         $previous = null;
         $readings = [];
 
         foreach ($candidates as $reading) {
-            try {
-                $this->access->authorize($actor, self::MODULE, ModuleCapability::View, $reading);
-            } catch (AuthorizationException) {
+            if (! $allows($reading, ModuleCapability::View)) {
                 $previous = null;
 
                 continue;
@@ -160,7 +160,7 @@ class UtilityService
                 continue;
             }
 
-            $readings[] = $this->presentReading($actor, $reading, $meter, $previous);
+            $readings[] = $this->presentReading($actor, $reading, $meter, $previous, $allows);
             $previous = $reading;
         }
 
@@ -533,7 +533,7 @@ class UtilityService
     }
 
     /** @return array<string, mixed> */
-    private function presentReading(User $actor, UtilityReading $reading, UtilityMeter $meter, ?UtilityReading $previous): array
+    private function presentReading(User $actor, UtilityReading $reading, UtilityMeter $meter, ?UtilityReading $previous, ?Closure $allows = null): array
     {
         $usage = $previous === null ? null : DecimalValue::subtract((string) $reading->value, (string) $previous->value);
         $days = $previous === null
@@ -553,14 +553,18 @@ class UtilityService
                 && $meter->alert_threshold !== null
                 && DecimalValue::compare($usage, (string) $meter->alert_threshold) > 0,
             'revision_count' => (int) ($reading->revisions_count ?? 0),
-            'can_edit' => $this->canEditReading($actor, $reading, $meter),
+            'can_edit' => $this->canEditReading($actor, $reading, $meter, $allows),
             'created_at' => $reading->created_at?->toISOString(),
             'updated_at' => $reading->updated_at?->toISOString(),
         ];
     }
 
-    private function canEditReading(User $actor, UtilityReading $reading, UtilityMeter $meter): bool
+    private function canEditReading(User $actor, UtilityReading $reading, UtilityMeter $meter, ?Closure $allows = null): bool
     {
+        if ($allows !== null) {
+            return $allows($meter, ModuleCapability::Edit) && $allows($reading, ModuleCapability::Edit);
+        }
+
         try {
             $this->access->authorize($actor, self::MODULE, ModuleCapability::Edit, $meter);
             $this->access->authorize($actor, self::MODULE, ModuleCapability::Edit, $reading);

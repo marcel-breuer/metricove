@@ -10,6 +10,7 @@ use App\Models\HouseholdSettings;
 use App\Models\ModuleUserPermission;
 use App\Models\ResourceUserPermission;
 use App\Models\User;
+use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -67,6 +68,68 @@ class ModuleAccessService
         if ($resource !== null) {
             $this->authorizeResource($activeActor, $moduleKey, $capability, $resource);
         }
+    }
+
+    /**
+     * authorize() for many rows the caller has just loaded, in a fixed number of queries. It reads the
+     * permissions on every call and keeps nothing on the service, so only the returned closure holds them:
+     * use it for the list being built, never to guard a write. Rows not passed in here are not covered.
+     *
+     * @param  iterable<Model>  $resources
+     * @param  list<ModuleCapability>  $capabilities
+     * @return Closure(Model, ModuleCapability): bool
+     */
+    public function resourcePermissions(User $actor, string $moduleKey, array $capabilities, iterable $resources): Closure
+    {
+        $rows = collect($resources);
+        $allowed = [];
+
+        foreach ($capabilities as $capability) {
+            try {
+                $this->authorize($actor, $moduleKey, $capability);
+                $allowed[] = $capability;
+            } catch (AuthorizationException|ModuleDisabled|ModuleNotFound) {
+                continue;
+            }
+        }
+
+        $shared = $rows->filter(fn (Model $row): bool => $row instanceof ModuleResource && $row->isPrivate() && $row->ownerUserId() !== $actor->id);
+        $grants = [];
+
+        if ($allowed !== [] && $shared->isNotEmpty()) {
+            ResourceUserPermission::query()
+                ->where('user_id', $actor->id)
+                ->whereIn('capability', array_map(fn (ModuleCapability $capability): string => $capability->value, $allowed))
+                ->where(function (Builder $query) use ($shared): void {
+                    foreach ($shared->groupBy(fn (Model $row): string => $row->getMorphClass()) as $type => $group) {
+                        $query->orWhere(fn (Builder $of) => $of->where('resource_type', $type)->whereIn('resource_id', $group->map(fn (Model $row): mixed => $row->getKey())));
+                    }
+                })
+                ->toBase()
+                ->get(['resource_type', 'resource_id', 'capability'])
+                ->each(function (object $grant) use (&$grants): void {
+                    $grants[$grant->resource_type.':'.$grant->resource_id.':'.$grant->capability] = true;
+                });
+        }
+
+        $covered = $rows->mapWithKeys(fn (Model $row): array => [$row->getMorphClass().':'.$row->getKey() => true]);
+
+        return function (Model $resource, ModuleCapability $capability) use ($actor, $moduleKey, $allowed, $grants, $covered): bool {
+            $key = $resource->getMorphClass().':'.$resource->getKey();
+
+            if (! $resource instanceof ModuleResource || ! $covered->has($key)
+                || $resource->moduleKey() !== $moduleKey || ! in_array($capability, $allowed, true)) {
+                return false;
+            }
+
+            if (! $resource->isPrivate()) {
+                return true;
+            }
+
+            $ownerId = $resource->ownerUserId();
+
+            return $ownerId !== null && ($ownerId === $actor->id || isset($grants[$key.':'.$capability->value]));
+        };
     }
 
     /** @param Builder<Model> $query
