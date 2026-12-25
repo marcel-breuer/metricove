@@ -9,6 +9,7 @@ use App\Models\ResourceUserPermission;
 use App\Models\User;
 use App\Services\Ingredients\IngredientCatalogService;
 use App\Services\Modules\ModuleAccessService;
+use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -38,12 +39,14 @@ class RecipeService
             ->where('user_id', $actor->id)->whereIn('recipe_id', $recipes->modelKeys())
             ->pluck('recipe_id')->map(fn ($id): int => (int) $id)->all();
         $canManageHouseholdRecipes = $this->canManageHouseholdRecipes($actor);
+        $allows = $this->access->resourcePermissions($actor, self::MODULE, [ModuleCapability::Edit, ModuleCapability::Manage], $recipes);
 
         return $recipes->map(fn (Recipe $recipe): array => $this->present(
             $actor,
             $recipe,
             in_array($recipe->id, $favoriteIds, true),
             $canManageHouseholdRecipes,
+            $allows,
         ))->all();
     }
 
@@ -328,7 +331,7 @@ class RecipeService
     }
 
     /** @return array<string, mixed> */
-    private function present(User $actor, Recipe $recipe, bool $isFavorite, ?bool $canManageHouseholdRecipes = null): array
+    private function present(User $actor, Recipe $recipe, bool $isFavorite, ?bool $canManageHouseholdRecipes = null, ?Closure $allows = null): array
     {
         if (! $recipe->relationLoaded('ingredients')) {
             $recipe->load('ingredients.ingredient');
@@ -345,7 +348,7 @@ class RecipeService
             'servings' => $recipe->servings === null ? null : (int) $recipe->servings,
             'preparation_minutes' => $recipe->preparation_minutes === null ? null : (int) $recipe->preparation_minutes,
             'visibility' => $recipe->is_private ? 'private' : 'household',
-            'can_edit' => $this->canEdit($actor, $recipe),
+            'can_edit' => $this->canEdit($actor, $recipe, $allows),
             'can_change_visibility' => $this->canChangeVisibility(
                 $actor,
                 $recipe,
@@ -367,13 +370,17 @@ class RecipeService
         ];
     }
 
-    private function canEdit(User $actor, Recipe $recipe): bool
+    private function canEdit(User $actor, Recipe $recipe, ?Closure $allows): bool
     {
         if (! $recipe->isPrivate() && (! $actor->is_admin || ! $actor->is_active)) {
             return false;
         }
 
         $capability = $recipe->isPrivate() ? ModuleCapability::Edit : ModuleCapability::Manage;
+
+        if ($allows !== null) {
+            return $allows($recipe, $capability);
+        }
 
         try {
             $this->access->authorize($actor, self::MODULE, $capability, $recipe);

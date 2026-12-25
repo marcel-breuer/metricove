@@ -49,10 +49,17 @@ class PantryService
             default => null,
         };
 
-        return $query->orderByRaw('CASE WHEN best_before_on IS NULL THEN 1 ELSE 0 END')
-            ->orderBy('best_before_on')->orderBy('name')->orderBy('id')->limit(200)->get()
-            ->map(fn (PantryItem $item): array => $this->presentItem($actor, $item, $today))
-            ->all();
+        $items = $query->orderByRaw('CASE WHEN best_before_on IS NULL THEN 1 ELSE 0 END')
+            ->orderBy('best_before_on')->orderBy('name')->orderBy('id')->limit(200)->get();
+        $allows = $this->access->resourcePermissions($actor, self::MODULE, [ModuleCapability::Edit], $items);
+        $canManageShared = $this->canManageShared($actor);
+
+        return $items->map(fn (PantryItem $item): array => $this->presentItem(
+            $actor,
+            $item,
+            $today,
+            $item->isPrivate() ? $allows($item, ModuleCapability::Edit) : $canManageShared,
+        ))->all();
     }
 
     /** @param array<string, mixed> $data
@@ -427,7 +434,7 @@ class PantryService
     }
 
     /** @return array<string, mixed> */
-    private function presentItem(User $actor, PantryItem $item, CarbonImmutable $today): array
+    private function presentItem(User $actor, PantryItem $item, CarbonImmutable $today, ?bool $canEdit = null): array
     {
         $bestBefore = $item->best_before_on;
         $minQuantity = $item->min_quantity === null ? null : (string) $item->min_quantity;
@@ -462,7 +469,7 @@ class PantryService
             'visibility' => $item->isPrivate() ? 'private' : 'household',
             'is_private' => $item->isPrivate(),
             'version' => (int) $item->version,
-            'can_edit' => $this->canEdit($actor, $item),
+            'can_edit' => $canEdit ?? $this->canEdit($actor, $item),
             'created_at' => $item->created_at?->toISOString(),
             'updated_at' => $item->updated_at?->toISOString(),
         ];
@@ -485,13 +492,22 @@ class PantryService
 
     private function canEdit(User $actor, PantryItem $item): bool
     {
+        if (! $item->isPrivate()) {
+            return $this->canManageShared($actor);
+        }
+
         try {
-            if ($item->isPrivate()) {
-                $this->access->authorize($actor, self::MODULE, ModuleCapability::Edit, $item);
+            $this->access->authorize($actor, self::MODULE, ModuleCapability::Edit, $item);
 
-                return true;
-            }
+            return true;
+        } catch (AuthorizationException|ModuleDisabled|ModuleNotFound) {
+            return false;
+        }
+    }
 
+    private function canManageShared(User $actor): bool
+    {
+        try {
             $this->access->authorize($actor, self::MODULE, ModuleCapability::Manage);
 
             return User::query()->whereKey($actor->id)->where('is_admin', true)->where('is_active', true)->exists();
