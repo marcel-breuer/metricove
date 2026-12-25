@@ -19,6 +19,7 @@ use App\Services\Modules\ModuleAccessService;
 use App\Services\Modules\ModuleStateService;
 use App\Services\Vehicles\VehicleService;
 use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -321,7 +322,7 @@ class AnalyticsService
             $before = BigDecimal::of($previous[$label] ?? '0')->toScale($scale);
             $delta = $now->minus($before)->toScale($scale);
 
-            return ['label' => $label, 'current' => $now->__toString(), 'previous' => $before->__toString(), 'delta' => $delta->__toString(), 'percent_delta' => $before->isZero() ? null : (float) $delta->dividedBy($before->abs(), 8)->multipliedBy(100)->__toString()];
+            return ['label' => $label, 'current' => $now->__toString(), 'previous' => $before->__toString(), 'delta' => $delta->__toString(), 'percent_delta' => $before->isZero() ? null : (float) $delta->dividedBy($before->abs(), 8, RoundingMode::HalfUp)->multipliedBy(100)->__toString()];
         }, $labels);
     }
 
