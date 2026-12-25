@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Modules\ModuleManagementService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class HouseholdTasksModuleTest extends TestCase
@@ -333,6 +334,21 @@ class HouseholdTasksModuleTest extends TestCase
             ]);
         }
         $this->getJson('/api/tasks?status=all')->assertOk()->assertJsonCount(200, 'tasks');
+    }
+
+    public function test_task_list_does_not_load_completion_history(): void
+    {
+        $admin = $this->member(true);
+        $this->enable($admin, true);
+        $taskId = (int) $this->actingAs($admin, 'web')->postJson('/api/tasks', [
+            'title' => 'Water plants', 'visibility' => 'household', 'priority' => 'low',
+        ])->assertCreated()->json('task.id');
+        $this->actingAs($admin, 'web')->postJson("/api/tasks/{$taskId}/complete", ['expected_version' => 1])->assertOk();
+
+        DB::enableQueryLog();
+        $this->actingAs($admin, 'web')->getJson('/api/tasks?status=all')->assertOk()->assertJsonCount(1, 'tasks');
+
+        $this->assertStringNotContainsString('household_task_completions', implode(' ', array_column(DB::getQueryLog(), 'query')));
     }
 
     protected function tearDown(): void

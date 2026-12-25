@@ -37,7 +37,7 @@ class HouseholdTaskService
         $this->access->authorize($actor, self::MODULE, ModuleCapability::View);
         $canManageShared = $this->canManageShared($actor);
         $query = $this->visibleTasks($actor, [ModuleCapability::View], HouseholdTask::query())
-            ->with(['assignee', 'completions.completedBy', 'checklistItems.currentOccurrence.completedBy']);
+            ->with(['assignee', 'checklistItems.currentOccurrence.completedBy']);
 
         $status = $filters['status'] ?? 'open';
         if ($status === 'open') {
@@ -143,7 +143,7 @@ class HouseholdTaskService
 
         $this->notifyAssignment($actor, $task);
 
-        return $this->present($actor, $task->fresh(['assignee', 'completions.completedBy']));
+        return $this->present($actor, $task->fresh(['assignee']));
     }
 
     /** @param array<string, mixed> $data
@@ -222,7 +222,7 @@ class HouseholdTaskService
                 $this->sharePrivateAssignment($actor, $task, $assignee);
             }
 
-            return $task->fresh(['assignee', 'completions.completedBy', 'checklistItems.currentOccurrence.completedBy']);
+            return $task->fresh(['assignee', 'checklistItems.currentOccurrence.completedBy']);
         }, 3);
 
         if ($assigneeChanged) {
@@ -268,7 +268,7 @@ class HouseholdTaskService
 
             $this->finishOccurrence($actor, $task);
 
-            return $task->fresh(['assignee', 'completions.completedBy', 'checklistItems.currentOccurrence.completedBy']);
+            return $task->fresh(['assignee', 'checklistItems.currentOccurrence.completedBy']);
         }, 3);
 
         return $this->present($actor, $task);
@@ -339,7 +339,7 @@ class HouseholdTaskService
             $task->version++;
             $task->save();
 
-            return $task->fresh(['assignee', 'completions.completedBy', 'checklistItems.currentOccurrence.completedBy']);
+            return $task->fresh(['assignee', 'checklistItems.currentOccurrence.completedBy']);
         }, 3);
 
         return $this->present($actor, $task);
@@ -375,7 +375,7 @@ class HouseholdTaskService
             $task->version++;
             $task->save();
 
-            return $task->fresh(['assignee', 'completions.completedBy', 'checklistItems.currentOccurrence.completedBy']);
+            return $task->fresh(['assignee', 'checklistItems.currentOccurrence.completedBy']);
         }, 3);
 
         return $this->present($actor, $task);
@@ -407,7 +407,7 @@ class HouseholdTaskService
             $task->version++;
             $task->save();
 
-            return $task->fresh(['assignee', 'completions.completedBy', 'checklistItems.currentOccurrence.completedBy']);
+            return $task->fresh(['assignee', 'checklistItems.currentOccurrence.completedBy']);
         }, 3);
 
         return $this->present($actor, $task);
@@ -448,7 +448,7 @@ class HouseholdTaskService
                 $this->finishOccurrence($actor, $task);
             }
 
-            return $task->fresh(['assignee', 'completions.completedBy', 'checklistItems.currentOccurrence.completedBy']);
+            return $task->fresh(['assignee', 'checklistItems.currentOccurrence.completedBy']);
         }, 3);
 
         return $this->present($actor, $task);
@@ -488,7 +488,7 @@ class HouseholdTaskService
     {
         $this->access->authorize($actor, self::MODULE, $capability);
         $task = $this->visibleTasks($actor, [$capability], HouseholdTask::query())
-            ->with(['assignee', 'completions.completedBy', 'checklistItems.currentOccurrence.completedBy'])->whereKey($taskId)->firstOrFail();
+            ->with(['assignee', 'checklistItems.currentOccurrence.completedBy'])->whereKey($taskId)->firstOrFail();
         $this->access->authorize($actor, self::MODULE, $capability, $task);
 
         return $task;
