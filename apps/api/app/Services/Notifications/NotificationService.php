@@ -11,6 +11,7 @@ use App\Models\Notification;
 use App\Models\User;
 use App\Services\Modules\ModuleAccessService;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Mail;
@@ -65,7 +66,7 @@ class NotificationService
             $query->whereNull('read_at');
         }
 
-        $visible = $query->get()->filter(fn (Notification $notification): bool => $this->visible($member, $notification))->values();
+        $visible = $this->visible($member, $query->get());
         $page = max(1, LengthAwarePaginator::resolveCurrentPage());
 
         return new LengthAwarePaginator($visible->forPage($page, 30)->values(), $visible->count(), 30, $page, ['path' => LengthAwarePaginator::resolveCurrentPath()]);
@@ -73,14 +74,13 @@ class NotificationService
 
     public function unreadCount(User $member): int
     {
-        return Notification::query()->where('member_id', $member->id)->whereNull('read_at')->get()
-            ->filter(fn (Notification $notification): bool => $this->visible($member, $notification))->count();
+        return $this->visible($member, Notification::query()->where('member_id', $member->id)->whereNull('read_at')->get())->count();
     }
 
     public function read(User $member, int $id): void
     {
         $notification = Notification::query()->where('member_id', $member->id)->whereKey($id)->first();
-        if (! $notification instanceof Notification || ! $this->visible($member, $notification)) {
+        if (! $notification instanceof Notification || $this->visible($member, new Collection([$notification]))->isEmpty()) {
             throw new NotFoundHttpException;
         }
         $notification->read_at ??= now()->toImmutable();
@@ -89,8 +89,7 @@ class NotificationService
 
     public function readAll(User $member): int
     {
-        $ids = Notification::query()->where('member_id', $member->id)->whereNull('read_at')->get()
-            ->filter(fn (Notification $notification): bool => $this->visible($member, $notification))->modelKeys();
+        $ids = $this->visible($member, Notification::query()->where('member_id', $member->id)->whereNull('read_at')->get())->modelKeys();
 
         return $ids === [] ? 0 : Notification::query()->whereIn('id', $ids)->update(['read_at' => now()]);
     }
@@ -157,19 +156,43 @@ class NotificationService
             ->delete();
     }
 
-    private function visible(User $member, Notification $notification): bool
+    /**
+     * The rows the member may still see, in their original order, in a fixed number of queries:
+     * subjects, their permissions and snoozed reminders are loaded per type and module, not per row.
+     *
+     * @param  Collection<int, Notification>  $notifications
+     * @return Collection<int, Notification>
+     */
+    private function visible(User $member, Collection $notifications): Collection
     {
-        if (! $notification->in_app || ! in_array(($this->preferences($member)[$notification->source] ?? 'in_app'), ['in_app', 'both'], true)) {
-            return false;
-        }
-        if ($notification->source === 'reminder' && preg_match('/^reminder:(\d+)$/D', $notification->dedupe_key, $matches)
-            && HouseholdReminder::query()->whereKey((int) $matches[1])->where('recipient_user_id', $member->id)
-                ->where('snoozed_until', '>', now())->exists()) {
-            return false;
-        }
-        $subject = $notification->subject_type && $notification->subject_id ? $notification->subject_type::query()->find($notification->subject_id) : null;
+        $preferences = $this->preferences($member);
+        $rows = $notifications->filter(fn (Notification $row): bool => $row->in_app
+            && in_array($preferences[$row->source] ?? 'in_app', ['in_app', 'both'], true));
 
-        return $subject instanceof Model && $this->canView($member, $notification->module, $subject);
+        $reminderIds = $rows->mapWithKeys(fn (Notification $row): array => $row->source === 'reminder'
+            && preg_match('/^reminder:(\d+)$/D', $row->dedupe_key, $matches) ? [$row->id => (int) $matches[1]] : []);
+        $snoozed = $reminderIds->isEmpty() ? [] : HouseholdReminder::query()->whereKey($reminderIds->values()->all())
+            ->where('recipient_user_id', $member->id)->where('snoozed_until', '>', now())->pluck('id', 'id')->all();
+        $rows = $rows->reject(fn (Notification $row): bool => isset($snoozed[$reminderIds->get($row->id)]));
+
+        $subjects = [];
+        foreach ($rows->whereNotNull('subject_type')->whereNotNull('subject_id')->groupBy('subject_type') as $type => $group) {
+            $subjects[$type] = $group->firstOrFail()->subject_type::query()->findMany($group->pluck('subject_id')->unique()->values()->all())->keyBy->getKey();
+        }
+        $subjectOf = fn (Notification $row): ?Model => ($subjects[$row->subject_type] ?? null)?->get($row->subject_id);
+
+        $permissions = [];
+        foreach ($rows->groupBy('module') as $module => $group) {
+            if ($module !== 'core') {
+                $permissions[$module] = $this->access->resourcePermissions($member, $module, [ModuleCapability::View], $group->map($subjectOf)->filter());
+            }
+        }
+
+        return $rows->filter(function (Notification $row) use ($subjectOf, $permissions): bool {
+            $subject = $subjectOf($row);
+
+            return $subject !== null && ($row->module === 'core' || $permissions[$row->module]($subject, ModuleCapability::View));
+        })->values();
     }
 
     private function canView(User $member, string $module, Model $subject): bool
