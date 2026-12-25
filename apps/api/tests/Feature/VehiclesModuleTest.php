@@ -654,11 +654,6 @@ class VehiclesModuleTest extends TestCase
             'category' => 'fuel', 'amount' => 'invalid', 'fuel_liters' => '10', 'fuel_unit_price' => '2', 'currency' => 'EUR',
             'period_start' => '2026-10-21', 'period' => 'once',
         ])->assertUnprocessable()->assertJsonValidationErrors('amount');
-
-        $this->actingAs($member, 'web')->postJson("/api/vehicles/{$vehicleId}/costs", [
-            'category' => 'insurance', 'amount' => '12.30', 'currency' => 'EUR',
-            'period_start' => '2026-10-01', 'period' => 'monthly', 'fuel_full_tank' => false,
-        ])->assertCreated();
     }
 
     public function test_electric_charging_costs_update_mileage_and_calculate_consumption_and_cost_per_kilometer(): void

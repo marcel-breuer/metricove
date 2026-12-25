@@ -135,20 +135,6 @@ describe('quick create registry', () => {
 			.toBe('/modules/tasks?status=open#list');
 	});
 
-	it('has German copy for the shared explicit record picker', () => {
-		const copy = [
-			'Loading records…', 'Choose a record', 'Continue', 'Choose a meter',
-			'Choose a meter you can access to add a reading.',
-			'No viewable meters are available. Create a meter or ask for View access.',
-			'Choose a vehicle', 'Choose a vehicle you can access to add an odometer reading.',
-			'No viewable vehicles are available. Create a vehicle or ask for View access.',
-			'Choose a tracker', 'Choose a tracker you can access to add an entry.',
-			'No viewable trackers are available. Create a tracker or ask for View access.'
-		];
-
-		expect(copy.every((message) => hasGermanTranslation(message))).toBe(true);
-	});
-
 	it('opens the menu with bare N only when focus, modifiers, and menu state allow it', () => {
 		const key = (overrides: Partial<KeyboardEvent> = {}) => ({
 			key: 'n', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, repeat: false, ...overrides

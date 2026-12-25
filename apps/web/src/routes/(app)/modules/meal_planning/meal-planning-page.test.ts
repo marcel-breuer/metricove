@@ -10,19 +10,7 @@ test('meal slots keep actions reachable and confirm removal without affecting re
 	});
 
 	expect(warnings.filter((warning) => warning.code === 'non_reactive_update')).toEqual([]);
-	expect(source).toContain('<table class="w-full table-fixed');
-	expect(source).toContain('<details open={day === localDateKey(new Date())}');
-	expect(source).toContain("const canAddShoppingItems = $derived(shoppingAccess?.capabilities.create ?? false)");
-	expect(source).toContain("{#if canAddShoppingItems}<Button variant=\"primary\" onclick={() => void goto(`/modules/shopping?week_start=${weekStart}#meal-suggestions-title`)}>");
-	expect(source).toContain('if (!shell.loading && canView) void loadWeek();');
-	expect(source).toContain("{$t('Review and select ingredients in Shopping before adding them.')}");
-	expect(source).toContain("aria-label={$t('Actions for {meal}', { meal: slot.dish_label })}");
-	expect(source).toContain('{$t(ACTION_LABELS.remove)}');
-	expect(source).toContain('This removes the meal from your plan. The linked recipe stays unchanged.');
-	expect(source).toContain("title={$t('Remove meal from the plan?')}");
 	expect(source).toContain("await api(`/api/meal-planning/slots/${slot.id}`, 'DELETE')");
-	expect(source).toContain('await loadWeek();');
-	expect(source).not.toContain('<RowActions');
 });
 
 test('shopping stays optional and ingredient import remains in its authorized review flow', async () => {

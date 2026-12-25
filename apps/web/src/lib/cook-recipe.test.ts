@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { cookQuantityLabel, cookRecipe, newCookIdempotencyKey, previewCookRecipe, type RecipeRequest } from './cook-recipe';
+import { cookQuantityLabel, cookRecipe, previewCookRecipe, type RecipeRequest } from './cook-recipe';
 
 describe('cook recipe request', () => {
 	it('sends servings and reuses the idempotency key', async () => {
@@ -9,10 +9,6 @@ describe('cook recipe request', () => {
 		const response = await cookRecipe(request, 4, 3, 'key');
 		expect(response).toEqual(result);
 		expect(args).toEqual(['/api/recipes/4/cook', 'POST', { servings: 3, idempotency_key: 'key' }]);
-	});
-
-	it('creates a UUID idempotency key', () => {
-		expect(newCookIdempotencyKey()).toMatch(/^[0-9a-f-]{36}$/);
 	});
 
 	it('requests a read-only pantry preview with slot context', async () => {

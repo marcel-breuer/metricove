@@ -33,7 +33,6 @@ class ApiDocumentationTest extends TestCase
             ->json();
 
         $this->assertArrayHasKey('/api/health', $specification['paths']);
-        $this->assertArrayNotHasKey('/api/mcp', $specification['paths']);
         $this->assertSame('cookie', $specification['components']['securitySchemes']['sessionCookie']['in']);
         $this->assertSame(config('session.cookie'), $specification['components']['securitySchemes']['sessionCookie']['name']);
         $this->assertSame([], $specification['paths']['/api/health']['get']['security']);

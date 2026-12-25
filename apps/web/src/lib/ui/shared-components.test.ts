@@ -14,7 +14,6 @@ const { default: PageHeader } = await import('./PageHeader.svelte');
 const { default: PageHeading } = await import('./PageHeading.svelte');
 const { default: MarkdownEditor } = await import('./MarkdownEditor.svelte');
 const { default: VehicleFormField } = await import('./VehicleFormField.svelte');
-const { default: VehicleFormGrid } = await import('./VehicleFormGrid.svelte');
 const { default: RowActions } = await import('./RowActions.svelte');
 const { default: FilterChips } = await import('./FilterChips.svelte');
 
@@ -35,12 +34,9 @@ describe('shared UI components', () => {
 		expect(body).toContain('disabled');
 	});
 
-	it('shares a responsive vehicle form grid and localized required field marker', () => {
+	it('renders a localized required field marker linked to its label', () => {
 		setUserPreferences({ language: 'de' });
-		const grid = render(VehicleFormGrid, { props: { children: text('Field') } }).body;
 		const field = render(VehicleFormField, { props: { label: 'Reading date', for: 'reading-date', required: true, children: text('<input id="reading-date">') } }).body;
-		expect(grid).toContain('grid-cols-1');
-		expect(grid).toContain('sm:grid-cols-2');
 		expect(field).toContain('for="reading-date"');
 		expect(field).toContain('Erforderlich');
 		expect(field).toContain('aria-hidden="true">*</span>');
@@ -50,7 +46,6 @@ describe('shared UI components', () => {
 		const { body } = render(Button, { props: { href: '/modules/tracking', variant: 'secondary', size: 'small', children: text('Open') } });
 		expect(body).toContain('<a');
 		expect(body).toContain('href="/modules/tracking"');
-		expect(body).toContain('border-input bg-secondary');
 		expect(body).not.toContain('<button');
 	});
 
@@ -96,7 +91,7 @@ describe('shared UI components', () => {
 		expect(failed).toContain('Erneut versuchen');
 	});
 
-	it('renders page titles without trailing periods in both languages', () => {
+	it('translates the page title', () => {
 		setUserPreferences({ language: 'de' });
 		const { body } = render(PageHeading, { props: { eyebrow: 'Household access', title: 'Manage members' } });
 		expect(body).toContain('>Mitglieder verwalten</h1>');

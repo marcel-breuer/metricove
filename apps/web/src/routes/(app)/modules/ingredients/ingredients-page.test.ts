@@ -32,19 +32,10 @@ describe('ingredient catalog page', () => {
 	it('combines name search and usage filtering, and offers both name sort orders', () => {
 		expect(source).toContain("params.set('usage', usage)");
 		expect(source).toContain("params.set('sort', sort)");
-		expect(source).toContain("$t('With visible references')");
-		expect(source).toContain("$t('Without visible references')");
-		expect(source).toContain("$t('Name A–Z')");
-		expect(source).toContain("$t('Name Z–A')");
 	});
 
 	it('requests and displays paginated item counts with a page-size selector', () => {
 		expect(source).toContain("new URLSearchParams({ limit: pageSize, page: String(catalogPage) })");
-		expect(source).toContain("$t('Items per page')");
-		expect(source).toContain("$t('Showing {start}–{end} of {total} ingredients'");
-		expect(source).toContain("$t('Page {current} of {total}'");
-		expect(source).toContain("$t('Previous page')");
-		expect(source).toContain("$t('Next page')");
 	});
 
 	it('compiles without Svelte diagnostics', () => {

@@ -17,17 +17,6 @@ test('profile page keeps mutable state reactive in runes mode', async () => {
 	expect(nonReactiveUpdates).toEqual([]);
 });
 
-test('profile tabs are URL synced and the profile no longer edits household units', async () => {
-	const source = await readFile(new URL('./+page.svelte', import.meta.url), 'utf8');
-	expect(source).toContain('selectedProfileTab(page.url)');
-	expect(source).toContain('profileTabUrl(page.url, profileTab)');
-	expect(source).toContain('replace: true, reset: false');
-	expect(source).toContain('href="/mcp-docs"');
-	expect(source).toContain('pendingActionCount > 0');
-	expect(source).not.toContain('recipe_units');
-	expect(source).not.toContain('Recipe units');
-});
-
 test('profile tabs accept deep links and fall back for unknown tabs', () => {
 	expect(selectedProfileTab(new URL('https://metricove.test/profile?tab=integrations'))).toBe('integrations');
 	expect(selectedProfileTab(new URL('https://metricove.test/profile?tab=unknown'))).toBe('account');

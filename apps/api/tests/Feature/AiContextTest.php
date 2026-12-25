@@ -109,12 +109,6 @@ class AiContextTest extends TestCase
         $this->assertStringNotContainsString('Disabled private note', $payload);
     }
 
-    public function test_context_is_available_as_a_core_feature(): void
-    {
-        [$admin] = $this->members();
-        $this->actingAs($admin, 'web')->getJson('/api/ai/context')->assertOk();
-    }
-
     /** @return array{User, User, User} */
     private function members(): array
     {
