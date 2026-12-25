@@ -8,6 +8,23 @@ Metricove follows Semantic Versioning. Before 1.0.0, releases use `0.MINOR.PATCH
 
 * **import:** remove the Notion food import (the Notion section on `/modules/import`, `POST /api/import/notion/food/preview`, `POST /api/import/notion/food/import`, the `preview_import_notion_recipes` MCP tool and the `import:create` MCP token scope). Recipes and meal plans that were already imported from Notion are kept unchanged, including their `source_system`/`source_id` references and review flags, and stay editable in Recipes and Meal Planning. CSV, CAMT.053 and meter photo imports are unaffected.
 
+## [0.44.4](https://github.com/marcel-breuer/metricove/compare/metricove-v0.44.3...metricove-v0.44.4) (2026-12-25)
+
+
+### Bug Fixes
+
+* keep due tasks on Today for large accounts and round report percentage changes ([#572](https://github.com/marcel-breuer/metricove/issues/572)) ([d13fb9b](https://github.com/marcel-breuer/metricove/commit/d13fb9bcc86237847ea15ccab948954a0003b8f2))
+
+
+### Performance
+
+* **api:** cache config, routes and views at container start ([#564](https://github.com/marcel-breuer/metricove/issues/564)) ([c39b7b2](https://github.com/marcel-breuer/metricove/commit/c39b7b2517c053c7229dd22d45ee426f7b01f264))
+* **api:** enable OPcache in PHP-FPM ([#562](https://github.com/marcel-breuer/metricove/issues/562)) ([809801f](https://github.com/marcel-breuer/metricove/commit/809801fa910c221735017092c911fa8d5b387ad9))
+* **auth:** resolve row permissions once per list for tasks and meter readings ([#573](https://github.com/marcel-breuer/metricove/issues/573)) ([fb8a36e](https://github.com/marcel-breuer/metricove/commit/fb8a36e8158c85ad53a46bf4c72df806902d8dd5))
+* **shopping:** load who checked list items in one query ([#571](https://github.com/marcel-breuer/metricove/issues/571)) ([a2a7ae0](https://github.com/marcel-breuer/metricove/commit/a2a7ae02fe094c6ece44006e61acee41ce6e4096))
+* **tasks:** stop loading completion history that no task response reads ([#570](https://github.com/marcel-breuer/metricove/issues/570)) ([0061f13](https://github.com/marcel-breuer/metricove/commit/0061f13fa7a5192f773d9a7dedff783563c8f3f4))
+* **web:** load Shopping once and compute category edges in one pass ([#574](https://github.com/marcel-breuer/metricove/issues/574)) ([5100b2f](https://github.com/marcel-breuer/metricove/commit/5100b2f95b90c5e08bcb83955f38d691e4284f2a)), refs [#565](https://github.com/marcel-breuer/metricove/issues/565)
+
 ## [0.44.3](https://github.com/marcel-breuer/metricove/compare/metricove-v0.44.2...metricove-v0.44.3) (2026-12-24)
 
 
