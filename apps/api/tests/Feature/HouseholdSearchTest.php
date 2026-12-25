@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Enums\ModuleCapability;
 use App\Models\HouseholdSettings;
+use App\Models\ModuleState;
 use App\Models\ModuleUserPermission;
 use App\Models\RecentItem;
+use App\Models\Recipe;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\Modules\ModuleAccessService;
@@ -52,6 +54,21 @@ class HouseholdSearchTest extends TestCase
         $this->actingAs($member, 'web')->getJson('/api/search')->assertUnprocessable();
         $this->app['auth']->forgetGuards();
         $this->getJson('/api/search?q=tomato')->assertUnauthorized();
+    }
+
+    public function test_search_works_with_every_searchable_module_enabled(): void
+    {
+        $admin = $this->member(true);
+        foreach (['tasks', 'notes', 'recipes', 'vehicles', 'utilities', 'tracking', 'shopping', 'pantry'] as $module) {
+            ModuleUserPermission::query()->create(['user_id' => $admin->id, 'module_key' => $module, 'can_view' => true]);
+            ModuleState::query()->create(['module_key' => $module, 'is_enabled' => true]);
+        }
+        Recipe::query()->create(['created_by_user_id' => $admin->id, 'is_private' => false, 'title' => 'Tomato soup', 'instructions' => 'Cook.', 'servings' => 2]);
+
+        $this->actingAs($admin, 'web')->getJson('/api/search?q=tomato')->assertOk()
+            ->assertJsonCount(1, 'results')
+            ->assertJsonPath('results.0.type', 'recipes')
+            ->assertJsonPath('results.0.title', 'Tomato soup');
     }
 
     public function test_recent_search_routes_require_authentication_and_validate_module_names(): void
