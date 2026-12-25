@@ -13,6 +13,7 @@ use App\Services\Notifications\NotificationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
@@ -199,6 +200,28 @@ class NotificationTest extends TestCase
 
         app(NotificationService::class)->notify($assignee, 'bogus', 'tasks', null, 'Task due', [], 'bogus:1');
         $this->assertSame(1, Notification::query()->count());
+    }
+
+    public function test_unread_count_runs_the_same_queries_for_one_and_many_notifications(): void
+    {
+        [$admin, $owner, $assignee] = $this->household();
+        $count = function () use ($assignee): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            app(NotificationService::class)->unreadCount($assignee);
+            DB::disableQueryLog();
+
+            return count(DB::getQueryLog());
+        };
+
+        $this->createTask($owner, $assignee);
+        $one = $count();
+        foreach (range(2, 12) as $number) {
+            $this->createTask($owner, $assignee, "Task {$number}");
+        }
+
+        $this->assertSame($one, $count());
+        $this->assertSame(12, app(NotificationService::class)->unreadCount($assignee));
     }
 
     public function test_prune_removes_read_entries_after_30_days_and_everything_after_90(): void
