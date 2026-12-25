@@ -29,7 +29,7 @@ class HouseholdTaskService
 
     public function __construct(private readonly ModuleAccessService $access) {}
 
-    /** @param array{status?: string, assignee_id?: int|null, priority?: string, due?: string, sort?: string, direction?: string, timezone?: string} $filters
+    /** @param array{status?: string, assignee_id?: int|null, priority?: string, due?: string, sort?: string, direction?: string, timezone?: string, due_before?: CarbonImmutable} $filters
      * @return list<array<string, mixed>>
      */
     public function index(User $actor, array $filters): array
@@ -64,6 +64,10 @@ class HouseholdTaskService
             $query->where('household_tasks.due_at', '>=', now())->where('household_tasks.is_completed', false);
         }
 
+        if (isset($filters['due_before'])) {
+            $query->where('household_tasks.due_at', '<', $filters['due_before']->utc());
+        }
+
         $direction = $filters['direction'] ?? 'asc';
         switch ($filters['sort'] ?? 'due_at') {
             case 'priority':
@@ -83,6 +87,13 @@ class HouseholdTaskService
 
         return $query->orderBy('household_tasks.id')->limit(200)->get()
             ->map(fn (HouseholdTask $task): array => $this->present($actor, $task, $canManageShared))->all();
+    }
+
+    public function hasVisible(User $actor): bool
+    {
+        $this->access->authorize($actor, self::MODULE, ModuleCapability::View);
+
+        return $this->visibleTasks($actor, [ModuleCapability::View], HouseholdTask::query())->exists();
     }
 
     /** @return list<array{id: int, name: string}> */

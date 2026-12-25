@@ -44,14 +44,11 @@ class TodayDashboardService
 
         $taskRows = [];
         if ($canView('tasks')) {
-            $allTasks = $this->tasks->index($actor, ['status' => 'all']);
-            $hasRecords = $allTasks !== [];
-            $taskRows = collect($allTasks)
+            $hasRecords = $this->tasks->hasVisible($actor);
+            // Two days past week end covers every task timezone; the local date is checked below.
+            $openTasks = $this->tasks->index($actor, ['status' => 'open', 'due_before' => $today->endOfWeek()->addDays(2)]);
+            $taskRows = collect($openTasks)
                 ->filter(static function (array $task) use ($weekEnd): bool {
-                    if ($task['is_completed'] || $task['due_at'] === null) {
-                        return false;
-                    }
-
                     $dueDate = CarbonImmutable::parse($task['due_at'])
                         ->setTimezone($task['timezone'] ?: config('app.timezone'))
                         ->toDateString();

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\HouseholdSettings;
+use App\Models\HouseholdTask;
 use App\Models\ModuleUserPermission;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -240,6 +241,28 @@ class TodayDashboardTest extends TestCase
         $this->putJson($endpoint, ['layout' => [$valid, $valid]])->assertUnprocessable()->assertJsonValidationErrors('layout.1.key');
         $this->putJson($endpoint, ['layout' => [['key' => 'unknown', 'hidden' => 'true', 'size' => 'medium']]])
             ->assertUnprocessable()->assertJsonValidationErrors(['layout.0.key', 'layout.0.hidden', 'layout.0.size']);
+    }
+
+    public function test_due_tasks_are_found_behind_more_than_200_older_completed_tasks(): void
+    {
+        $admin = $this->member(true);
+        $this->enable($admin, ['tasks']);
+        $this->grant($admin, 'tasks', ['view' => true]);
+        $row = [
+            'created_by_user_id' => $admin->id, 'is_private' => false, 'timezone' => 'UTC', 'priority' => 'low',
+            'recurrence_interval' => 1, 'occurrence_number' => 1, 'version' => 1,
+        ];
+        HouseholdTask::query()->insert(array_map(fn (int $number): array => [
+            ...$row, 'title' => "Done {$number}", 'is_completed' => true, 'due_at' => now()->subDays(30),
+        ], range(1, 200)));
+
+        $this->actingAs($admin, 'web')->getJson('/api/dashboard/today')->assertOk()
+            ->assertJsonPath('cards.due.tasks', [])->assertJsonPath('first_run', false);
+
+        HouseholdTask::query()->insert([...$row, 'title' => 'Still due', 'is_completed' => false, 'due_at' => now()]);
+
+        $this->getJson('/api/dashboard/today')->assertOk()
+            ->assertJsonCount(1, 'cards.due.tasks')->assertJsonPath('cards.due.tasks.0.title', 'Still due');
     }
 
     private function member(bool $admin = false): User

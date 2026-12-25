@@ -198,6 +198,23 @@ class AnalyticsModuleTest extends TestCase
         $this->assertStringNotContainsString('900.000', json_encode($dashboard->json(), JSON_THROW_ON_ERROR));
     }
 
+    public function test_report_rounds_a_percentage_change_that_does_not_terminate(): void
+    {
+        $admin = $this->member(true);
+        $this->enable($admin, ['analytics', 'utilities']);
+        $this->grant($admin, 'analytics', ['view' => true]);
+        $this->grant($admin, 'utilities', ['view' => true]);
+        CarbonImmutable::setTestNow('2026-12-15 12:00:00');
+        $meter = UtilityMeter::query()->create(['owner_user_id' => null, 'created_by_user_id' => $admin->id, 'name' => 'Shared', 'meter_type' => 'electricity', 'unit' => 'kWh', 'is_private' => false]);
+        foreach (['2026-10-31' => '100', '2026-11-30' => '103', '2026-12-10' => '107'] as $date => $value) {
+            $this->utilityReading($meter, null, false, $value, $date);
+        }
+
+        $this->actingAs($admin, 'web')->getJson('/api/analytics/reports?year=2026&month=12')->assertOk()
+            ->assertJsonPath('sections.utilities.breakdown.0.percent_delta', 33.333333);
+        CarbonImmutable::setTestNow();
+    }
+
     private function member(bool $admin): User
     {
         HouseholdSettings::query()->whereKey(1)->update(['setup_completed_at' => now()]);
