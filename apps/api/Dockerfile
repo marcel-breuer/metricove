@@ -27,6 +27,13 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && install-php-extensions pdo_pgsql redis
 
+# The base image ships PHP-FPM with OPcache off, which recompiles the framework on
+# every request. validate_timestamps stays off: code is baked into the image, so
+# do not bind-mount sources over this stage. CLI (worker, scheduler, artisan) stays
+# off: a per-process cache only adds compile time and memory there.
+ENV PHP_OPCACHE_ENABLE=1
+RUN echo 'opcache.enable_cli=0' > /usr/local/etc/php/conf.d/zzz-metricove-opcache-cli.ini
+
 WORKDIR /var/www/html
 
 COPY --chown=www-data:www-data apps/api/app ./app
