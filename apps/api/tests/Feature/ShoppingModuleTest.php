@@ -12,6 +12,7 @@ use App\Services\Modules\ModuleAccessService;
 use App\Services\Modules\ModuleManagementService;
 use App\Services\Modules\ModuleStateService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class ShoppingModuleTest extends TestCase
@@ -342,6 +343,31 @@ class ShoppingModuleTest extends TestCase
         return $this->actingAs($member, 'web')->postJson("/api/shopping/lists/{$listId}/items", [
             'name' => $name, 'quantity' => $quantity, 'unit' => $unit,
         ]);
+    }
+
+    public function test_showing_a_list_loads_who_checked_items_in_one_query(): void
+    {
+        $admin = $this->member(true);
+        $this->enable($admin, true);
+        $listId = (int) $this->actingAs($admin, 'web')->postJson('/api/shopping/lists', ['name' => 'Weekly'])->assertCreated()->json('list.id');
+        $addChecked = fn (int $order) => ShoppingItem::query()->create([
+            'shopping_list_id' => $listId, 'created_by_user_id' => $admin->id, 'name' => "Item {$order}", 'sort_order' => $order,
+            'is_checked' => true, 'checked_at' => now(), 'checked_by_user_id' => $this->member()->id, 'version' => 1,
+        ]);
+        $queries = function () use ($listId): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->getJson("/api/shopping/lists/{$listId}")->assertOk()->assertJsonPath('items.0.checked_by', fn (?string $name): bool => $name !== null);
+
+            return count(DB::getQueryLog());
+        };
+
+        $addChecked(1);
+        $one = $queries();
+        $addChecked(2);
+        $addChecked(3);
+
+        $this->assertSame($one, $queries());
     }
 
     private function member(bool $admin = false): User

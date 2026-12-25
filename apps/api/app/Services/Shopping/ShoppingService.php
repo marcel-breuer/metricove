@@ -49,7 +49,7 @@ class ShoppingService
         $list = $this->withCounts($this->visibleLists($actor, [ModuleCapability::View], ShoppingList::query()))
             ->whereKey($listId)->firstOrFail();
         $canEdit = $this->canUse($actor, $list, ModuleCapability::Edit);
-        $items = $list->items()->with('ingredient')->orderBy('is_checked')->orderBy('sort_order')->orderBy('id')->get();
+        $items = $list->items()->with(['ingredient', 'checkedBy'])->orderBy('is_checked')->orderBy('sort_order')->orderBy('id')->get();
 
         return [
             'list' => $this->presentList($actor, $list, $canEdit),
