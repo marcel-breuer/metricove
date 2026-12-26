@@ -95,8 +95,29 @@ jobs:
               await new Promise((resolve) => setTimeout(resolve, 15000));
             }
 
+      - name: Skip stale main runs
+        id: current-main
+        uses: actions/github-script@v9
+        env:
+          EXPECTED_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        with:
+          script: |
+            const { data: main } = await github.rest.repos.getBranch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              branch: "main",
+            });
+            if (main.commit.sha !== process.env.EXPECTED_SHA) {
+              core.notice(`Skipping release automation for stale commit ${process.env.EXPECTED_SHA}; main is now ${main.commit.sha}.`);
+              core.setOutput("is_stale", "true");
+              return;
+            }
+            core.info(`Confirmed ${process.env.EXPECTED_SHA} is still the main tip.`);
+            core.setOutput("is_stale", "false");
+
       - name: Create or update the release PR and publish merged releases
         id: release
+        if: ${{ steps.current-main.outputs.is_stale != 'true' }}
         uses: googleapis/release-please-action@v5.0.4
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN_METRICOVE }}
