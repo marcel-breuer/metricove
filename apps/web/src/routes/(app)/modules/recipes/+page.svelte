@@ -223,16 +223,12 @@ import { formatNumber } from '#lib/number-format';
 		{:else}
 			<ul class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
 				{#each visibleRecipes as recipe (recipe.id)}
-					<Card as="li" variant="surface" class="flex min-w-0 flex-col overflow-hidden">
+					<Card as="li" variant="surface" class="relative flex min-w-0 flex-col overflow-hidden">
 						<a href="/modules/recipes/{recipe.id}" class="group flex flex-1 flex-col rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-accent-ink">
 							{#if recipe.photo_url && !recipe.photo_is_pdf}
 								<img src={recipe.photo_url} alt={$t('Photo of {title}', { title: recipe.title })} loading="lazy" class="aspect-[16/9] w-full border-b border-line object-cover" />
 							{:else}
-								<div class="grid aspect-[16/9] place-items-center border-b border-line bg-surface-inset" aria-hidden="true">
-									<div class="grid size-16 place-items-center rounded-2xl bg-area-kitchen-tint text-area-kitchen">
-										<CookingPot class="size-8" />
-									</div>
-								</div>
+								<div class="grid h-24 place-items-center bg-area-kitchen-tint text-area-kitchen" aria-hidden="true"><CookingPot class="size-8" strokeWidth={1.5} /></div>
 							{/if}
 							<div class="flex flex-1 flex-col gap-2.5 p-5">
 								<h3 class="break-words text-lg font-semibold leading-snug text-ink group-hover:text-accent-ink">{recipe.title}</h3>
@@ -248,10 +244,10 @@ import { formatNumber } from '#lib/number-format';
 								</p>
 							</div>
 						</a>
-						<div class="flex min-h-14 items-center justify-between gap-3 border-t border-line px-4">
-							{#if recipe.photo_url && recipe.photo_is_pdf}<a href={recipe.photo_url} target="_blank" rel="noreferrer" class="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-xs font-medium text-ink-muted hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">{$t('Open recipe PDF')}<Badge class="rounded border-line-strong px-2 py-1 text-[10px]">PDF</Badge></a>{:else}<span aria-hidden="true"></span>{/if}
-							{@render favoriteButton(recipe)}
-						</div>
+						<div class="absolute top-2 right-2 rounded-xl bg-surface/90">{@render favoriteButton(recipe)}</div>
+						{#if recipe.photo_url && recipe.photo_is_pdf}
+							<a href={recipe.photo_url} target="_blank" rel="noreferrer" class="flex min-h-12 items-center gap-2 border-t border-line px-5 text-xs font-medium text-ink-muted hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-accent-ink">{$t('Open recipe PDF')}<Badge class="rounded border-line-strong px-2 py-1 text-xs">PDF</Badge></a>
+						{/if}
 					</Card>
 				{/each}
 			</ul>

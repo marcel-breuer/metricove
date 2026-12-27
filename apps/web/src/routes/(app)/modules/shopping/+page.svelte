@@ -30,6 +30,8 @@
 	import { canonicalizeDecimalInput, formatMeasurement, formatNumber, formatQuantityInput } from '#lib/number-format';
 	import { formatDate as formatLocaleDate, numberLocale } from '#lib/i18n';
 	import { tick, untrack } from 'svelte';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { groupedMeasurementUnitOptions, measurementPairError, unitLabel } from '#lib/measurement-units';
 	import { recipeShoppingUnitOptions, scaleRecipeShoppingQuantity } from '#lib/recipe-shopping-quantity';
 	import { parseShoppingQuickEntry } from './quick-entry';
@@ -78,7 +80,7 @@
 	let quickCategory = $state('');
 	let quickNameInput = $state<HTMLInputElement | null>(null);
 	let quickPairSubmitted = $state(false);
-	let filter = $state<'open' | 'checked' | 'all'>('open');
+	let filter = $state<'open' | 'checked'>('open');
 	let shoppingMode = $state(false);
 	let checkedExpanded = $state(false);
 	let wakeLock: WakeLockSentinel | null = null;
@@ -757,18 +759,33 @@
 </svelte:head>
 
 {#snippet shoppingItemRow(item: ShoppingItem)}
-	<li use:swipeActions={{ complete: item.can_edit ? () => void setChecked(item, !item.is_checked) : undefined, delete: item.can_edit ? () => { itemToRemove = item; removeModalOpen = true; } : undefined }} class="flex min-h-20 min-w-0 flex-wrap items-center gap-3 px-3 py-3 sm:gap-4 sm:px-5">
+	<li use:swipeActions={{ complete: item.can_edit ? () => void setChecked(item, !item.is_checked) : undefined, delete: item.can_edit ? () => { itemToRemove = item; removeModalOpen = true; } : undefined }} class="flex min-h-16 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 sm:gap-x-4 sm:px-5">
 		<Checkbox checked={item.is_checked} disabled={!item.can_edit} aria-label={$t(item.is_checked ? 'Restore {item} to the list' : 'Check off {item}', { item: item.name })} onCheckedChange={(checked) => void setChecked(item, checked === true)} class="size-11 shrink-0 rounded-full border-line-strong bg-page text-accent-ink focus:ring-2 focus:ring-accent-ink/40 disabled:opacity-50" />
-		<div class="min-w-0 flex-1 basis-32">
+		<div class="min-w-0 flex-1 basis-24">
 			<p class="break-words {shoppingMode ? 'text-lg' : 'text-base'} font-medium leading-6 {item.is_checked ? 'text-ink-subtle line-through' : 'text-ink'}">{item.name}</p>
 			{#if item.is_checked && item.checked_at}<p class="mt-1 text-xs text-ink-subtle">{$t('Checked')} · {formatDate(item.checked_at)}</p>{/if}
 			{#if item.pantry_received}<p class="mt-1 text-xs text-ink-subtle">{$t('Added to your private pantry')}</p>{/if}
 		</div>
-		<span class="ml-auto min-w-16 shrink-0 text-right text-sm font-medium tabular-nums text-ink-secondary">
+		<span class="ml-auto shrink-0 sm:min-w-16 text-right text-sm font-medium tabular-nums text-ink-secondary">
 			{#if item.quantity}{formatMeasurement(item.quantity, item.unit)} {displayUnit(item.unit ?? '')}{:else}<span class="text-xs font-normal text-ink-subtle">{$t('Quantity not set')}</span>{/if}
 		</span>
 		{#if item.can_edit}
-			<div class="ml-14 flex w-full flex-wrap items-center gap-1 sm:ml-0 sm:w-auto sm:justify-end">
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger class="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-surface-subtle hover:text-ink focus-visible:ring-2 focus-visible:ring-accent-ink/40 focus-visible:outline-none sm:hidden" aria-label={$t('Actions for {item}', { item: item.name })}><Ellipsis aria-hidden="true" class="size-5" /></DropdownMenu.Trigger>
+				<DropdownMenu.Content variant="chrome" align="end" sideOffset={4}>
+					{#if item.is_checked}
+						<DropdownMenu.Item onSelect={() => void setChecked(item, false)}>{$t('Put back')}</DropdownMenu.Item>
+						{#if canAddToPantry && !item.pantry_received}<DropdownMenu.Item onSelect={() => askToAddToPantry([item])}>{$t('Add to pantry')}</DropdownMenu.Item>{/if}
+					{:else}
+						<DropdownMenu.Item disabled={shoppingMode || sortMode !== 'manual' || groupEdges.first.has(item.id)} onSelect={() => void moveItem(item, 'up')}>{$t('Move up')}</DropdownMenu.Item>
+						<DropdownMenu.Item disabled={shoppingMode || sortMode !== 'manual' || groupEdges.last.has(item.id)} onSelect={() => void moveItem(item, 'down')}>{$t('Move down')}</DropdownMenu.Item>
+					{/if}
+					<DropdownMenu.Item onSelect={() => startEdit(item)}>{$t(ACTION_LABELS.edit)}</DropdownMenu.Item>
+					<DropdownMenu.Separator />
+					<DropdownMenu.Item variant="destructive" onSelect={() => { itemToRemove = item; removeModalOpen = true; }}>{$t(ACTION_LABELS.remove)}</DropdownMenu.Item>
+				</DropdownMenu.Content>
+			</DropdownMenu.Root>
+			<div class="hidden items-center gap-1 sm:flex sm:justify-end">
 				{#if item.is_checked}
 					<Button variant="ghost" type="button" onclick={() => void setChecked(item, false)} class="min-h-10 rounded-lg border border-accent-ink/30 px-3 text-xs font-medium text-accent-ink hover:bg-accent/10">{$t('Put back')}</Button>
 					{#if canAddToPantry && !item.pantry_received}<Button size="small" variant="secondary" type="button" onclick={() => askToAddToPantry([item])} class="min-h-10">{$t('Add to pantry')}</Button>{/if}
@@ -971,14 +988,13 @@
 								<NativeSelect.Root variant="soft" id="shopping-filter" bind:value={filter} class="w-fit [&>select]:min-h-10 [&>select]:w-auto [&>select]:px-3 [&>select]:py-1 [&>select]:text-xs max-sm:[&>select]:text-base">
 									<NativeSelect.Option value="open">{$t("To buy")}</NativeSelect.Option>
 									<NativeSelect.Option value="checked">{$t("Checked")}</NativeSelect.Option>
-									<NativeSelect.Option value="all">{$t("All items")}</NativeSelect.Option>
 								</NativeSelect.Root>
 								<label class="sr-only" for="shopping-sort">{$t("Sort items")}</label>
 								<NativeSelect.Root variant="soft" id="shopping-sort" bind:value={sortMode} class="w-fit [&>select]:min-h-10 [&>select]:w-auto [&>select]:px-3 [&>select]:py-1 [&>select]:text-xs max-sm:[&>select]:text-base">
 									<NativeSelect.Option value="manual">{$t("List order")}</NativeSelect.Option>
 									<NativeSelect.Option value="name">{$t("Name A–Z")}</NativeSelect.Option>
 								</NativeSelect.Root>
-								<Button variant={shoppingMode ? 'primary' : 'ghost'} type="button" aria-pressed={shoppingMode} onclick={() => { shoppingMode = !shoppingMode; checkedExpanded = false; if (shoppingMode) filter = 'all'; }} class="min-h-11 rounded-lg px-3 text-xs sm:min-h-10">{$t(shoppingMode ? 'Exit shopping mode' : 'Shopping mode')}</Button>
+								<Button variant={shoppingMode ? 'primary' : 'ghost'} type="button" aria-pressed={shoppingMode} onclick={() => { shoppingMode = !shoppingMode; checkedExpanded = false; if (shoppingMode) filter = 'open'; }} class="min-h-11 rounded-lg px-3 text-xs sm:min-h-10">{$t(shoppingMode ? 'Exit shopping mode' : 'Shopping mode')}</Button>
 								{#if activeList.can_edit}
 									<Button size="small" variant="secondary" type="button" onclick={() => (renameModalOpen = true)} class="min-h-10">{$t("Rename list")}</Button>
 								{/if}
@@ -1023,7 +1039,7 @@
 							<EmptyState
 								variant="compact"
 								class="p-5"
-								title={items.length === 0 ? 'This list is ready for its first item.' : filter === 'open' ? 'Everything is checked off.' : filter === 'checked' ? 'No checked items yet.' : 'No items match this view.'}
+								title={items.length === 0 ? 'This list is ready for its first item.' : filter === 'checked' ? 'No checked items yet.' : 'Everything is checked off.'}
 								description={filter === 'checked' && checkedItems.length ? 'Checked items can be put back on the list at any time.' : 'Use Quick add above to keep the list current.'}
 							/>
 						{/if}

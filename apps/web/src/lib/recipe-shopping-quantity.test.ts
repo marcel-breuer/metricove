@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { recipeShoppingUnitOptions, scaleRecipeShoppingQuantity } from './recipe-shopping-quantity';
+import { scaleDisplayQuantity, recipeShoppingUnitOptions, scaleRecipeShoppingQuantity } from './recipe-shopping-quantity';
 
 describe('recipe shopping quantities', () => {
 	it('scales quantities to a selected serving count exactly', () => {
@@ -59,5 +59,19 @@ describe('recipe shopping quantities', () => {
 		expect(scaleRecipeShoppingQuantity('not-a-number', 'g', 'g', 1, 2)).toEqual({
 			quantity: 'not-a-number', unit: 'g', rounded: false, supported: false
 		});
+	});
+});
+
+describe('amounts shown while cooking', () => {
+	it('scales every amount, including inexact ones and items without a unit', () => {
+		expect(scaleDisplayQuantity('100', 3, 4)).toBe('133');
+		expect(scaleDisplayQuantity('1', 4, 6)).toBe('1.5');
+		expect(scaleDisplayQuantity('2', 4, 8)).toBe('4');
+	});
+
+	it('keeps the saved amount for the original or an invalid serving count', () => {
+		expect(scaleDisplayQuantity('0.125', 4, 4)).toBe('0.125');
+		expect(scaleDisplayQuantity('300', 4, 0)).toBe('300');
+		expect(scaleDisplayQuantity('300', null, 2)).toBe('300');
 	});
 });

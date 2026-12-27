@@ -18,7 +18,7 @@
 	import { t, uiLanguage } from '#lib/i18n';
 	import { unitLabel } from '#lib/measurement-units';
 	import { formatMeasurement } from '#lib/number-format';
-	import { scaleRecipeShoppingQuantity } from '#lib/recipe-shopping-quantity';
+	import { scaleDisplayQuantity } from '#lib/recipe-shopping-quantity';
 	import type { Recipe, RecipeResponse } from '#lib/recipes';
 	import Badge from '#lib/ui/Badge.svelte';
 	import BackLink from '#lib/ui/BackLink.svelte';
@@ -59,7 +59,7 @@
 	let cookPreviewLoading = $state(false);
 	let cookKey = $state('');
 	let cookServings = $state(1);
-	let recipeServings = $state('2');
+	let recipeServings = $state<string | number>('1');
 
 	function addRecipeToPlan(current: Recipe): void {
 		void goto('/modules/meal_planning', { state: { recipeToPlan: { id: current.id, servings: current.servings } } });
@@ -98,7 +98,7 @@
 			if (!Number.isInteger(id) || id <= 0) throw new Error('This recipe is unavailable to your account.');
 			const result = await recipeRequest<RecipeResponse>(`/api/recipes/${id}`);
 			recipe = result.recipe ?? null;
-			recipeServings = String(recipe?.servings ?? 2);
+			recipeServings = String(recipe?.servings ?? 1);
 			if (!recipe) throw new Error('This recipe is unavailable to your account.');
 		} catch (cause) {
 			recipe = null;
@@ -138,17 +138,13 @@
 		message = 'Recipe updated.';
 		if (saved) {
 			recipe = saved;
-			recipeServings = String(saved.servings ?? 2);
+			recipeServings = String(saved.servings ?? 1);
 		}
 		else await loadRecipe(recipeId);
 	}
 
-	function scaledAmount(ingredient: Recipe['ingredients'][number]): string | null {
-		if (!ingredient.quantity || !ingredient.unit || !recipe?.servings) return ingredient.quantity;
-		const targetServings = Number(recipeServings);
-		if (!Number.isInteger(targetServings) || targetServings < 1 || targetServings > 1000) return ingredient.quantity;
-		const scaled = scaleRecipeShoppingQuantity(ingredient.quantity, ingredient.unit, ingredient.unit, recipe.servings, targetServings);
-		return scaled.supported ? scaled.quantity : ingredient.quantity;
+	function scaledAmount(quantity: string): string {
+		return scaleDisplayQuantity(quantity, recipe?.servings ?? null, Number(recipeServings));
 	}
 
 	async function openCook(current: Recipe): Promise<void> {
@@ -240,11 +236,13 @@
 					<span>{$t(recipe.ingredients.length === 1 ? '{count} ingredient' : '{count} ingredients', { count: recipe.ingredients.length })}</span>
 					{#if recipe.needs_review}<Badge tone="warning">{$t('Needs review')}</Badge>{/if}
 				</p>
-				<label for="recipe-display-servings" class="mt-4 inline-flex min-h-11 items-center gap-3 rounded-xl border border-line bg-surface-subtle px-3 text-sm font-medium text-ink-secondary">
-					{$t('Servings')}
-					<Input id="recipe-display-servings" type="number" min="1" max="1000" step="1" bind:value={recipeServings} aria-label={$t('Servings')} class="min-h-9 w-20 border-0 bg-transparent px-1 text-center text-base font-semibold tabular-nums text-ink focus:ring-2 focus:ring-accent-ink/40" />
-				</label>
-				<p class="mt-2 text-xs text-ink-muted" aria-live="polite">{$t('Ingredient amounts scale with the serving count.')}</p>
+				{#if recipe.servings}
+					<label for="recipe-display-servings" class="mt-4 inline-flex min-h-11 items-center gap-3 rounded-xl border border-line bg-surface-subtle px-3 text-sm font-medium text-ink-secondary">
+						{$t('Servings')}
+						<Input id="recipe-display-servings" type="number" min="1" max="1000" step="1" bind:value={recipeServings} aria-label={$t('Servings')} class="min-h-9 w-20 border-0 bg-transparent px-1 text-center text-base font-semibold tabular-nums text-ink focus:ring-2 focus:ring-accent-ink/40" />
+					</label>
+					<p class="mt-2 text-xs text-ink-muted" aria-live="polite">{$t('Ingredient amounts scale with the serving count.')}</p>
+				{/if}
 			{/if}{/snippet}
 			{#snippet actions()}
 				{#if recipe}
@@ -269,7 +267,10 @@
 				<ul class={recipeIngredientsClass}>
 					{#each recipe.ingredients as ingredient (ingredient.id)}
 						<li class="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 py-2.5">
-							{#if ingredient.quantity}<span class="tabular-nums text-accent-ink">{formatMeasurement(scaledAmount(ingredient), ingredient.unit ?? '')}{ingredient.unit ? ` ${unitLabel(ingredient.unit, $uiLanguage)}` : ''}</span>{/if}{#if !ingredient.quantity}<span class="text-xs leading-5 text-warning">{$t('Amount missing')}</span>{:else if !ingredient.unit}<span class="text-xs leading-5 text-warning">{$t('Unit missing')}</span>{/if}
+							<span class="tabular-nums text-accent-ink">
+								{#if ingredient.quantity}{formatMeasurement(scaledAmount(ingredient.quantity), ingredient.unit ?? '')}{ingredient.unit ? ` ${unitLabel(ingredient.unit, $uiLanguage)}` : ''}{/if}
+								{#if !ingredient.quantity}<span class="text-xs text-warning">{$t('Amount missing')}</span>{:else if !ingredient.unit}<span class="block text-xs text-warning">{$t('Unit missing')}</span>{/if}
+							</span>
 							<span class="text-ink">
 								{ingredient.name}{#if ingredient.note}<span class="text-ink-muted"> · {ingredient.note}</span>{/if}
 							</span>

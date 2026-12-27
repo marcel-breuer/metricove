@@ -15,7 +15,7 @@
 	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import { t, uiLanguage } from '#lib/i18n';
 	import { formatNumber } from '#lib/number-format';
-	import { formatDate as formatLocaleDate } from '#lib/i18n';
+	import { formatDate as formatLocaleDate, formatDateRange } from '#lib/i18n';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { getContext } from 'svelte';
@@ -385,6 +385,12 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 		return date ? formatLocaleDate(date, options) : '';
 	}
 
+	const weekLabel = $derived.by(() => {
+		const start = parseMealPlanDate(weekStart);
+		const end = parseMealPlanDate(addDays(weekStart, 6));
+		return start && end ? formatDateRange(start, end, { month: 'short', day: 'numeric' }) : '';
+	});
+
 	function mondayOf(date: Date): string {
 		const local = new Date(date.getFullYear(), date.getMonth(), date.getDate());
 		const offset = (local.getDay() + 6) % 7;
@@ -460,9 +466,8 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 			<div class="flex w-full min-w-0 items-center gap-1 overflow-x-auto" role="group" aria-label={$t('Week controls')}>
 				<div class="flex h-9 shrink-0 items-center rounded-full border border-line bg-page">
 					<Button variant="ghost" type="button" onclick={() => changeWeek(-1)} aria-label={$t('Previous week')} class="size-9 min-w-9 rounded-full p-0 text-lg">‹</Button>
-					<div class="min-w-0 px-1 text-center text-[11px] font-medium tabular-nums text-ink" aria-live="polite">
-						<span class="inline min-[380px]:hidden">{formatDay(weekStart, { month: 'numeric', day: 'numeric' })}–{formatDay(addDays(weekStart, 6), { day: 'numeric' })}</span>
-						<span class="hidden min-[380px]:inline">{formatDay(weekStart, { month: 'short', day: 'numeric' })}–{formatDay(addDays(weekStart, 6), { day: 'numeric' })}</span>
+					<div class="min-w-0 px-1 text-center text-xs font-medium tabular-nums text-ink" aria-live="polite">
+						{weekLabel}
 					</div>
 					<Button variant="ghost" type="button" onclick={() => changeWeek(1)} aria-label={$t('Next week')} class="size-9 min-w-9 rounded-full p-0 text-lg">›</Button>
 				</div>
@@ -481,7 +486,7 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 				{/if}
 				{#if canAddShoppingItems}
 						<Button variant="primary" onclick={() => void goto(`/modules/shopping?week_start=${weekStart}#meal-suggestions-title`)} aria-label={$t('Add ingredients to shopping list')} class="min-h-11 shrink-0 gap-1.5 px-2.5 text-xs">
-						<Plus aria-hidden="true" class="size-4" /><span class="hidden min-[380px]:inline md:hidden">{$t($uiLanguage === 'de' ? 'Ingredients' : 'Add')}</span><span class="hidden md:inline">{$t('Add ingredients')}</span>
+						<Plus aria-hidden="true" class="size-4" /><span class="hidden min-[380px]:inline">{$t('Ingredients')}</span>
 					</Button>
 				{/if}
 			</div>
@@ -554,7 +559,7 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 		<Card variant="surface" class="p-7 text-sm leading-6 text-ink-muted">{$t("Meal Planning is enabled, but your account does not have read-only permission. Ask a household administrator to grant it.")}</Card>
 	{:else}
 		{#if week?.slots.length === 0}<EmptyState variant="compact" title={$t('No meals are planned for this week.')} />{/if}
-		{#if canCreate && week?.slots.length}<p class="text-xs text-ink-muted">{$t('Drag or use Move to reschedule a meal. Shopping changes only after review. Recipe links follow your access.')}</p>{/if}
+		{#if canCreate && week?.slots.length}<p class="text-xs text-ink-muted">{$t('Drag a meal to another day or choose Move in its menu.')}</p>{/if}
 		<div class="hidden overflow-x-auto md:block">
 			<table class="w-full table-fixed border-separate border-spacing-1 text-left">
 				<caption class="sr-only">{$t('Weekly meal plan by day and meal')}</caption>
@@ -589,7 +594,7 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 							{#if day === localDateKey(new Date())}<span class="size-2 shrink-0 rounded-full bg-accent-ink" aria-hidden="true"></span>{/if}
 							{formatDay(day, { weekday: 'long', month: 'short', day: 'numeric' })}
 						</h3>
-						<span class="shrink-0 text-xs tabular-nums text-ink-subtle">{formatNumber(slotsFor(day).length)} {$t('meals')}</span>
+						<span class="shrink-0 text-xs tabular-nums text-ink-subtle">{formatNumber(slotsFor(day).length)} {slotsFor(day).length === 1 ? $t('meal') : $t('meals')}</span>
 					</header>
 					<div class="space-y-2 p-2">
 						{#each mealTypes as entry (entry.key)}

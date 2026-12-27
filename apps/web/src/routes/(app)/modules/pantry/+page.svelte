@@ -4,8 +4,9 @@
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import IngredientCombobox from '#lib/ui/IngredientCombobox.svelte';
-import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
-import { Ellipsis, Minus, Plus } from '@lucide/svelte';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+	import { quickStockDelta } from './stock-step';
+	import { Ellipsis, Minus, Plus } from '@lucide/svelte';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
@@ -256,7 +257,7 @@ import { Ellipsis, Minus, Plus } from '@lucide/svelte';
 		try {
 			await api(`/api/pantry/${item.id}/adjustments`, 'POST', {
 				expected_version: item.version,
-				quantity_delta: canonicalizeDecimalInput(amount, $numberLocale),
+				quantity_delta: amount,
 				note
 			});
 			message = 'Stock adjustment recorded.';
@@ -273,16 +274,19 @@ import { Ellipsis, Minus, Plus } from '@lucide/svelte';
 	}
 
 	async function quickAdjust(item: PantryItem, direction: 1 | -1): Promise<void> {
-		const quantity = Number(item.quantity);
-		if (direction < 0 && quantity <= 0) return;
-		const delta = direction > 0 ? '1' : `-${quantity > 1 ? '1' : item.quantity}`;
-		await recordAdjustment(item, delta, null);
+		if (direction < 0 && Number(item.quantity) <= 0) return;
+		await recordAdjustment(item, quickStockDelta(item.quantity, item.unit, direction), null);
+	}
+
+	function stepLabel(item: PantryItem, direction: 1 | -1): string {
+		const amount = quickStockDelta(item.quantity, item.unit, direction).replace('-', '');
+		return $t(direction > 0 ? 'Increase {item} by {amount}' : 'Decrease {item} by {amount}', { item: item.name, amount: `${formatMeasurement(amount, item.unit)} ${displayUnit(item.unit)}` });
 	}
 
 	async function saveAdjustment(event: SubmitEvent): Promise<void> {
 		event.preventDefault();
 		if (!adjustmentItem) return;
-		if (await recordAdjustment(adjustmentItem, adjustment, adjustmentNote || null)) {
+		if (await recordAdjustment(adjustmentItem, canonicalizeDecimalInput(adjustment, $numberLocale), adjustmentNote || null)) {
 			adjustmentItem = null;
 			adjustmentOpen = false;
 		}
@@ -339,11 +343,10 @@ import { Ellipsis, Minus, Plus } from '@lucide/svelte';
 	}
 
 	function expiryLabel(status: PantryExpiryStatus, date: string | null): string {
-		if (!date || status === 'none') return 'No best-before date';
-		if (status === 'expired') return `Expired · ${formatDate(date)}`;
-		if (status === 'today') return `Best before today · ${formatDate(date)}`;
-		if (status === 'soon') return `Best before ${formatDate(date)}`;
-		return `Best before ${formatDate(date)}`;
+		if (!date || status === 'none') return $t('No best-before date');
+		if (status === 'expired') return `${$t('Expired')} · ${formatDate(date)}`;
+		if (status === 'today') return `${$t('Best before today')} · ${formatDate(date)}`;
+		return $t('Best before {date}', { date: formatDate(date) });
 	}
 
 	function expiryTone(status: PantryExpiryStatus): string {
@@ -501,23 +504,23 @@ import { Ellipsis, Minus, Plus } from '@lucide/svelte';
 					{#each items as item (item.id)}
 						<Card as="article" variant="surface" class="overflow-hidden ">
 							<div use:swipeActions={{ delete: item.can_edit ? () => { itemToDelete = item; deleteOpen = true; } : undefined }} class="p-5">
-								<div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-									<div class="min-w-0">
+								<div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+									<div class="min-w-32 flex-1">
 										<div class="flex flex-wrap items-center gap-2">
 											<h3 class="truncate text-lg font-semibold text-ink">{item.name}</h3>
 											<Badge class="px-2.5 py-1 text-[11px] font-medium {item.visibility === 'household' ? 'border-accent-ink/20 bg-accent/10 text-accent-ink' : 'border-line bg-surface/[0.04] text-ink-muted'} leading-[1.5] whitespace-normal">{$t(item.visibility === 'household' ? 'Household' : 'Private')}</Badge>
 													{#if isPantryLowStock(item.quantity, item.min_quantity)}<Badge class="border-warning/25 bg-warning/10 px-2.5 py-1 text-[11px] font-medium leading-[1.5] text-warning">{$t('Low stock')}</Badge>{/if}
 										</div>
 										<p class="mt-2 text-2xl font-semibold tracking-tight text-positive">{formatMeasurement(item.quantity, item.unit)} <span class="text-base font-medium text-positive/70">{displayUnit(item.unit)}</span></p>
-										<div class="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-ink-muted">
+										<div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-muted">
 											{#if item.location}<span>{$t("Stored in")} {item.location}</span>{/if}
 											<Badge class="px-2 py-1 {expiryTone(item.expiry_status)} font-normal leading-4 whitespace-normal">{expiryLabel(item.expiry_status, item.best_before_on)}</Badge>
 										</div>
 									</div>
 									<div class="flex items-center gap-2 sm:justify-end">
 										{#if item.can_edit}
-										<Button variant="ghost" type="button" disabled={saving || Number(item.quantity) <= 0} aria-label={$t('Decrease {item}', { item: item.name })} onclick={() => void quickAdjust(item, -1)} class="size-11 min-w-11 rounded-full border border-line-strong bg-page p-0 text-ink-secondary hover:border-accent-ink/40 hover:text-accent-ink disabled:opacity-40"><Minus aria-hidden="true" class="size-4" /></Button>
-											<Button variant="ghost" type="button" disabled={saving} aria-label={$t('Increase {item}', { item: item.name })} onclick={() => void quickAdjust(item, 1)} class="size-11 min-w-11 rounded-full border border-line-strong bg-page p-0 text-ink-secondary hover:border-accent-ink/40 hover:text-accent-ink disabled:opacity-40"><Plus aria-hidden="true" class="size-4" /></Button>
+										<Button variant="ghost" type="button" disabled={saving || Number(item.quantity) <= 0} aria-label={stepLabel(item, -1)} title={stepLabel(item, -1)} onclick={() => void quickAdjust(item, -1)} class="size-11 min-w-11 rounded-full border border-line-strong bg-page p-0 text-ink-secondary hover:border-accent-ink/40 hover:text-accent-ink disabled:opacity-40"><Minus aria-hidden="true" class="size-4" /></Button>
+											<Button variant="ghost" type="button" disabled={saving} aria-label={stepLabel(item, 1)} title={stepLabel(item, 1)} onclick={() => void quickAdjust(item, 1)} class="size-11 min-w-11 rounded-full border border-line-strong bg-page p-0 text-ink-secondary hover:border-accent-ink/40 hover:text-accent-ink disabled:opacity-40"><Plus aria-hidden="true" class="size-4" /></Button>
 										{/if}
 										<DropdownMenu.Root>
 											<DropdownMenu.Trigger class="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-page text-ink-secondary hover:bg-surface-subtle focus-visible:ring-2 focus-visible:ring-accent-ink/40 focus-visible:outline-none" aria-label={$t('Actions for {item}', { item: item.name })}>

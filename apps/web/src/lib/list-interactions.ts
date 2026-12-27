@@ -46,10 +46,6 @@ export function shoppingGroupEdges(
 	return { first: new Set(pairs.map(([first]) => first.id)), last: new Set(pairs.map(([, last]) => last.id)) };
 }
 
-export function shouldCollapseCheckedItems(shoppingMode: boolean, expanded: boolean): boolean {
-	return shoppingMode && !expanded;
-}
-
 export type SwipeCallbacks = { complete?: () => void; delete?: () => void };
 
 export function swipeActions(node: HTMLElement, callbacks: SwipeCallbacks) {

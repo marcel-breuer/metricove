@@ -16,7 +16,7 @@
 	import Modal from '#lib/ui/Modal.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
-	import { t, uiLanguage } from '#lib/i18n';
+	import { t } from '#lib/i18n';
 	import { formatNumber } from '#lib/number-format';
 	import type { CatalogIngredient } from '#lib/ingredients';
 
@@ -243,7 +243,7 @@
 			['Shopping', ingredient.usage_counts?.shopping],
 			['Pantry', ingredient.usage_counts?.pantry]
 		] as const;
-		return parts.filter(([, count]) => count !== null && count !== undefined).map(([label, count]) => `${$t(label)}: ${formatNumber(count)}`).join(' · ');
+		return parts.filter(([, count]) => count).map(([label, count]) => `${$t(label)}: ${formatNumber(count ?? 0)}`).join(' · ');
 	}
 
 	function recipeImpact(ingredient: CatalogIngredient): string {
@@ -268,7 +268,7 @@
 {/snippet}
 
 <div class="mx-auto max-w-5xl space-y-6">
-	<PageHeading area="Kitchen" title={$uiLanguage === 'de' ? $t('Ingredient catalog page title') : $t('Ingredient catalog')} translateTitle={false} description="Manage shared ingredient names used by recipes, shopping and pantry." />
+	<PageHeading area="Kitchen" title="Ingredient catalog" description="Manage shared ingredient names used by recipes, shopping and pantry." />
 	{#if message}<Notice tone="success" message={message} />{/if}
 	{#if error}<Notice tone="error" message={error} />{/if}
 	{#if !shell.loading && !canView}
@@ -303,7 +303,7 @@
 				</NativeSelect.Root>
 			</label>
 		</div>
-		{#if pagination.total > 0}<p class="text-sm text-ink-muted" aria-live="polite">{$t('Showing {start}–{end} of {total} ingredients', { start: formatNumber((catalogPage - 1) * Number(pageSize) + 1), end: formatNumber(Math.min(catalogPage * Number(pageSize), pagination.total)), total: formatNumber(pagination.total) })}</p>{/if}
+		{#if pagination.total > 0}<p class="text-sm text-ink-muted" aria-live="polite">{$t('Showing {start}–{end} of {total} ingredients', { start: formatNumber((catalogPage - 1) * Number(pageSize) + 1), end: formatNumber(Math.min(catalogPage * Number(pageSize), pagination.total)), total: formatNumber(pagination.total) })}</p>{#if canEdit}<p class="text-xs text-ink-muted">{$t('Ingredients with references cannot be deleted.')}</p>{/if}{/if}
 		<Card variant="surface" class="overflow-hidden">
 			{#if loading}
 				<Skeleton variant="list" label={$t('Loading ingredients…')} class="p-6" />
@@ -316,18 +316,18 @@
 					<table class="w-full table-fixed text-left text-sm">
 						<caption class="sr-only">{$t('Ingredient catalog')}</caption>
 						<thead class="border-b border-line bg-surface/[0.03] text-xs font-medium text-ink-muted">
-							<tr><th scope="col" class="w-[27%] px-4 py-3">{$t('Ingredient name')}</th><th scope="col" class="px-4 py-3">{$t('Usage')}</th><th scope="col" class="w-[34%] px-4 py-3 text-right">{$t('Actions')}</th></tr>
+							<tr><th scope="col" class="w-[27%] px-4 py-3">{$t('Ingredient name')}</th><th scope="col" class="px-4 py-3">{$t('Usage')}</th><th scope="col" class="w-[42%] px-4 py-3 text-right">{$t('Actions')}</th></tr>
 						</thead>
 						<tbody class="divide-y divide-line">
 							{#each ingredients as ingredient (ingredient.id)}
-								<tr class="align-top">
+								<tr class="align-middle">
 									<td class="px-4 py-3">
 										<p class="break-words font-semibold text-ink">{ingredient.name}</p>
 										{#if ingredient.category}<p class="mt-0.5 text-xs text-ink-muted">{ingredient.category}</p>{/if}
 									</td>
 									<td class="px-4 py-3 text-xs text-ink-subtle">
-										<p>{#if usageText(ingredient)}{usageText(ingredient)}{:else}{$t('No visible references')}{/if}</p>
-										{#if canEdit && usageTotal(ingredient) !== 0}<p class="mt-1">{$t(usageTotal(ingredient) === null ? 'Usage counts must be visible before deletion.' : 'Ingredients with references cannot be deleted.')}</p>{/if}
+										<p>{#if usageText(ingredient)}{usageText(ingredient)}{:else}{$t(usageTotal(ingredient) === 0 ? 'Not used' : 'No visible references')}{/if}</p>
+										{#if canEdit && usageTotal(ingredient) === null}<p class="mt-1">{$t('Usage counts must be visible before deletion.')}</p>{/if}
 									</td>
 									<td class="px-4 py-2">{@render ingredientActions(ingredient)}</td>
 								</tr>
@@ -343,10 +343,10 @@
 								{#if ingredient.category}<p class="mt-1 text-xs text-ink-muted">{ingredient.category}</p>{/if}
 							</div>
 							<div class="text-xs text-ink-subtle">
-								{#if usageText(ingredient)}{usageText(ingredient)}{:else}{$t('No visible references')}{/if}
+								{#if usageText(ingredient)}{usageText(ingredient)}{:else}{$t(usageTotal(ingredient) === 0 ? 'Not used' : 'No visible references')}{/if}
 							</div>
 							{@render ingredientActions(ingredient)}
-							{#if canEdit && usageTotal(ingredient) !== 0}<p class="text-xs text-ink-subtle">{$t(usageTotal(ingredient) === null ? 'Usage counts must be visible before deletion.' : 'Ingredients with references cannot be deleted.')}</p>{/if}
+							{#if canEdit && usageTotal(ingredient) === null}<p class="text-xs text-ink-subtle">{$t('Usage counts must be visible before deletion.')}</p>{/if}
 						</li>
 					{/each}
 				</ul>
