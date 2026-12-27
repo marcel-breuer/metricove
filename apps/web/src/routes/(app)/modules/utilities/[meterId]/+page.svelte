@@ -2,7 +2,7 @@
 	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
-	import { chartTip } from '#lib/ui/chart-tip';
+	import Chart, { type ChartArea } from '#lib/ui/Chart.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import Button from '#lib/ui/Button.svelte';
@@ -89,10 +89,26 @@
 	let readingModalOpen = $state(false);
 	let correctionModalOpen = $state(false);
 
-	const chartData = $derived(readings.filter((reading) => reading.consumption_since_previous !== null).slice(-12));
-	const chartMaximum = $derived(Math.max(1, ...chartData.map((reading) => Number(reading.consumption_since_previous ?? 0))));
+	const chartData = $derived(readings.slice(-12));
 	const alertCount = $derived(readings.filter((reading) => reading.alert).length);
 	const latestUsage = $derived([...readings].reverse().find((reading) => reading.consumption_since_previous !== null) ?? null);
+	const previousUsage = $derived([...readings].reverse().filter((reading) => reading.consumption_since_previous !== null)[1] ?? null);
+	const usageDelta = $derived(latestUsage && previousUsage
+		? Number(latestUsage.consumption_since_previous) - Number(previousUsage.consumption_since_previous)
+		: null);
+
+	function chartArea(meterType: string): ChartArea {
+		return meterType === 'electricity' || meterType === 'gas' || meterType === 'water' ? meterType : 'home-mobility';
+	}
+
+	function intervalSummary(): string {
+		if (usageDelta === null || !meter) return $t('No previous interval to compare.');
+		if (usageDelta === 0) return $t('Same as the previous interval.');
+		const measurement = `${formatMeasurement(Math.abs(usageDelta), undefined, $numberLocale)} ${meter.unit}`;
+		return usageDelta > 0
+			? $t('{measurement} more than the previous interval.', { measurement })
+			: $t('{measurement} less than the previous interval.', { measurement });
+	}
 
 	$effect(() => { if (!shell.loading) void loadMeter(); });
 
@@ -337,7 +353,7 @@
 	<section class="mx-auto max-w-screen-xl">
 		<BackLink href="/modules/utilities" label={$t('All meters')} />
 		<PageHeading class="mt-5" area="Home & mobility" title={meter?.name ?? ''} translateTitle={false}>
-			{#snippet details()}{#if meter}<p class="mt-2 text-sm text-ink-muted">{meter.meter_label} · {$t(visibilityLabel(meter.visibility))}</p><Markdown class="mt-2 max-w-2xl text-sm leading-6 text-ink-muted" value={meter.description ?? $t('Readings are cumulative. Consumption is calculated from adjacent dates in chronological order.')} />{/if}{/snippet}
+			{#snippet details()}{#if meter}<p class="mt-2 text-sm text-ink-muted">{meter.meter_label} · {$t(visibilityLabel(meter.visibility))}</p>{#if meter.description}<Markdown class="mt-2 max-w-2xl text-sm leading-6 text-ink-muted" value={meter.description} />{/if}{/if}{/snippet}
 			{#snippet actions()}
 				{#if meter}
 				<div class="flex flex-wrap items-center gap-2">
@@ -373,23 +389,30 @@
 
 		<RecordTabs tabs={meterTabs}>
 		<Tabs.Content value="overview" class="mt-8 space-y-8">
-		<div class="grid gap-3 sm:grid-cols-2"><Card variant="surface" class=" px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Latest interval")}</span><span class="mt-1 block text-lg font-semibold text-ink">{formatMeasurement(latestUsage?.consumption_since_previous, meter.unit)} <span class="text-sm font-medium text-ink-muted">{meter.unit}</span></span></Card><Card variant="surface" class=" px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Alerts")}</span><span class="mt-1 block text-lg font-semibold {alertCount > 0 ? 'text-warning' : 'text-ink'}">{formatNumber(alertCount)}</span></Card></div>
-		<Card as="section" variant="surface" class=" p-5 sm:p-7" aria-labelledby="trend-heading">
-			<div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-sm font-medium text-accent-ink">{$t("Consumption trend")}</p><h2 id="trend-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Usage between readings")}</h2></div><p class="text-xs text-ink-subtle">{$t("Latest")} {formatNumber(chartData.length)} {$t("intervals ·")} {meter.unit}</p></div>
-			{#if chartData.length === 0}
-				<Alert variant="plain" role="status" class="mt-5 rounded-xl border border-line bg-page px-4 py-5 text-sm text-ink-muted">{$t("Add a second dated reading to see consumption.")}</Alert>
-			{:else}
-				<div class="mt-5 overflow-x-auto"><svg class="h-48 min-w-[34rem] w-full" viewBox="0 0 720 190" role="img" aria-label={$t("Bar chart of consumption between consecutive meter readings")}>
-					<line x1="30" y1="155" x2="700" y2="155" stroke="#334155" stroke-width="1" />
-					{#each chartData as reading, index (reading.id)}
-						{@const barWidth = Math.min(36, 560 / chartData.length)}
-						{@const x = 48 + index * (620 / chartData.length)}
-						{@const height = Math.max(3, Number(reading.consumption_since_previous ?? 0) / chartMaximum * 118)}
-						<rect use:chartTip={`${formatDate(reading.reading_date)}: ${formatMeasurement(reading.consumption_since_previous, meter.unit)} ${meter.unit}${$t(reading.alert ? ' — alert' : '')}`} x={x} y={155 - height} width={barWidth} height={height} rx="5" fill={reading.alert ? '#fbbf24' : '#67e8f9'} opacity="0.9" />
-						<text x={x + barWidth / 2} y="174" text-anchor="middle" fill="#94a3b8" font-size="10">{formatDate(reading.reading_date, { month: '2-digit', day: '2-digit' })}</text>
-					{/each}
-				</svg></div>
-			{/if}
+		<Card as="section" variant="surface" class="min-w-0 p-5 sm:p-7" aria-labelledby="latest-interval-heading">
+			<div class="flex flex-wrap items-end justify-between gap-3">
+				<div>
+					<p class="text-sm font-medium text-ink-muted">{$t('Latest interval')}</p>
+					<h2 id="latest-interval-heading" class="mt-1 text-4xl font-semibold tabular-nums text-ink sm:text-5xl">{latestUsage ? formatMeasurement(latestUsage.consumption_since_previous, meter.unit) : '—'} <span class="text-lg font-medium text-ink-muted sm:text-xl">{meter.unit}</span></h2>
+					<p class="mt-2 text-sm text-ink-muted">{latestUsage ? formatDate(latestUsage.reading_date) : $t('No readings have been recorded yet.')}</p>
+					<p class="mt-1 text-sm text-ink-secondary">{intervalSummary()}</p>
+				</div>
+				{#if alertCount > 0}<p class="text-sm font-medium text-warning">{$t('{count} usage alerts', { count: formatNumber(alertCount) })}</p>{/if}
+			</div>
+			<Chart
+				class="mt-6"
+				title={$t('Consumption history')}
+				area={chartArea(meter.meter_type)}
+				kind="bar"
+				unit={meter.unit}
+				seriesLabel={$t('Consumption')}
+				summary={$t('Values recorded by date.')}
+				formatValue={(value) => formatMeasurement(value, undefined, $numberLocale)}
+				points={chartData.map((reading) => ({
+					label: formatDate(reading.reading_date, { month: 'short', day: 'numeric' }),
+					value: reading.consumption_since_previous === null ? null : Number(reading.consumption_since_previous)
+				}))}
+			/>
 		</Card>
 		<Card as="section" variant="surface" class=" p-5 sm:p-7" aria-labelledby="tariffs-heading">
 			<div class="flex flex-wrap items-start justify-between gap-3"><div><p class="text-sm font-medium text-accent-ink">{$t('Tariffs')}</p><h2 id="tariffs-heading" class="mt-1 text-xl font-semibold text-ink">{$t('Costs and advance payments')}</h2></div>
@@ -414,6 +437,7 @@
 		</Tabs.Content>
 
 		<Tabs.Content value="readings" class="mt-8">
+		<p class="mb-4 text-sm leading-6 text-ink-muted">{$t('Readings are cumulative. Consumption is calculated from adjacent dates in chronological order.')}</p>
 		<div class="grid gap-8">
 			{#if canCreate}
 				<Modal bind:open={readingModalOpen} title={$t('Add reading')}>

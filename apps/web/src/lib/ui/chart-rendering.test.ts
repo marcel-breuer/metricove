@@ -24,7 +24,7 @@ describe('shared charts', () => {
 		expect(body).toContain('Datentabelle anzeigen');
 		expect(body).toContain('Diagrammdaten');
 		expect(body).toContain('Januar');
-		expect(body).toContain('--chart-color: var(--color-area-electricity, var(--color-accent))');
+		expect(body).toContain('--chart-color: var(--color-area-electricity)');
 	});
 
 	it('renders gaps and a second series with separate labels and a textual distinction', () => {
@@ -52,7 +52,7 @@ describe('shared charts', () => {
 		const decorative = render(Sparkline, { props: { values: [2, 3, null, 4] } }).body;
 		const named = render(Sparkline, { props: { values: [2, 3, null, 4], label: 'Monthly trend' } }).body;
 		expect(decorative).toContain('aria-hidden="true"');
-		expect(decorative).toContain('--chart-color: var(--color-area-data, var(--color-accent))');
+		expect(decorative).toContain('--chart-color: var(--color-area-data)');
 		expect(named).toContain('role="img"');
 		expect(named).toContain('aria-label="Monthly trend"');
 	});

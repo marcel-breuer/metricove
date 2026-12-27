@@ -4,6 +4,25 @@
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+@theme static {
+	--color-area-today: #5145cd;
+	--color-area-today-tint: #eeedff;
+	--color-area-household: #2365bd;
+	--color-area-household-tint: #e8f1ff;
+	--color-area-kitchen: #b4490e;
+	--color-area-kitchen-tint: #fff0e4;
+	--color-area-home-mobility: #7541b8;
+	--color-area-home-mobility-tint: #f2eaff;
+	--color-area-data: #b22370;
+	--color-area-data-tint: #fdeaf2;
+	--color-area-electricity: #8b5a00;
+	--color-area-electricity-tint: #fff5d6;
+	--color-area-gas: #b33a20;
+	--color-area-gas-tint: #fff0ec;
+	--color-area-water: #087e9d;
+	--color-area-water-tint: #e4f7fc;
+}
+
 /* shadcn's semantic palette follows the active Metricove theme. */
 @theme inline {
 	--color-background: var(--background);
@@ -49,23 +68,6 @@
 	--color-control: #f2f4f6;
 	--color-control-line: #7f8891;
 	--color-overlay: rgb(20 23 26 / 54%);
-
-	--color-area-today: #5145cd;
-	--color-area-today-tint: #eeedff;
-	--color-area-household: #2365bd;
-	--color-area-household-tint: #e8f1ff;
-	--color-area-kitchen: #b4490e;
-	--color-area-kitchen-tint: #fff0e4;
-	--color-area-home-mobility: #7541b8;
-	--color-area-home-mobility-tint: #f2eaff;
-	--color-area-data: #b22370;
-	--color-area-data-tint: #fdeaf2;
-	--color-area-electricity: #8b5a00;
-	--color-area-electricity-tint: #fff5d6;
-	--color-area-gas: #b33a20;
-	--color-area-gas-tint: #fff0ec;
-	--color-area-water: #087e9d;
-	--color-area-water-tint: #e4f7fc;
 
 	--animate-drawer-in: drawer-in 160ms ease-out;
 

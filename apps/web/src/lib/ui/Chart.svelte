@@ -45,7 +45,7 @@
 	let focusedIndex = $state<number | null>(null);
 	const componentId = $props.id();
 	const tooltipId = `${componentId}-tooltip`;
-	const areaColor = $derived(`var(--color-area-${area}, var(--color-accent))`);
+	const areaColor = $derived(`var(--color-area-${area})`);
 	const values = $derived(points.map((point) => point.value));
 	const secondaryValues = $derived(secondary ? points.map((_, index) => secondary.values[index] ?? null) : []);
 	const geometry = $derived(createChartGeometry(values, width, { secondaryValues }));

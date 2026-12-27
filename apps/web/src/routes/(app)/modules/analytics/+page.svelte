@@ -1,18 +1,19 @@
 <script lang="ts">
 	import ErrorState from '#lib/ui/ErrorState.svelte';
-	import { chartTip } from '#lib/ui/chart-tip';
+	import Chart from '#lib/ui/Chart.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import Button from '#lib/ui/Button.svelte';
 	import { Card } from '#lib/components/ui/card/index.js';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import Badge from '#lib/ui/Badge.svelte';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import Notice from '#lib/ui/Notice.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
-	import { formatDate, t, uiLanguage } from '#lib/i18n';
+	import { formatDate, numberLocale, t, uiLanguage } from '#lib/i18n';
 	import { goto } from '$app/navigation';
 	import { getContext } from 'svelte';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
@@ -20,6 +21,7 @@
 	import Modal from '#lib/ui/Modal.svelte';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import { formatMeasurement, formatNumber } from '#lib/number-format';
+	import { MoreHorizontal } from '@lucide/svelte';
 	import {
 		analyticsRanges,
 		type AnalyticsChartType,
@@ -212,7 +214,37 @@
 	function displayedValue(value: string | number, currency: boolean): string {
 		return currency
 			? formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-			: formatMeasurement(value);
+			: formatMeasurement(value, undefined, $numberLocale);
+	}
+
+	function displayedWidgetTitle(widget: AnalyticsWidget): string {
+		const metric = catalog.find((entry) => entry.key === widget.metric_key);
+		return metric && widget.title === metric.label ? $t(metric.label) : widget.title;
+	}
+
+	function analyticsPoints(series: AnalyticsWidget['series'][number], periods: string[], range: AnalyticsRange) {
+		return series.values.map((value, index) => {
+			const parsed = value.trim() === '' ? Number.NaN : Number(value);
+			return {
+				label: periods[index] ? periodLabel(periods[index], range) : String(index + 1),
+				value: Number.isFinite(parsed) ? parsed : null
+			};
+		});
+	}
+
+	function seriesChange(series: AnalyticsWidget['series'][number]): string {
+		const latestValue = series.values.at(-1);
+		const previousValue = series.values.at(-2);
+		if (latestValue === undefined || previousValue === undefined || latestValue.trim() === '' || previousValue.trim() === '') return $t('No previous period to compare.');
+		const latest = Number(latestValue);
+		const previous = Number(previousValue);
+		if (!Number.isFinite(latest) || !Number.isFinite(previous)) return $t('No previous period to compare.');
+		const difference = latest - previous;
+		if (difference === 0) return $t('Same as the previous period.');
+		const amount = `${displayedValue(Math.abs(difference), false)}${series.unit ? ` ${series.unit}` : ''}`;
+		return difference > 0
+			? $t('{measurement} more than the previous period.', { measurement: amount })
+			: $t('{measurement} less than the previous period.', { measurement: amount });
 	}
 </script>
 
@@ -222,9 +254,9 @@
 </svelte:head>
 
 <section class="mx-auto max-w-screen-xl">
-	<PageHeading area="Data" title="Analytics" description="Choose an available data table, its date, measure and grouping columns, and the chart type.">
+	<PageHeading area="Data" title="Analytics" class="analytics-page-heading">
 		{#snippet actions()}
-			{#if canCreate}<Button size="small" variant="secondary" type="button" onclick={() => (createOpen = true)}>{$t(ACTION_LABELS.add)}</Button>{/if}
+			{#if canCreate}<Button size="medium" variant="primary" type="button" onclick={() => (createOpen = true)}>{$t(ACTION_LABELS.add)}</Button>{/if}
 		{/snippet}
 	</PageHeading>
 
@@ -232,14 +264,14 @@
 	{#if message}<Notice tone="success" message={message} class="mt-5" />{/if}
 
 	<Card as="section" variant="surface" class="mt-6 p-4 sm:p-6 print:break-after-page" aria-labelledby="report-heading">
-		<div class="flex flex-wrap items-end justify-between gap-4 print:hidden">
+			<div class="grid gap-4 print:hidden lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
 			<div>
 				<h2 id="report-heading" class="text-xl font-semibold text-ink">{$t('Monthly report and yearly review')}</h2>
 				<p class="mt-1 text-sm text-ink-secondary">{$t('Compare a period with the one before it.')}</p>
 			</div>
-			<div class="flex flex-wrap items-end gap-3">
-				<label class="text-sm text-ink-secondary">{$t('Year')}<Input type="number" min="2000" max="2100" bind:value={reportYear} class="mt-1 w-28" /></label>
-				<label class="text-sm text-ink-secondary">{$t('Period')}<NativeSelect.Root variant="soft" bind:value={reportMonth} class="mt-1 w-40"><NativeSelect.Option value={null}>{$t('Full year')}</NativeSelect.Option>{#each Object.entries(monthLabels) as [value, label] (value)}<NativeSelect.Option value={Number(value)}>{$t(label)}</NativeSelect.Option>{/each}</NativeSelect.Root></label>
+			<div class="grid gap-3 sm:grid-cols-[7rem_10rem_auto_auto] sm:items-end">
+				<label class="block text-sm text-ink-secondary">{$t('Year')}<Input type="number" min="2000" max="2100" bind:value={reportYear} class="mt-1 w-full" /></label>
+				<label class="block text-sm text-ink-secondary">{$t('Period')}<NativeSelect.Root variant="soft" bind:value={reportMonth} class="mt-1 w-full"><NativeSelect.Option value={null}>{$t('Full year')}</NativeSelect.Option>{#each Object.entries(monthLabels) as [value, label] (value)}<NativeSelect.Option value={Number(value)}>{$t(label)}</NativeSelect.Option>{/each}</NativeSelect.Root></label>
 				<Button size="small" variant="secondary" onclick={loadReport} disabled={reportLoading}>{$t('View report')}</Button>
 				<Button size="small" variant="secondary" onclick={() => window.print()}>{$t('Print report')}</Button>
 			</div>
@@ -331,14 +363,22 @@
 	{:else if loadError}
 		<ErrorState message={loadError} retry={() => void loadDashboard()} class="mt-6" />
 	{:else if widgets.length === 0}
-		<EmptyState class="mt-6" title={$t('Your dashboard is ready to configure.')} description="Add a chart to compare reading values or changes across the utility and vehicle records you can view." actionLabel={canCreate ? ACTION_LABELS.add : undefined} onAction={canCreate ? () => (createOpen = true) : undefined} />
+		<EmptyState class="mt-6" title={$t('Your dashboard is ready to configure.')} description={$t('Add a chart to compare reading values or changes across the utility and vehicle records you can view.')} actionLabel={canCreate ? ACTION_LABELS.add : undefined} onAction={canCreate ? () => (createOpen = true) : undefined} />
 	{:else}
-		<div class="mt-6 grid gap-4 xl:grid-cols-2">
+		<div class="mt-6 grid items-start gap-4 xl:grid-cols-2">
 			{#each widgets as widget (widget.id)}
 				<Card as="article" variant="surface" class="min-w-0  p-4 sm:p-6">
 					<div class="flex flex-wrap items-start justify-between gap-3">
-						<div class="min-w-0"><p class="text-xs font-medium text-accent-ink">{catalog.find((metric) => metric.key === widget.metric_key)?.source_label ?? 'Source unavailable'} · {analyticsRanges.find((range) => range.value === widget.range_key)?.label}</p><h2 class="mt-1 truncate text-xl font-semibold text-ink">{widget.title}</h2></div>
-						{#if canEdit}<Button size="small" variant="secondary" type="button" onclick={() => beginEdit(widget)} class="shrink-0">{$t("Configure")}</Button>{/if}
+						<div class="min-w-0"><p class="text-xs font-medium text-ink-muted">{$t(catalog.find((metric) => metric.key === widget.metric_key)?.source_label ?? 'Source unavailable')} · {$t(analyticsRanges.find((range) => range.value === widget.range_key)?.label ?? 'Last 30 days')}</p><h2 class="mt-1 break-words text-xl font-semibold text-ink">{displayedWidgetTitle(widget)}</h2></div>
+						{#if canEdit}<DropdownMenu.Root>
+							<DropdownMenu.Trigger>
+								{#snippet child({ props })}<Button {...props} type="button" size="medium" variant="secondary" aria-label={`${$t('Actions')}: ${displayedWidgetTitle(widget)}`} class="shrink-0"><MoreHorizontal class="size-4" aria-hidden="true" /></Button>{/snippet}
+							</DropdownMenu.Trigger>
+							<DropdownMenu.Content variant="chrome" align="end" sideOffset={4}>
+								<DropdownMenu.Item onSelect={() => beginEdit(widget)}>{$t('Configure')}</DropdownMenu.Item>
+								<DropdownMenu.Item variant="destructive" onSelect={() => { widgetToRemove = widget; removeOpen = true; }}>{$t(ACTION_LABELS.remove)}</DropdownMenu.Item>
+							</DropdownMenu.Content>
+						</DropdownMenu.Root>{/if}
 					</div>
 
 					{#if !widget.available}
@@ -346,37 +386,25 @@
 					{:else if widget.series.length === 0}
 						<EmptyState variant="compact" title={$t('No visible records match this time range.')} class="mt-5" />
 					{:else}
-						<div class="mt-5 grid gap-4">
+						<div class="mt-5 divide-y divide-line">
 							{#each widget.series as series (series.label)}
-								<Card as="section" variant="inset" class="min-w-0 p-3 sm:p-4" aria-label={$t('{series} series', { series: series.label })}>
-							<div class="flex flex-wrap items-baseline justify-between gap-2"><p class="text-sm font-semibold text-ink">{series.label}</p><p class="text-xs text-ink-muted">{$t("Total")} <span class="font-semibold tabular-nums text-ink-secondary">{displayedValue(series.total, false)} {series.unit}</span></p></div>
-									<div class="mt-3 min-w-0">
-										<svg viewBox="0 0 720 210" preserveAspectRatio="none" class="h-44 w-full overflow-visible sm:h-48" role="img" aria-label={`${widget.title}, ${series.label}, ${$t('range')} ${analyticsRanges.find((range) => range.value === widget.range_key)?.label}`}>
-											<line x1="28" y1="174" x2="692" y2="174" stroke="#334155" stroke-width="1" />
-											{#if widget.chart_type === 'line'}
-												{@const values = series.values.map((value) => Math.max(0, Number(value) || 0))}
-												{@const maximum = Math.max(1, ...values)}
-												{@const points = values.map((value, index) => `${values.length === 1 ? 360 : 34 + index * (652 / (values.length - 1))},${166 - (value / maximum) * 132}`).join(' ')}
-												{#if values.length > 1}<polyline points={points} fill="none" stroke="#67e8f9" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />{/if}
-												{#each values as value, index (index)}
-													{@const x = values.length === 1 ? 360 : 34 + index * (652 / (values.length - 1))}
-													{@const y = 166 - (value / maximum) * 132}
-									<circle cx={x} cy={y} r="3.5" fill="#67e8f9" /><circle use:chartTip={`${widget.periods[index]}: ${displayedValue(series.values[index], false)} ${series.unit}`} cx={x} cy={y} r="12" fill="transparent" />
-												{/each}
-											{:else}
-												{@const values = series.values.map((value) => Math.max(0, Number(value) || 0))}
-												{@const maximum = Math.max(1, ...values)}
-												{@const slot = 652 / Math.max(1, values.length)}
-												{#each values as value, index (index)}
-													{@const height = value === 0 ? 0 : Math.max(2, (value / maximum) * 132)}
-									<rect use:chartTip={`${widget.periods[index]}: ${displayedValue(series.values[index], false)} ${series.unit}`} x={34 + index * slot + slot * 0.16} y={166 - height} width={Math.max(1, slot * 0.68)} height={height} rx="3" fill="#67e8f9" opacity="0.88" />
-												{/each}
-											{/if}
-											<text x="30" y="198" fill="#94a3b8" font-size="11">{widget.periods.length ? periodLabel(widget.periods[0], widget.range_key) : ''}</text>
-											<text x="690" y="198" text-anchor="end" fill="#94a3b8" font-size="11">{widget.periods.length ? periodLabel(widget.periods[widget.periods.length - 1], widget.range_key) : ''}</text>
-										</svg>
+								<section class="min-w-0 py-4 first:pt-0 last:pb-0" aria-label={$t('{series} series', { series: series.label })}>
+									<div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+										<p class="text-sm font-semibold text-ink">{series.label}</p>
+										<p class="text-sm tabular-nums text-ink-secondary">{$t('Total')}: <span class="font-semibold text-ink">{displayedValue(series.total, false)} {series.unit}</span></p>
+										<p class="w-full text-sm text-ink-muted">{seriesChange(series)}</p>
 									</div>
-								</Card>
+									<Chart
+									class="mt-3"
+									title={$t('Chart for {series}', { series: series.label })}
+									area="data"
+									kind={widget.chart_type}
+									unit={series.unit}
+									seriesLabel={series.label}
+									formatValue={(value) => displayedValue(value, false)}
+									points={analyticsPoints(series, widget.periods, widget.range_key)}
+								/>
+								</section>
 							{/each}
 						</div>
 					{/if}
@@ -399,3 +427,15 @@
 	{/if}
 	{#if widgetToRemove}<ConfirmModal bind:open={removeOpen} title={$t('Remove widget?')} message={$t('Remove this chart from your dashboard?')} confirmLabel={$t(ACTION_LABELS.remove)} onConfirm={() => void removeWidget(widgetToRemove!)} />{/if}
 </section>
+
+<style>
+	:global(.analytics-page-heading) {
+		flex-wrap: nowrap;
+		align-items: flex-start;
+		gap: 0.75rem;
+	}
+
+	:global(.analytics-page-heading > div:first-child) {
+		flex: 1 1 auto;
+	}
+</style>

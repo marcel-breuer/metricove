@@ -11,7 +11,7 @@
 
 	const points = $derived(createSparklinePoints(values));
 	const segments = $derived(splitLineSegments(points));
-	const areaColor = $derived(`var(--color-area-${area}, var(--color-accent))`);
+	const areaColor = $derived(`var(--color-area-${area})`);
 
 	function linePath(segment: ReturnType<typeof splitLineSegments>[number]): string {
 		return segment.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x},${point.y}`).join(' ');
