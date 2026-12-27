@@ -24,6 +24,7 @@ export type DashboardUtilityReading = {
 	reading_date: string;
 	value: string;
 	unit: string;
+	trend?: Array<{ end_date: string; consumption: string }>;
 };
 
 export type DashboardOdometerReading = {

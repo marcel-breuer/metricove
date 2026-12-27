@@ -32,9 +32,10 @@
 	let over = $state<TodayWidgetKey | null>(null);
 	let announcement = $state('');
 
-	async function move(key: TodayWidgetKey, index: number, anchor?: HTMLButtonElement): Promise<void> {
+	async function move(key: TodayWidgetKey, index: number, restoreFocus = false): Promise<void> {
 		if (busy) return;
 
+		const from = layout.findIndex((entry) => entry.key === key);
 		const next = moveTodayWidget(layout, key, index);
 		if (next === layout) return;
 
@@ -44,15 +45,20 @@
 			position: index + 1,
 			total: next.length
 		});
-		if (anchor) {
+		if (restoreFocus) {
 			await tick();
-			anchor.focus();
+			const direction = index === 0 ? 'down' : index === next.length - 1 ? 'up' : index < from ? 'up' : 'down';
+			document.getElementById(`today-move-${key}-${direction}`)?.focus();
 		}
 	}
 
 	function clearDrag(): void {
 		dragging = null;
 		over = null;
+	}
+
+	function widgetLabel(key: TodayWidgetKey): string {
+		return $t(todayWidgets[key].label);
 	}
 
 	function startDrag(event: DragEvent, key: TodayWidgetKey): void {
@@ -82,37 +88,41 @@
 	}
 </script>
 
-<Card as="section" variant="surface" class="mt-7 p-4 sm:p-5" aria-labelledby="today-layout-heading" aria-busy={busy}>
-	<h2 id="today-layout-heading" tabindex="-1" class="text-lg font-semibold text-ink">{$t('Customize Today')}</h2>
+<Card as="section" variant="surface" class="mt-6 p-4 sm:p-5" aria-labelledby="today-layout-heading" aria-busy={busy}>
+	<header class="flex flex-wrap items-start justify-between gap-3">
+		<div class="min-w-0">
+			<h2 id="today-layout-heading" tabindex="-1" class="text-lg font-semibold text-ink">{$t('Customize Today')}</h2>
+			<p class="mt-1 text-sm text-ink-muted">{$t('Choose which cards appear and how they are arranged.')}</p>
+		</div>
+	</header>
 	{#if layout.length === 0}
-		<EmptyState variant="compact" title="No widgets are available." class="mt-3" />
+		<EmptyState variant="compact" title={$t('No widgets are available.')} class="mt-4" />
 	{:else}
-		<ol class="mt-3 divide-y divide-line">
+		<ol class="mt-4 divide-y divide-line border-y border-line">
 			{#each layout as entry, index (entry.key)}
-				{@const label = $t(todayWidgets[entry.key].label)}
 				<li
-					class="flex flex-wrap items-center gap-x-4 gap-y-2 border-l-2 px-2 py-3 {over === entry.key ? 'border-l-accent bg-surface-subtle' : 'border-l-transparent'}"
+					class="grid gap-3 border-l-2 px-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center {over === entry.key ? 'border-l-accent bg-surface-subtle' : 'border-l-transparent'}"
 					ondragover={(event) => dragOver(event, entry.key)}
 					ondrop={(event) => drop(event, index)}
 				>
-					<div class="flex min-w-36 flex-1 items-center gap-2">
+					<div class="flex min-w-0 items-center gap-2">
 						<span
 							aria-hidden="true"
 							draggable={!busy}
-							class="cursor-grab p-1.5 text-ink-muted active:cursor-grabbing"
+							class="grid size-8 shrink-0 cursor-grab place-items-center text-ink-muted active:cursor-grabbing"
 							ondragstart={(event) => startDrag(event, entry.key)}
 							ondragend={clearDrag}
 						>
 							<GripVertical class="size-4" />
 						</span>
-						<span class="text-sm font-medium text-ink">{label}</span>
+						<span class="min-w-0 text-sm font-medium text-ink">{widgetLabel(entry.key)}</span>
 					</div>
-					<div class="flex flex-wrap items-center gap-2 sm:gap-4">
+					<div class="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
 						<label class="flex min-h-11 items-center gap-2 text-sm text-ink">
 							<Checkbox.Root
 								checked={!entry.hidden}
 								disabled={busy}
-								aria-label={$t('Show {widget}', { widget: label })}
+								aria-label={$t('Show {widget}', { widget: widgetLabel(entry.key) })}
 								onCheckedChange={(checked) => {
 									layout = layout.map((row) => row.key === entry.key ? { ...row, hidden: checked !== true } : row);
 								}}
@@ -123,7 +133,8 @@
 							value={entry.size}
 							variant="soft"
 							disabled={busy}
-							aria-label={$t('Size for {widget}', { widget: label })}
+							aria-label={$t('Size for {widget}', { widget: widgetLabel(entry.key) })}
+							class="min-h-11"
 							onchange={(event) => {
 								const size = event.currentTarget.value;
 								if (size === 'small' || size === 'large') layout = setTodayWidgetSize(layout, entry.key, size);
@@ -134,20 +145,22 @@
 						</NativeSelect.Root>
 						<div class="flex gap-1">
 							<Button
-								type="button" size="small" variant="ghost"
-								aria-label={$t('Move {widget} up', { widget: label })}
+								type="button" variant="ghost"
+								aria-label={$t('Move {widget} up', { widget: widgetLabel(entry.key) })}
+								id={`today-move-${entry.key}-up`}
 								title={$t('Move up')}
-								aria-disabled={busy || index === 0}
-								class="aria-disabled:opacity-40"
-								onclick={(event) => void move(entry.key, index - 1, event.currentTarget)}
+								disabled={busy || index === 0}
+								class="size-11 min-h-11 min-w-11 p-0"
+								onclick={() => void move(entry.key, index - 1, true)}
 							><ArrowUp aria-hidden="true" class="size-4" /></Button>
 							<Button
-								type="button" size="small" variant="ghost"
-								aria-label={$t('Move {widget} down', { widget: label })}
+								type="button" variant="ghost"
+								aria-label={$t('Move {widget} down', { widget: widgetLabel(entry.key) })}
+								id={`today-move-${entry.key}-down`}
 								title={$t('Move down')}
-								aria-disabled={busy || index === layout.length - 1}
-								class="aria-disabled:opacity-40"
-								onclick={(event) => void move(entry.key, index + 1, event.currentTarget)}
+								disabled={busy || index === layout.length - 1}
+								class="size-11 min-h-11 min-w-11 p-0"
+								onclick={() => void move(entry.key, index + 1, true)}
 							><ArrowDown aria-hidden="true" class="size-4" /></Button>
 						</div>
 					</div>

@@ -11,10 +11,13 @@ describe('Today layout', () => {
 
 		expect(layout).toEqual([
 			{ key: 'readings', hidden: true, size: 'small' },
-			{ key: 'due', hidden: false, size: 'small' },
+			{ key: 'due', hidden: false, size: 'large' },
 			{ key: 'pantry', hidden: false, size: 'small' }
 		]);
 		expect(mergeTodayLayout(layout, [])).toEqual([]);
+		expect(mergeTodayLayout([{ key: 'due', hidden: false, size: 'small' }], ['due'])).toEqual([
+			{ key: 'due', hidden: false, size: 'small' }
+		]);
 	});
 
 	test('moves a widget to its target index without mutating the original layout', () => {
@@ -37,10 +40,10 @@ describe('Today layout', () => {
 			{ key: 'analytics', hidden: false, size: 'large' }
 		]);
 		expect(mergeTodayLayout([], available)).toEqual([
-			{ key: 'due', hidden: false, size: 'small' },
+			{ key: 'due', hidden: false, size: 'large' },
 			{ key: 'readings', hidden: false, size: 'large' },
 			{ key: 'analytics', hidden: false, size: 'large' }
 		]);
-		expect(defaults[0].size).toBe('small');
+		expect(defaults[0].size).toBe('large');
 	});
 });

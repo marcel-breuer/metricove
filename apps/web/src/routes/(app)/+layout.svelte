@@ -504,7 +504,7 @@
 
 	<div class="min-w-0 flex-1">
 		<header bind:this={headerElement} class="{headerTall ? 'relative' : 'sticky top-0'} z-20 border-b surface-chrome px-4 sm:px-7 lg:px-10">
-			<div class="flex min-h-14 items-center gap-2 py-2 sm:gap-3">
+			<div class="flex min-h-14 items-center gap-[4px] py-2 sm:gap-3">
 				<a href="/" aria-label={$t('Metricove home')} class="grid size-9 shrink-0 place-items-center rounded-xl bg-accent text-on-accent lg:hidden">
 					<BrandMark class="size-6" />
 				</a>
