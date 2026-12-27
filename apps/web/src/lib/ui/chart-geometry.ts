@@ -147,8 +147,10 @@ export function createChartGeometry(
 		width: safeWidth - 72,
 		height: height - 72
 	};
-	const centerStart = plot.left + Math.min(12, plot.width / 4);
-	const centerEnd = plot.right - Math.min(12, plot.width / 4);
+	// Half a column of space at both ends keeps wide bars off the value axis.
+	const inset = Math.min(plot.width / 4, Math.max(12, Math.min(24, plot.width / (2 * Math.max(1, values.length)))));
+	const centerStart = plot.left + inset;
+	const centerEnd = plot.right - inset;
 	const makePoints = (series: readonly ChartValue[]): ChartGeometryPoint[] => series.map((value, index) => {
 		const x = series.length <= 1
 			? (centerStart + centerEnd) / 2

@@ -618,7 +618,7 @@
 		{/if}
 
 		<RecordTabs tabs={trackerTabs}>
-		<Tabs.Content value="overview" class="mt-8">
+		<Tabs.Content value="overview" class="mt-8 space-y-6">
 		{#if entries.length === 0}
 			<EmptyState variant="compact" title={$t('No measurements recorded.')} />
 		{/if}
@@ -641,7 +641,7 @@
 							seriesLabel={chart.field.label}
 							summary={$t('Values recorded by date.')}
 							formatValue={(value) => formatMeasurement(value, undefined, $numberLocale)}
-							points={chart.series.map((point) => ({ label: formatDate(point.at), value: point.value }))}
+							points={chart.series.map((point) => ({ label: formatDate(point.at), axisLabel: formatLocaleDate(point.at, { day: 'numeric', month: 'short' }), value: point.value }))}
 						/>
 					</Card>
 				{/each}

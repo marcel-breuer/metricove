@@ -155,7 +155,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 	})));
 	const projectionValues = $derived(chartPoints.map((point, index) => {
 		const lastRecordedIndex = (distanceTrend?.months.length ?? 0) - 1;
-		return index >= lastRecordedIndex && lastRecordedIndex >= 0 ? Number(point.distance) : null;
+		return index > lastRecordedIndex ? Number(point.distance) : null;
 	}));
 	const availableCostCategories = $derived(vehicleCostCategories.filter((category) => category.value !== 'charging' || vehicle?.fuel_type === 'electric' || vehicle?.fuel_type === 'hybrid').filter((category) => category.value !== 'fuel' || vehicle?.fuel_type !== 'electric'));
 	let latestOdometer = $state<VehicleResponse['latest_odometer']>(null);
@@ -638,19 +638,26 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 			{#snippet actions()}
 				{#if vehicle}
 				<div class="flex min-w-0 flex-wrap items-center gap-2">
-					{#if canCreate}<Button size="medium" variant="primary" type="button" onclick={() => void openVehicleCreate('odometer')}><Plus class="mr-2 size-4" aria-hidden="true" />{$t('Record')}</Button>{/if}
-					{#if canCreate || canManage}
+					{#if canCreate}
+						<DropdownMenu.Root>
+							<DropdownMenu.Trigger>
+								{#snippet child({ props })}<Button {...props} type="button" size="medium" variant="primary"><Plus class="mr-2 size-4" aria-hidden="true" />{$t('Record')}</Button>{/snippet}
+							</DropdownMenu.Trigger>
+							<DropdownMenu.Content variant="chrome" align="end" sideOffset={4}>
+								<DropdownMenu.Item onSelect={() => void openVehicleCreate('odometer')}>{$t('Add odometer reading')}</DropdownMenu.Item>
+								<DropdownMenu.Item onSelect={() => void openVehicleCreate('maintenance')}>{$t('Add service record')}</DropdownMenu.Item>
+								<DropdownMenu.Item onSelect={() => void openVehicleCreate('insurance')}>{$t('Add insurance policy')}</DropdownMenu.Item>
+								<DropdownMenu.Item onSelect={() => void openVehicleCreate('costs')}>{$t('Add vehicle cost')}</DropdownMenu.Item>
+							</DropdownMenu.Content>
+						</DropdownMenu.Root>
+					{/if}
+					{#if canManage}
 						<DropdownMenu.Root>
 							<DropdownMenu.Trigger>
 								{#snippet child({ props })}<Button {...props} type="button" size="medium" variant="secondary" aria-label={$t('Actions')}><MoreHorizontal class="size-4" aria-hidden="true" /></Button>{/snippet}
 							</DropdownMenu.Trigger>
 							<DropdownMenu.Content variant="chrome" align="end" sideOffset={4}>
-								{#if canCreate}
-									<DropdownMenu.Item onSelect={() => void openVehicleCreate('maintenance')}>{$t('Add service record')}</DropdownMenu.Item>
-									<DropdownMenu.Item onSelect={() => void openVehicleCreate('insurance')}>{$t('Add insurance policy')}</DropdownMenu.Item>
-									<DropdownMenu.Item onSelect={() => void openVehicleCreate('costs')}>{$t('Add vehicle cost')}</DropdownMenu.Item>
-								{/if}
-								{#if canManage}<DropdownMenu.Item onSelect={() => void openVehicleEdit()}>{$t(ACTION_LABELS.edit)}</DropdownMenu.Item>{/if}
+								<DropdownMenu.Item onSelect={() => void openVehicleEdit()}>{$t(ACTION_LABELS.edit)}</DropdownMenu.Item>
 							</DropdownMenu.Content>
 						</DropdownMenu.Root>
 					{/if}

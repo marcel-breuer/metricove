@@ -8,7 +8,8 @@
 
 	export type ChartArea = 'today' | 'household' | 'kitchen' | 'home-mobility' | 'data' | 'electricity' | 'gas' | 'water';
 	export type ChartKind = 'bar' | 'line';
-	export type ChartPoint = { label: string; value: ChartValue };
+	/** `axisLabel` is a shorter form for the axis; tooltip and table always use `label`. */
+	export type ChartPoint = { label: string; axisLabel?: string; value: ChartValue };
 	export type ChartSecondarySeries = { label: string; values: readonly ChartValue[] };
 
 	let {
@@ -41,7 +42,6 @@
 	let tooltipElement = $state<HTMLDivElement>();
 	let tooltipVisible = $state(false);
 	let tooltipIndex = $state<number | null>(null);
-	let tooltipAnchor: Element | null = null;
 	let focusedIndex = $state<number | null>(null);
 	const componentId = $props.id();
 	const tooltipId = `${componentId}-tooltip`;
@@ -67,31 +67,43 @@
 		const ratio = tick / domainScale;
 		return { index, tick, y: geometry.plot.bottom - ((ratio - minimum) / (maximum - minimum)) * geometry.plot.height };
 	}));
+	const slotWidth = $derived(points.length < 2 ? geometry.plot.width : geometry.points[1].x - geometry.points[0].x);
 	const barItems = $derived(points.map((point, index) => {
-		const slot = points.length < 2 ? geometry.plot.width : (geometry.plot.width - 20) / (points.length - 1);
 		return {
 			index,
 			value: point.value,
 			x: geometry.points[index]?.x ?? geometry.plot.left,
 			valueY: geometry.points[index]?.y ?? null,
-			barWidth: Math.max(2, Math.min(36, slot * 0.68))
+			barWidth: Math.max(2, Math.min(36, slotWidth * 0.68))
 		};
 	}));
+	/** The whole column reacts, so values are easy to reach by touch. Columns end at the chart edge. */
+	const hitWidth = $derived(Math.max(8, slotWidth));
 	const labelItems = $derived.by(() => {
 		labelFontScale;
-		return thinLabelIndexes(points.map((point) => point.label), geometry.plot.width, { measure: measureLabel })
-			.map((index) => ({ index, x: geometry.points[index]?.x ?? geometry.plot.left, label: points[index].label }));
+		const labels = points.map((point) => point.axisLabel ?? point.label);
+		return thinLabelIndexes(labels, slotWidth * Math.max(1, points.length - 1), { measure: measureLabel }).map((index) => {
+			const half = measureLabel(labels[index]) / 2;
+			const x = geometry.points[index]?.x ?? geometry.plot.left;
+			return { index, x: Math.max(half, Math.min(geometry.width - half, x)), label: labels[index] };
+		});
 	});
 	const primarySegments = $derived(splitLineSegments(geometry.points));
 	const secondarySegments = $derived(splitLineSegments(geometry.secondaryPoints));
-	const focusPoints = $derived(availableIndexes.map((index) => ({
-		index,
-		x: geometry.points[index]?.x ?? geometry.secondaryPoints[index]?.x ?? geometry.plot.left,
-		y: (typeof values[index] === 'number' && Number.isFinite(values[index])
-			? geometry.points[index]?.y
-			: geometry.secondaryPoints[index]?.y) ?? geometry.zeroY,
-		label: pointText(index)
-	})));
+	const focusPoints = $derived(availableIndexes.map((index) => {
+		const x = geometry.points[index]?.x ?? geometry.secondaryPoints[index]?.x ?? geometry.plot.left;
+		const left = Math.max(0, x - hitWidth / 2);
+		return {
+			index,
+			x,
+			left,
+			width: Math.min(geometry.width, x + hitWidth / 2) - left,
+			y: (typeof values[index] === 'number' && Number.isFinite(values[index])
+				? geometry.points[index]?.y
+				: geometry.secondaryPoints[index]?.y) ?? geometry.zeroY,
+			label: pointText(index)
+		};
+	}));
 
 	function measureLabel(label: string): number {
 		if (typeof document !== 'undefined') {
@@ -134,22 +146,23 @@
 	}
 
 	function positionTooltip(): void {
-		if (!tooltipVisible || !tooltipAnchor || !chartRegion || !tooltipElement) return;
+		if (!tooltipVisible || !chartRegion || !tooltipElement) return;
 		const containerRect = chartRegion.getBoundingClientRect();
-		const anchorRect = tooltipAnchor.getBoundingClientRect();
+		const point = focusPoints.find((item) => item.index === tooltipIndex);
+		if (!point) return;
+		const pointX = (point.x / geometry.width) * containerRect.width;
 		const tipRect = tooltipElement.getBoundingClientRect();
 		const maxLeft = Math.max(4, containerRect.width - tipRect.width - 4);
 		const maxTop = Math.max(4, containerRect.height - tipRect.height - 4);
-		const left = anchorRect.left + anchorRect.width / 2 - containerRect.left - tipRect.width / 2;
-		let top = anchorRect.top - containerRect.top - tipRect.height - 8;
-		if (top < 4) top = anchorRect.bottom - containerRect.top + 8;
+		const left = pointX - tipRect.width / 2;
+		let top = point.y - tipRect.height - 16;
+		if (top < 4) top = point.y + 16;
 		tooltipElement.style.left = `${Math.max(4, Math.min(maxLeft, left))}px`;
 		tooltipElement.style.top = `${Math.max(4, Math.min(maxTop, top))}px`;
 	}
 
-	async function showTooltip(index: number, anchor: Element): Promise<void> {
+	async function showTooltip(index: number): Promise<void> {
 		tooltipIndex = index;
-		tooltipAnchor = anchor;
 		tooltipVisible = true;
 		await tick();
 		positionTooltip();
@@ -158,7 +171,6 @@
 	function hideTooltip(): void {
 		tooltipVisible = false;
 		tooltipIndex = null;
-		tooltipAnchor = null;
 	}
 
 	function navigatePoint(event: KeyboardEvent, index: number): void {
@@ -271,16 +283,16 @@
 					<button
 						type="button"
 						class="chart-hit"
-						style={`left: ${point.x / geometry.width * 100}%; top: ${point.y / geometry.height * 100}%`}
+						style={`left: ${point.left / geometry.width * 100}%; width: ${point.width / geometry.width * 100}%; --point-x: ${(point.x - point.left) / point.width * 100}%; --point-y: ${point.y}px`}
 						aria-label={point.label}
 						aria-describedby={tooltipId}
 						aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
 						tabindex={activeIndex === point.index ? 0 : -1}
 						data-chart-point={point.index}
-						onpointerenter={(event) => void showTooltip(point.index, event.currentTarget)}
+						onpointerenter={() => void showTooltip(point.index)}
 						onpointerleave={(event) => { if (event.pointerType !== 'touch') hideTooltip(); }}
-						onpointerdown={(event) => { if (event.pointerType === 'touch') void showTooltip(point.index, event.currentTarget); }}
-						onfocus={(event) => { focusedIndex = point.index; void showTooltip(point.index, event.currentTarget); }}
+						onpointerdown={(event) => { if (event.pointerType === 'touch') void showTooltip(point.index); }}
+						onfocus={() => { focusedIndex = point.index; void showTooltip(point.index); }}
 						onblur={hideTooltip}
 						onkeydown={(event) => navigatePoint(event, point.index)}
 					></button>
@@ -349,11 +361,11 @@
 
 	.chart-bar {
 		fill: var(--chart-color);
+		opacity: 0.75;
 	}
 
 	.chart-bar-latest {
-		stroke: var(--color-ink);
-		stroke-width: 1;
+		opacity: 1;
 	}
 
 	.chart-line {
@@ -388,20 +400,21 @@
 	.chart-hit {
 		position: absolute;
 		z-index: 1;
-		width: 24px;
-		height: 24px;
+		top: 0;
+		height: 100%;
 		padding: 0;
 		border: 0;
-		border-radius: 50%;
 		background: transparent;
 		pointer-events: auto;
-		transform: translate(-50%, -50%);
 		cursor: crosshair;
 	}
 
 	.chart-hit::after {
 		position: absolute;
-		inset: 2px;
+		top: calc(var(--point-y) - 10px);
+		left: calc(var(--point-x) - 10px);
+		width: 20px;
+		height: 20px;
 		border: 2px solid var(--color-ink);
 		border-radius: 50%;
 		content: '';
@@ -412,6 +425,7 @@
 		outline: none;
 	}
 
+	.chart-hit:hover::after,
 	.chart-hit:focus-visible::after {
 		opacity: 1;
 	}
@@ -444,7 +458,11 @@
 		.chart-line,
 		.chart-bar {
 			stroke: CanvasText;
+		}
+
+		.chart-bar {
 			fill: CanvasText;
+			opacity: 1;
 		}
 
 		.chart-dot {
