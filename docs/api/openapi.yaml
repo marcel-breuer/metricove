@@ -280,6 +280,86 @@ components:
           maxItems: 12
           items:
             $ref: '#/components/schemas/UtilityTrendInterval'
+    VehicleLatestOdometer:
+      type: object
+      required:
+        - value
+        - date
+      properties:
+        value:
+          type: string
+          description: 'Exact decimal in the odometer unit of the vehicle.'
+        date:
+          type: string
+          format: date
+    VehicleIndexItem:
+      type: object
+      required:
+        - id
+        - name
+        - make
+        - model
+        - model_year
+        - fuel_type
+        - odometer_unit
+        - description
+        - visibility
+        - created_at
+        - updated_at
+        - latest_odometer
+        - next_service_on
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        make:
+          type: string
+        model:
+          type: string
+        model_year:
+          type:
+            - integer
+            - 'null'
+        fuel_type:
+          type: string
+        odometer_unit:
+          type: string
+          enum:
+            - km
+            - mi
+        description:
+          type:
+            - string
+            - 'null'
+        visibility:
+          type: string
+          enum:
+            - private
+            - household
+        created_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        updated_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        latest_odometer:
+          oneOf:
+            -
+              $ref: '#/components/schemas/VehicleLatestOdometer'
+            -
+              type: 'null'
+          description: 'Newest visible mileage from odometer readings, service records and fuel or charging costs.'
+        next_service_on:
+          type:
+            - string
+            - 'null'
+          format: date
+          description: 'Earliest visible service due date from today onwards.'
     VehicleDashboardReading:
       type: object
       required:
@@ -4089,6 +4169,17 @@ paths:
       responses:
         200:
           description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - vehicles
+                properties:
+                  vehicles:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/VehicleIndexItem'
         401:
           $ref: '#/components/responses/Unauthenticated'
         403:

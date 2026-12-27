@@ -9,12 +9,15 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import Button from '#lib/ui/Button.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
+	import ReceiptArchiveSummary from './ReceiptArchiveSummary.svelte';
+	import { MoreHorizontal } from '@lucide/svelte';
 	import { goto } from '$app/navigation';
 	import { onDestroy } from 'svelte';
 	import { getContext } from 'svelte';
@@ -145,12 +148,6 @@
 			calculatedFuelField = null;
 		}
 	}
-	const currentReceiptTarget = (receipt: ReceiptDocument): string => {
-		if (receipt.target_type === 'vehicle') return 'Vehicle cost';
-		if (receipt.target_type === 'finance') return 'Linked expense';
-		return receipt.target_linked ? 'Target entry unavailable' : 'Archived only';
-	};
-
 	$effect(() => {
 		if (!shell.loading) void loadReceipts();
 	});
@@ -668,7 +665,7 @@
 {/snippet}
 
 <section class="mx-auto max-w-6xl space-y-6">
-	<PageHeading area="Home & mobility" title="Receipts" description="Upload a receipt or invoice, review the extracted details, then archive it or create a matching entry.">
+	<PageHeading area="Home & mobility" title="Receipts" description="Review saved receipts and link them to household entries.">
 		{#snippet actions()}
 			{#if canCreate}<Button href="#receipt-upload" size="medium" variant="primary">{$t('Scan a new receipt')}</Button>{/if}
 		{/snippet}
@@ -682,23 +679,24 @@
 	{:else if canCreate && !canView && loadError}
 		<ErrorState message={loadError} retry={() => void loadReceipts()} />
 	{/if}
+	{#snippet uploadSection()}
 	{#if canCreate}
-		<Card id="receipt-upload" as="section" variant="surface" class="p-5 sm:p-6" aria-labelledby="receipt-upload-heading">
-			<div class="mb-5">
-				<h2 id="receipt-upload-heading" class="text-xl font-semibold text-ink">{$t('Scan a new receipt')}</h2>
-				<p class="mt-1 text-sm leading-6 text-ink-muted">{$t('Local OCR suggests invoice fields. Nothing is saved until you confirm the preview.')}</p>
+		<Card id="receipt-upload" as="section" variant="surface" class="p-4 sm:p-5" aria-labelledby="receipt-upload-heading">
+			<div class="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+				<h2 id="receipt-upload-heading" class="text-base font-semibold text-ink">{$t('Scan a new receipt')}</h2>
+				<p class="text-sm text-ink-muted">{$t('Local OCR suggests invoice fields. Nothing is saved until you confirm the preview.')}</p>
 			</div>
-			<form class="space-y-5" onsubmit={previewFile}>
+			<form class="space-y-3" onsubmit={previewFile}>
 					<div
 						role="region"
 						aria-label={$t('Drop a PDF or photos here')}
-						class="rounded-xl border border-dashed p-5 text-center transition-colors {uploadDragging ? 'border-accent bg-accent/5' : 'border-line-strong'}"
+						class="flex min-h-16 flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed p-3 transition-colors {uploadDragging ? 'border-accent bg-accent/5' : 'border-line-strong'}"
 						ondragover={(event) => { event.preventDefault(); uploadDragging = true; }}
 						ondragleave={() => (uploadDragging = false)}
 						ondrop={dropUpload}
 					>
 						<p class="text-sm font-medium text-ink-secondary">{$t('Drop a PDF or photos here')}</p>
-						<Button type="button" variant="secondary" class="mt-3" aria-controls="receipt-file-upload" aria-describedby="receipt-upload-help" onclick={() => uploadInput?.click()}>{$t('Choose files or take a photo')}</Button>
+						<Button type="button" variant="secondary" size="small" aria-controls="receipt-file-upload" aria-describedby="receipt-upload-help" onclick={() => uploadInput?.click()}>{$t('Choose files or take a photo')}</Button>
 						<input id="receipt-file-upload" bind:this={uploadInput} type="file" accept="application/pdf,image/*,.pdf,.jpg,.jpeg,.png,.heic,.heif" multiple capture="environment" onchange={chooseUploadFromInput} class="sr-only" tabindex="-1" aria-hidden="true" />
 					</div>
 					<p id="receipt-upload-help" class="text-xs leading-5 text-ink-subtle">{$t('PDF up to 10 MB and 5 pages. Add up to 5 JPEG, PNG or iPhone HEIC photo pages; they are converted and combined on this device.')}</p>
@@ -739,30 +737,9 @@
 							</Card>
 						{/if}
 						<form id="receipt-review-form" class="min-w-0 space-y-5" onsubmit={confirmReceipt}>
+							<section aria-labelledby="receipt-details-heading" class="space-y-4">
+								<h3 id="receipt-details-heading" class="flex items-center gap-3 text-base font-semibold text-ink"><span class="grid size-7 shrink-0 place-items-center rounded-full surface-inset text-sm tabular-nums text-ink-secondary">1</span>{$t('Check details')}</h3>
 							<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-								<div class="block text-sm font-[550] text-ink-secondary"><Label variant="field" for="receipt-entry-type" class="block">{$t('Entry type')}</Label>
-									<NativeSelect.Root variant="soft" id="receipt-entry-type" bind:value={targetType} class="mt-2">
-										{#each availableTargetOptions as option}
-											<NativeSelect.Option value={option.value}>{$t(option.label)}</NativeSelect.Option>
-										{/each}
-									</NativeSelect.Root>
-								</div>
-								{#if targetType === 'vehicle'}
-									<div class="block text-sm font-[550] text-ink-secondary"><Label variant="field" for="receipt-entry-vehicle" class="block">{$t('Vehicle')}</Label>
-										<NativeSelect.Root variant="soft" id="receipt-entry-vehicle" bind:value={vehicleId} required class="mt-2">
-											{#each options.vehicles as vehicle (vehicle.id)}
-												<NativeSelect.Option value={vehicle.id}>{vehicle.name} · {vehicle.make} {vehicle.model}</NativeSelect.Option>
-											{/each}
-										</NativeSelect.Root>
-									</div>
-									<div class="block text-sm font-[550] text-ink-secondary"><Label variant="field" for="receipt-entry-vehicle-category" class="block">{$t('Vehicle cost category')}</Label>
-										<NativeSelect.Root variant="soft" id="receipt-entry-vehicle-category" bind:value={vehicleCategory} required class="mt-2">
-											{#each vehicleCostCategories as category (category.value)}
-												<NativeSelect.Option value={category.value}>{$t(category.label)}</NativeSelect.Option>
-											{/each}
-										</NativeSelect.Root>
-									</div>
-								{/if}
 								<Label variant="field" class="block text-sm font-medium text-ink-secondary">{$t('Description')}
 									<Input variant="soft" bind:value={description} required maxlength={200} class="mt-2" />
 								</Label>
@@ -797,6 +774,28 @@
 									{@render fieldReview('tax_amount', taxAmount)}
 								</div>
 							</div>
+							</section>
+							<section aria-labelledby="receipt-target-heading" class="space-y-4 border-t border-line pt-5">
+								<h3 id="receipt-target-heading" class="flex items-center gap-3 text-base font-semibold text-ink"><span class="grid size-7 shrink-0 place-items-center rounded-full surface-inset text-sm tabular-nums text-ink-secondary">2</span>{$t('Choose target')}</h3>
+								<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+									<div class="block text-sm font-[550] text-ink-secondary"><Label variant="field" for="receipt-entry-type" class="block">{$t('Entry type')}</Label>
+										<NativeSelect.Root variant="soft" id="receipt-entry-type" bind:value={targetType} class="mt-2">
+											{#each availableTargetOptions as option}<NativeSelect.Option value={option.value}>{$t(option.label)}</NativeSelect.Option>{/each}
+										</NativeSelect.Root>
+									</div>
+									{#if targetType === 'vehicle'}
+										<div class="block text-sm font-[550] text-ink-secondary"><Label variant="field" for="receipt-entry-vehicle" class="block">{$t('Vehicle')}</Label>
+											<NativeSelect.Root variant="soft" id="receipt-entry-vehicle" bind:value={vehicleId} required class="mt-2">
+												{#each options.vehicles as vehicle (vehicle.id)}<NativeSelect.Option value={vehicle.id}>{vehicle.name} · {vehicle.make} {vehicle.model}</NativeSelect.Option>{/each}
+											</NativeSelect.Root>
+										</div>
+										<div class="block text-sm font-[550] text-ink-secondary"><Label variant="field" for="receipt-entry-vehicle-category" class="block">{$t('Vehicle cost category')}</Label>
+											<NativeSelect.Root variant="soft" id="receipt-entry-vehicle-category" bind:value={vehicleCategory} required class="mt-2">
+												{#each vehicleCostCategories as category (category.value)}<NativeSelect.Option value={category.value}>{$t(category.label)}</NativeSelect.Option>{/each}
+											</NativeSelect.Root>
+										</div>
+									{/if}
+								</div>
 			{#if showFuelFields && (targetType !== 'vehicle' || vehicleCategory === 'fuel')}
 								<fieldset class="rounded-xl border border-line bg-page p-4">
 									<legend class="px-2 text-sm font-semibold text-ink-secondary">{$t('Fuel details')}</legend>
@@ -841,6 +840,16 @@
 					<div class="mt-3 flex items-start gap-2 text-sm text-ink-secondary"><Checkbox id="receipt-charging-full" bind:checked={chargingFullCharge} class="mt-1" /><Label variant="field" for="receipt-charging-full" class="block"><span class="font-medium">{$t('Full charge')}</span></Label></div>
 				</fieldset>
 			{/if}
+			</section>
+			<section aria-labelledby="receipt-confirm-heading" class="space-y-4 border-t border-line pt-5">
+				<h3 id="receipt-confirm-heading" class="flex items-center gap-3 text-base font-semibold text-ink"><span class="grid size-7 shrink-0 place-items-center rounded-full surface-inset text-sm tabular-nums text-ink-secondary">3</span>{$t('Confirm')}</h3>
+				<dl class="grid gap-3 rounded-xl surface-inset p-4 sm:grid-cols-2">
+					<div><dt class="text-xs text-ink-muted">{$t('Merchant')}</dt><dd class="mt-1 break-words text-sm font-medium text-ink">{merchant || $t('Invoice')}</dd></div>
+					<div><dt class="text-xs text-ink-muted">{$t('Invoice date')}</dt><dd class="mt-1 text-sm tabular-nums text-ink">{invoiceDate ? formatDate(invoiceDate) : '—'}</dd></div>
+					<div><dt class="text-xs text-ink-muted">{$t('Total amount')}</dt><dd class="mt-1 text-lg font-semibold tabular-nums text-ink">{formatCurrency(amount, currency)}</dd></div>
+					<div><dt class="text-xs text-ink-muted">{$t('Target')}</dt><dd class="mt-1 text-sm text-ink">{$t(targetType === 'archive' ? 'Save to archive only' : 'Vehicle cost')}{#if targetType === 'vehicle' && vehicleId}{' · '}{options.vehicles.find((vehicle) => String(vehicle.id) === vehicleId)?.name ?? ''}{/if}</dd></div>
+				</dl>
+				<p class="text-sm leading-5 text-ink-muted">{$t('Review or correct each highlighted field before saving the receipt.')}</p>
 							{#if duplicateMatches.length > 0}
 								<Alert variant="warning" class="block border-warning/40 p-4" role="status">
 									<h4 class="font-semibold text-warning">{$t('Possible duplicate receipts')}</h4>
@@ -848,6 +857,7 @@
 									<div class="mt-3 flex items-start gap-2 text-sm text-warning"><Checkbox id="receipt-duplicate-acknowledgment" bind:checked={duplicateAcknowledged} class="mt-0.5" /><Label variant="field" for="receipt-duplicate-acknowledgment" class="block font-normal! text-warning!">{$t('I reviewed the warning and want to save this receipt anyway.')}</Label></div>
 								</Alert>
 							{/if}
+							</section>
 						</form>
 					</div>
 					{#snippet footer()}
@@ -864,19 +874,19 @@
 			<p class="mt-2 text-sm leading-6 text-warning/75">{$t('Ask a household administrator to enable Receipts and give your account permission to create receipts.')}</p>
 		</Card>
 	{/if}
+	{/snippet}
 
 	{#if canView}
-		<Card as="section" variant="surface" class="p-5 sm:p-6" aria-labelledby="saved-receipts-heading">
-			<div class="flex flex-wrap items-end justify-between gap-3">
+		<Card as="section" variant="surface" class="overflow-hidden" aria-labelledby="saved-receipts-heading">
+			<div class="px-4 pt-4 sm:px-6 sm:pt-6">
 				<div>
 					<h2 id="saved-receipts-heading" class="text-xl font-semibold text-ink">{$t('Receipt archive')}</h2>
 					<p class="mt-1 text-sm text-ink-muted">{$t('Private and household-shared receipts you can view are listed here.')}</p>
 				</div>
-
 			</div>
-			{#if receiptError}<Alert variant="error" role="alert" class="mt-4 border-danger/30 bg-danger/10 p-4">{receiptError}</Alert>{/if}
+			{#if receiptError}<Alert variant="error" role="alert" class="mx-4 mt-4 border-danger/30 bg-danger/10 p-4 sm:mx-6">{receiptError}</Alert>{/if}
 				{#if pagination.total > 0 || hasReceiptFilters}
-					<div class="mt-5 space-y-3">
+					<div class="mt-4 space-y-3 px-4 sm:px-6">
 						<form class="flex flex-wrap items-end gap-2" onsubmit={applyReceiptFilters} aria-label={$t('Search receipts')}>
 							<Label variant="field" class="block min-w-48 flex-1">{$t('Search merchant or invoice number')}
 								<Input variant="soft" bind:value={receiptSearch} type="search" maxlength={100} class="mt-2 text-sm max-sm:text-base" />
@@ -941,48 +951,49 @@
 					</div>
 				{/if}
 					{#if pagination.total === 0 && !hasReceiptFilters && preview && !reviewOpen}
-						<div class="mt-5" role="group" aria-label={$t('Quick filters')}>
+						<div class="mt-5 px-4 sm:px-6" role="group" aria-label={$t('Quick filters')}>
 							<Button type="button" size="small" variant="secondary" onclick={resumeReceiptReview}>{$t('Needs review')}</Button>
 						</div>
 					{/if}
 			{#if loading}
-				<Skeleton variant="list" label={$t('Loading receipts…')} class="mt-5" />
+				<Skeleton variant="list" label={$t('Loading receipts…')} class="mx-4 mb-4 mt-5 w-auto sm:mx-6 sm:mb-6" />
 			{:else if loadError}
-				<ErrorState message={loadError} retry={() => void loadReceipts()} class="mt-5" />
+				<ErrorState class="mx-4 mb-4 mt-5 w-auto sm:mx-6 sm:mb-6" message={loadError} retry={() => void loadReceipts()} />
 			{:else if receipts.length === 0}
-				<EmptyState title={hasReceiptFilters ? 'No receipts match those filters.' : 'No receipts have been saved yet.'} class="mt-5" />
+				<EmptyState title={hasReceiptFilters ? 'No receipts match those filters.' : 'No receipts have been saved yet.'} class="mx-4 mb-4 mt-5 w-auto sm:mx-6 sm:mb-6" />
 			{:else}
-			<ol class="mt-4 space-y-3">
+			<ol class="mt-4 divide-y divide-line border-t border-line px-4 sm:px-6">
 				{#each receipts as receipt (receipt.id)}
-					<Card as="li" variant="inset" class="p-4">
-						<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-							<div class="min-w-0">
-								<p class="truncate font-semibold text-ink">{receipt.merchant ?? $t('Invoice')}</p>
-								<p class="mt-1 text-sm text-ink-muted">{formatDate(receipt.invoice_date)} · {formatCurrency(receipt.amount, receipt.currency)} · {$t(currentReceiptTarget(receipt))}</p>
-								{#if receipt.linked_expense}<p class="mt-2 text-sm text-ink-secondary">{$t('Linked expense')}: {formatCurrency(receipt.linked_expense.amount, receipt.linked_expense.currency)} · {formatDate(receipt.linked_expense.date)} · {receipt.linked_expense.category ?? $t('Uncategorized')}</p>{/if}
-								{#if receipt.invoice_number}<p class="mt-1 text-xs text-ink-subtle">{$t('Invoice number')}: {receipt.invoice_number}</p>{/if}
-								{#if receipt.fuel_liters && receipt.fuel_unit_price}<p class="mt-1 text-xs text-ink-muted">{formatMeasurement(receipt.fuel_liters, 'L')} {$t('liters')} × {formatUnitPrice(receipt.fuel_unit_price, receipt.currency)}/{$t('liter')}{#if receipt.fuel_odometer_value} · {$t('Odometer reading')}: {formatMeasurement(receipt.fuel_odometer_value)}{/if}{#if receipt.fuel_full_tank} · {$t('Full tank')}{/if}</p>{/if}
-								<Badge class="mt-2 px-2.5 py-1 font-medium {receipt.shared_with_household ? 'border-positive/30 bg-positive/10 text-positive' : 'border-line-strong text-ink-secondary'} leading-4 whitespace-normal">{$t(receipt.shared_with_household ? 'Shared with household' : 'Private')}</Badge>
-							</div>
-							<div class="flex shrink-0 flex-wrap gap-2">
-								<a href={'/api/receipts/' + receipt.id + '/preview'} target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-surface-subtle px-3 text-sm font-medium text-accent-ink hover:bg-line/60">{$t('Preview document')}</a>
-								<a href={receipt.file_url} download class="inline-flex min-h-11 items-center justify-center rounded-xl bg-surface-subtle px-3 text-sm font-medium text-accent-ink hover:bg-line/60">{$t('Download original')}</a>
-								{#if canManageSharing && receipt.is_owner}
-									<Button type="button" variant="secondary" onclick={() => updateReceiptSharing(receipt)} disabled={sharingId === receipt.id} class="min-h-10 rounded-lg border-positive/30 bg-transparent px-3 py-0 text-positive hover:not-disabled:bg-positive/10">{$t(sharingId === receipt.id ? 'Updating sharing…' : receipt.shared_with_household ? 'Stop sharing' : 'Share with household')}</Button>
-								{/if}
-								{#if canEdit && receipt.is_owner}
-									<Button size="small" type="button" variant="ghost" onclick={() => deleteReceipt(receipt)} disabled={deletingId === receipt.id} class="text-destructive">{$t(deletingId === receipt.id ? 'Deleting…' : ACTION_LABELS.delete)}</Button>
-								{/if}
-							</div>
+					<li class="min-w-0 py-4 sm:py-5">
+						<ReceiptArchiveSummary {receipt} />
+						{#if receipt.linked_expense}<p class="mt-3 text-sm text-ink-secondary">{$t('Linked expense')}: {formatCurrency(receipt.linked_expense.amount, receipt.linked_expense.currency)} · {formatDate(receipt.linked_expense.date)} · {receipt.linked_expense.category ?? $t('Uncategorized')}</p>{/if}
+						{#if receipt.invoice_number}<p class="mt-2 text-xs text-ink-subtle">{$t('Invoice number')}: {receipt.invoice_number}</p>{/if}
+						{#if receipt.fuel_liters && receipt.fuel_unit_price}<p class="mt-2 text-xs text-ink-muted">{formatMeasurement(receipt.fuel_liters, 'L')} {$t('liters')} × {formatUnitPrice(receipt.fuel_unit_price, receipt.currency)}/{$t('liter')}{#if receipt.fuel_odometer_value}{' · '}{$t('Odometer reading')}: {formatMeasurement(receipt.fuel_odometer_value)}{/if}{#if receipt.fuel_full_tank}{' · '}{$t('Full tank')}{/if}</p>{/if}
+						<div class="mt-3 flex items-center justify-between gap-2">
+							<a href={'/api/receipts/' + receipt.id + '/preview'} target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-surface-subtle px-3 text-sm font-medium text-accent-ink hover:bg-line/60">{$t('Preview document')}</a>
+							<DropdownMenu.Root>
+								<DropdownMenu.Trigger>
+									{#snippet child({ props })}<Button {...props} type="button" size="small" variant="ghost" aria-label={$t('Actions for {name}', { name: receipt.merchant ?? $t('Invoice') })} title={$t('Actions for {name}', { name: receipt.merchant ?? $t('Invoice') })} class="size-11 min-h-11 min-w-11 p-0"><MoreHorizontal class="size-4" aria-hidden="true" /></Button>{/snippet}
+								</DropdownMenu.Trigger>
+								<DropdownMenu.Content variant="chrome" align="end" sideOffset={4} class="min-w-64">
+									<DropdownMenu.Item>
+										{#snippet child({ props })}<a {...props} href={receipt.file_url} download>{$t('Download original')}</a>{/snippet}
+									</DropdownMenu.Item>
+									{#if canEdit && receipt.is_owner && !receipt.target_linked && options.vehicles_available}
+										<DropdownMenu.Item onSelect={() => void openTargetAction(receipt, 'link', 'vehicle')}>{$t('Link to existing entry')}</DropdownMenu.Item>
+										<DropdownMenu.Item onSelect={() => void openTargetAction(receipt, 'create', 'vehicle')}>{$t('Create vehicle cost')}</DropdownMenu.Item>
+									{/if}
+									{#if canManageSharing && receipt.is_owner}
+										<DropdownMenu.Item disabled={sharingId === receipt.id} onSelect={() => void updateReceiptSharing(receipt)}>{$t(sharingId === receipt.id ? 'Updating sharing…' : receipt.shared_with_household ? 'Stop sharing' : 'Share with household')}</DropdownMenu.Item>
+									{/if}
+									{#if canEdit && receipt.is_owner}
+										<DropdownMenu.Item variant="destructive" disabled={deletingId === receipt.id} onSelect={() => void deleteReceipt(receipt)}>{$t(deletingId === receipt.id ? 'Deleting…' : ACTION_LABELS.delete)}</DropdownMenu.Item>
+									{/if}
+								</DropdownMenu.Content>
+							</DropdownMenu.Root>
 						</div>
-						{#if canEdit && receipt.is_owner && !receipt.target_linked}
-							<div class="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
-								{#if options.vehicles_available}<Button type="button" onclick={() => void openTargetAction(receipt, 'link', 'vehicle')} variant="ghost" size="small" class="rounded-lg border-accent-ink/30 text-xs font-medium text-accent-ink hover:not-disabled:bg-accent/10 hover:not-disabled:text-accent-ink">{$t('Link to existing entry')}</Button>
-								<Button type="button" onclick={() => void openTargetAction(receipt, 'create', 'vehicle')} variant="secondary" size="small">{$t(ACTION_LABELS.create)}</Button>{/if}
-							</div>
-						{/if}
 						{#if targetLinkReceiptId === receipt.id}
-							<Card as="form" variant="surface" class="mt-3 space-y-3  p-4" onsubmit={(event) => { event.preventDefault(); void (targetActionMode === 'link' ? saveReceiptTarget() : createReceiptTarget()); }}>
+							<form class="mt-4 grid gap-3 border-t border-line pt-4" onsubmit={(event) => { event.preventDefault(); void (targetActionMode === 'link' ? saveReceiptTarget() : createReceiptTarget()); }}>
 								<div class="flex flex-wrap items-end gap-3">
 									<div class="block min-w-48 flex-1 text-sm font-[550] text-ink-secondary"><Label variant="field" for="receipt-link-type" class="block">{$t('Target type')}</Label>
 									<NativeSelect.Root variant="soft" id="receipt-link-type" bind:value={linkTargetType} onchange={() => { targetRecordId = ''; void loadTargetOptions(); }} class="mt-2"><NativeSelect.Option value="vehicle">{$t('Vehicle cost')}</NativeSelect.Option></NativeSelect.Root>
@@ -1017,9 +1028,9 @@
 									<Button variant="primary" type="submit" disabled={targetActionBusy || targetOptionsLoading || (targetActionMode === 'link' ? !targetRecordId : !targetVehicleId)} size="medium">{$t(targetActionBusy ? 'Saving…' : targetActionMode === 'link' ? ACTION_LABELS.add : ACTION_LABELS.create)}</Button>
 									<Button type="button" onclick={() => { targetLinkReceiptId = null; targetActionMode = null; }} variant="ghost" size="medium">{$t(ACTION_LABELS.cancel)}</Button>
 								</div>
-							</Card>
+							</form>
 						{/if}
-					</Card>
+					</li>
 				{/each}
 			</ol>
 			{/if}
@@ -1034,4 +1045,5 @@
 			{/if}
 		</Card>
 	{/if}
+	{@render uploadSection()}
 </section>

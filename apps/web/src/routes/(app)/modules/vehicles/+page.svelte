@@ -10,9 +10,10 @@
 	import { Card } from '#lib/components/ui/card/index.js';
 	import MarkdownEditor from '#lib/ui/MarkdownEditor.svelte';
 	import Badge from '#lib/ui/Badge.svelte';
+	import IconTile from '#lib/ui/IconTile.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
-	import { t, uiLanguage, visibilityLabel } from '#lib/i18n';
+	import { formatDate, t, visibilityLabel } from '#lib/i18n';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { getContext } from 'svelte';
@@ -22,10 +23,11 @@
 	import QuickRecordPicker from '#lib/ui/QuickRecordPicker.svelte';
 	import { clearQuickCreateFromUrl } from '#lib/navigation';
 	import Button from '#lib/ui/Button.svelte';
+	import { RotateCw } from '@lucide/svelte';
 	import { vehicleFuelTypes, type Vehicle, type VehicleResponse, type VehicleVisibility } from '#lib/vehicles';
-	import { formatCurrency } from '#lib/number-format';
+	import { formatCurrency, formatMeasurement } from '#lib/number-format';
 	import { numberLocale } from '#lib/i18n';
-	import { type VehicleCostComparison } from '#lib/vehicle-cost-summary';
+	import { type VehicleCostComparison, type VehicleCostSummary } from '#lib/vehicle-cost-summary';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	const access = $derived(shell.modules.find((module) => module.key === 'vehicles'));
@@ -102,6 +104,14 @@
 		}
 	}
 
+	function costSummaryFor(vehicle: Vehicle): VehicleCostSummary | undefined {
+		return costComparison?.vehicles.find((summary) => summary.vehicle.id === vehicle.id);
+	}
+
+	function vehicleFuelLabel(type: Vehicle['fuel_type']): string {
+		return vehicleFuelTypes.find((fuel) => fuel.value === type)?.label ?? type;
+	}
+
 	async function createVehicle(event: SubmitEvent): Promise<void> {
 		event.preventDefault(); message = ''; error = '';
 		if ((visibility === 'private' && !canCreatePrivate) || (visibility === 'household' && !canCreateShared)) {
@@ -135,11 +145,29 @@
 	<meta name="description" content={$t("Keep private or shared vehicle, mileage, service and cost records.")} />
 </svelte:head>
 
+{#snippet vehicleFacts(vehicle: Vehicle)}
+	{@const summary = costSummaryFor(vehicle)}
+	{@const costs = summary?.currencies.filter((currency) => currency.cost_per_km !== null) ?? []}
+	{#if costs.length > 0 || summary?.distance || vehicle.next_service_on}
+		<span class="mt-auto block space-y-1 pt-4 text-xs tabular-nums text-ink-muted">
+			{#if costs.length > 0}
+				<span class="block">{$t('Cost per distance')}: {costs.map((currency) => `${formatCurrency(currency.cost_per_km, currency.currency, $numberLocale)}/${summary?.distance_unit}`).join(' · ')}</span>
+			{:else if summary?.distance}
+				<span class="block">{$t('Distance this year')}: {formatMeasurement(summary.distance, summary.distance_unit, $numberLocale)} {summary.distance_unit}</span>
+			{/if}
+			{#if vehicle.next_service_on}<span class="block">{$t('Next due')}: {formatDate(vehicle.next_service_on, { day: 'numeric', month: 'short', year: 'numeric' })}</span>{/if}
+		</span>
+	{/if}
+{/snippet}
+
 <section class="mx-auto max-w-screen-xl">
-	<PageHeading area="Home & mobility" title="Vehicles" description="Track odometer history, service, insurance dates and running costs. Keep a vehicle private or share it with the household.">
+	<PageHeading area="Home & mobility" title="Vehicles">
 		{#snippet actions()}
+			{#if canCreatePrivate && vehicles.length > 0}
+				<Button size="medium" variant="primary" type="button" onclick={() => (odometerPickerOpen = true)}>{$t('Record odometer')}</Button>
+			{/if}
 			{#if canCreatePrivate || canCreateShared}
-				<Button size="medium" variant="primary" type="button" onclick={() => (createOpen = true)}>{$t(ACTION_LABELS.create)}</Button>
+				<Button size="medium" variant={canCreatePrivate && vehicles.length > 0 ? 'secondary' : 'primary'} type="button" onclick={() => (createOpen = true)}>{$t('Add a vehicle')}</Button>
 			{/if}
 		{/snippet}
 	</PageHeading>
@@ -148,7 +176,7 @@
 
 	{#if canView}
 		<section class="mt-8" aria-labelledby="vehicles-heading">
-			<div class="flex flex-wrap items-center justify-between gap-3"><div><h2 id="vehicles-heading" class="text-xl font-semibold text-ink">{$t("Your vehicles")}</h2><p class="mt-1 text-sm text-ink-muted">{$t("Private records are visible to their owner and explicitly authorized members.")}</p></div><Button size="small" type="button" variant="secondary" onclick={() => void loadVehicles()} disabled={loading} class="min-h-10">{$t("Refresh")}</Button></div>
+			<div class="flex items-start justify-between gap-3"><div class="min-w-0"><h2 id="vehicles-heading" class="text-xl font-semibold text-ink">{$t("Your vehicles")}</h2><p class="mt-1 max-w-2xl text-sm leading-5 text-ink-muted">{$t("Private records are visible to their owner and explicitly authorized members.")}</p></div><Button size="small" type="button" variant="ghost" aria-label={$t('Refresh')} title={$t('Refresh')} onclick={() => void loadVehicles()} disabled={loading} class="size-11 min-h-11 min-w-11 shrink-0 p-0"><RotateCw class="size-4" aria-hidden="true" /><span class="sr-only">{$t('Refresh')}</span></Button></div>
 			{#if loading}
 				<Skeleton variant="list" label={$t("Loading vehicles…")} class="mt-5" />
 			{:else if loadError}
@@ -156,11 +184,20 @@
 			{:else if vehicles.length === 0}
 				<EmptyState title={$t('No vehicles yet.')} description="Add a private vehicle for your own records, or ask an active administrator to create a shared household vehicle." class="mt-5" />
 			{:else}
-				<ul class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+				<ul class="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
 					{#each vehicles as vehicle (vehicle.id)}
-						<li><Card as="a" variant="surface" href={`/modules/vehicles/${vehicle.id}`} class="group flex min-h-40 flex-col justify-between  p-5 transition hover:border-accent-ink/50 hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
-							<span><span class="flex flex-wrap items-start justify-between gap-2"><span class="font-semibold text-ink">{vehicle.name}</span><Badge>{$t(visibilityLabel(vehicle.visibility))}</Badge></span><span class="mt-2 block text-sm text-ink-muted">{vehicle.make} {vehicle.model}{vehicle.model_year ? ` · ${vehicle.model_year}` : ''}</span><span class="mt-1 block text-xs capitalize text-ink-subtle">{vehicle.fuel_type} {$t("· odometer in")} {vehicle.odometer_unit}</span></span>
-							<span class="mt-5 inline-flex items-center gap-2 text-sm font-medium text-accent-ink group-hover:text-accent-ink">{$t("Open vehicle record")} <span aria-hidden="true">→</span></span>
+						<li><Card as="a" variant="surface" href={`/modules/vehicles/${vehicle.id}`} class="group flex min-h-52 min-w-0 flex-col p-4 transition-colors hover:border-line-strong hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink sm:p-5">
+							<span class="flex min-w-0 items-start gap-3"><IconTile area="home-mobility" icon="vehicles" size="md" /><span class="min-w-0 flex-1"><span class="flex flex-wrap items-start justify-between gap-x-2 gap-y-1"><span class="break-words font-semibold text-ink">{vehicle.name}</span><Badge class="shrink-0">{$t(visibilityLabel(vehicle.visibility))}</Badge></span><span class="mt-1 block break-words text-sm text-ink-muted">{vehicle.make} {vehicle.model}{vehicle.model_year ? ` · ${vehicle.model_year}` : ''}</span><span class="mt-1 block text-xs text-ink-subtle">{$t(vehicleFuelLabel(vehicle.fuel_type))}</span></span></span>
+							<span class="mt-5 block">
+								<span class="block text-xs text-ink-muted">{$t('Latest odometer')}</span>
+								{#if vehicle.latest_odometer}
+									<span class="mt-1 flex flex-wrap items-baseline gap-x-2 text-3xl font-semibold tabular-nums text-ink"><span>{formatMeasurement(vehicle.latest_odometer.value, vehicle.odometer_unit, $numberLocale)}</span><span class="text-base font-normal text-ink-secondary">{vehicle.odometer_unit}</span></span>
+									<span class="mt-1 block text-sm tabular-nums text-ink-muted">{formatDate(vehicle.latest_odometer.date, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+								{:else}
+									<span class="mt-1 block text-lg font-medium text-ink-secondary">{$t('No odometer reading yet')}</span>
+								{/if}
+							</span>
+							{@render vehicleFacts(vehicle)}
 						</Card></li>
 					{/each}
 				</ul>
@@ -172,7 +209,7 @@
 					<Card variant="surface" class="mt-6  p-5 sm:p-6">
 						<div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="text-lg font-semibold text-ink">{$t("Annual cost comparison")}</h2><span class="text-sm tabular-nums text-ink-muted">{costComparison.year}</span></div>
 						<ul class="mt-4 divide-y divide-line">{#each costComparison.vehicles.filter((summary) => summary.currencies.length > 0) as summary (`${summary.vehicle.id}-${summary.year}`)}
-			<li class="grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"><a class="font-medium text-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink" href={`/modules/vehicles/${summary.vehicle.id}`}>{summary.vehicle.name}</a><div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">{#each summary.currencies as currency (currency.currency)}<span class="tabular-nums text-ink-secondary">{formatCurrency(currency.total, currency.currency, $numberLocale)}{#if currency.cost_per_km !== null}<span class="text-ink-muted"> · {formatCurrency(currency.cost_per_km, currency.currency, $numberLocale)}/{summary.distance_unit}</span>{/if}</span>{/each}</div></li>
+			<li class="grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"><a class="font-medium text-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink" href={`/modules/vehicles/${summary.vehicle.id}`}>{summary.vehicle.name}</a><div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">{#each summary.currencies as currency (currency.currency)}<span class="tabular-nums text-ink-secondary">{formatCurrency(currency.total, currency.currency, $numberLocale)}{#if currency.cost_per_km !== null}<span class="text-ink-muted">{' · '}{formatCurrency(currency.cost_per_km, currency.currency, $numberLocale)}/{summary.distance_unit}</span>{/if}</span>{/each}</div></li>
 						{/each}</ul>
 					</Card>
 				{/if}
