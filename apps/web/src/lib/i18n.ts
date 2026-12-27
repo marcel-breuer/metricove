@@ -515,6 +515,11 @@ const german: Record<string, string> = {
 };
 
 const routeGerman: Record<string, string> = {
+	// Shared chart components
+	'Show chart data': 'Diagrammdaten anzeigen', 'Chart data': 'Diagrammdaten',
+	'Chart value': 'Diagrammwert', 'Chart series': 'Diagrammreihen',
+	'No chart data is available.': 'Keine Diagrammdaten verfügbar.', 'No value': 'Kein Wert',
+	'Latest value: {value}{unit}.': 'Letzter Wert: {value}{unit}.', 'Data points: {count}': 'Datenpunkte: {count}',
 	'Household settings': 'Haushaltseinstellungen', 'Manage modules.': 'Module verwalten.',
 	'Optional modules start disabled. Enabling one gives every active member all four module capabilities; you can narrow access per member afterward.': 'Optionale Module sind zunächst deaktiviert. Beim Aktivieren erhalten alle aktiven Mitglieder alle vier Modulberechtigungen; anschließend kannst du den Zugriff pro Mitglied einschränken.',
 	'Optional modules start disabled. Enabling one gives every active member all four module capabilities; you can narrow access per member afterward. Disabling a module preserves its data.': 'Optionale Module sind zunächst deaktiviert. Beim Aktivieren erhalten alle aktiven Mitglieder alle vier Modulberechtigungen; anschließend kannst du den Zugriff pro Mitglied einschränken. Beim Deaktivieren bleiben die Daten erhalten.',
