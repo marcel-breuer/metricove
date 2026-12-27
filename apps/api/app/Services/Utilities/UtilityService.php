@@ -125,7 +125,8 @@ class UtilityService
             ->whereIn('candidate.utility_meter_id', $meters->modelKeys());
         $readings = UtilityReading::query()
             ->joinSub($ranked, 'recent_meter_readings', fn ($join) => $join->on('recent_meter_readings.id', '=', 'utility_readings.id'))
-            ->where('recent_meter_readings.reading_rank', '<=', 201)
+            // shortcut: only the 60 newest readings count, raise if members hide more than that in a row
+            ->where('recent_meter_readings.reading_rank', '<=', 60)
             ->orderBy('utility_readings.utility_meter_id')
             ->orderBy('utility_readings.reading_date')
             ->orderBy('utility_readings.id')
@@ -139,21 +140,13 @@ class UtilityService
         $byMeter = $readings->groupBy('utility_meter_id');
 
         foreach ($meters as $meter) {
-            $candidates = $byMeter->get($meter->id, new Collection);
-            $context = $candidates->count() > 200 ? $candidates->shift() : null;
             $previous = null;
             $trend = [];
             $latestReading = null;
 
-            foreach ($candidates as $reading) {
+            foreach ($byMeter->get($meter->id, new Collection) as $reading) {
                 if (! $allows($reading, ModuleCapability::View)) {
                     $previous = null;
-
-                    continue;
-                }
-
-                if ($reading === $context) {
-                    $previous = $reading;
 
                     continue;
                 }
