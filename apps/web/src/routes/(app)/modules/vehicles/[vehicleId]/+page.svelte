@@ -3,7 +3,7 @@
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import RowActions from '#lib/ui/RowActions.svelte';
-	import { chartTip } from '#lib/ui/chart-tip';
+	import Chart from '#lib/ui/Chart.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -149,14 +149,17 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 	let homeTariffMeterId = $state('');
 
 	const chartPoints = $derived(distanceTrend ? vehicleDistanceChartPoints(distanceTrend, $numberLocale) : []);
+	const distanceChartPoints = $derived(chartPoints.map((point) => ({
+		label: point.label,
+		value: point.kind === 'actual' ? Number(point.distance) : null
+	})));
+	const projectionValues = $derived(chartPoints.map((point, index) => {
+		const lastRecordedIndex = (distanceTrend?.months.length ?? 0) - 1;
+		return index > lastRecordedIndex ? Number(point.distance) : null;
+	}));
 	const availableCostCategories = $derived(vehicleCostCategories.filter((category) => category.value !== 'charging' || vehicle?.fuel_type === 'electric' || vehicle?.fuel_type === 'hybrid').filter((category) => category.value !== 'fuel' || vehicle?.fuel_type !== 'electric'));
-	const chartMaximum = $derived(Math.max(1, ...chartPoints.map((point) => Number(point.distance))));
-	const projectionLinePoints = $derived(chartPoints.slice(Math.max(0, (distanceTrend?.months.length ?? 0) - 1)).map((point, offset) => {
-		const index = Math.max(0, (distanceTrend?.months.length ?? 0) - 1) + offset;
-		return `${chartX(index)},${chartY(point.distance)}`;
-	}).join(' '));
 	let latestOdometer = $state<VehicleResponse['latest_odometer']>(null);
-	let activeInsuranceCount = $state(0);
+	const latestDistanceChange = $derived(odometerReadings[0]?.distance_since_previous ?? null);
 
 	$effect(() => {
 		if (!shell.loading) void loadVehicle();
@@ -219,18 +222,22 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 		return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 	}
 
-	function chartX(index: number): number {
-		return 46 + index * (628 / 14);
+	function odometerSummary(): string {
+		if (latestDistanceChange === null) return $t('No previous interval to compare.');
+		return $t('{measurement} since the previous reading.', {
+			measurement: `${formatMeasurement(latestDistanceChange, undefined, $numberLocale)} ${vehicle?.odometer_unit ?? ''}`.trim()
+		});
 	}
 
-	function chartY(distance: string): number {
-		return 154 - Number(distance) / chartMaximum * 112;
+	function costCategoryShare(amount: string, total: string): number {
+		const totalValue = Number(total);
+		return totalValue > 0 ? Math.min(100, Math.max(0, Number(amount) / totalValue * 100)) : 0;
 	}
 
 	async function loadVehicle(): Promise<void> {
 		loading = true; loadError = '';
 		if (!canView || !Number.isInteger(vehicleId) || vehicleId < 1) {
-			vehicle = null; distanceTrend = null; odometerReadings = []; hasMoreOdometerReadings = false; maintenanceRecords = []; insurancePolicies = []; costs = []; moreHistory = { maintenance: false, insurance: false, costs: false }; activeInsuranceCount = 0; loading = false; return;
+			vehicle = null; distanceTrend = null; odometerReadings = []; hasMoreOdometerReadings = false; maintenanceRecords = []; insurancePolicies = []; costs = []; moreHistory = { maintenance: false, insurance: false, costs: false }; loading = false; return;
 		}
 		try {
 			const response = await fetch(`/api/vehicles/${vehicleId}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
@@ -241,7 +248,6 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 			void loadCostSummary();
 			distanceTrend = result.distance_trend ?? null;
 			latestOdometer = result.latest_odometer ?? null;
-			activeInsuranceCount = result.active_insurance_count ?? 0;
 			odometerReadings = result.odometer_readings ?? [];
 			hasMoreOdometerReadings = result.has_more_odometer_readings ?? false;
 			maintenanceRecords = result.maintenance_records ?? [];
@@ -631,11 +637,11 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 			{#snippet details()}{#if vehicle}<p class="mt-2 text-sm text-ink-muted">{vehicle.make} {vehicle.model}{vehicle.model_year ? ` · ${vehicle.model_year}` : ''} · {$t(visibilityLabel(vehicle.visibility))}</p><Markdown class="mt-2 max-w-2xl text-sm leading-6 text-ink-muted" value={vehicle.description ?? `${$t(fuelLabel(vehicle.fuel_type))} · ${$t("Odometer in {unit}", { unit: vehicle.odometer_unit })}`} />{/if}{/snippet}
 			{#snippet actions()}
 				{#if vehicle}
-				<div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
+				<div class="flex min-w-0 flex-wrap items-center gap-2">
 					{#if canCreate}
 						<DropdownMenu.Root>
 							<DropdownMenu.Trigger>
-								{#snippet child({ props })}<Button {...props} type="button" size="small" variant="primary"><Plus class="mr-2 size-4" aria-hidden="true" />{$t('Record')}</Button>{/snippet}
+								{#snippet child({ props })}<Button {...props} type="button" size="medium" variant="primary"><Plus class="mr-2 size-4" aria-hidden="true" />{$t('Record')}</Button>{/snippet}
 							</DropdownMenu.Trigger>
 							<DropdownMenu.Content variant="chrome" align="end" sideOffset={4}>
 								<DropdownMenu.Item onSelect={() => void openVehicleCreate('odometer')}>{$t('Add odometer reading')}</DropdownMenu.Item>
@@ -648,7 +654,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 					{#if canManage}
 						<DropdownMenu.Root>
 							<DropdownMenu.Trigger>
-								{#snippet child({ props })}<Button {...props} type="button" size="small" variant="secondary" aria-label={$t('Actions')}><MoreHorizontal class="size-4" aria-hidden="true" /></Button>{/snippet}
+								{#snippet child({ props })}<Button {...props} type="button" size="medium" variant="secondary" aria-label={$t('Actions')}><MoreHorizontal class="size-4" aria-hidden="true" /></Button>{/snippet}
 							</DropdownMenu.Trigger>
 							<DropdownMenu.Content variant="chrome" align="end" sideOffset={4}>
 								<DropdownMenu.Item onSelect={() => void openVehicleEdit()}>{$t(ACTION_LABELS.edit)}</DropdownMenu.Item>
@@ -663,10 +669,31 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 		{#if error}<Notice tone="error" message={error} class="mt-5" />{/if}
 		<RecordTabs tabs={vehicleTabs}>
 		<Tabs.Content value="overview" class="mt-8">
-		<div class="grid gap-3 sm:grid-cols-2"><Card variant="surface" class=" px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Latest odometer")}</span><span class="mt-1 block text-lg font-semibold text-ink">{formatMeasurement(latestOdometer?.value, vehicle.odometer_unit)} <span class="text-sm font-medium text-ink-muted">{vehicle.odometer_unit}</span></span></Card><Card variant="surface" class=" px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Active cover")}</span><span class="mt-1 block text-lg font-semibold text-ink">{formatNumber(activeInsuranceCount)}</span></Card></div>
-		<Card variant="surface" class="mt-5  p-5 sm:p-6" aria-labelledby="vehicle-cost-summary-heading">
+		<Card as="section" variant="surface" class="min-w-0 p-5 sm:p-7" aria-labelledby="latest-odometer-heading">
+			<p class="text-sm font-medium text-ink-muted">{$t('Latest odometer')}</p>
+			<h2 id="latest-odometer-heading" class="mt-1 text-4xl font-semibold tabular-nums text-ink sm:text-5xl">{latestOdometer ? formatMeasurement(latestOdometer.value, vehicle.odometer_unit, $numberLocale) : '—'} <span class="text-lg font-medium text-ink-muted sm:text-xl">{vehicle.odometer_unit}</span></h2>
+			<p class="mt-2 text-sm text-ink-muted">{latestOdometer ? formatDate(latestOdometer.date) : $t('No odometer reading has been recorded yet.')}</p>
+			<p class="mt-1 text-sm text-ink-secondary">{odometerSummary()}</p>
+			{#if distanceTrend?.has_data}
+				<Chart
+					class="mt-6"
+					title={$t('Monthly distance')}
+					area="home-mobility"
+					kind="bar"
+					unit={distanceTrend.unit}
+					seriesLabel={$t('Recorded distance')}
+					secondary={{ label: $t('Average monthly projection'), values: projectionValues }}
+					summary={$t('Recorded monthly distance with an average projection for the next three months.')}
+					formatValue={(value) => formatMeasurement(value, undefined, $numberLocale)}
+					points={distanceChartPoints}
+				/>
+			{:else}
+				<Alert variant="plain" role="status" class="mt-6 rounded-xl border border-line bg-page px-4 py-5 text-sm leading-6 text-ink-muted">{$t('Add two visible odometer readings from the last 12 months to see monthly distance and an average projection for the next three months.')}</Alert>
+			{/if}
+		</Card>
+		<Card as="section" variant="surface" class="mt-6 w-full p-5 sm:p-6" aria-labelledby="vehicle-cost-summary-heading">
 			<div class="flex flex-wrap items-end justify-between gap-3">
-				<div><p class="text-sm font-medium text-accent-ink">{$t("Vehicles")}</p><h2 id="vehicle-cost-summary-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Annual ownership cost")}</h2></div>
+				<h2 id="vehicle-cost-summary-heading" class="text-xl font-semibold text-ink">{$t("Annual ownership cost")}</h2>
 				<div class="w-32"><Label variant="field" for="vehicle-cost-summary-year" class="text-xs text-ink-muted">{$t("Year")}</Label><NativeSelect.Root variant="soft" id="vehicle-cost-summary-year" bind:value={costSummaryYear} class="mt-1" onchange={() => void loadCostSummary()}>{#each Array.from({ length: 6 }, (_, index) => new Date().getFullYear() - index) as year}<NativeSelect.Option value={String(year)}>{year}</NativeSelect.Option>{/each}</NativeSelect.Root></div>
 			</div>
 			{#if costSummaryLoading}
@@ -676,10 +703,10 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 			{:else if costSummary}
 				<div class="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-ink-secondary"><span>{$t("Distance driven")}</span><span class="font-medium text-ink">{formatMeasurement(costSummary.distance, costSummary.distance_unit, $numberLocale)} {costSummary.distance_unit}</span>{#if costSummary.unavailable_reason}<span class="text-ink-muted">{$t(costSummary.unavailable_reason === 'zero_distance' ? 'Cost per kilometer is unavailable because distance is zero.' : 'Cost per kilometer is unavailable because distance is unknown.')}</span>{/if}</div>
 				{#if costSummary.currencies.length === 0}<EmptyState variant="compact" title={$t('No costs recorded for this year.')} class="mt-4" />{:else}
-					<div class="mt-4 grid gap-3 lg:grid-cols-2">{#each costSummary.currencies as currency (currency.currency)}
-						<section class="rounded-xl border border-line bg-page/70 p-4" aria-label={$t("Annual costs in {currency}", { currency: currency.currency })}>
+					<div class={costSummary.currencies.length > 1 ? 'mt-4 grid gap-6 lg:grid-cols-2' : 'mt-4 grid gap-6'}>{#each costSummary.currencies as currency (currency.currency)}
+						<section class="min-w-0" aria-label={$t("Annual costs in {currency}", { currency: currency.currency })}>
 							<div class="grid gap-4 sm:grid-cols-2"><div><p class="text-xs text-ink-muted">{$t("Cost per kilometer")}</p><p class="mt-1 text-xl font-semibold tabular-nums text-accent-ink">{currency.cost_per_km === null ? '—' : `${formatCurrency(currency.cost_per_km, currency.currency, $numberLocale)} / ${costSummary.distance_unit}`}</p></div><div><p class="text-xs text-ink-muted">{$t("Annual total")} · {currency.currency}</p><p class="mt-1 text-lg font-medium tabular-nums text-ink">{formatCurrency(currency.total, currency.currency, $numberLocale)}</p><p class="mt-1 text-xs tabular-nums text-ink-muted">{formatCurrency(currency.monthly_average, currency.currency, $numberLocale)} {$t("per month on average")}</p></div></div>
-							{#if vehicleCostCategoryEntries(currency).length}<ul class="mt-4 grid gap-2 border-t border-line pt-3 text-sm">{#each vehicleCostCategoryEntries(currency) as entry (entry.category)}<li class="flex justify-between gap-3"><span class="text-ink-secondary">{$t(entry.category === 'fuel' ? 'Fuel' : entry.category === 'charging' ? 'Electric charging' : entry.category === 'insurance' ? 'Insurance' : entry.category === 'maintenance' ? 'Maintenance' : 'Other')}</span><span class="tabular-nums text-ink">{formatCurrency(entry.amount, currency.currency, $numberLocale)}</span></li>{/each}</ul>{/if}
+							{#if vehicleCostCategoryEntries(currency).length}<ul class="mt-4 divide-y divide-line border-t border-line text-sm">{#each vehicleCostCategoryEntries(currency) as entry (entry.category)}<li class="py-3"><div class="flex justify-between gap-3"><span class="text-ink-secondary">{$t(entry.category === 'fuel' ? 'Fuel' : entry.category === 'charging' ? 'Electric charging' : entry.category === 'insurance' ? 'Insurance' : entry.category === 'maintenance' ? 'Maintenance' : 'Other')}</span><span class="tabular-nums text-ink">{formatCurrency(entry.amount, currency.currency, $numberLocale)}</span></div><div class="mt-2 h-1 overflow-hidden rounded-full bg-surface-subtle" aria-hidden="true"><div class="h-full rounded-full bg-[var(--color-area-home-mobility)]" style={`width: ${costCategoryShare(entry.amount, currency.total)}%`}></div></div></li>{/each}</ul>{/if}
 						</section>
 					{/each}</div>
 				{/if}
@@ -703,41 +730,6 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 				{/snippet}
 			</Modal>
 		{/if}
-
-		<Card as="section" variant="surface" class="mt-8  p-5 sm:p-7" aria-labelledby="odometer-trend-heading">
-			<div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-sm font-medium text-accent-ink">{$t("Mileage trend")}</p><h2 id="odometer-trend-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Monthly distance")}</h2></div><p class="text-xs text-ink-subtle">{$t("Last 12 months · next 3 months projected")}</p></div>
-			{#if !distanceTrend?.has_data}
-				<Alert variant="plain" role="none" class="mt-5 rounded-xl border border-line bg-page px-4 py-5 text-sm leading-6 text-ink-muted">{$t("Add two visible odometer readings from the last 12 months to see monthly distance and an average projection for the next three months.")}</Alert>
-			{:else if distanceTrend}
-				<div role="group" class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-ink-secondary" aria-label={$t("Distance chart legend")}>
-					<span class="inline-flex items-center gap-2"><span class="size-3 rounded-sm bg-accent" aria-hidden="true"></span>{$t("Recorded distance")}</span>
-					<span class="inline-flex items-center gap-2"><span class="w-6 border-t-2 border-dashed border-warning" aria-hidden="true"></span>{$t("Average monthly projection")}: {formatMeasurement(distanceTrend.average_monthly_distance, distanceTrend.unit, $numberLocale)} {distanceTrend.unit}</span>
-				</div>
-				<p id="vehicle-distance-chart-scroll-hint" class="mt-2 text-xs leading-5 text-ink-muted sm:hidden">{$t("Swipe or scroll horizontally to view the full chart.")}</p>
-				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-				<div class="mt-3 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink" role="region" aria-label={$t("Monthly distance chart")} aria-describedby="vehicle-distance-chart-scroll-hint" tabindex="0">
-					<svg class="h-52 min-w-[38rem] w-full" viewBox="0 0 720 205" role="img" aria-labelledby="vehicle-distance-chart-title" aria-describedby="vehicle-distance-chart-description vehicle-distance-chart-data">
-						<title id="vehicle-distance-chart-title">{$t("Monthly distance chart")}</title>
-						<desc id="vehicle-distance-chart-description">{$t("Monthly distance chart description", { unit: distanceTrend.unit })}</desc>
-						<line x1="28" y1="154" x2="700" y2="154" stroke="#334155" stroke-width="1" />
-						<polyline points={projectionLinePoints} fill="none" stroke="#fcd34d" stroke-width="2.5" stroke-dasharray="7 5" />
-						{#each chartPoints as point, index (point.period)}
-							{@const x = chartX(index)}
-							{@const height = Number(point.distance) === 0 ? 0 : Math.max(2, Number(point.distance) / chartMaximum * 112)}
-							{#if point.kind === 'actual'}
-								<rect use:chartTip={`${point.accessibleLabel}: ${formatMeasurement(point.distance, distanceTrend.unit, $numberLocale)} ${distanceTrend.unit} — ${$t("Recorded distance")}`} x={x - 11} y={154 - height} width="22" height={height} rx="4" fill="#67e8f9" opacity="0.9"></rect>
-							{:else}
-								<circle use:chartTip={`${point.accessibleLabel}: ${formatMeasurement(point.distance, distanceTrend.unit, $numberLocale)} ${distanceTrend.unit} — ${$t("Projected distance")}`} cx={x} cy={chartY(point.distance)} r="4.5" fill="#0f172a" stroke="#fcd34d" stroke-width="2.5"></circle>
-							{/if}
-							<text x={x} y="176" text-anchor="middle" fill={point.kind === 'projection' ? '#fcd34d' : '#94a3b8'} font-size="10">{point.label}</text>
-						{/each}
-					</svg>
-					<ul id="vehicle-distance-chart-data" class="sr-only" aria-label={$t("Distance chart data")}>
-						{#each chartPoints as point (point.period)}<li>{point.accessibleLabel}: {$t(point.kind === 'actual' ? 'Recorded distance' : 'Projected distance')}, {formatMeasurement(point.distance, distanceTrend.unit, $numberLocale)} {distanceTrend.unit}</li>{/each}
-					</ul>
-				</div>
-			{/if}
-		</Card>
 
 		</Tabs.Content>
 		<Tabs.Content value="odometer" class="mt-8">

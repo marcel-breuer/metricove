@@ -2,7 +2,7 @@
 	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
-	import { chartTip } from '#lib/ui/chart-tip';
+	import Chart from '#lib/ui/Chart.svelte';
 	import RowActions from '#lib/ui/RowActions.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -93,6 +93,11 @@
 	const activeFields = $derived((tracker?.fields ?? []).filter((field) => field.active));
 	const historyColumns = $derived(columnsForHistory(entries));
 	const numericColumns = $derived(historyColumns.filter((field) => field.type === 'number'));
+	const numericCharts = $derived(numericColumns.map((field) => {
+		const series = numericSeries(field);
+		return { field, series, latest: series.at(-1), summary: measurementSummary(series, field.unit) };
+	}));
+	const nonNumericColumns = $derived(historyColumns.filter((field) => field.type !== 'number'));
 
 	onMount(() => {
 		void loadTracker();
@@ -451,34 +456,32 @@
 	function valueForEntry(entry: TrackerEntry, key: string): string {
 		const item = entry.values.find((value) => value.key === key);
 		if (!item || item.value === null) return '—';
-		if (typeof item.value === 'boolean') return item.value ? 'Yes' : 'No';
+		if (typeof item.value === 'boolean') return $t(item.value ? 'Yes' : 'No');
 		if (item.type === 'date') return formatLocaleDate(String(item.value));
 		const displayedValue = item.type === 'number' ? formatMeasurement(item.value, item.unit) : String(item.value);
 		return displayedValue + (item.unit ? ' ' + item.unit : '');
 	}
 
-	function numericSeries(field: TrackerValue): Array<{ x: number; y: number; value: number; displayedValue: string; at: string }> {
+	function numericSeries(field: TrackerValue): Array<{ value: number; at: string }> {
 		const points = entries.slice().reverse().flatMap((entry) => {
 			const item = entry.values.find((value) => value.key === field.key);
 			if (!item || item.type !== 'number' || typeof item.value !== 'string') return [];
 			const value = Number(item.value);
-			return Number.isFinite(value) ? [{ value, displayedValue: formatMeasurement(item.value, item.unit), at: entry.recorded_at }] : [];
+			return Number.isFinite(value) ? [{ value, at: entry.recorded_at }] : [];
 		});
-		if (points.length === 0) return [];
-
-		const values = points.map((point) => point.value);
-		const minimum = Math.min(...values);
-		const maximum = Math.max(...values);
-		const range = maximum - minimum || 1;
-		return points.map((point, index) => ({
-			...point,
-			x: points.length === 1 ? 500 : (index / (points.length - 1)) * 1000,
-			y: 180 - ((point.value - minimum) / range) * 150
-		}));
+		return points;
 	}
 
-	function chartPoints(field: TrackerValue): string {
-		return numericSeries(field).map((point) => point.x + ',' + point.y).join(' ');
+	function measurementSummary(series: Array<{ value: number }>, unit?: string | null): string {
+		const latest = series.at(-1);
+		const previous = series.at(-2);
+		if (!latest || !previous) return $t('No previous measurement to compare.');
+		const difference = latest.value - previous.value;
+		if (difference === 0) return $t('Same as the previous measurement.');
+		const measurement = `${formatMeasurement(Math.abs(difference), undefined, $numberLocale)}${unit ? ` ${unit}` : ''}`;
+		return difference > 0
+			? $t('{measurement} more than the previous measurement.', { measurement })
+			: $t('{measurement} less than the previous measurement.', { measurement });
 	}
 
 	function formatDate(value: string): string {
@@ -615,33 +618,71 @@
 		{/if}
 
 		<RecordTabs tabs={trackerTabs}>
-		<Tabs.Content value="overview" class="mt-8">
-		<section aria-labelledby="overview-heading">
-			<div class="flex flex-wrap items-end justify-between gap-3"><div><h2 id="overview-heading" class="text-xl font-semibold text-ink">{$t("Latest measurements")}</h2><p class="mt-1 text-sm text-ink-muted">{formatNumber(entries.length)} {$t("recent measurements")}</p></div></div>
-			{#if entries.length > 0}<Card variant="surface" class="mt-5 p-4"><ol class="divide-y divide-line">{#each entries.slice(0, 3) as entry (entry.id)}<li class="py-3 first:pt-0 last:pb-0"><time datetime={entry.recorded_at} class="text-sm font-medium text-ink-secondary">{formatDate(entry.recorded_at)}</time><p class="mt-1 text-sm text-ink-muted">{entry.values.map((value) => `${value.label}: ${valueForEntry(entry, value.key)}`).join(' · ') || '—'}</p></li>{/each}</ol></Card>{:else}<EmptyState variant="compact" title={$t('No measurements recorded.')} class="mt-5" />{/if}
-			{#if numericColumns.length > 0}
-				<div class="mt-5 grid gap-4 xl:grid-cols-2">
-					{#each numericColumns as field (field.key)}
-						{@const series = numericSeries(field)}
-						<Card as="article" variant="surface" class="p-4 sm:p-5">
-							<div class="flex items-start justify-between gap-3"><div><h3 class="font-semibold text-ink">{field.label}</h3><p class="mt-1 text-xs text-ink-muted">{formatNumber(series.length)} {$t("saved values ·")} {field.unit ? field.unit : 'unit not set'}</p></div><Badge class="border-line-strong px-2.5 py-1 text-ink-muted font-normal leading-4 whitespace-normal">{field.unit ? field.unit : '—'}</Badge></div>
-							{#if series.length > 0}
-								<Card as="div" variant="inset" class="mt-4 overflow-hidden p-2" role="img" aria-label={field.label + ' measurement history'}>
-									<svg viewBox="0 0 1000 200" preserveAspectRatio="none" class="h-40 w-full">
-										<path d="M0 30H1000M0 105H1000M0 180H1000" stroke="#1e293b" stroke-width="2" />
-										{#if series.length > 1}<polyline points={chartPoints(field)} fill="none" stroke="#67e8f9" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />{/if}
-										{#each series as point (point.at + point.x)}
-											<circle use:chartTip={`${formatDate(point.at)} · ${point.displayedValue} ${field.unit ? field.unit : ''}`} cx={point.x} cy={point.y} r="12" fill="#67e8f9" stroke="#0f172a" stroke-width="4" vector-effect="non-scaling-stroke"></circle>
-										{/each}
-									</svg>
-								</Card>
-								<div class="mt-2 flex justify-between text-xs text-ink-subtle"><span>{formatDate(series[0].at)}</span><span>{formatDate(series[series.length - 1].at)}</span></div>
-							{:else}<EmptyState variant="compact" title={$t('No numeric values are available for this field yet.')} class="mt-4" />{/if}
-						</Card>
+		<Tabs.Content value="overview" class="mt-8 space-y-6">
+		{#if entries.length === 0}
+			<EmptyState variant="compact" title={$t('No measurements recorded.')} />
+		{/if}
+		{#if numericColumns.length > 0}
+			<div class="grid gap-4 xl:grid-cols-2">
+				{#each numericCharts as chart (chart.field.key)}
+					<Card as="article" variant="surface" class="min-w-0 p-4 sm:p-5">
+						<div>
+							<h2 class="text-base font-semibold text-ink">{chart.field.label}</h2>
+							<p class="mt-2 text-3xl font-semibold tabular-nums text-ink sm:text-4xl">{chart.latest ? formatMeasurement(chart.latest.value, undefined, $numberLocale) : '—'}{#if chart.field.unit}<span class="ml-1 text-base font-medium text-ink-muted">{chart.field.unit}</span>{/if}</p>
+							<p class="mt-1 text-sm text-ink-muted">{chart.latest ? formatDate(chart.latest.at) : $t('No numeric values are available for this field yet.')}</p>
+							<p class="mt-1 text-sm text-ink-secondary">{chart.summary}</p>
+						</div>
+						<Chart
+							class="mt-5"
+							title={$t('Measurements over time')}
+							area="data"
+							kind="line"
+							unit={chart.field.unit ?? ''}
+							seriesLabel={chart.field.label}
+							summary={$t('Values recorded by date.')}
+							formatValue={(value) => formatMeasurement(value, undefined, $numberLocale)}
+							points={chart.series.map((point) => ({ label: formatDate(point.at), axisLabel: formatLocaleDate(point.at, { day: 'numeric', month: 'short' }), value: point.value }))}
+						/>
+					</Card>
+				{/each}
+			</div>
+		{/if}
+		{#if entries.length > 0 && nonNumericColumns.length > 0}
+			<Card variant="surface" class="p-4 sm:p-5">
+				<dl class="divide-y divide-line">
+					{#each nonNumericColumns as field (field.key)}
+						<div class="grid gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-baseline sm:gap-4">
+							<dt class="text-sm text-ink-muted">{field.label}</dt>
+							<dd class="break-words text-sm font-medium text-ink sm:text-right">{valueForEntry(entries[0], field.key)}</dd>
+						</div>
 					{/each}
-				</div>
-			{/if}
-		</section>
+				</dl>
+			</Card>
+		{/if}
+		{#if entries.length > 0}
+			<section aria-labelledby="recent-measurements-heading">
+				<h2 id="recent-measurements-heading" class="mb-3 text-lg font-semibold text-ink">{$t('Recent measurements')}</h2>
+				<Card variant="surface" class="overflow-hidden">
+					<p id="recent-measurements-hint" class="px-4 pt-3 text-xs leading-5 text-ink-muted sm:hidden">{$t('Swipe or scroll horizontally to view all columns.')}</p>
+					<Table.Root class="min-w-full border-collapse text-left" containerProps={{ class: 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink', role: 'region', 'aria-labelledby': 'recent-measurements-heading', 'aria-describedby': 'recent-measurements-hint', tabindex: 0 }}>
+						<Table.Header class="bg-page text-xs text-ink-muted [&_tr]:border-0">
+							<Table.Row variant="plain">
+								<Table.Head scope="col" class="h-auto px-3 py-2 font-semibold text-ink-muted sm:px-4">{$t('Recorded at')}</Table.Head>
+								{#each historyColumns as field (field.key)}<Table.Head scope="col" class="h-auto px-3 py-2 font-semibold text-ink-muted sm:px-4">{field.label}{field.unit ? ` (${field.unit})` : ''}</Table.Head>{/each}
+							</Table.Row>
+						</Table.Header>
+						<Table.Body class="divide-y divide-line">
+							{#each entries.slice(0, 5) as entry (entry.id)}
+								<Table.Row variant="plain">
+									<Table.Head scope="row" class="h-auto px-3 py-3 align-top font-medium text-ink-secondary sm:px-4"><time datetime={entry.recorded_at}>{formatDate(entry.recorded_at)}</time></Table.Head>
+									{#each historyColumns as field (field.key)}<Table.Cell class="px-3 py-3 align-top text-ink-secondary sm:px-4">{valueForEntry(entry, field.key)}</Table.Cell>{/each}
+								</Table.Row>
+							{/each}
+						</Table.Body>
+					</Table.Root>
+				</Card>
+			</section>
+		{/if}
 		</Tabs.Content>
 		<Tabs.Content value="history" class="mt-8">
 		<section aria-labelledby="history-heading">
