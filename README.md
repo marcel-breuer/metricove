@@ -1,26 +1,17 @@
 # Metricove
 
-**An open-source, self-hosted web app for household records and shared everyday tasks.**
+[![Quality gates](https://github.com/marcel-breuer/metricove/actions/workflows/quality-gates.yml/badge.svg)](https://github.com/marcel-breuer/metricove/actions/workflows/quality-gates.yml)
+[![Release](https://img.shields.io/github/v/release/marcel-breuer/metricove)](https://github.com/marcel-breuer/metricove/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> **Status:** First-run setup, sign-in, email invitations, household administration and the API services for the modules below are implemented. The SvelteKit app and Docker Compose runtime are in place; module development continues.
+Metricove is a self-hosted web app for running a household together. Track utility readings, vehicles, and receipts, plan meals and shopping, and share tasks and notes.
 
-Each installation serves one household. Members can record utility readings, vehicle details, expenses, custom measurements, recipes, meals, shopping lists and household tasks. Administrators enable modules and manage member access.
+Each installation serves one household and keeps its own database. You choose which modules to use and what each member can access. The interface is available in English and German.
 
-## Interface
+> [!NOTE]
+> Metricove is in active development before version 1.0. Back up your data before every upgrade.
 
-The web app opens on the sign-in screen. The first administrator uses `/setup`; invited members create accounts from their invitation links. After sign-in, navigation and available actions follow the enabled modules and each member's permissions. The interface supports light, dark and device-selected appearance.
-
-## Product principles
-
-- **One installation, one household.** Independent installations have independent databases and accounts.
-- **Multiple household members.** The first registered account is an administrator; admins invite users **by email address only**. A household always has **at least one active administrator**.
-- **Modular features.** Admins enable modules installation-wide and grant module permissions per user. Disabled modules keep their existing data but expose no functionality via UI, API, jobs, or AI tools.
-- **Respect privacy.** Private user records remain private from other household members, including administrators, unless explicitly shared.
-- **AI without lock-in.** A permission-aware assistant and MCP tools support configured local or hosted providers. AI writes require user approval.
-- **Self-host first.** A reproducible Docker Compose deployment and documented backup/restore procedures are release requirements.
-- **Open contributions.** Both humans and coding agents follow the same documented conventions.
-
-## Implemented modules
+## Modules
 
 | Module | Current capabilities |
 | --- | --- |
@@ -37,43 +28,69 @@ The web app opens on the sign-in screen. The first administrator uses `/setup`; 
 | Notes | Private Markdown notes, folders, tags and optional household sharing |
 | Analytics | Charts for data the member can access across enabled modules |
 
-Modules should integrate with each other **without unnecessary hard dependencies**. For example, Shopping must work without Recipes, and Meal Planning must support meals entered without a saved recipe.
+Modules can be switched on and off without losing data, and each one works on its own. For example, you can plan meals without saving recipes.
 
-## Roadmap
+## Privacy and access
 
-- **Health (future):** Opt-in, strictly private personal health and fitness metrics.
+- Members join by email invitation. The first account is an administrator, and a household always keeps at least one.
+- Private records stay private, even from administrators, unless their owner shares them.
+- The AI assistant is optional and works with local or hosted providers. It respects member permissions, and every change it proposes needs approval.
 
-## Technology in use
+## Quick start
 
-- **Backend:** Laravel / PHP, API-first modular monolith
-- **Frontend:** SvelteKit, TypeScript, Tailwind CSS 4 and shadcn-svelte for an accessible, responsive UI
-- **Storage:** PostgreSQL, persistent media files; Redis for queues/cache as needed
-- **Runtime:** Docker Compose runs the API, web, Nginx gateway, PostgreSQL, Redis, Mailpit, queue worker and scheduler. The gateway publishes the app port; Mailpit's UI is bound to localhost for local email inspection.
-- **Deployment:** Docker Compose and optional Coolify integration. Each installation defines its own private deployment address.
-
-See [architecture](docs/architecture/overview.md) and [module contract](docs/modules/README.md) for design decisions. Release versions and image operations are documented in [the release guide](docs/releases.md). Automation and AI agents: [REST API guide](docs/api/README.md) with the [OpenAPI contract](docs/api/openapi.yaml), and the [MCP server guide](docs/mcp/README.md) with its [tool catalogue](docs/mcp/tools.md). The full list is in the [documentation index](docs/README.md).
-
-## Docker Compose
-
-Install Docker Engine and the Docker Compose v2 plugin for your operating system. On Linux, your account must be allowed to access Docker; starting its service may ask for `sudo`. On macOS, install Docker Desktop. `start.sh` starts an installed Docker service or Docker Desktop when it is stopped, but it does not install Docker itself.
+You need Docker Engine with the Compose v2 plugin, or Docker Desktop.
 
 ```sh
+git clone https://github.com/marcel-breuer/metricove.git
+cd metricove
 ./start.sh
 ```
 
-On first start, the script creates a private `.env` with fresh application and database secrets, validates the Compose configuration, builds the application images, starts all services, and waits for their health checks. It never replaces an existing `.env` or removes Docker volumes. Open the web app at the URL printed by the script; the first-run administrator form is available at `/setup`. The API health endpoint is `/api/health` and the web health endpoint is `/health`.
+The script creates a private `.env` file with new secrets, builds the images, starts all services, and prints the address. Open `/setup` there to create the first administrator account.
 
-Run `./start.sh` again after restarting the machine or pulling code updates. It rebuilds the local images and starts or updates the services. The generated `.env` is excluded from Git. Set `APP_URL` to the public URL and set `SESSION_SECURE_COOKIE=true` when TLS is terminated by a reverse proxy. Mailpit is an optional Compose profile; enable it with `COMPOSE_PROFILES=mailpit` in `.env`. With that profile enabled, application email is captured by Mailpit; open `http://localhost:8026` to inspect password reset and invitation emails. The UI is bound to `127.0.0.1` and is not exposed to the LAN. Set `MAIL_HOST`, `MAIL_PORT`, and related SMTP variables in `.env` for real delivery.
+Run `./start.sh` again after a restart or update. It never replaces an existing `.env` file or deletes data.
 
-Administrators can optionally restrict platform API access to specific IP addresses or CIDR networks under **General settings → Network access**. Leave the list empty to allow all addresses. If the installation is behind a reverse proxy, configure its exact IP address or CIDR in `TRUSTED_PROXIES`; see [network access restrictions](docs/operations/network-access.md).
+## Configuration
 
-PostgreSQL data, Redis queue data and Laravel application files use named Docker volumes. `docker compose down` preserves them; `docker compose down --volumes` deletes them. Back up the PostgreSQL and application-storage volumes before upgrades or destructive maintenance.
+Set these values in `.env`:
 
-After a Conventional Commit change reaches `main`, GitHub Actions opens or updates a reviewable release pull request once the required checks pass. Merging that release pull request creates a GitHub Release and triggers publication of the API, web and gateway images to GHCR for `linux/amd64` and `linux/arm64`. Tags omit the leading `v` (for example, `0.1.0`); version tags are published once, and each release records its immutable image digests. New GHCR packages default to private; make each package public in its GitHub package settings if installations should pull without registry credentials. Set the `RELEASE_PLEASE_TOKEN_METRICOVE` repository secret as described in the [release guide](docs/releases.md#github-actions-setup). Set `APP_IMAGE_TAG` in `.env` to the release version, then run `docker compose pull` and `docker compose up -d --wait`. Back up persistent data before upgrades and follow the [upgrade and rollback steps](docs/releases.md#upgrade-and-rollback). A local Compose build targets the current host architecture.
+| Setting | Purpose |
+| --- | --- |
+| `APP_URL` | Public address of the installation |
+| `SESSION_SECURE_COOKIE` | Set to `true` when a reverse proxy provides HTTPS |
+| `TRUSTED_PROXIES` | Exact IP address or CIDR range of your reverse proxy |
+| `MAIL_HOST`, `MAIL_PORT` | SMTP server for invitations and password resets |
+| `COMPOSE_PROFILES` | Set to `mailpit` to catch all email locally at `http://localhost:8026` |
+| `APP_IMAGE_TAG` | Release version to run when you use the published images |
+
+Administrators can restrict API access to certain networks; see [network access](docs/operations/network-access.md).
+
+## Updates and backups
+
+Images for `linux/amd64` and `linux/arm64` are published to the GitHub Container Registry for each release. To use them, set `APP_IMAGE_TAG` to the version without the leading `v`, then run:
+
+```sh
+docker compose pull
+docker compose up -d --wait
+```
+
+Follow the [upgrade and rollback steps](docs/releases.md#upgrade-and-rollback) and the [backup guide](docs/operations/backup-restore.md).
+
+> [!WARNING]
+> `docker compose down --volumes` deletes your data. `docker compose down` keeps it.
+
+## Documentation
+
+- [Documentation index](docs/README.md)
+- [Architecture](docs/architecture/overview.md) and [module contract](docs/modules/README.md)
+- [REST API](docs/api/README.md) and [OpenAPI contract](docs/api/openapi.yaml)
+- [MCP server](docs/mcp/README.md) for AI agents
 
 ## Development
 
-Run the API and web app independently from their directories. The API needs PHP 8.3+ and Composer; the web app needs Bun 1.4+.
+The backend is a Laravel API, and the frontend is a SvelteKit app. PostgreSQL stores the data, and Redis handles queues and caching.
+
+The API needs PHP 8.3 or newer, Composer, PostgreSQL, and Redis:
 
 ```sh
 cd apps/api
@@ -83,7 +100,7 @@ php artisan key:generate
 php artisan serve --host=0.0.0.0 --port=8000
 ```
 
-In another terminal:
+The web app needs Bun 1.4 or newer:
 
 ```sh
 cd apps/web
@@ -91,16 +108,12 @@ bun install --frozen-lockfile
 bun run dev --host 0.0.0.0
 ```
 
-The API health checks are `/up` and `/api/health`; the web health check is `/health`. Run `composer test` in `apps/api`, then `bun run check` and `bun run --bun build` in `apps/web` to validate the scaffold. Data-backed API features require reachable PostgreSQL and Redis services configured through environment variables.
+More details are in the [API](apps/api/README.md) and [web app](apps/web/README.md) guides.
 
 ## Contributing
 
-We welcome bug reports, feature proposals, documentation, tests and code contributions. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Development tasks, automated testing and release work are managed in [GitHub Issues](https://github.com/marcel-breuer/metricove/issues).
+Bug reports, ideas, documentation, tests, and code are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [open issues](https://github.com/marcel-breuer/metricove/issues). Please report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
-**AI coding agents:** Read the canonical [AGENTS.md](AGENTS.md) first, then load only relevant [shared skills](.agents/skills/README.md). Every change must respect access controls, modularity and test requirements.
+## License
 
-## Project status and licensing
-
-Metricove is published under the [MIT License](LICENSE). Community contributions are welcome under the policies in [CONTRIBUTING.md](CONTRIBUTING.md).
-
-Release conventions use pre-1.0 SemVer, a maintained changelog, successful CI and reproducible multi-architecture images. Track release work in GitHub Issues.
+[MIT](LICENSE)

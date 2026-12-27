@@ -37,26 +37,27 @@ Metricove uses shadcn-svelte. Reuse its shared components and theme variants. Co
 
 For UI changes, use the repository skill `$ui-polish` at [.agents/skills/ui-polish/SKILL.md](.agents/skills/ui-polish/SKILL.md) and follow [Frontend components and i18n](.agents/skills/frontend-components-i18n/SKILL.md). Review rendered pages in both themes and supported languages before finishing.
 
-## CI/CD-Pipeline
+## CI/CD pipeline
 
-PR- und Main-CI führt Backend- und Frontend-Tests aus. Formatierung, PHPStan, Frontend-Typecheck und die PostgreSQL-spezifischen Backend-Tests laufen ebenfalls in GitHub Actions. Abhängigkeitsaudits laufen nur wöchentlich/manuell und blockieren keine Pull Requests.
+Pull requests and pushes to `main` run the backend and frontend tests, formatting, PHPStan, the frontend type check, and the PostgreSQL-specific backend tests in GitHub Actions. Dependency audits run weekly or manually and do not block pull requests.
 
-**Behaltene Workflows**
-- `quality-gates.yml` (PR und push auf `main`): Backend-Unit-/Feature-Tests (`composer test`, PHP 8.4, SQLite), Pint (`composer pint:check`), PHPStan (`composer analyse`), Frontend-Unit-Tests (`bun test`), Svelte-Typecheck (`bun run check`) und die vollständige Backend-Test-Suite auf PostgreSQL. Die PostgreSQL-Umgebung führt auch die drei PostgreSQL-spezifischen Concurrency-Regressionstests mit `pcntl`/`posix` aus; dieser Job läuft nur bei Änderungen unter `apps/api`. Required für Release-Automation.
-- `quality-gates.yml`, Job `Frontend accessibility` (PR und push auf `main`, nur bei Änderungen unter `apps/web`): Playwright Chromium führt die gerenderten axe-Prüfungen und 320px-Reflow-Checks aus. Für Branch Protection muss der Maintainer den neuen Check `Frontend accessibility` als required status check ergänzen.
-- `dependency-audit.yml` (wöchentlich und manuell): Composer- und Bun-Abhängigkeitsaudits.
-- `dependabot-auto-merge.yml` (erfolgreicher Quality-Gates-Lauf für Dependabot-PRs): merged nur den getesteten Stand automatisch und startet danach die Main-Workflows.
-- `compose-build.yml` (nur push auf `main`): Compose-Konfiguration prüfen, Release-Images für AMD64/ARM64 validieren (ohne Veröffentlichung), Upgrade-/Rollback- und Backup-/Restore-Smoke-Tests. Die Smoke-Tests laufen bei Release-Commits, manuellen Läufen und Änderungen an Deployment-relevanten Dateien. Release-Gate, keine PR-Läufe.
-- `release-please.yml` (nach erfolgreichem `compose-build.yml`-Lauf auf `main`, manuell): Release-PR erstellen/aktualisieren, Tags und GitHub-Releases erzeugen. Wartet auf erfolgreiche `quality-gates.yml`- und `compose-build.yml`-Läufe für denselben Commit.
-- `publish-images.yml` (Release `published`): Container-Images für API, Web und Gateway veröffentlichen. Prüft Tag-Format, CHANGELOG-Eintrag und erfolgreiche Main-CI für den Release-Commit.
+**Workflows**
+- `quality-gates.yml` (pull requests and pushes to `main`): backend unit and feature tests (`composer test`, PHP 8.4, SQLite), Pint (`composer pint:check`), PHPStan (`composer analyse`), frontend unit tests (`bun test`), the Svelte type check (`bun run check`), and the full backend suite on PostgreSQL. The PostgreSQL job also runs the three PostgreSQL-specific concurrency regression tests with `pcntl`/`posix`; it runs only when `apps/api` changes. Required for release automation.
+- `quality-gates.yml`, job `Frontend accessibility` (pull requests and pushes to `main`, only for changes in `apps/web`): Playwright Chromium runs the rendered axe checks and the 320px reflow checks. For branch protection, the maintainer must add the `Frontend accessibility` check as a required status check.
+- `dependency-audit.yml` (weekly and manual): Composer and Bun dependency audits.
+- `dependabot-auto-merge.yml` (after a successful Quality gates run for a Dependabot pull request): merges only the tested revision, then starts the `main` workflows.
+- `compose-build.yml` (pushes to `main` only): checks the Compose configuration, validates the release images for AMD64 and ARM64 without publishing them, and runs the upgrade/rollback and backup/restore smoke tests. The smoke tests run for release commits, manual runs, and changes to deployment-relevant files. This is a release gate and does not run for pull requests.
+- `release-please.yml` (after a successful `compose-build.yml` run on `main`, or manual): creates or updates the release pull request, tags, and GitHub releases. It waits for successful `quality-gates.yml` and `compose-build.yml` runs for the same commit.
+- `publish-images.yml` (release `published`): publishes the API, web, and gateway container images. It checks the tag format, the CHANGELOG entry, and successful `main` CI for the release commit.
 
-**Regel: Vor jedem PR lokal alle Pipeline-Schritte ausführen**
-Vor dem PR die Befehle der PR-relevanten Jobs lokal ausführen und die Ergebnisse in die PR-Beschreibung schreiben:
-- `cd apps/api && composer install && composer test` (falls `composer test` lokal wegen Composer-Version oder `memory_limit` scheitert: `php -d memory_limit=-1 artisan test`)
+**Rule: run all pipeline steps locally before every pull request**
+
+Run the commands of the relevant jobs locally and record the results in the pull request description:
+- `cd apps/api && composer install && composer test` (if `composer test` fails locally because of the Composer version or `memory_limit`: `php -d memory_limit=-1 artisan test`)
 - `cd apps/api && composer pint:check && composer analyse`
 - `cd apps/web && bun install --frozen-lockfile && bun test`
 - `cd apps/web && bun run check`
-- `cd apps/web && bun run test:e2e` (Playwright Chromium muss installiert sein)
-- PostgreSQL-spezifische Backend-Regressionen laufen im PostgreSQL-Job; lokal müssen sie mit `DB_CONNECTION=pgsql` und installierten `pcntl`-/`posix`-Extensions ausgeführt werden.
-- Bei Änderungen an `compose.yaml` oder Dockerfiles: `docker compose --env-file .env.example config --quiet` und die Smoke-Skripte aus `compose-build.yml`
-- Release-Workflows nur syntaktisch prüfen. Keine echten Releases, Tags oder Images veröffentlichen.
+- `cd apps/web && bun run test:e2e` (requires Playwright Chromium)
+- PostgreSQL-specific backend regressions run in the PostgreSQL job. To run them locally, use `DB_CONNECTION=pgsql` and install the `pcntl` and `posix` extensions.
+- For changes to `compose.yaml` or Dockerfiles: `docker compose --env-file .env.example config --quiet` and the smoke scripts from `compose-build.yml`
+- Check release workflows for syntax only. Do not publish real releases, tags, or images.
