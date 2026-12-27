@@ -8,6 +8,13 @@ Metricove follows Semantic Versioning. Before 1.0.0, releases use `0.MINOR.PATCH
 
 * **import:** remove the Notion food import (the Notion section on `/modules/import`, `POST /api/import/notion/food/preview`, `POST /api/import/notion/food/import`, the `preview_import_notion_recipes` MCP tool and the `import:create` MCP token scope). Recipes and meal plans that were already imported from Notion are kept unchanged, including their `source_system`/`source_id` references and review flags, and stay editable in Recipes and Meal Planning. CSV, CAMT.053 and meter photo imports are unaffected.
 
+## [0.45.0](https://github.com/marcel-breuer/metricove/compare/metricove-v0.44.5...metricove-v0.45.0) (2026-12-27)
+
+
+### Features
+
+* **web:** neutral surfaces, area colours and refreshed components ([#595](https://github.com/marcel-breuer/metricove/issues/595)) ([74be5c9](https://github.com/marcel-breuer/metricove/commit/74be5c9621a8a637324807818ce074f522e7f12f))
+
 ## [0.44.5](https://github.com/marcel-breuer/metricove/compare/metricove-v0.44.4...metricove-v0.44.5) (2026-12-25)
 
 
