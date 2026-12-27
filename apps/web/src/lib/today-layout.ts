@@ -1,5 +1,5 @@
 export const todayWidgets = {
-	due: { label: 'Due', size: 'small' },
+	due: { label: 'Due', size: 'large' },
 	meals: { label: 'Meals today', size: 'small' },
 	shopping: { label: 'Shopping', size: 'small' },
 	pantry: { label: 'Expiring soon', size: 'small' },
