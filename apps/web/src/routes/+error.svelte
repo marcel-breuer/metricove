@@ -12,5 +12,5 @@
 </svelte:head>
 
 <AuthShell {title}>
-	<Button href="/login" size="large" class="mt-6">{$t('Return to sign in')}</Button>
+	<Button href="/" size="large" class="mt-6">{$t('Back to home')}</Button>
 </AuthShell>
