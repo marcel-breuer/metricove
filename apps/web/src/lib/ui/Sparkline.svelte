@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { createSparklinePoints, splitLineSegments, type ChartValue } from './chart-geometry';
-import type { ChartArea } from './Chart.svelte';
+	import type { ChartArea } from './Chart.svelte';
 
 	let { values, area = 'data', label, class: className = '' }: {
 		values: readonly ChartValue[];

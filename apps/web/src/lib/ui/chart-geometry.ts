@@ -134,7 +134,7 @@ export function createChartGeometry(
 	width: number,
 	options: { height?: number; secondaryValues?: readonly ChartValue[] } = {}
 ): ChartGeometry {
-	const safeWidth = Math.max(220, Number.isFinite(width) ? width : 220);
+	const safeWidth = Math.max(120, Number.isFinite(width) ? width : 120);
 	const height = options.height ?? 248;
 	const secondaryValues = options.secondaryValues ?? [];
 	const allValues = [...values, ...secondaryValues];

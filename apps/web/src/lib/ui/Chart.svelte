@@ -36,11 +36,12 @@
 	} = $props();
 
 	let width = $state(720);
-	let chartRegion: HTMLDivElement;
-	let tooltipElement: HTMLDivElement;
+	let labelFontScale = $state(1);
+	let chartRegion = $state<HTMLDivElement>();
+	let tooltipElement = $state<HTMLDivElement>();
 	let tooltipVisible = $state(false);
 	let tooltipIndex = $state<number | null>(null);
-	let tooltipAnchor: SVGElement | null = null;
+	let tooltipAnchor: Element | null = null;
 	let focusedIndex = $state<number | null>(null);
 	const componentId = $props.id();
 	const tooltipId = `${componentId}-tooltip`;
@@ -57,23 +58,50 @@
 	const latestIndex = $derived(availableIndexes.at(-1) ?? null);
 	const latestSecondary = $derived(latestIndex !== null && typeof secondaryValues[latestIndex] === 'number' && Number.isFinite(secondaryValues[latestIndex]));
 	const latestValue = $derived(latestIndex === null ? null : latestSecondary ? secondaryValues[latestIndex] : values[latestIndex]);
-	const summaryText = $derived(summary ?? (latestValue === null || latestValue === undefined
-		? $t('No chart data is available.')
-		: $t('Latest value: {value}{unit}.', { value: formatValue(latestValue), unit: unit ? ` ${unit}` : '' })));
-	const labelIndexes = $derived(thinLabelIndexes(points.map((point) => point.label), geometry.plot.width, { measure: measureLabel }));
 	const unitSuffix = $derived(unit ? ` ${unit}` : '');
 	const tickFormatter = $derived(new Intl.NumberFormat($numberLocale, { notation: 'compact', maximumSignificantDigits: 3 }));
 	const domainScale = $derived(Math.max(Math.abs(geometry.domain.minimum), Math.abs(geometry.domain.maximum), Number.MIN_VALUE));
+	const axisItems = $derived(geometry.domain.ticks.map((tick, index) => {
+		const minimum = geometry.domain.minimum / domainScale;
+		const maximum = geometry.domain.maximum / domainScale;
+		const ratio = tick / domainScale;
+		return { index, tick, y: geometry.plot.bottom - ((ratio - minimum) / (maximum - minimum)) * geometry.plot.height };
+	}));
+	const barItems = $derived(points.map((point, index) => {
+		const slot = points.length < 2 ? geometry.plot.width : (geometry.plot.width - 20) / (points.length - 1);
+		return {
+			index,
+			value: point.value,
+			x: geometry.points[index]?.x ?? geometry.plot.left,
+			valueY: geometry.points[index]?.y ?? null,
+			barWidth: Math.max(2, Math.min(36, slot * 0.68))
+		};
+	}));
+	const labelItems = $derived.by(() => {
+		labelFontScale;
+		return thinLabelIndexes(points.map((point) => point.label), geometry.plot.width, { measure: measureLabel })
+			.map((index) => ({ index, x: geometry.points[index]?.x ?? geometry.plot.left, label: points[index].label }));
+	});
+	const primarySegments = $derived(splitLineSegments(geometry.points));
+	const secondarySegments = $derived(splitLineSegments(geometry.secondaryPoints));
+	const focusPoints = $derived(availableIndexes.map((index) => ({
+		index,
+		x: geometry.points[index]?.x ?? geometry.secondaryPoints[index]?.x ?? geometry.plot.left,
+		y: (typeof values[index] === 'number' && Number.isFinite(values[index])
+			? geometry.points[index]?.y
+			: geometry.secondaryPoints[index]?.y) ?? geometry.zeroY,
+		label: pointText(index)
+	})));
 
 	function measureLabel(label: string): number {
 		if (typeof document !== 'undefined') {
 			const context = document.createElement('canvas').getContext('2d');
 			if (context) {
-				context.font = '12px system-ui, sans-serif';
+				context.font = `${12 * labelFontScale}px system-ui, sans-serif`;
 				return context.measureText(label).width;
 			}
 		}
-		return Math.max(1, label.length) * 6.5;
+		return Math.max(1, label.length) * 6.5 * labelFontScale;
 	}
 
 	function valueText(value: ChartValue): string {
@@ -105,24 +133,6 @@
 		return `M${x},${zeroY} L${x + barWidth},${zeroY} L${x + barWidth},${valueY - radius} Q${x + barWidth},${valueY} ${x + barWidth - radius},${valueY} L${x + radius},${valueY} Q${x},${valueY} ${x},${valueY - radius} Z`;
 	}
 
-	function latestPointY(): number {
-		if (latestIndex === null) return geometry.zeroY;
-		return latestSecondary
-			? geometry.secondaryPoints[latestIndex]?.y ?? geometry.zeroY
-			: geometry.points[latestIndex]?.y ?? geometry.zeroY;
-	}
-
-	function latestPointX(): number {
-		return latestIndex === null ? geometry.plot.left : geometry.points[latestIndex]?.x ?? geometry.plot.left;
-	}
-
-	function latestAnchor(): 'start' | 'middle' | 'end' {
-		if (latestIndex === null || points.length < 2) return 'middle';
-		if (latestIndex === 0) return 'start';
-		if (latestIndex === points.length - 1) return 'end';
-		return 'middle';
-	}
-
 	function positionTooltip(): void {
 		if (!tooltipVisible || !tooltipAnchor || !chartRegion || !tooltipElement) return;
 		const containerRect = chartRegion.getBoundingClientRect();
@@ -137,7 +147,7 @@
 		tooltipElement.style.top = `${Math.max(4, Math.min(maxTop, top))}px`;
 	}
 
-	async function showTooltip(index: number, anchor: SVGElement): Promise<void> {
+	async function showTooltip(index: number, anchor: Element): Promise<void> {
 		tooltipIndex = index;
 		tooltipAnchor = anchor;
 		tooltipVisible = true;
@@ -162,24 +172,40 @@
 		const next = availableIndexes[Math.max(0, Math.min(availableIndexes.length - 1, current + direction))];
 		if (next === undefined) return;
 		focusedIndex = next;
-		const target = chartRegion.querySelector<SVGGElement>(`[data-chart-point="${next}"]`);
+		const target = chartRegion?.querySelector<HTMLButtonElement>(`[data-chart-point="${next}"]`);
 		target?.focus();
 	}
 
 	onMount(() => {
+		if (!chartRegion) return;
 		const updateWidth = () => {
-			if (chartRegion) width = Math.max(220, chartRegion.clientWidth);
+			if (chartRegion) width = Math.max(120, chartRegion.clientWidth);
+			const rootSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+			if (Number.isFinite(rootSize) && rootSize > 0) labelFontScale = rootSize / 16;
 		};
 		updateWidth();
 		const observer = new ResizeObserver(updateWidth);
 		observer.observe(chartRegion);
-		return () => observer.disconnect();
+		const rootObserver = new MutationObserver(updateWidth);
+		rootObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] });
+		window.addEventListener('resize', updateWidth);
+		return () => {
+			observer.disconnect();
+			rootObserver.disconnect();
+			window.removeEventListener('resize', updateWidth);
+		};
 	});
 </script>
 
 <figure class="chart-figure min-w-0 {className}" style={`--chart-color: ${areaColor}`}>
 	<figcaption class="text-sm font-semibold text-ink">{title}</figcaption>
-	<p class="mt-1 text-sm leading-5 text-ink-muted">{summaryText}</p>
+	{#if summary}
+		<p class="chart-summary mt-1 text-sm leading-5 text-ink-muted">{summary}</p>
+	{:else if latestValue !== null && latestValue !== undefined}
+		<p class="chart-summary mt-1 text-sm leading-5 text-ink-muted">{$t('Latest value:')} <span class="font-semibold tabular-nums text-ink">{formatValue(latestValue)}{unitSuffix}</span></p>
+	{:else}
+		<p class="mt-1 text-sm leading-5 text-ink-muted" role="status">{$t('No chart data is available.')}</p>
+	{/if}
 	{#if secondary}
 		<div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-ink-muted" role="group" aria-label={$t('Chart series')}>
 			<span class="inline-flex items-center gap-2">
@@ -193,43 +219,35 @@
 	{/if}
 	<div class="chart-region relative mt-3 min-w-0" bind:this={chartRegion}>
 		{#if availableIndexes.length === 0}
-			<p class="rounded-lg border border-line px-3 py-4 text-sm text-ink-muted" role="status">{$t('No chart data is available.')}</p>
+			<div class="h-1" aria-hidden="true"></div>
 		{:else}
 			<svg
 				class="block h-[248px] w-full overflow-visible"
 				width={geometry.width}
 				height={geometry.height}
 				viewBox={`0 0 ${geometry.width} ${geometry.height}`}
-				role="group"
-				aria-label={`${title}. ${summaryText}`}
+				aria-hidden="true"
+				focusable="false"
 			>
 				{#if unit}<text x={geometry.plot.left} y="18" class="chart-unit">{unit}</text>{/if}
-				{#each geometry.domain.ticks as tick, index (index)}
-					{@const minRatio = geometry.domain.minimum / domainScale}
-					{@const maxRatio = geometry.domain.maximum / domainScale}
-					{@const tickRatio = tick / domainScale}
-					{@const y = geometry.plot.bottom - ((tickRatio - minRatio) / (maxRatio - minRatio)) * geometry.plot.height}
+				{#each axisItems as axis (axis.index)}
 					<line
 						x1={geometry.plot.left}
 						x2={geometry.plot.right}
-						y1={y}
-						y2={y}
-						class={Math.abs(tick) < Math.abs(geometry.domain.step) * 1e-12 ? 'chart-zero-line' : 'chart-grid-line'}
+						y1={axis.y}
+						y2={axis.y}
+						class={Math.abs(axis.tick) < Math.abs(geometry.domain.step) * 1e-12 ? 'chart-zero-line' : 'chart-grid-line'}
 					/>
-					<text x={geometry.plot.left - 8} y={y + 4} text-anchor="end" class="chart-axis-label">{tickFormatter.format(tick)}</text>
+					<text x={geometry.plot.left - 8} y={axis.y + 4} text-anchor="end" class="chart-axis-label">{tickFormatter.format(axis.tick)}</text>
 				{/each}
 				{#if kind === 'bar'}
-					{#each points as point, index (index)}
-						{@const value = point.value}
-						{@const valueY = geometry.points[index]?.y}
-						{@const slot = points.length < 2 ? geometry.plot.width : (geometry.plot.width - 20) / (points.length - 1)}
-						{@const barWidth = Math.max(2, Math.min(36, slot * 0.68))}
-						{#if typeof value === 'number' && Number.isFinite(value) && valueY !== null && valueY !== undefined}
-							<path d={barPath(geometry.points[index].x - barWidth / 2, geometry.zeroY, valueY, barWidth)} class="chart-bar" />
+					{#each barItems as item (item.index)}
+						{#if typeof item.value === 'number' && Number.isFinite(item.value) && item.valueY !== null}
+							<path d={barPath(item.x - item.barWidth / 2, geometry.zeroY, item.valueY, item.barWidth)} class={item.index === latestIndex ? 'chart-bar chart-bar-latest' : 'chart-bar'} />
 						{/if}
 					{/each}
 				{:else}
-					{#each splitLineSegments(geometry.points) as segment, segmentIndex (segmentIndex)}
+					{#each primarySegments as segment, segmentIndex (segmentIndex)}
 						{#if segment.length > 1}<path d={linePath(segment)} class="chart-line" />{/if}
 					{/each}
 					{#each geometry.points as point, index (index)}
@@ -237,45 +255,37 @@
 					{/each}
 				{/if}
 				{#if secondary}
-					{#each splitLineSegments(geometry.secondaryPoints) as segment, segmentIndex (segmentIndex)}
+					{#each secondarySegments as segment, segmentIndex (segmentIndex)}
 						{#if segment.length > 1}<path d={linePath(segment)} class="chart-secondary-line" />{/if}
 					{/each}
 					{#each geometry.secondaryPoints as point, index (index)}
 						{#if point.y !== null}<circle cx={point.x} cy={point.y} r={index === latestIndex && latestSecondary ? 5 : 3.5} class="chart-secondary-dot" />{/if}
 					{/each}
 				{/if}
-				{#if latestIndex !== null && latestValue !== null}
-					<text x={latestPointX()} y={Math.max(31, latestPointY() - 10)} text-anchor={latestAnchor()} class="chart-latest-label">{formatValue(latestValue)}</text>
-				{/if}
-				{#each labelIndexes as index (index)}
-					{@const point = geometry.points[index]}
-					<text x={point?.x ?? geometry.plot.left} y={geometry.height - 10} text-anchor="middle" class="chart-axis-label">{points[index].label}</text>
-				{/each}
-				{#each points as point, index (index)}
-					{@const value = point.value}
-					{@const secondaryValue = secondaryValues[index]}
-					{#if (typeof value === 'number' && Number.isFinite(value)) || (typeof secondaryValue === 'number' && Number.isFinite(secondaryValue))}
-						{@const anchorPoint = geometry.points[index]}
-						<g
-							class="chart-point"
-							role="img"
-							aria-label={pointText(index)}
-							aria-describedby={tooltipId}
-							tabindex={activeIndex === index ? 0 : -1}
-							data-chart-point={index}
-							onpointerenter={(event) => void showTooltip(index, event.currentTarget)}
-							onpointerleave={(event) => { if (event.pointerType !== 'touch') hideTooltip(); }}
-							onpointerdown={(event) => { if (event.pointerType === 'touch') void showTooltip(index, event.currentTarget); }}
-							onfocus={(event) => { focusedIndex = index; void showTooltip(index, event.currentTarget); }}
-							onblur={hideTooltip}
-							onkeydown={(event) => navigatePoint(event, index)}
-						>
-							<circle cx={anchorPoint.x} cy={anchorPoint.y ?? geometry.zeroY} r="12" fill="transparent" />
-							<circle cx={anchorPoint.x} cy={anchorPoint.y ?? geometry.zeroY} r="10" class="chart-focus-ring" />
-						</g>
-					{/if}
+				{#each labelItems as item (item.index)}
+					<text x={item.x} y={geometry.height - 10} text-anchor="middle" class="chart-axis-label">{item.label}</text>
 				{/each}
 			</svg>
+			<div class="chart-point-layer absolute inset-0 pointer-events-none">
+				{#each focusPoints as point (point.index)}
+					<button
+						type="button"
+						class="chart-hit"
+						style={`left: ${point.x / geometry.width * 100}%; top: ${point.y / geometry.height * 100}%`}
+						aria-label={point.label}
+						aria-describedby={tooltipId}
+						aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
+						tabindex={activeIndex === point.index ? 0 : -1}
+						data-chart-point={point.index}
+						onpointerenter={(event) => void showTooltip(point.index, event.currentTarget)}
+						onpointerleave={(event) => { if (event.pointerType !== 'touch') hideTooltip(); }}
+						onpointerdown={(event) => { if (event.pointerType === 'touch') void showTooltip(point.index, event.currentTarget); }}
+						onfocus={(event) => { focusedIndex = point.index; void showTooltip(point.index, event.currentTarget); }}
+						onblur={hideTooltip}
+						onkeydown={(event) => navigatePoint(event, point.index)}
+					></button>
+				{/each}
+			</div>
 		{/if}
 		{#if tooltipVisible && tooltipIndex !== null}
 			<div bind:this={tooltipElement} id={tooltipId} class="chart-tooltip" role="tooltip">{pointText(tooltipIndex)}</div>
@@ -283,7 +293,7 @@
 			<div bind:this={tooltipElement} id={tooltipId} class="chart-tooltip" role="tooltip" hidden></div>
 		{/if}
 	</div>
-	<Disclosure summary="Show chart data" hint={$t('Data points: {count}', { count: points.length })} defaultOpen={false} class="mt-3">
+	<Disclosure summary="Show data table" defaultOpen={false} class="mt-3">
 		<Table.Root class="mt-2 text-left text-sm">
 			<Table.Caption class="text-left text-xs text-ink-muted">{$t('Chart data')}</Table.Caption>
 			<Table.Header class="border-b border-line">
@@ -311,11 +321,15 @@
 </figure>
 
 <style>
+	.chart-summary {
+		overflow-wrap: anywhere;
+	}
+
 	.chart-unit,
 	.chart-axis-label {
 		fill: var(--color-ink-muted);
 		font-family: var(--font-sans, system-ui, sans-serif);
-		font-size: 12px;
+		font-size: 0.75rem;
 		font-variant-numeric: tabular-nums;
 	}
 
@@ -335,6 +349,11 @@
 
 	.chart-bar {
 		fill: var(--chart-color);
+	}
+
+	.chart-bar-latest {
+		stroke: var(--color-ink);
+		stroke-width: 1;
 	}
 
 	.chart-line {
@@ -366,26 +385,35 @@
 		stroke-width: 2;
 	}
 
-	.chart-latest-label {
-		fill: var(--color-ink);
-		font-family: var(--font-sans, system-ui, sans-serif);
-		font-size: 11px;
-		font-weight: 600;
-		font-variant-numeric: tabular-nums;
+	.chart-hit {
+		position: absolute;
+		z-index: 1;
+		width: 24px;
+		height: 24px;
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		background: transparent;
+		pointer-events: auto;
+		transform: translate(-50%, -50%);
+		cursor: crosshair;
 	}
 
-	.chart-focus-ring {
-		fill: transparent;
-		stroke: transparent;
-		stroke-width: 2;
+	.chart-hit::after {
+		position: absolute;
+		inset: 2px;
+		border: 2px solid var(--color-ink);
+		border-radius: 50%;
+		content: '';
+		opacity: 0;
 	}
 
-	.chart-point:focus-visible {
+	.chart-hit:focus-visible {
 		outline: none;
 	}
 
-	.chart-point:focus-visible .chart-focus-ring {
-		stroke: var(--color-ink);
+	.chart-hit:focus-visible::after {
+		opacity: 1;
 	}
 
 	.chart-tooltip {
@@ -433,14 +461,13 @@
 			fill: Canvas;
 		}
 
-		.chart-latest-label,
 		.chart-axis-label,
 		.chart-unit {
 			fill: CanvasText;
 		}
 
-		.chart-point:focus-visible .chart-focus-ring {
-			stroke: Highlight;
+		.chart-hit:focus-visible::after {
+			border-color: Highlight;
 		}
 	}
 </style>
