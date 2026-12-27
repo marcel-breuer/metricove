@@ -13,6 +13,8 @@ export type Vehicle = {
 	visibility: VehicleVisibility;
 	created_at: string;
 	updated_at: string;
+	latest_odometer?: { value: string; date: string } | null;
+	next_service_on?: string | null;
 };
 
 export type VehicleOdometerReading = {

@@ -760,8 +760,15 @@ class VehiclesModuleTest extends TestCase
         $this->actingAs($viewer, 'web')->getJson('/api/vehicles')->assertOk()->assertJsonCount(0, 'vehicles');
         $access = app(ModuleAccessService::class);
         $access->grantPrivateResourceAccess($owner, Vehicle::query()->findOrFail($vehicleId), $viewer, ModuleCapability::View);
+        $nextServiceOn = now()->addMonth()->toDateString();
+        VehicleMaintenanceRecord::query()->whereKey($maintenanceId)->update(['next_due_on' => $nextServiceOn]);
+        $this->actingAs($viewer, 'web')->getJson('/api/vehicles')->assertOk()
+            ->assertJsonPath('vehicles.0.latest_odometer', null)->assertJsonPath('vehicles.0.next_service_on', null);
         $access->grantPrivateResourceAccess($owner, VehicleOdometerReading::query()->findOrFail($readingId), $viewer, ModuleCapability::View);
         $access->grantPrivateResourceAccess($owner, VehicleMaintenanceRecord::query()->findOrFail($maintenanceId), $viewer, ModuleCapability::View);
+        $this->actingAs($viewer, 'web')->getJson('/api/vehicles')->assertOk()
+            ->assertJsonPath('vehicles.0.latest_odometer', ['value' => '50000.000', 'date' => '2026-10-01'])
+            ->assertJsonPath('vehicles.0.next_service_on', $nextServiceOn);
 
         $this->actingAs($viewer, 'web')->getJson("/api/vehicles/{$vehicleId}")
             ->assertOk()->assertJsonCount(1, 'odometer_readings')->assertJsonCount(1, 'maintenance_records')->assertJsonCount(0, 'costs');

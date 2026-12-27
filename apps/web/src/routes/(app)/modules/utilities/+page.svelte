@@ -154,11 +154,11 @@
 <section class="mx-auto max-w-screen-xl">
 	<PageHeading area="Home & mobility" title="Utilities">
 		{#snippet actions()}
-			{#if canCreatePrivate}
+			{#if canCreatePrivate && meters.length > 0}
 				<Button size="medium" variant="primary" type="button" onclick={() => (readingPickerOpen = true)}>{$t('Record reading')}</Button>
-				{#if canCreateShared}<Button size="medium" variant="secondary" type="button" onclick={() => (createOpen = true)}>{$t('Add a meter')}</Button>{/if}
-			{:else if canCreateShared}
-				<Button size="medium" variant="primary" type="button" onclick={() => (createOpen = true)}>{$t('Add a meter')}</Button>
+			{/if}
+			{#if canCreatePrivate || canCreateShared}
+				<Button size="medium" variant={canCreatePrivate && meters.length > 0 ? 'secondary' : 'primary'} type="button" onclick={() => (createOpen = true)}>{$t('Add a meter')}</Button>
 			{/if}
 		{/snippet}
 	</PageHeading>
@@ -167,7 +167,7 @@
 
 	{#if canView}
 		<section class="mt-8" aria-labelledby="meters-heading">
-			<div class="flex flex-wrap items-center justify-between gap-3"><div><h2 id="meters-heading" class="text-xl font-semibold text-ink">{$t("Meters")}</h2><p class="mt-1 max-w-2xl text-sm leading-5 text-ink-muted">{$t("Private meters are visible to their owner. Shared meters are visible to members with read-only permission for Utilities.")}</p></div><Button size="small" variant="ghost" type="button" aria-label={$t('Refresh')} title={$t('Refresh')} onclick={() => void loadMeters()} disabled={loading} class="size-11 min-h-11 min-w-11 p-0"><RotateCw class="size-4" aria-hidden="true" /><span class="sr-only">{$t('Refresh')}</span></Button></div>
+			<div class="flex items-start justify-between gap-3"><div class="min-w-0"><h2 id="meters-heading" class="text-xl font-semibold text-ink">{$t("Meters")}</h2><p class="mt-1 max-w-2xl text-sm leading-5 text-ink-muted">{$t("Private meters are visible to their owner. Shared meters are visible to members with read-only permission for Utilities.")}</p></div><Button size="small" variant="ghost" type="button" aria-label={$t('Refresh')} title={$t('Refresh')} onclick={() => void loadMeters()} disabled={loading} class="size-11 min-h-11 min-w-11 shrink-0 p-0"><RotateCw class="size-4" aria-hidden="true" /><span class="sr-only">{$t('Refresh')}</span></Button></div>
 			{#if loading}
 				<Skeleton variant="list" label={$t("Loading meters…")} class="mt-5" />
 			{:else if loadError}
@@ -177,7 +177,7 @@
 			{:else}
 				<ul class="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
 					{#each meters as meter (meter.id)}
-						<li><Card as="a" variant="surface" href={`/modules/utilities/${meter.id}${meter.latest_reading ? '' : '?new=reading'}`} class="group flex min-h-52 min-w-0 flex-col p-4 transition-colors hover:border-line-strong hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink sm:p-5">
+						<li><Card as="a" variant="surface" href={`/modules/utilities/${meter.id}${meter.latest_reading || !canCreatePrivate ? '' : '?new=reading'}`} class="group flex min-h-52 min-w-0 flex-col p-4 transition-colors hover:border-line-strong hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink sm:p-5">
 							<span class="flex min-w-0 items-start gap-3">
 								<span aria-hidden="true" class={`grid size-11 shrink-0 place-items-center rounded-[14px] ${meterTileClass(meter.meter_type)}`}>
 									{#if meter.meter_type === 'electricity'}<Zap class="size-5" strokeWidth={1.7} />{:else if meter.meter_type === 'gas'}<Flame class="size-5" strokeWidth={1.7} />{:else}<Droplets class="size-5" strokeWidth={1.7} />{/if}
@@ -195,7 +195,7 @@
 									<Sparkline values={trendValues(meter)} area={meter.meter_type} label={$t('Recent interval consumption for {meter}', { meter: meter.name })} class="mt-3 h-8" />
 								</span>
 							{:else}
-								<span class="mt-5 block"><span class="block text-xs text-ink-muted">{$t('Latest interval')}</span><span class="mt-1 block text-lg font-medium text-ink-secondary">{$t('No reading yet')}</span><span class="mt-1 block text-sm text-accent-ink">{$t('Record the first reading')}</span></span>
+								<span class="mt-5 block"><span class="block text-xs text-ink-muted">{$t('Latest interval')}</span><span class="mt-1 block text-lg font-medium text-ink-secondary">{$t(meter.latest_reading ? 'One reading so far' : 'No reading yet')}</span>{#if canCreatePrivate && !meter.latest_reading}<span class="mt-1 block text-sm text-accent-ink">{$t('Record the first reading')}</span>{/if}</span>
 							{/if}
 							{#if meter.latest_reading}<span class="mt-auto block pt-4 text-xs tabular-nums text-ink-muted">{$t('Reading')}: {formatMeasurement(meter.latest_reading.value, meter.unit, $numberLocale)} {meter.unit} · {formatDate(meter.latest_reading.date, { day: 'numeric', month: 'short', year: 'numeric' })}</span>{/if}
 						</Card></li>

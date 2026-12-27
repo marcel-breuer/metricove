@@ -20,7 +20,7 @@ class VehiclesController extends Controller
 {
     public function index(Request $request, VehicleService $vehicles): JsonResponse
     {
-        return response()->json(['vehicles' => $vehicles->index($this->actor($request))]);
+        return response()->json(['vehicles' => $vehicles->indexWithStatus($this->actor($request))]);
     }
 
     public function costComparison(Request $request, VehicleService $vehicles): JsonResponse

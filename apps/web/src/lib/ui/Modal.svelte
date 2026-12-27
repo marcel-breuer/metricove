@@ -33,9 +33,9 @@
 	}: Props = $props();
 
 	const sizes = {
-		default: 'w-[min(100%-2rem,48rem)] max-h-[min(90dvh,52rem)]',
-		wide: 'w-[min(100%-2rem,56rem)] max-h-[min(90dvh,52rem)]',
-		fullscreen: 'h-[calc(100dvh-3rem)] w-[calc(100%-3rem)] max-w-[96rem] max-sm:h-dvh max-sm:w-full max-sm:rounded-none! max-sm:border-0'
+		default: 'w-[min(100%-2rem,48rem)] sm:max-w-none max-h-[min(90dvh,52rem)]',
+		wide: 'w-[min(100%-2rem,56rem)] sm:max-w-none max-h-[min(90dvh,52rem)]',
+		fullscreen: 'h-[calc(100dvh-3rem)] w-[calc(100%-3rem)] max-w-none sm:max-w-[96rem] max-sm:h-dvh max-sm:w-full max-sm:rounded-none! max-sm:border-0'
 	};
 	const fullscreen = $derived(size === 'fullscreen');
 	const classes = $derived(cn('flex min-h-0 flex-col overflow-hidden', sizes[size], className));

@@ -46,6 +46,36 @@ class VehicleService
             ->all();
     }
 
+    /**
+     * The vehicle list with the newest mileage and the next service date the actor may see.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function indexWithStatus(User $actor): array
+    {
+        $this->access->authorize($actor, self::MODULE, ModuleCapability::View);
+
+        $vehicles = [];
+
+        foreach ($this->visibleVehicles($actor, ModuleCapability::View)->orderBy('name')->orderBy('id')->get() as $vehicle) {
+            if (! ($vehicle instanceof Vehicle) || ! $this->canAccess($actor, ModuleCapability::View, $vehicle)) {
+                continue;
+            }
+
+            $odometer = $this->latestOdometer($actor, $vehicle);
+            $nextServiceOn = $this->visibleResources($actor, VehicleMaintenanceRecord::class, 'vehicle_maintenance_records', ModuleCapability::View, VehicleMaintenanceRecord::query()->where('vehicle_id', $vehicle->id))
+                ->whereDate('next_due_on', '>=', CarbonImmutable::today())
+                ->min('next_due_on');
+            $vehicles[] = [
+                ...$this->presentVehicle($vehicle),
+                'latest_odometer' => $odometer === null ? null : ['value' => $odometer['value'], 'date' => $odometer['date']],
+                'next_service_on' => is_string($nextServiceOn) ? CarbonImmutable::parse($nextServiceOn)->format('Y-m-d') : null,
+            ];
+        }
+
+        return $vehicles;
+    }
+
     /** @return array<string, mixed> */
     public function costSummary(User $actor, int $vehicleId, int $year): array
     {

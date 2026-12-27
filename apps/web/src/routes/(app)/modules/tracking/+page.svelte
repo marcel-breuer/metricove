@@ -20,7 +20,7 @@
 	import { page } from '$app/state';
 	import { getContext, onMount } from 'svelte';
 	import { get } from 'svelte/store';
-	import { MoreHorizontal, RotateCw } from '@lucide/svelte';
+	import { MoreHorizontal, Plus, RotateCw } from '@lucide/svelte';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import Modal from '#lib/ui/Modal.svelte';
@@ -234,9 +234,9 @@
 
 	{#if canView}
 		<section class="mt-8" aria-labelledby="trackers-heading">
-			<div class="flex flex-wrap items-center justify-between gap-3">
-				<div><h2 id="trackers-heading" class="text-xl font-semibold text-ink">{$t("Your trackers")}</h2><p class="mt-1 max-w-2xl text-sm leading-5 text-ink-muted">{$t("Shared templates are available to members with tracking access; entries stay private to each owner.")}</p></div>
-				<Button size="small" variant="ghost" type="button" aria-label={$t('Refresh')} title={$t('Refresh')} onclick={() => void loadTrackers()} disabled={loading} class="size-11 min-h-11 min-w-11 p-0"><RotateCw class="size-4" aria-hidden="true" /><span class="sr-only">{$t('Refresh')}</span></Button>
+			<div class="flex items-start justify-between gap-3">
+				<div class="min-w-0"><h2 id="trackers-heading" class="text-xl font-semibold text-ink">{$t("Your trackers")}</h2><p class="mt-1 max-w-2xl text-sm leading-5 text-ink-muted">{$t("Shared templates are available to members with tracking access; entries stay private to each owner.")}</p></div>
+				<Button size="small" variant="ghost" type="button" aria-label={$t('Refresh')} title={$t('Refresh')} onclick={() => void loadTrackers()} disabled={loading} class="size-11 min-h-11 min-w-11 shrink-0 p-0"><RotateCw class="size-4" aria-hidden="true" /><span class="sr-only">{$t('Refresh')}</span></Button>
 			</div>
 			{#if loading}
 				<Skeleton variant="list" label={$t("Loading trackers…")} class="mt-5" />
@@ -261,11 +261,9 @@
 								{:else}
 									<span class="mt-3 block text-sm text-ink-muted">{$t('No entries yet')}</span>
 								{/if}
-								<span class="mt-3 block text-xs text-ink-subtle">{formatNumber(tracker.fields.length)} {$t(tracker.fields.length === 1 ? 'field' : 'fields')} · {$t("Version")} {tracker.schema_version}</span>
-								<span class="mt-2 inline-flex items-center gap-2 text-sm font-medium text-accent-ink">{$t("Open history")} <span aria-hidden="true">→</span></span>
 							</a>
 							<div class="flex items-center justify-end gap-2">
-								{#if canCreatePrivate}<Button href={`/modules/tracking/${tracker.id}?new=entry`} size="small" variant="primary">{$t('Record')}</Button>{/if}
+								{#if canCreatePrivate}<Button href={`/modules/tracking/${tracker.id}?new=entry`} size="small" variant="primary"><Plus class="mr-2 size-4" aria-hidden="true" />{$t('Record')}</Button>{/if}
 								{#if tracker.can_manage_schema}
 									<DropdownMenu.Root>
 										<DropdownMenu.Trigger>
