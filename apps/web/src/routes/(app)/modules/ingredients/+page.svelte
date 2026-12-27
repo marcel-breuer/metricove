@@ -310,7 +310,7 @@
 			{:else if loadError}
 				<ErrorState message={loadError} retry={() => void loadIngredients()} class="m-6" />
 			{:else if ingredients.length === 0}
-				<EmptyState title={$t('No ingredients found.')} class="m-6" />
+				<EmptyState title={$t('No ingredients found.')} class="m-4 w-auto sm:m-6" />
 			{:else}
 				<div class="hidden overflow-x-auto md:block">
 					<table class="w-full table-fixed text-left text-sm">

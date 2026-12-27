@@ -29,7 +29,7 @@
 		{#if leading}<div class="shrink-0">{@render leading()}</div>{/if}
 		<div class="min-w-0">
 			<p id={id} class="text-sm font-medium text-ink">{label}</p>
-			{#if description}<p class="mt-1 text-sm leading-5 text-ink-muted">{description}</p>{/if}
+			{#if description}<p class="mt-1 hyphens-auto break-words text-sm leading-5 text-ink-muted">{description}</p>{/if}
 			{#if details}<div class="mt-2 space-y-1 text-xs leading-5 text-ink-muted">{@render details()}</div>{/if}
 		</div>
 	</div>

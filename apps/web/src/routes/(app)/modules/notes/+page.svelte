@@ -178,7 +178,7 @@
 			{#if loading}<Skeleton variant="list" label={$t('Loading notes…')} class="mt-5" />
 			{:else if loadError}
 				<ErrorState message={loadError} retry={() => void loadNotes()} class="mt-5" />
-			{:else if notes.length === 0}<EmptyState title={$t('No notes match your search.')} class="mt-5" />
+			{:else if notes.length === 0}<EmptyState title={$t(search.trim() || statusFilter === 'archived' || folderFilter ? 'No notes match your search.' : 'No notes yet.')} class="mt-5" />
 			{:else}
 				<ul class="mt-5 divide-y divide-line border-y border-line">
 					{#each notes as note (note.id)}

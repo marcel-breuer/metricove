@@ -52,7 +52,7 @@
 			</section>
 
 			<footer class="mt-2 flex items-center pt-2 pb-1 lg:mt-0">
-				<ThemePicker class="w-52 max-w-full" />
+				<ThemePicker class="w-72 max-w-full" />
 			</footer>
 		</div>
 
