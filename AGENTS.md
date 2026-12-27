@@ -33,7 +33,7 @@ These instructions apply to humans and AI assistants (Codex, Copilot, Claude Cod
 
 ## UI analysis and design changes
 
-Metricove uses shadcn-svelte. Reuse its shared components and theme variants. Content cards stay opaque and neutral with a 20px radius, hairline, and soft neutral light shadow; dark depth comes from surface steps and hairlines. Blur belongs to shell chrome, menus, popovers, sheets, and the command palette. Dialogs stay opaque. Teal is the only action color; area colors are reserved for icon tiles and chart marks. Keep behavior, responsive access, and localization intact; add no component library.
+Metricove uses shadcn-svelte. Reuse its shared components and theme variants. Content cards stay opaque and neutral with a 20px radius, hairline, and soft neutral light shadow; dark depth comes from surface steps and hairlines. Blur belongs to shell chrome, menus, popovers, sheets, and the command palette. Dialogs stay opaque. Teal is the only action color; area colors are reserved for icon tiles and chart marks. Draw charts with `Chart` and `Sparkline` from `src/lib/ui`. Keep behavior, responsive access, and localization intact; add no component library.
 
 For UI changes, use the repository skill `$ui-polish` at [.agents/skills/ui-polish/SKILL.md](.agents/skills/ui-polish/SKILL.md) and follow [Frontend components and i18n](.agents/skills/frontend-components-i18n/SKILL.md). Review rendered pages in both themes and supported languages before finishing.
 

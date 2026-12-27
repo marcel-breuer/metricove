@@ -38,6 +38,7 @@
 		analytics: ChartNoAxesCombined,
 		receipts: ReceiptText,
 		overview: House,
+		core: House,
 		reminders: Bell,
 		mcp: Code2,
 		members: UsersRound,

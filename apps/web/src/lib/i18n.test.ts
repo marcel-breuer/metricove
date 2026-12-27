@@ -26,7 +26,7 @@ function literalTranslationKeys(source: string): string[] {
 		keys.push(quote === '"' ? JSON.parse(`"${value}"`) as string : value.replace(/\\'/g, "'").replace(/\\\\/g, '\\'));
 	}
 	// These shared wrappers translate literal props internally, so include those keys in the catalog check too.
-	const translatedProps = new Set(['AuthShell', 'BackLink', 'EmptyState', 'IconChoiceGroup', 'Notice', 'PageHeading', 'TextField']);
+	const translatedProps = new Set(['AuthShell', 'BackLink', 'EmptyState', 'Notice', 'PageHeading', 'TextField']);
 	const tags = /<([A-Za-z][\w.]*)\b((?:[^"'<>]|"[^"]*"|'[^']*'|\{[^{}]*\})*)>/g;
 	const props = /(?:^|\s)(label|title|eyebrow|description|message|note)\s*=\s*(["'])(.*?)\2/g;
 	for (const tag of source.matchAll(tags)) {
@@ -88,7 +88,7 @@ function unwrappedButtonCopy(source: string): string[] {
 function unwrappedUserFacingProps(source: string): string[] {
 	const markup = source.slice(source.lastIndexOf('</script>') + '</script>'.length);
 	const findings: string[] = [];
-	const componentsThatTranslateProps = new Set(['AuthShell', 'BackLink', 'EmptyState', 'IconChoiceGroup', 'Notice', 'PageHeading', 'TextField']);
+	const componentsThatTranslateProps = new Set(['AuthShell', 'BackLink', 'EmptyState', 'Notice', 'PageHeading', 'TextField']);
 	const tags = /<([A-Za-z][\w.]*)\b((?:[^"'<>]|"[^"]*"|'[^']*'|\{[^{}]*\})*)>/g;
 	const copyAttributes = /(?:^|\s)(label|title|eyebrow|description|placeholder|aria-label|confirmLabel|message)\s*=\s*(["'])(.*?)\2/g;
 	const ternaryAttributes = /(?:^|\s)(label|title|eyebrow|description|placeholder|aria-label|confirmLabel|message)\s*=\s*\{([^{}]*\?[^{}]*)\}/g;

@@ -463,7 +463,7 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 <div class="mx-auto max-w-[90rem] space-y-8">
 	<PageHeading area="Kitchen" title="Meal planning">
 		{#snippet actions()}
-			<div class="flex w-full min-w-0 items-center gap-1 overflow-x-auto" role="group" aria-label={$t('Week controls')}>
+			<div class="flex w-full min-w-0 flex-wrap items-center gap-1" role="group" aria-label={$t('Week controls')}>
 				<div class="flex h-9 shrink-0 items-center rounded-full border border-line bg-page">
 					<Button variant="ghost" type="button" onclick={() => changeWeek(-1)} aria-label={$t('Previous week')} class="size-9 min-w-9 rounded-full p-0 text-lg">‹</Button>
 					<div class="min-w-0 px-1 text-center text-xs font-medium tabular-nums text-ink" aria-live="polite">
