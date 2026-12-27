@@ -8,7 +8,8 @@
 	import Notice from '#lib/ui/Notice.svelte';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
-	import { formatDate, formatDateTime, t } from '#lib/i18n';
+	import { formatDate, formatDateTime, t, uiLanguage } from '#lib/i18n';
+	import { cookQuantityLabel, type CookResult } from '#lib/cook-recipe';
 	import { refreshUnreadCount } from '#lib/notifications';
 	import {
 		approvalDetailText,
@@ -59,44 +60,41 @@
 		return $t(approvalFieldLabels[key] ?? key.replaceAll('_', ' '));
 	}
 
-	function isRecord(value: unknown): value is Record<string, unknown> {
-		return typeof value === 'object' && value !== null && !Array.isArray(value);
+	/** Batches list each change as "1. Title" with JSON text. Other strings stay exactly as sent. */
+	function nested(key: string, value: unknown): object | null {
+		if (typeof value === 'object') return value;
+		if (typeof value !== 'string' || !/^\d+\. /.test(key)) return null;
+		try {
+			return JSON.parse(value) as object;
+		} catch {
+			return null;
+		}
 	}
 
-	function readableValue(value: unknown): string {
-		if (Array.isArray(value)) return value.map((item) => readableValue(item)).join(' · ');
-		if (isRecord(value)) return Object.entries(value).map(([key, item]) => `${label(key)}: ${readableValue(item)}`).join(' · ');
-		if (typeof value === 'string') {
-			try {
-				const parsed: unknown = JSON.parse(value);
-				if (isRecord(parsed) || Array.isArray(parsed)) return readableValue(parsed);
-			} catch {
-				return value;
-			}
-			return value;
-		}
-		return value === null || value === undefined ? $t('Not provided') : String(value);
+	function valueText(key: string, value: unknown): string {
+		if (value === null || value === undefined || value === '') return $t('Not set');
+		if (typeof value === 'boolean') return $t(value ? 'Yes' : 'No');
+		if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})$/.test(value)) return formatDateTime(value);
+		const content = nested(key, value);
+		if (Array.isArray(content)) return content.map((item) => valueText('', item)).join(' · ');
+		if (content) return visibleDetails(content).map(([name, item]) => `${label(name)}: ${valueText(name, item)}`).join(', ');
+		return approvalDetailText(key, value);
 	}
 
-	function target(action: ApprovalAction): string {
-		if (action.meter) return action.meter;
-		const details = action.details ?? {};
-		for (const key of ['recipe_id', 'meter_id', 'vehicle_id', 'task_id', 'tracker_id', 'list_id', 'widget_id', 'transaction_id', 'record_id']) {
-			if (details[key] !== undefined) return `${$t(approvalFieldLabels[key] ?? key)} #${readableValue(details[key])}`;
-		}
-		return action.action;
+	function visibleDetails(details: object): Array<[string, unknown]> {
+		return Object.entries(details).filter(([key]) => !['idempotency_key', 'expected_version'].includes(key));
+	}
+
+	/** Only cooking a recipe sends a summary: what leaves the pantry. */
+	function pantryLines(action: ApprovalAction): string[] {
+		const summary = action.summary as Partial<CookResult> | null | undefined;
+		return (summary?.ingredients ?? []).map((item) => `${item.name}: ${$t('Deducted')} ${cookQuantityLabel(item.deducted, item.unit, $uiLanguage)}; ${$t('Missing')} ${cookQuantityLabel(item.shortfall, item.unit, $uiLanguage)}`);
 	}
 
 	function actionTitle(action: ApprovalAction): string {
-		return action.meter ? $t('Add a utility reading') : $t(action.action);
-	}
-
-	function hasBeforeAfter(value: unknown): value is Record<string, unknown> & { before: unknown; after: unknown } {
-		return isRecord(value) && 'before' in value && 'after' in value;
-	}
-
-	function detailsFor(action: ApprovalAction): Array<[string, unknown]> {
-		return Object.entries(action.details ?? {}).filter(([key]) => !['idempotency_key', 'expected_version'].includes(key));
+		if (action.meter) return $t('Add a utility reading');
+		const batch = /^Batch of (\d+) changes$/.exec(action.action);
+		return batch ? $t('Batch of {count} changes', { count: Number(batch[1]) }) : $t(action.action);
 	}
 
 	async function decide(ids: string[], decision: 'approve' | 'reject'): Promise<void> {
@@ -157,30 +155,26 @@
 				{#each actions as action (action.id)}
 					<li>
 						<Card as="article" variant="inset" class="p-4 sm:p-5">
-							<div class="flex flex-col gap-4 sm:flex-row sm:items-start">
+							<div class="flex flex-wrap items-start gap-x-3 gap-y-4 sm:flex-nowrap">
 								{#if action.state === 'pending'}
 									<Checkbox class="mt-1" aria-label={$t('Select {title}', { title: actionTitle(action) })} checked={selected.includes(action.id)} onCheckedChange={() => toggle(action.id)} />
 								{/if}
 								<div class="min-w-0 flex-1">
 									<h2 class="text-base font-semibold text-ink">{actionTitle(action)}</h2>
 									<p class="mt-1 text-xs text-ink-muted">{$t('Requested by {name}', { name: action.token_name })} · {$t('Expires')} {formatDateTime(action.expires_at)}</p>
-									<dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-										<div><dt class="text-xs font-medium text-ink-subtle">{$t('Target')}</dt><dd class="mt-0.5 break-words font-medium text-ink-secondary">{target(action)}</dd></div>
-										{#if action.meter}
-											<div><dt class="text-xs font-medium text-ink-subtle">{$t('Before')}</dt><dd class="mt-0.5 break-words text-ink-secondary">{$t('Existing readings stay unchanged.')}</dd></div>
-											<div><dt class="text-xs font-medium text-ink-subtle">{$t('After approval')}</dt><dd class="mt-0.5 break-words text-ink-secondary">{$t('New reading: {value} {unit} on {date}', { value: approvalDetailText('value', action.value ?? ''), unit: readableValue(action.unit), date: action.reading_date ? formatDate(action.reading_date) : '' })}</dd></div>
-										{:else if hasBeforeAfter(action.summary)}
-											<div><dt class="text-xs font-medium text-ink-subtle">{$t('Before')}</dt><dd class="mt-0.5 break-words text-ink-secondary">{readableValue(action.summary.before)}</dd></div>
-											<div><dt class="text-xs font-medium text-ink-subtle">{$t('After approval')}</dt><dd class="mt-0.5 break-words text-ink-secondary">{readableValue(action.summary.after)}</dd></div>
-										{/if}
-									</dl>
-									{#if action.meter && action.note}<p class="mt-3 text-sm text-ink-muted">{$t('Note')}: {readableValue(action.note)}</p>{/if}
-									{#if !action.meter && action.summary && !hasBeforeAfter(action.summary)}<div class="mt-3 rounded-xl bg-page/70 p-3"><p class="text-xs font-medium text-ink-subtle">{$t('Requested change')}</p><p class="mt-1 text-sm leading-6 text-ink-secondary">{readableValue(action.summary)}</p></div>
-									{:else if !action.meter && detailsFor(action).length > 0}<dl class="mt-3 rounded-xl bg-page/70 p-3 text-sm">{#each detailsFor(action) as [key, value] (key)}<div class="grid gap-1 py-1 sm:grid-cols-[minmax(0,10rem)_1fr] sm:gap-3"><dt class="text-xs font-medium text-ink-subtle">{label(key)}</dt><dd class="break-words text-ink-secondary">{approvalDetailText(key, value)}</dd></div>{/each}</dl>{/if}
-									<p class="mt-3 text-xs text-ink-subtle">{$t('Nothing is saved until you approve this change.')}</p>
+									{#if action.meter}
+										<dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+											<div><dt class="text-xs font-medium text-ink-subtle">{$t('Meter')}</dt><dd class="mt-0.5 break-words font-medium text-ink-secondary">{action.meter}</dd></div>
+											<div><dt class="text-xs font-medium text-ink-subtle">{$t('After approval')}</dt><dd class="mt-0.5 break-words text-ink-secondary">{$t('New reading: {value} {unit} on {date}', { value: approvalDetailText('value', action.value ?? ''), unit: action.unit ?? '', date: action.reading_date ? formatDate(action.reading_date) : '' })}<span class="mt-1 block text-xs text-ink-muted">{$t('Existing readings stay unchanged.')}</span></dd></div>
+										</dl>
+									{/if}
+									{#if action.meter && action.note}<p class="mt-3 text-sm text-ink-muted">{$t('Note')}: {action.note}</p>{/if}
+									{#if pantryLines(action).length > 0}<div class="mt-3 rounded-xl bg-page/70 p-3 text-sm text-ink-secondary"><p class="text-xs font-medium text-ink-subtle">{$t('Pantry')}</p><ul class="mt-1 space-y-1">{#each pantryLines(action) as line, index (index)}<li>{line}</li>{/each}</ul></div>{/if}
+									{#if !action.meter && visibleDetails(action.details ?? {}).length > 0}<dl class="mt-3 rounded-xl bg-page/70 p-3 text-sm">{#each visibleDetails(action.details ?? {}) as [key, value] (key)}<div class="grid gap-1 py-1 sm:grid-cols-[minmax(0,10rem)_1fr] sm:gap-3"><dt class="text-xs font-medium text-ink-subtle">{label(key)}</dt><dd class="break-words text-ink-secondary">{valueText(key, value)}</dd></div>{/each}</dl>{/if}
+									{#if action.state === 'pending'}<p class="mt-3 text-xs text-ink-subtle">{$t('Nothing is saved until you approve this change.')}</p>{/if}
 								</div>
 								{#if action.state === 'pending'}
-									<div class="flex flex-wrap gap-2 sm:shrink-0 sm:pt-1">
+									<div class="flex w-full flex-wrap gap-2 pl-8 sm:w-auto sm:shrink-0 sm:pt-1 sm:pl-0">
 										<Button size="small" class="whitespace-normal" disabled={deciding} onclick={() => void decide([action.id], 'approve')}>{$t('Approve this change')}</Button>
 										<Button variant="secondary" size="small" class="whitespace-normal" disabled={deciding} onclick={() => void decide([action.id], 'reject')}>{$t('Reject this change')}</Button>
 									</div>

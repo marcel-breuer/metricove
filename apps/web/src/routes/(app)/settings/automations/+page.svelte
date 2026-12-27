@@ -112,6 +112,11 @@
 			if (historyRule?.id === rule.id) historyLoading = false;
 		}
 	}
+
+	function lastRunText(run: AutomationRun): string {
+		const text = $t('Last run {date} · {result}', { date: formatDateTime(run.ran_at), result: $t(resultLabels[run.result]) });
+		return run.error ? `${text} ${$t(runErrorLabels[run.error])}` : text;
+	}
 </script>
 
 <svelte:head>
@@ -140,7 +145,7 @@
 				<ul class="divide-y divide-line border-y border-line">
 					{#each rules as rule (rule.id)}
 						<li>
-							<IconActionRow area="data" icon="settings" title={rule.name} meta={`${$t(rule.enabled ? 'Enabled' : 'Paused')} · ${$t(visibilityLabel(rule.visibility))} · ${$t(triggerLabels[rule.trigger])} → ${$t(actionLabels[rule.action])}`} muted={!rule.enabled}>
+							<IconActionRow area="data" icon="settings" title={rule.name} meta={`${$t(rule.enabled ? 'Enabled' : 'Paused')} · ${$t(visibilityLabel(rule.visibility))} · ${$t(triggerLabels[rule.trigger])} → ${$t(actionLabels[rule.action])}`} note={rule.can_manage && rule.last_run ? lastRunText(rule.last_run) : undefined} muted={!rule.enabled}>
 								{#snippet children()}
 									{#if rule.can_manage}
 										<Button variant={rule.enabled ? 'secondary' : 'primary'} size="small" disabled={busyRule !== null} onclick={() => void toggle(rule)}>{$t(rule.enabled ? 'Pause' : 'Enable')}</Button>

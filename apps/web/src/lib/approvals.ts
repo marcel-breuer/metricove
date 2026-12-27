@@ -2,6 +2,7 @@ import { apiRequest } from '#lib/api-client';
 import { formatNumber } from '#lib/number-format';
 
 export const approvalFieldLabels: Record<string, string> = {
+	name: 'Name', quantity: 'Quantity', ingredients: 'Ingredients', servings: 'Servings', description: 'Description',
 	recipe_id: 'Recipe', tracker_id: 'Tracker', schema_version: 'Tracker schema version', recorded_at: 'Recorded at',
 	vehicle_id: 'Vehicle', reading_id: 'Reading', reading_date: 'Date', meter_id: 'Meter', list_id: 'Shopping list',
 	item_id: 'Item', slot_id: 'Meal plan slot', task_id: 'Task', widget_id: 'Analytics widget', transaction_id: 'Transaction',

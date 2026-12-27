@@ -10,14 +10,12 @@
 		value,
 		label,
 		onSelect,
-		compact = false,
 		class: className = ''
 	}: {
 		options: Option[];
 		value: string;
 		label: string;
 		onSelect: (value: string) => void;
-		compact?: boolean;
 		class?: string;
 	} = $props();
 </script>
@@ -33,7 +31,7 @@
 			disabled={option.disabled}
 			onclick={() => onSelect(option.value)}
 			class={cn(
-				`min-h-11 min-w-11 shrink-0 justify-center rounded-full border border-transparent ${compact ? 'px-1' : 'px-3'} text-xs font-medium`,
+				'min-h-11 shrink-0 rounded-full border border-transparent px-3 text-xs font-medium',
 				selected
 					? 'bg-accent text-on-accent hover:not-disabled:bg-accent'
 					: 'bg-surface-subtle text-ink-muted hover:bg-line/50 hover:text-ink'

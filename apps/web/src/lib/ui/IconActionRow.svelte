@@ -8,6 +8,7 @@
 		icon,
 		title,
 		meta,
+		note,
 		muted = false,
 		children
 	}: {
@@ -15,6 +16,7 @@
 		icon: string;
 		title: string;
 		meta: string;
+		note?: string;
 		muted?: boolean;
 		children?: Snippet;
 	} = $props();
@@ -24,8 +26,9 @@
 	<div class="flex min-w-0 items-center gap-3">
 		<IconTile {area} {icon} size="sm" />
 		<div class="min-w-0 flex-1">
-			<p class="truncate font-medium {muted ? 'text-ink-muted' : 'text-ink'}">{title}</p>
-			<p class="mt-0.5 truncate text-xs text-ink-muted">{meta}</p>
+			<p class="font-medium break-words {muted ? 'text-ink-muted' : 'text-ink'}">{title}</p>
+			<p class="mt-0.5 text-xs break-words text-ink-muted">{meta}</p>
+			{#if note}<p class="mt-0.5 text-xs break-words text-ink-muted">{note}</p>{/if}
 		</div>
 	</div>
 	{#if children}<div class="flex shrink-0 items-center gap-2 pl-12 sm:pl-0">{@render children()}</div>{/if}

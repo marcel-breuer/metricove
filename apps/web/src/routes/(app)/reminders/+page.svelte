@@ -156,13 +156,14 @@
 					<li>
 						<IconActionRow area={reminderArea(reminder)} icon={reminderIcon(reminder)} title={reminder.title} meta={`${$t('Due')} · ${formatDate(reminder.due_on)} · ${$t(reminderSource(reminder))}`} muted={reminder.is_read}>
 							{#snippet children()}
-								<Button href={reminder.href} variant="primary" size="small">{$t('Open record')}</Button>
+								<Button href={reminder.href} variant="secondary" size="small">{$t('Open record')}</Button>
 								<DropdownMenu.Root>
 									<DropdownMenu.Trigger disabled={updatingReminder}>
 										{#snippet child({ props })}<button {...props} type="button" class="grid size-11 place-items-center rounded-full text-ink-muted hover:bg-surface-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label={$t('Reminder actions for {title}', { title: reminder.title })}><MoreHorizontal aria-hidden="true" class="size-5" /></button>{/snippet}
 									</DropdownMenu.Trigger>
 									<DropdownMenu.Content variant="chrome" align="end" sideOffset={4}>
 										{#if !reminder.is_read}<DropdownMenu.Item onSelect={() => void updateReminder(reminder, { action: 'read' })}>{$t('Mark read')}</DropdownMenu.Item><DropdownMenu.Separator />{/if}
+										<DropdownMenu.Label>{$t('Snooze reminder')}</DropdownMenu.Label>
 										<DropdownMenu.Item onSelect={() => snoozeReminder(reminder, 'hour')}>{$t('In one hour')}</DropdownMenu.Item>
 										<DropdownMenu.Item onSelect={() => snoozeReminder(reminder, 'tomorrow')}>{$t('Snooze until tomorrow')}</DropdownMenu.Item>
 										<DropdownMenu.Item onSelect={() => snoozeReminder(reminder, 'week')}>{$t('Next week')}</DropdownMenu.Item>

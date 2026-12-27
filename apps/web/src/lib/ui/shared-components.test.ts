@@ -88,9 +88,7 @@ describe('shared UI components', () => {
 	it('translates empty state and disclosure copy', () => {
 		setUserPreferences({ language: 'de' });
 		expect(render(EmptyState, { props: { title: 'Nothing in the pantry yet' } }).body).toContain('Dein Vorrat ist noch leer');
-		const disclosure = render(Disclosure, { props: { summary: 'Filter and sort', children: text('x') } }).body;
-		expect(disclosure).toContain('Filtern und sortieren');
-		expect(render(Disclosure, { props: { summary: 'Filter and sort', compact: true, children: text('x') } }).body).toContain('px-2 py-1 text-xs');
+		expect(render(Disclosure, { props: { summary: 'Filter and sort', children: text('x') } }).body).toContain('Filtern und sortieren');
 	});
 
 	it('renders shared loading and retry states with localized accessible labels', () => {

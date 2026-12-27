@@ -139,7 +139,7 @@
 					<li>
 						<IconActionRow area={itemArea(item)} icon={itemIcon(item)} title={$t(item.title_key) + (item.source === 'automation' && item.title_params.title ? ` · ${item.title_params.title}` : '')} meta={`${$t(itemModuleLabel(item))} · ${formatDateTime(item.created_at)}`} muted={Boolean(item.read_at)}>
 							{#snippet children()}
-								<Button variant="primary" size="small" onclick={() => void read(item)}>{$t('Open record')}</Button>
+								<Button variant="secondary" size="small" onclick={() => void read(item)}>{$t('Open record')}</Button>
 								{#if !item.read_at}
 									<DropdownMenu.Root>
 										<DropdownMenu.Trigger>

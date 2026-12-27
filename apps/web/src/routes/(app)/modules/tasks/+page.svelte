@@ -7,6 +7,7 @@
 	import TaskCheck from '#lib/ui/TaskCheck.svelte';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
+	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -14,7 +15,6 @@
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import Markdown from '#lib/ui/Markdown.svelte';
 	import MarkdownEditor from '#lib/ui/MarkdownEditor.svelte';
-	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { getContext } from 'svelte';
@@ -82,6 +82,7 @@
 	let histories = $state<Record<number, TaskCompletion[]>>({});
 	let checklistOpenId = $state<number | null>(null);
 	let descriptionOpenId = $state<number | null>(null);
+	let filtersOpen = $state(false);
 	let checklistTitle = $state('');
 	let checklistDueInput = $state('');
 	let checklistLead = $state('0');
@@ -539,18 +540,21 @@
 
 		<Panel>
 			{#if !loading}
-				<div class="mt-1 flex min-w-0 items-center gap-3">
-					<FilterChips label={$t('Task views')} options={presetOptions} value={activePreset ?? ''} onSelect={selectPreset} compact class="min-w-0 flex-1" />
-					<Disclosure summary="Filter and sort" defaultOpen={false} compact class="w-auto shrink-0">
-				<div class="grid w-full gap-3 sm:grid-cols-2 xl:grid-cols-5">
-					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Status')}<NativeSelect.Root variant="soft" bind:value={taskFilters.status} onchange={updateFilters}><option value="open">{$t('Open')}</option><option value="completed">{$t('Completed')}</option><option value="all">{$t('All')}</option></NativeSelect.Root></Label>
-					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Priority')}<NativeSelect.Root variant="soft" bind:value={taskFilters.priority} onchange={updateFilters}><option value="all">{$t('All priorities')}</option><option value="high">{$t('High')}</option><option value="medium">{$t('Medium')}</option><option value="low">{$t('Low')}</option></NativeSelect.Root></Label>
-					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Due date')}<NativeSelect.Root variant="soft" bind:value={taskFilters.due} onchange={updateFilters}><option value="all">{$t('Any date')}</option><option value="today">{$t('Today')}</option><option value="overdue">{$t('Overdue')}</option><option value="upcoming">{$t('Upcoming')}</option><option value="none">{$t('No due date')}</option></NativeSelect.Root></Label>
-					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Assignee')}<NativeSelect.Root variant="soft" bind:value={taskFilters.assigneeId} onchange={updateFilters}><option value="">{$t('Anyone')}</option>{#each visibleAssignees as assignee (assignee.id)}<option value={String(assignee.id)}>{assignee.name}</option>{/each}</NativeSelect.Root></Label>
-					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Sort by')}<NativeSelect.Root variant="soft" bind:value={taskFilters.sort} onchange={updateFilters}><option value="due_at">{$t('Due date')}</option><option value="priority">{$t('Priority')}</option><option value="assignee">{$t('Assignee')}</option></NativeSelect.Root></Label>
+				<div class="flex min-w-0 items-center gap-2">
+					<FilterChips label={$t('Task views')} options={presetOptions} value={activePreset ?? ''} onSelect={selectPreset} class="flex-1" />
+					<Button variant="secondary" size="small" type="button" aria-expanded={filtersOpen} aria-controls="task-filters" aria-label={$t('Filter and sort')} onclick={() => (filtersOpen = !filtersOpen)} class="min-h-11 min-w-11 shrink-0 gap-2 rounded-full">
+						<SlidersHorizontal aria-hidden="true" class="size-4" /><span class="hidden sm:inline">{$t('Filter and sort')}</span>
+					</Button>
 				</div>
-					</Disclosure>
-				</div>
+				{#if filtersOpen}
+					<div id="task-filters" class="surface-inset mt-3 grid gap-3 rounded-2xl border border-line p-4 sm:grid-cols-2 xl:grid-cols-5">
+						<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Status')}<NativeSelect.Root variant="soft" bind:value={taskFilters.status} onchange={updateFilters}><option value="open">{$t('Open')}</option><option value="completed">{$t('Completed')}</option><option value="all">{$t('All')}</option></NativeSelect.Root></Label>
+						<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Priority')}<NativeSelect.Root variant="soft" bind:value={taskFilters.priority} onchange={updateFilters}><option value="all">{$t('All priorities')}</option><option value="high">{$t('High')}</option><option value="medium">{$t('Medium')}</option><option value="low">{$t('Low')}</option></NativeSelect.Root></Label>
+						<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Due date')}<NativeSelect.Root variant="soft" bind:value={taskFilters.due} onchange={updateFilters}><option value="all">{$t('Any date')}</option><option value="today">{$t('Today')}</option><option value="overdue">{$t('Overdue')}</option><option value="upcoming">{$t('Upcoming')}</option><option value="none">{$t('No due date')}</option></NativeSelect.Root></Label>
+						<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Assignee')}<NativeSelect.Root variant="soft" bind:value={taskFilters.assigneeId} onchange={updateFilters}><option value="">{$t('Anyone')}</option>{#each visibleAssignees as assignee (assignee.id)}<option value={String(assignee.id)}>{assignee.name}</option>{/each}</NativeSelect.Root></Label>
+						<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Sort by')}<NativeSelect.Root variant="soft" bind:value={taskFilters.sort} onchange={updateFilters}><option value="due_at">{$t('Due date')}</option><option value="priority">{$t('Priority')}</option><option value="assignee">{$t('Assignee')}</option></NativeSelect.Root></Label>
+					</div>
+				{/if}
 			{/if}
 
 			{#if loading}
@@ -578,16 +582,21 @@
 										{#if task.visibility === 'private'}<span class="text-xs text-ink-muted">{$t('Private')}</span>{/if}
 										{#if task.is_completed}<span class="text-xs text-positive">{$t('Completed')}</span>{/if}
 									</div>
-									<p class="mt-1 min-w-0 truncate whitespace-nowrap text-xs text-ink-muted max-[360px]:text-[10px]" title={taskMetadataLabel(task)}>
+									<p class="mt-1 min-w-0 truncate whitespace-nowrap text-xs text-ink-muted" title={taskMetadataLabel(task)}>
 										<span class={isOverdue(task) ? 'font-medium text-danger' : ''}>{#if task.due_at}{#if isOverdue(task)}{$t('Overdue')}{:else}{$t('Due')}{/if}{' · '}<span class="sm:hidden" aria-hidden="true">{formatDate(task.due_at, { month: 'numeric', day: 'numeric' })}</span><span class="sr-only sm:hidden">{formatDateTime(task.due_at)}</span><span class="hidden sm:inline">{formatDateTime(task.due_at)}</span>{:else}{$t('No due date')}{/if}</span>
-										{#if task.assignee}<span aria-hidden="true"> · </span><span>{task.assignee.name}</span>{/if}
-										{#if task.recurrence_frequency}<span aria-hidden="true"> · </span><span class="hidden sm:inline">{describeRecurrence(task)}</span><span class="sm:hidden">{#if task.recurrence_interval === 1}{$t(task.recurrence_frequency[0].toUpperCase() + task.recurrence_frequency.slice(1))}{:else}{$t('Every')} {formatNumber(task.recurrence_interval)} {$t(task.recurrence_frequency[0].toUpperCase() + task.recurrence_frequency.slice(1))}{/if}</span>{/if}
+										{#if task.assignee}{' · '}<span>{task.assignee.name}</span>{/if}
+										{#if task.recurrence_frequency}{' · '}<span class="hidden sm:inline">{describeRecurrence(task)}</span><span class="sm:hidden">{#if task.recurrence_interval === 1}{$t(task.recurrence_frequency[0].toUpperCase() + task.recurrence_frequency.slice(1))}{:else}{$t('Every')} {formatNumber(task.recurrence_interval)} {$t(task.recurrence_frequency[0].toUpperCase() + task.recurrence_frequency.slice(1))}{/if}</span>{/if}
 									</p>
-									{#if task.checklist_items.length > 0}
-										{@const completedCount = task.checklist_items.filter((item) => item.is_completed).length}
-										<button type="button" class="mt-1 inline-flex min-h-11 items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-expanded={checklistOpenId === task.id} aria-label={$t('Checklist for {title}: {done} of {total}', { title: task.title, done: formatNumber(completedCount), total: formatNumber(task.checklist_items.length) })} onclick={() => (checklistOpenId = checklistOpenId === task.id ? null : task.id)}>
-											<span aria-hidden="true">{$t('Checklist')}</span><span aria-hidden="true">{formatNumber(completedCount)} {$t('of')} {formatNumber(task.checklist_items.length)}</span>
-										</button>
+									{#if task.description || task.checklist_items.length > 0}
+										<div class="flex flex-wrap gap-x-4">
+											{#if task.description}<button type="button" class="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-expanded={descriptionOpenId === task.id} onclick={() => (descriptionOpenId = descriptionOpenId === task.id ? null : task.id)}>{$t(descriptionOpenId === task.id ? 'Hide details' : 'Details')}<span class="sr-only">: {task.title}</span></button>{/if}
+											{#if task.checklist_items.length > 0}
+												{@const completedCount = task.checklist_items.filter((item) => item.is_completed).length}
+												<button type="button" class="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-expanded={checklistOpenId === task.id} aria-label={$t('Checklist for {title}: {done} of {total}', { title: task.title, done: formatNumber(completedCount), total: formatNumber(task.checklist_items.length) })} onclick={() => (checklistOpenId = checklistOpenId === task.id ? null : task.id)}>
+													<span aria-hidden="true">{$t('Checklist')}</span><span aria-hidden="true">{formatNumber(completedCount)} {$t('of')} {formatNumber(task.checklist_items.length)}</span>
+												</button>
+											{/if}
+										</div>
 									{/if}
 								</div>
 								<div class="flex shrink-0 items-center">
@@ -601,7 +610,6 @@
 										</DropdownMenu.Trigger>
 										<DropdownMenu.Content variant="chrome" align="end" sideOffset={4}>
 											{#if task.can_edit}<DropdownMenu.Item onSelect={() => editTask(task)}>{$t(ACTION_LABELS.edit)}</DropdownMenu.Item>{/if}
-											{#if task.description}<DropdownMenu.Item onSelect={() => (descriptionOpenId = descriptionOpenId === task.id ? null : task.id)}>{$t(descriptionOpenId === task.id ? 'Hide details' : 'Details')}</DropdownMenu.Item>{/if}
 											<DropdownMenu.Item onSelect={() => void toggleHistory(task)}>{$t(historyOpen === task.id ? 'Hide history' : 'History')}</DropdownMenu.Item>
 											{#if task.can_edit_checklist && !task.is_completed}<DropdownMenu.Item onSelect={() => { checklistTitle = ''; checklistOpenId = task.id; }}>{$t('Add checklist item')}</DropdownMenu.Item>{/if}
 											{#if task.can_edit}<DropdownMenu.Separator /><DropdownMenu.Item variant="destructive" onSelect={() => { deleteTarget = task; deleteOpen = true; }}>{$t(ACTION_LABELS.delete)}</DropdownMenu.Item>{/if}

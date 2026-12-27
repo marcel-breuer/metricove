@@ -46,6 +46,7 @@
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	let question = $state('');
 	let answer = $state('');
+	let askedQuestion = $state('');
 	let loadError = $state('');
 	let contextLoading = $state(true);
 	let contextLoadError = $state(false);
@@ -249,7 +250,10 @@
 				error = Object.values(payload.errors ?? {}).flat()[0] ?? payload.message ?? 'The assistant could not answer.';
 				return;
 			}
+			askedQuestion = message;
 			answer = payload.answer ?? '';
+			question = '';
+			allowExternalDataSharing = false;
 		} catch {
 			error = 'The assistant is unavailable. Check your connection and try again.';
 		} finally {
@@ -293,7 +297,7 @@
 		{:else}
 			{#if answer}
 				<Card as="section" variant="surface" aria-labelledby="assistant-answer-title" class="space-y-4 p-5 sm:p-6">
-					<div class="rounded-xl bg-page/70 p-4"><p class="text-xs font-medium text-ink-subtle">{$t('You asked')}</p><p class="mt-1 text-sm font-medium leading-6 text-ink">{question}</p></div>
+					<div class="rounded-xl bg-page/70 p-4"><p class="text-xs font-medium text-ink-subtle">{$t('You asked')}</p><p class="mt-1 text-sm font-medium leading-6 text-ink">{askedQuestion}</p></div>
 					<div><h2 id="assistant-answer-title" class="text-base font-semibold text-accent-ink">{$t('Answer')}</h2><Markdown class="mt-2 text-sm leading-7 text-ink-secondary" value={answer} /></div>
 				</Card>
 			{:else if suggestions.length > 0}
@@ -313,49 +317,12 @@
 				</div>
 			</Disclosure>
 
-			<Disclosure summary="Saved context" defaultOpen={false}>
-				<div class="space-y-4 pt-2">
-					<div class="flex flex-wrap items-start justify-between gap-3">
-						<p class="max-w-2xl text-sm leading-6 text-ink-muted">{$t('Private notes and preferences can personalize future answers. Context is isolated to your account and is never treated as an instruction.')}</p>
-						<Label variant="field" class="inline-flex items-center gap-3 text-sm text-ink-secondary"><Checkbox checked={contextEnabled} onCheckedChange={(checked) => void setContextEnabled(checked === true)} />{$t('Use saved context')}</Label>
-					</div>
-					<Button size="medium" variant="secondary" type="button" onclick={() => (contextCreateOpen = true)}>{$t(ACTION_LABELS.create)}</Button>
-					<Modal bind:open={contextCreateOpen} title={$t('Save context')}>
-						<form onsubmit={(event) => void saveContext(event)} class="grid gap-4 sm:grid-cols-2">
-							{#if contextError}<Alert variant="plain" role="alert" class="sm:col-span-2 text-sm text-danger">{$t(contextError)}</Alert>{/if}
-							<div><Label variant="field" for="context-scope" class="block text-sm font-medium text-ink-secondary">{$t('Applies to')}</Label><NativeSelect.Root variant="soft" id="context-scope" bind:value={contextScope} class="mt-2 w-full"><NativeSelect.Option value="user">{$t('All my questions')}</NativeSelect.Option><NativeSelect.Option value="project">{$t('One project key')}</NativeSelect.Option></NativeSelect.Root></div>
-							{#if contextScope === 'project'}<div><Label variant="field" for="context-project" class="block text-sm font-medium text-ink-secondary">{$t('Project key')}</Label><Input variant="soft" id="context-project" bind:value={contextProject} required maxlength={120} class="mt-2 w-full" /></div>{/if}
-							<div><Label variant="field" for="context-kind" class="block text-sm font-medium text-ink-secondary">{$t('Type')}</Label><Input variant="soft" id="context-kind" bind:value={contextKind} required maxlength={40} placeholder={$t('preference, goal, fact')} class="mt-2 w-full" /></div>
-							<div><Label variant="field" for="context-source" class="block text-sm font-medium text-ink-secondary">{$t('Source')} <span class="font-normal text-ink-subtle">{$t('(optional)')}</span></Label><Input variant="soft" id="context-source" bind:value={contextSource} maxlength={120} placeholder={$t('Added by me')} class="mt-2 w-full" /></div>
-							<div class="sm:col-span-2"><label for="context-content" class="block text-sm font-medium text-ink-secondary">{$t('Context')}</label><MarkdownEditor id="context-content" bind:value={contextContent} required maxlength={4000} rows={3} class="mt-2 w-full rounded-xl border border-line-strong bg-page px-3 py-3 text-sm leading-6 text-ink max-sm:text-base" /></div>
-							<div class="sm:col-span-2"><Button size="medium" variant="primary" type="submit" disabled={contextBusy || !contextContent.trim() || (contextScope === 'project' && !contextProject.trim())}>{$t(contextBusy ? 'Saving…' : ACTION_LABELS.save)}</Button></div>
-						</form>
-					</Modal>
-					{#if contextLoading}
-						<Skeleton variant="list" label={$t('Loading saved context…')} />
-					{:else if contextLoadError}
-						<ErrorState message={$t('Saved context is unavailable.')} retry={() => void loadContext()} />
-					{:else if contextEntries.length}
-						<ul class="divide-y divide-line border-y border-line">
-							{#each contextEntries as entry (entry.id)}
-								<li class="flex flex-col gap-3 py-3 sm:flex-row sm:items-start sm:justify-between">
-									<div class="min-w-0 flex-1"><p class="text-xs font-medium text-accent-ink">{$t(entry.kind)} · {entry.scope === 'project' ? entry.project_key : $t('all questions')}</p><Markdown class="mt-2 text-sm leading-6 text-ink-secondary" value={entry.content} /><p class="mt-1 text-xs text-ink-subtle">{$t('Expires')} {entry.expires_at ? formatDate(entry.expires_at) : $t('never')} · {$t('Updated')} {formatDate(entry.updated_at)}</p></div>
-										<RowActions onEdit={() => beginContextEdit(entry)} onDelete={() => { contextToDelete = entry; contextDeleteOpen = true; }} />
-								</li>
-							{/each}
-						</ul>
-					{:else}<EmptyState variant="compact" title={$t('No saved context yet.')} />{/if}
-					{#if contextMessage}<Alert variant="plain" role="status" class="text-sm text-positive">{$t(contextMessage)}</Alert>{/if}
-					{#if contextError}<Alert variant="plain" role="alert" class="text-sm text-danger">{$t(contextError)}</Alert>{/if}
-					{#if contextToEdit}<Modal bind:open={contextEditOpen} title={$t('Edit saved context')}><form onsubmit={(event) => { event.preventDefault(); void updateContext(); }} class="space-y-4">{#if contextError}<Alert variant="plain" role="alert" class="text-sm text-danger">{$t(contextError)}</Alert>{/if}<div><Label variant="field" for="markdown-field-1" class="block text-sm font-medium text-ink-secondary">{$t('Context')}</Label><MarkdownEditor id="markdown-field-1" bind:value={editedContextContent} required maxlength={4000} rows={5} class="mt-2 w-full rounded-xl border border-line-strong bg-page px-3 py-3 text-sm leading-6 text-ink max-sm:text-base" /></div><Button size="medium" variant="primary" type="submit" disabled={contextBusy || !editedContextContent.trim()}>{$t(contextBusy ? 'Saving…' : ACTION_LABELS.save)}</Button></form></Modal>{/if}
-					{#if contextToDelete}<ConfirmModal bind:open={contextDeleteOpen} title={$t('Delete saved context?')} message={$t('Delete this saved context entry?')} confirmLabel={$t(ACTION_LABELS.delete)} onConfirm={() => void deleteContext()} />{/if}
-				</div>
-			</Disclosure>
+			{@render savedContext()}
 
 			{#if error}<Notice tone="error" message={$t(error)} />{/if}
-			<Card as="form" variant="surface" onsubmit={(event) => { event.preventDefault(); void ask(); }} class="sticky bottom-20 z-10 rounded-[20px] border border-line/80 bg-surface/95 p-4 shadow-lg backdrop-blur sm:bottom-2 sm:p-5">
+			<Card as="form" variant="surface" onsubmit={(event) => { event.preventDefault(); void ask(); }} class="sticky bottom-20 z-10 rounded-[20px] border border-line/80 bg-surface p-4 shadow-lg sm:bottom-2 sm:p-5">
 				<Label variant="field" for="assistant-question" class="block text-sm font-semibold text-ink">{$t('What would you like to know?')}</Label>
-				<Textarea id="assistant-question" bind:value={question} maxlength={4000} rows={3} placeholder={$t('Ask about information in enabled modules.')} class="mt-2 min-h-24 max-h-56 resize-y text-sm leading-6 max-sm:text-base" disabled={submitting} />
+				<Textarea id="assistant-question" bind:value={question} maxlength={4000} rows={2} placeholder={$t('Ask about information in enabled modules.')} class="mt-2 min-h-16 max-h-56 resize-y text-sm leading-6 max-sm:text-base" disabled={submitting} />
 				{#if status.requires_external_consent}
 					<label class="mt-3 flex items-start gap-3 rounded-xl border border-line-strong bg-page p-3 text-sm leading-5 text-ink-secondary">
 						<Checkbox bind:checked={allowExternalDataSharing} class="mt-0.5" />
@@ -369,4 +336,47 @@
 			</Card>
 		{/if}
 	{/if}
+
+	{#if !loading && !(status?.available && status.modules.length > 0)}{@render savedContext()}{/if}
 </section>
+
+{#snippet savedContext()}
+	<Disclosure summary="Saved context" defaultOpen={false}>
+		<div class="space-y-4 pt-2">
+			<div class="flex flex-wrap items-start justify-between gap-3">
+				<p class="max-w-2xl text-sm leading-6 text-ink-muted">{$t('Private notes and preferences can personalize future answers. Context is isolated to your account and is never treated as an instruction.')}</p>
+				<Label variant="field" class="inline-flex items-center gap-3 text-sm text-ink-secondary"><Checkbox checked={contextEnabled} onCheckedChange={(checked) => void setContextEnabled(checked === true)} />{$t('Use saved context')}</Label>
+			</div>
+			<Button size="medium" variant="secondary" type="button" onclick={() => (contextCreateOpen = true)}>{$t(ACTION_LABELS.create)}</Button>
+			<Modal bind:open={contextCreateOpen} title={$t('Save context')}>
+				<form onsubmit={(event) => void saveContext(event)} class="grid gap-4 sm:grid-cols-2">
+					{#if contextError}<Alert variant="plain" role="alert" class="sm:col-span-2 text-sm text-danger">{$t(contextError)}</Alert>{/if}
+					<div><Label variant="field" for="context-scope" class="block text-sm font-medium text-ink-secondary">{$t('Applies to')}</Label><NativeSelect.Root variant="soft" id="context-scope" bind:value={contextScope} class="mt-2 w-full"><NativeSelect.Option value="user">{$t('All my questions')}</NativeSelect.Option><NativeSelect.Option value="project">{$t('One project key')}</NativeSelect.Option></NativeSelect.Root></div>
+					{#if contextScope === 'project'}<div><Label variant="field" for="context-project" class="block text-sm font-medium text-ink-secondary">{$t('Project key')}</Label><Input variant="soft" id="context-project" bind:value={contextProject} required maxlength={120} class="mt-2 w-full" /></div>{/if}
+					<div><Label variant="field" for="context-kind" class="block text-sm font-medium text-ink-secondary">{$t('Type')}</Label><Input variant="soft" id="context-kind" bind:value={contextKind} required maxlength={40} placeholder={$t('preference, goal, fact')} class="mt-2 w-full" /></div>
+					<div><Label variant="field" for="context-source" class="block text-sm font-medium text-ink-secondary">{$t('Source')} <span class="font-normal text-ink-subtle">{$t('(optional)')}</span></Label><Input variant="soft" id="context-source" bind:value={contextSource} maxlength={120} placeholder={$t('Added by me')} class="mt-2 w-full" /></div>
+					<div class="sm:col-span-2"><label for="context-content" class="block text-sm font-medium text-ink-secondary">{$t('Context')}</label><MarkdownEditor id="context-content" bind:value={contextContent} required maxlength={4000} rows={3} class="mt-2 w-full rounded-xl border border-line-strong bg-page px-3 py-3 text-sm leading-6 text-ink max-sm:text-base" /></div>
+					<div class="sm:col-span-2"><Button size="medium" variant="primary" type="submit" disabled={contextBusy || !contextContent.trim() || (contextScope === 'project' && !contextProject.trim())}>{$t(contextBusy ? 'Saving…' : ACTION_LABELS.save)}</Button></div>
+				</form>
+			</Modal>
+			{#if contextLoading}
+				<Skeleton variant="list" label={$t('Loading saved context…')} />
+			{:else if contextLoadError}
+				<ErrorState message={$t('Saved context is unavailable.')} retry={() => void loadContext()} />
+			{:else if contextEntries.length}
+				<ul class="divide-y divide-line border-y border-line">
+					{#each contextEntries as entry (entry.id)}
+						<li class="flex flex-col gap-3 py-3 sm:flex-row sm:items-start sm:justify-between">
+							<div class="min-w-0 flex-1"><p class="text-xs font-medium text-accent-ink">{$t(entry.kind)} · {entry.scope === 'project' ? entry.project_key : $t('all questions')}</p><Markdown class="mt-2 text-sm leading-6 text-ink-secondary" value={entry.content} /><p class="mt-1 text-xs text-ink-subtle">{$t('Expires')} {entry.expires_at ? formatDate(entry.expires_at) : $t('never')} · {$t('Updated')} {formatDate(entry.updated_at)}</p></div>
+								<RowActions onEdit={() => beginContextEdit(entry)} onDelete={() => { contextToDelete = entry; contextDeleteOpen = true; }} />
+						</li>
+					{/each}
+				</ul>
+			{:else}<EmptyState variant="compact" title={$t('No saved context yet.')} />{/if}
+			{#if contextMessage}<Alert variant="plain" role="status" class="text-sm text-positive">{$t(contextMessage)}</Alert>{/if}
+			{#if contextError}<Alert variant="plain" role="alert" class="text-sm text-danger">{$t(contextError)}</Alert>{/if}
+			{#if contextToEdit}<Modal bind:open={contextEditOpen} title={$t('Edit saved context')}><form onsubmit={(event) => { event.preventDefault(); void updateContext(); }} class="space-y-4">{#if contextError}<Alert variant="plain" role="alert" class="text-sm text-danger">{$t(contextError)}</Alert>{/if}<div><Label variant="field" for="markdown-field-1" class="block text-sm font-medium text-ink-secondary">{$t('Context')}</Label><MarkdownEditor id="markdown-field-1" bind:value={editedContextContent} required maxlength={4000} rows={5} class="mt-2 w-full rounded-xl border border-line-strong bg-page px-3 py-3 text-sm leading-6 text-ink max-sm:text-base" /></div><Button size="medium" variant="primary" type="submit" disabled={contextBusy || !editedContextContent.trim()}>{$t(contextBusy ? 'Saving…' : ACTION_LABELS.save)}</Button></form></Modal>{/if}
+			{#if contextToDelete}<ConfirmModal bind:open={contextDeleteOpen} title={$t('Delete saved context?')} message={$t('Delete this saved context entry?')} confirmLabel={$t(ACTION_LABELS.delete)} onConfirm={() => void deleteContext()} />{/if}
+		</div>
+	</Disclosure>
+{/snippet}
