@@ -895,10 +895,10 @@
 								</NativeSelect.Root>
 								<Button variant={shoppingMode ? 'primary' : 'ghost'} type="button" aria-pressed={shoppingMode} onclick={() => { shoppingMode = !shoppingMode; checkedExpanded = false; if (shoppingMode) filter = 'all'; }} class="min-h-11 rounded-lg px-3 text-xs sm:min-h-10">{$t(shoppingMode ? 'Exit shopping mode' : 'Shopping mode')}</Button>
 								{#if activeList.can_edit}
-									<Button variant="ghost" type="button" onclick={() => (renameModalOpen = true)} class="min-h-10 rounded-lg border border-line-strong px-3 text-xs text-ink-secondary hover:border-accent-ink/60">{$t("Rename list")}</Button>
+									<Button size="small" variant="secondary" type="button" onclick={() => (renameModalOpen = true)} class="min-h-10">{$t("Rename list")}</Button>
 								{/if}
 				{#if canAddToPantry && activeList.can_edit && checkedItems.some((item) => !item.pantry_received)}
-					<Button variant="ghost" type="button" onclick={() => askToAddToPantry(checkedItems)} class="min-h-10 rounded-lg border border-line-strong px-3 text-xs text-ink-secondary hover:border-accent-ink/60">{$t('Add checked items to pantry')}</Button>
+					<Button size="small" variant="secondary" type="button" onclick={() => askToAddToPantry(checkedItems)} class="min-h-10">{$t('Add checked items to pantry')}</Button>
 				{/if}
 							</div>
 						</header>
@@ -922,10 +922,10 @@
 											<div class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
 												{#if item.is_checked}
 													<Button variant="ghost" type="button" onclick={() => void setChecked(item, false)} class="min-h-10 rounded-lg border border-accent-ink/30 px-2.5 text-xs font-medium text-accent-ink hover:bg-accent/10">{$t("Put back")}</Button>
-													{#if canAddToPantry && !item.pantry_received}<Button variant="ghost" type="button" onclick={() => askToAddToPantry([item])} class="min-h-10 rounded-lg border border-line-strong px-2.5 text-xs text-ink-secondary hover:border-accent-ink/60">{$t('Add to pantry')}</Button>{/if}
+													{#if canAddToPantry && !item.pantry_received}<Button size="small" variant="secondary" type="button" onclick={() => askToAddToPantry([item])} class="min-h-10">{$t('Add to pantry')}</Button>{/if}
 												{:else}
-												<Button variant="ghost" type="button" disabled={shoppingMode || sortMode !== 'manual' || groupEdges.first.has(item.id)} onclick={() => void moveItem(item, 'up')} aria-label={$t('Move {item} up', { item: item.name })} class="min-h-10 w-10 rounded-lg border border-line-strong text-sm text-ink-secondary hover:border-accent-ink/60 disabled:opacity-30">↑</Button>
-												<Button variant="ghost" type="button" disabled={shoppingMode || sortMode !== 'manual' || groupEdges.last.has(item.id)} onclick={() => void moveItem(item, 'down')} aria-label={$t('Move {item} down', { item: item.name })} class="min-h-10 w-10 rounded-lg border border-line-strong text-sm text-ink-secondary hover:border-accent-ink/60 disabled:opacity-30">↓</Button>
+												<Button size="small" variant="secondary" type="button" disabled={shoppingMode || sortMode !== 'manual' || groupEdges.first.has(item.id)} onclick={() => void moveItem(item, 'up')} aria-label={$t('Move {item} up', { item: item.name })} class="min-h-10 w-10 disabled:opacity-30">↑</Button>
+												<Button size="small" variant="secondary" type="button" disabled={shoppingMode || sortMode !== 'manual' || groupEdges.last.has(item.id)} onclick={() => void moveItem(item, 'down')} aria-label={$t('Move {item} down', { item: item.name })} class="min-h-10 w-10 disabled:opacity-30">↓</Button>
 												{/if}
 											<RowActions onEdit={() => startEdit(item)} onRemove={() => { itemToRemove = item; removeModalOpen = true; }} />
 											</div>

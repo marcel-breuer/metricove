@@ -338,7 +338,7 @@
 				<Card as="article" variant="surface" class="min-w-0  p-4 sm:p-6">
 					<div class="flex flex-wrap items-start justify-between gap-3">
 						<div class="min-w-0"><p class="text-xs font-medium text-accent-ink">{catalog.find((metric) => metric.key === widget.metric_key)?.source_label ?? 'Source unavailable'} · {analyticsRanges.find((range) => range.value === widget.range_key)?.label}</p><h2 class="mt-1 truncate text-xl font-semibold text-ink">{widget.title}</h2></div>
-						{#if canEdit}<Button variant="ghost" type="button" onclick={() => beginEdit(widget)} class="shrink-0 rounded-lg border border-line-strong px-3 py-2 text-xs font-semibold text-ink-secondary transition hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">{$t("Configure")}</Button>{/if}
+						{#if canEdit}<Button size="small" variant="secondary" type="button" onclick={() => beginEdit(widget)} class="shrink-0">{$t("Configure")}</Button>{/if}
 					</div>
 
 					{#if !widget.available}

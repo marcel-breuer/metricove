@@ -230,7 +230,7 @@
 					<h2 id="members-heading" class="text-xl font-semibold">{$t("Household members")}</h2>
 					<p class="mt-1 text-sm text-ink-muted">{formatNumber(activeAdminCount)} {$t(activeAdminCount === 1 ? "active administrator" : "active administrators")}</p>
 				</div>
-				<Button variant="secondary" size="small" type="button" disabled={busy} onclick={() => void loadMembers()} class="border-line-strong text-ink-secondary hover:border-accent-ink">{$t("Refresh")}</Button>
+				<Button variant="secondary" size="small" type="button" disabled={busy} onclick={() => void loadMembers()}>{$t("Refresh")}</Button>
 			</div>
 
 			{#if loading}
@@ -253,8 +253,8 @@
 							</div>
 							<div class="flex flex-wrap gap-2 lg:justify-end">
 				<Button href={`/admin/members/${member.id}/modules`} variant="secondary" size="small" class="border-accent-ink/30 bg-transparent text-accent-ink hover:border-accent-ink hover:bg-transparent">{$t("Module rights")}</Button>
-				<Button variant="secondary" size="small" type="button" disabled={busy} onclick={() => void updateMember(member, { is_admin: !member.is_admin })} class="border-line-strong text-ink-secondary hover:border-accent-ink">{$t(member.is_admin ? 'Demote' : 'Promote')}</Button>
-				<Button variant="secondary" size="small" type="button" disabled={busy} onclick={() => void updateMember(member, { is_active: !member.is_active })} class="border-line-strong text-ink-secondary hover:border-warning">{$t(member.is_active ? 'Suspend' : 'Reactivate')}</Button>
+				<Button variant="secondary" size="small" type="button" disabled={busy} onclick={() => void updateMember(member, { is_admin: !member.is_admin })}>{$t(member.is_admin ? 'Demote' : 'Promote')}</Button>
+				<Button variant="secondary" size="small" type="button" disabled={busy} onclick={() => void updateMember(member, { is_active: !member.is_active })}>{$t(member.is_active ? 'Suspend' : 'Reactivate')}</Button>
 				<Button variant="ghost" size="small" type="button" disabled={busy} onclick={() => { memberToRemove = member; removeModalOpen = true; }}>
 					{$t(ACTION_LABELS.remove)}
 				</Button>

@@ -125,7 +125,7 @@
 	<Card as="section" variant="surface" class="mt-8  p-5 sm:p-6" aria-labelledby="inbox-heading">
 		<div class="flex flex-wrap items-end justify-between gap-3">
 			<div><h2 id="inbox-heading" class="text-xl font-semibold text-ink">{$t('Upcoming')}</h2><p class="mt-1 text-sm text-ink-muted">{$t('{count} unread reminders', { count: reminders.filter((reminder) => !reminder.is_read).length })}</p></div>
-			<Button variant="secondary" size="small" type="button" onclick={() => void load()} disabled={loading} class="rounded-lg border-line-strong bg-transparent px-3 py-2 text-sm font-medium text-ink-secondary hover:border-accent-ink focus-visible:outline-accent-ink disabled:opacity-50">{$t('Refresh')}</Button>
+			<Button variant="secondary" size="small" type="button" onclick={() => void load()} disabled={loading}>{$t('Refresh')}</Button>
 		</div>
 		{#if loading}
 			<Skeleton variant="list" label={$t('Loading reminders…')} class="mt-5" />
@@ -139,11 +139,11 @@
 					<li class="flex flex-wrap items-center justify-between gap-3 py-4 {reminder.is_read ? 'opacity-75' : ''}">
 						<div class="min-w-0"><p class="font-medium text-ink">{reminder.title}</p><p class="mt-1 text-sm text-ink-muted">{$t('Due')} · {formatDate(reminder.due_on)}</p><a href={reminder.href} class="mt-1 inline-flex text-sm font-medium text-accent-ink hover:text-accent-ink">{$t('Open record')} <span class="ml-1" aria-hidden="true">→</span></a></div>
 						<div class="flex flex-wrap gap-2">
-							{#if !reminder.is_read}<Button variant="secondary" size="small" type="button" disabled={updatingReminder} onclick={() => void updateReminder(reminder, { action: 'read' })} class="min-h-10 rounded-lg border-line-strong bg-transparent px-3 text-sm font-normal text-ink-secondary hover:border-accent-ink focus-visible:outline-accent-ink">{$t('Mark read')}</Button>{/if}
+							{#if !reminder.is_read}<Button variant="secondary" size="small" type="button" disabled={updatingReminder} onclick={() => void updateReminder(reminder, { action: 'read' })} class="min-h-10 font-normal">{$t('Mark read')}</Button>{/if}
 							<DropdownMenu.Root>
 								<DropdownMenu.Trigger disabled={updatingReminder}>
 									{#snippet child({ props })}
-										<Button {...props} type="button" variant="secondary" size="small" class="min-h-10 rounded-lg border-line-strong bg-transparent px-3 text-sm font-normal text-ink-secondary hover:border-accent-ink focus-visible:outline-accent-ink">{$t('Snooze reminder')}</Button>
+										<Button {...props} type="button" variant="secondary" size="small" class="min-h-10 font-normal">{$t('Snooze reminder')}</Button>
 									{/snippet}
 								</DropdownMenu.Trigger>
 								<DropdownMenu.Content variant="chrome" align="end" sideOffset={4}>
@@ -152,7 +152,7 @@
 									<DropdownMenu.Item onSelect={() => snoozeReminder(reminder, 'week')}>{$t('Next week')}</DropdownMenu.Item>
 								</DropdownMenu.Content>
 							</DropdownMenu.Root>
-							<Button variant="secondary" size="small" type="button" disabled={updatingReminder} onclick={() => void updateReminder(reminder, { action: 'dismiss' })} class="min-h-10 rounded-lg border-line-strong bg-transparent px-3 text-sm font-normal text-ink-secondary hover:border-danger focus-visible:outline-danger">{$t('Dismiss')}</Button>
+							<Button variant="secondary" size="small" type="button" disabled={updatingReminder} onclick={() => void updateReminder(reminder, { action: 'dismiss' })} class="min-h-10 font-normal">{$t('Dismiss')}</Button>
 						</div>
 					</li>
 				{/each}

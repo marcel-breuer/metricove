@@ -1,9 +1,12 @@
-import { afterEach, describe, expect, it } from 'bun:test';
+import { afterEach, describe, expect, it, mock } from 'bun:test';
 import { createRawSnippet } from 'svelte';
 import { render } from 'svelte/server';
 import { setUserPreferences } from '../i18n';
 
 import './test-rendering';
+
+// $app/state only exists inside SvelteKit.
+mock.module('$app/state', () => ({ page: { url: new URL('http://localhost/modules/recipes') } }));
 
 const { default: Button } = await import('./Button.svelte');
 const { default: EmptyState } = await import('./EmptyState.svelte');

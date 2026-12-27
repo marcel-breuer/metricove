@@ -220,7 +220,7 @@ import { canonicalizeDecimalInput, formatNumber } from '#lib/number-format';
 		<section class="mt-8" aria-labelledby="trackers-heading">
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				<div><h2 id="trackers-heading" class="text-xl font-semibold text-ink">{$t("Your trackers")}</h2><p class="mt-1 text-sm text-ink-muted">{$t("Shared templates are available to members with tracking access; entries stay private to each owner.")}</p></div>
-				<Button variant="ghost" type="button" onclick={() => void loadTrackers()} disabled={loading} class="rounded-lg border border-line-strong px-3 py-2 text-sm font-medium text-ink-secondary hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink disabled:opacity-50">{$t("Refresh")}</Button>
+				<Button size="small" variant="secondary" type="button" onclick={() => void loadTrackers()} disabled={loading}>{$t("Refresh")}</Button>
 			</div>
 			{#if loading}
 				<Skeleton variant="list" label={$t("Loading trackers…")} class="mt-5" />

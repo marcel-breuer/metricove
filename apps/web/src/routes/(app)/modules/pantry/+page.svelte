@@ -505,7 +505,7 @@
 										<Button variant="ghost" type="button" onclick={() => openAdjustment(item)} class="rounded-lg border border-positive/20 px-3 py-2 text-xs font-semibold text-positive hover:bg-positive/10">{$t("Adjust stock")}</Button>
 						<RowActions onEdit={() => openEdit(item)} onDelete={() => { itemToDelete = item; deleteOpen = true; }} />
 										{/if}
-										<Button variant="ghost" type="button" aria-expanded={historyItemId === item.id} onclick={() => void toggleHistory(item)} class="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink-secondary hover:bg-surface-subtle">{$t(historyItemId === item.id ? 'Hide history' : 'History')}</Button>
+										<Button size="small" variant="secondary" type="button" aria-expanded={historyItemId === item.id} onclick={() => void toggleHistory(item)}>{$t(historyItemId === item.id ? 'Hide history' : 'History')}</Button>
 									</div>
 								</div>
 				{#if adjustmentItem?.id === item.id}

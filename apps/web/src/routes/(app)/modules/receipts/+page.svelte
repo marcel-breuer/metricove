@@ -965,8 +965,8 @@
 								<Badge class="mt-2 px-2.5 py-1 font-medium {receipt.shared_with_household ? 'border-positive/30 bg-positive/10 text-positive' : 'border-line-strong text-ink-secondary'} leading-4 whitespace-normal">{$t(receipt.shared_with_household ? 'Shared with household' : 'Private')}</Badge>
 							</div>
 							<div class="flex shrink-0 flex-wrap gap-2">
-								<a href={'/api/receipts/' + receipt.id + '/preview'} target="_blank" rel="noopener noreferrer" class="inline-flex min-h-10 items-center justify-center rounded-lg border border-line-strong px-3 text-sm font-medium text-accent-ink hover:bg-surface-subtle">{$t('Preview document')}</a>
-								<a href={receipt.file_url} download class="inline-flex min-h-10 items-center justify-center rounded-lg border border-line-strong px-3 text-sm font-medium text-accent-ink hover:bg-surface-subtle">{$t('Download original')}</a>
+								<a href={'/api/receipts/' + receipt.id + '/preview'} target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-surface-subtle px-3 text-sm font-medium text-accent-ink hover:bg-line/60">{$t('Preview document')}</a>
+								<a href={receipt.file_url} download class="inline-flex min-h-11 items-center justify-center rounded-xl bg-surface-subtle px-3 text-sm font-medium text-accent-ink hover:bg-line/60">{$t('Download original')}</a>
 								{#if canManageSharing && receipt.is_owner}
 									<Button type="button" variant="secondary" onclick={() => updateReceiptSharing(receipt)} disabled={sharingId === receipt.id} class="min-h-10 rounded-lg border-positive/30 bg-transparent px-3 py-0 text-positive hover:not-disabled:bg-positive/10">{$t(sharingId === receipt.id ? 'Updating sharing…' : receipt.shared_with_household ? 'Stop sharing' : 'Share with household')}</Button>
 								{/if}
@@ -991,7 +991,7 @@
 										<Label variant="field" class="block min-w-48 flex-[2] text-sm font-medium text-ink-secondary">{$t('Search targets')}
 											<Input variant="soft" bind:value={linkSearch} oninput={() => { targetRecordId = ''; }} class="mt-2" />
 										</Label>
-										<Button type="button" onclick={() => void loadTargetOptions()} disabled={targetOptionsLoading} variant="secondary" size="small" class="min-h-10 rounded-lg border-line-strong bg-transparent text-sm shadow-none">{$t('Search')}</Button>
+										<Button type="button" onclick={() => void loadTargetOptions()} disabled={targetOptionsLoading} variant="secondary" size="small" class="min-h-10">{$t('Search')}</Button>
 									{/if}
 								</div>
 								{#if targetActionMode === 'link'}
@@ -1027,8 +1027,8 @@
 				<div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
 					<p class="text-sm text-ink-muted">{$t('Page')} {formatNumber(pagination.current_page)} {$t('of')} {formatNumber(pagination.last_page)}</p>
 					<div class="flex gap-2">
-						<Button type="button" variant="secondary" onclick={() => changeReceiptPage(receiptPage - 1)} disabled={loading || receiptPage <= 1} class="min-h-10 rounded-lg border-line-strong bg-transparent px-3 py-0 text-ink-secondary hover:not-disabled:bg-surface-subtle">{$t('Previous')}</Button>
-						<Button type="button" variant="secondary" onclick={() => changeReceiptPage(receiptPage + 1)} disabled={loading || receiptPage >= pagination.last_page} class="min-h-10 rounded-lg border-line-strong bg-transparent px-3 py-0 text-ink-secondary hover:not-disabled:bg-surface-subtle">{$t('Next')}</Button>
+						<Button size="small" type="button" variant="secondary" onclick={() => changeReceiptPage(receiptPage - 1)} disabled={loading || receiptPage <= 1} class="min-h-10">{$t('Previous')}</Button>
+						<Button size="small" type="button" variant="secondary" onclick={() => changeReceiptPage(receiptPage + 1)} disabled={loading || receiptPage >= pagination.last_page} class="min-h-10">{$t('Next')}</Button>
 					</div>
 				</div>
 			{/if}

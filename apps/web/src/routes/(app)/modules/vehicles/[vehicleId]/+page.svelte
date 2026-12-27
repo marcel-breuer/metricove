@@ -623,7 +623,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 {#if loading}
 	<Skeleton variant="list" label={$t("Loading vehicle…")} />
 {:else if !canView}
-	<Card as="section" variant="warning" class="mx-auto max-w-2xl p-6 sm:p-8"><p class="text-sm font-medium text-warning">{$t("Read-only permission for Vehicles is required.")}</p><h1 class="mt-2 text-2xl font-semibold text-ink">{$t("This vehicle is private to its authorized members.")}</h1><p class="mt-3 text-sm leading-6 text-ink-muted">{$t("An administrator can enable Vehicles and grant the specific module permission. Private vehicle records still require an explicit record grant.")}</p><Button href="/modules/vehicles" variant="secondary" class="mt-6 border-line-strong bg-transparent text-ink-secondary hover:not-disabled:border-accent-ink hover:not-disabled:bg-transparent">{$t("Back to Vehicles")}</Button></Card>
+	<Card as="section" variant="warning" class="mx-auto max-w-2xl p-6 sm:p-8"><p class="text-sm font-medium text-warning">{$t("Read-only permission for Vehicles is required.")}</p><h1 class="mt-2 text-2xl font-semibold text-ink">{$t("This vehicle is private to its authorized members.")}</h1><p class="mt-3 text-sm leading-6 text-ink-muted">{$t("An administrator can enable Vehicles and grant the specific module permission. Private vehicle records still require an explicit record grant.")}</p><Button size="small" href="/modules/vehicles" variant="secondary" class="mt-6">{$t("Back to Vehicles")}</Button></Card>
 {:else if vehicle && !loadError}
 	<section class="mx-auto max-w-screen-xl">
 		<BackLink href="/modules/vehicles" label={$t('All vehicles')} />
@@ -790,7 +790,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 							{/if}
 							{#if revisionsByReading[reading.id]?.length}<ol class="mt-3 space-y-2 rounded-xl bg-page p-3" aria-label={$t("Odometer correction history")}>{#each revisionsByReading[reading.id] as revision (revision.id)}<li class="border-l-2 border-line-strong pl-3 text-sm"><p class="font-medium text-ink-secondary">{formatDate(revision.old_reading_date)}: {formatMeasurement(revision.old_value, reading.unit)} → {formatDate(revision.new_reading_date)}: {formatMeasurement(revision.new_value, reading.unit)} {reading.unit}</p>{#if revision.reason}<p class="mt-1 text-ink-muted">{revision.reason}</p>{/if}<time class="mt-1 block text-xs text-ink-subtle">{formatDateTime(revision.changed_at)}</time></li>{/each}</ol>{:else if revisionsLoading === reading.id}<Skeleton variant="list" label={$t("Loading correction history…")} class="mt-3" />{:else if revisionErrors[reading.id]}<ErrorState message={$t("Correction history is unavailable.")} retry={() => void loadRevisions(reading.id)} class="mt-3" />{:else if revisionsByReading[reading.id]}<EmptyState variant="compact" title={$t('No corrections recorded.')} class="mt-3" />{/if}
 				</Card>{/each}</ol>{/if}
-				{#if hasMoreOdometerReadings && !moreOdometerError}<div class="mt-4 flex justify-center"><Button type="button" variant="secondary" onclick={() => void loadMoreOdometerReadings()} disabled={loadingMoreOdometerReadings} aria-live="polite" class="min-h-11 rounded-xl border-line-strong bg-transparent px-5 text-sm font-semibold text-ink-secondary hover:not-disabled:border-accent-ink hover:not-disabled:bg-surface-subtle hover:not-disabled:text-accent-ink">{$t('Load older odometer readings')}</Button></div>{/if}
+				{#if hasMoreOdometerReadings && !moreOdometerError}<div class="mt-4 flex justify-center"><Button size="small" type="button" variant="secondary" onclick={() => void loadMoreOdometerReadings()} disabled={loadingMoreOdometerReadings} aria-live="polite" class="min-h-11">{$t('Load older odometer readings')}</Button></div>{/if}
 				{#if loadingMoreOdometerReadings}
 					<Skeleton variant="line" label={$t('Loading older records…')} class="mt-3" />
 				{:else if moreOdometerError}
@@ -884,6 +884,6 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 			message={loadError || $t("It may have been removed, Vehicles may be disabled, or you may not have a record-level grant.")}
 			retry={() => void loadVehicle()}
 		/>
-		<Button href="/modules/vehicles" variant="secondary" class="mt-6 border-line-strong bg-transparent text-ink-secondary hover:not-disabled:border-accent-ink hover:not-disabled:bg-transparent">{$t("Back to Vehicles")}</Button>
+		<Button size="small" href="/modules/vehicles" variant="secondary" class="mt-6">{$t("Back to Vehicles")}</Button>
 	</Card>
 {/if}

@@ -1,9 +1,10 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { page } from '$app/state';
 	import PageHeader from './PageHeader.svelte';
 	import { t } from '#lib/i18n';
 	import IconTile from './IconTile.svelte';
-	import { areaIconForKey, areaKeyForLabel } from '#lib/navigation';
+	import { areaKeyForLabel, navigationIconForPath } from '#lib/navigation';
 
 	let {
 		eyebrow,
@@ -32,7 +33,7 @@
 <PageHeader class={className} {actions}>
 	{#if showEyebrow}<p class="mb-1 text-xs font-semibold text-accent-ink">{$t(eyebrow!)}</p>{/if}
 	<div class="flex min-w-0 items-center gap-3">
-		{#if areaKey}<IconTile area={areaKey} icon={areaIconForKey(areaKey)} size="sm" />{/if}
+		{#if areaKey}<IconTile area={areaKey} icon={navigationIconForPath(page.url.pathname)} size="sm" />{/if}
 		<h1 class="page-title min-w-0">{translateTitle ? $t(title) : title}</h1>
 	</div>
 	{#if details}{@render details()}{/if}

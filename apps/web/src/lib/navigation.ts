@@ -19,14 +19,6 @@ export type NavigationGroup = {
 
 export type AreaKey = 'today' | 'household' | 'kitchen' | 'home-mobility' | 'data';
 
-const areaIcons: Record<AreaKey, string> = {
-	today: 'overview',
-	household: 'members',
-	kitchen: 'shopping',
-	'home-mobility': 'utilities',
-	data: 'analytics'
-};
-
 export type AdminModuleGroup<T> = {
 	id: string;
 	label: string;
@@ -129,8 +121,11 @@ export function areaKeyForLabel(label: string): AreaKey | undefined {
 	return group?.region === 'main' ? group.id as AreaKey : undefined;
 }
 
-export function areaIconForKey(area: AreaKey): string {
-	return areaIcons[area];
+/** Detail pages such as /modules/vehicles/1 keep the icon of their list. */
+export function navigationIconForPath(pathname: string): string | undefined {
+	return navigationRegistry
+		.flatMap((group) => group.links)
+		.find((link) => pathname === link.href || pathname.startsWith(`${link.href}/`))?.icon;
 }
 
 export function groupModulesByNavigationArea<T extends { key: string }>(modules: T[]): AdminModuleGroup<T>[] {

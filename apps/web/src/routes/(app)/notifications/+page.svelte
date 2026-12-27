@@ -90,7 +90,7 @@
 		<div class="flex items-center justify-between">
 			<h2 class="text-xl font-semibold text-ink">{$t('Your notifications')}</h2>
 			<div class="flex gap-2">
-				<a class="inline-flex items-center rounded-lg border border-line-strong px-3 text-sm text-ink-secondary" href="/approvals">{$t('Approvals')}</a>
+				<a class="inline-flex items-center rounded-xl bg-surface-subtle px-3 text-sm text-ink-secondary" href="/approvals">{$t('Approvals')}</a>
 				<Button variant="secondary" size="small" onclick={() => void readAll()} disabled={!hasUnread}>{$t('Mark all read')}</Button>
 			</div>
 		</div>
@@ -112,7 +112,7 @@
 							{#if !item.read_at}
 								<Button variant="secondary" size="small" onclick={() => void read(item)}>{$t('Mark read')}</Button>
 							{/if}
-							<a class="inline-flex items-center rounded-lg border border-line-strong px-3 text-sm text-ink-secondary" href={href(item)}>{$t('Open record')}</a>
+							<a class="inline-flex items-center rounded-xl bg-surface-subtle px-3 text-sm text-ink-secondary" href={href(item)}>{$t('Open record')}</a>
 						</div>
 					</li>
 				{/each}

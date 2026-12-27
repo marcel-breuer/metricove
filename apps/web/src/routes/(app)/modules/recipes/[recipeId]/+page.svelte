@@ -230,8 +230,8 @@
 			{#snippet actions()}
 				{#if recipe}
 					<Button variant="secondary" type="button" onclick={() => void openCook(recipe!)}>{$t('Mark as cooked')}</Button>
-					{#if canPlanRecipe}<Button variant="ghost" type="button" onclick={() => addRecipeToPlan(recipe!)} class="min-h-10 rounded-lg border border-line-strong px-3 text-xs text-ink-secondary hover:border-accent-ink/60">{$t('Add to meal plan')}</Button>{/if}
-					{#if canShopRecipe}<Button variant="ghost" type="button" onclick={() => addRecipeToShopping(recipe!)} class="min-h-10 rounded-lg border border-line-strong px-3 text-xs text-ink-secondary hover:border-accent-ink/60">{$t('Add ingredients to shopping list')}</Button>{/if}
+					{#if canPlanRecipe}<Button size="small" variant="secondary" type="button" onclick={() => addRecipeToPlan(recipe!)} class="min-h-10">{$t('Add to meal plan')}</Button>{/if}
+					{#if canShopRecipe}<Button size="small" variant="secondary" type="button" onclick={() => addRecipeToShopping(recipe!)} class="min-h-10">{$t('Add ingredients to shopping list')}</Button>{/if}
 					<PrimitiveButton type="button" variant="ghost" size="icon-lg" aria-label={$t(recipe.is_favorite ? 'Remove {title} from favorites' : 'Add {title} to favorites', { title: recipe.title })} aria-pressed={recipe.is_favorite} onclick={() => void toggleFavorite(recipe!)} class="{iconButton} aria-pressed:text-warning">{@render star(recipe.is_favorite)}</PrimitiveButton>
 					{#if recipe.can_edit}
 						<RowActions onEdit={() => { message = ''; editorOpen = true; }} onDelete={() => (deleteOpen = true)} />

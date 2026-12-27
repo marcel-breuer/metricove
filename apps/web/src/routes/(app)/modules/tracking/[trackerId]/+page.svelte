@@ -498,7 +498,7 @@
 		<p class="text-sm font-medium text-warning">{$t("Tracker unavailable")}</p>
 		<h1 class="mt-2 text-2xl font-semibold text-ink">{$t("You cannot open this tracker.")}</h1>
 		<ErrorState class="mt-3" message={loadError || $t("You cannot open this tracker.")} retry={() => void loadTracker()} />
-		<a href="/modules/tracking" class="mt-6 inline-flex min-h-11 items-center rounded-xl border border-line-strong px-4 text-sm font-semibold text-ink-secondary hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">{$t("Back to trackers")}</a>
+		<a href="/modules/tracking" class="mt-6 inline-flex min-h-11 items-center rounded-xl bg-surface-subtle px-4 text-sm font-semibold text-ink-secondary hover:bg-line/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">{$t("Back to trackers")}</a>
 	</Card>
 {:else if tracker}
 	<section class="mx-auto max-w-screen-xl">
@@ -605,7 +605,7 @@
 							<Input variant="file" type="file" accept="application/pdf,image/jpeg,image/png" onchange={(event) => { attachmentFile = event.currentTarget.files?.[0] ?? null; attachmentNotice = ''; }} class="mt-2" />
 						</label>
 						<p class="mt-2 text-xs leading-5 text-ink-muted">{$t('Attach a PDF or image up to 10 MB. Extracted values are suggestions; check them before saving.')}</p>
-						{#if attachmentFile}<div class="mt-3 flex flex-wrap items-center gap-3"><span class="max-w-full truncate text-sm text-ink-secondary">{attachmentFile.name}</span><Button variant="ghost" type="button" disabled={previewingAttachment} onclick={() => void previewAttachment()} class="min-h-10 rounded-lg border border-line-strong px-3 text-sm font-medium text-ink-secondary hover:border-accent-ink disabled:opacity-50">{$t(previewingAttachment ? 'Reading file…' : 'Read file and suggest values')}</Button></div>{/if}
+						{#if attachmentFile}<div class="mt-3 flex flex-wrap items-center gap-3"><span class="max-w-full truncate text-sm text-ink-secondary">{attachmentFile.name}</span><Button size="small" variant="secondary" type="button" disabled={previewingAttachment} onclick={() => void previewAttachment()} class="min-h-10">{$t(previewingAttachment ? 'Reading file…' : 'Read file and suggest values')}</Button></div>{/if}
 						{#if attachmentNotice}<Alert variant="plain" role="status" class="mt-3 text-sm text-ink-muted">{$t(attachmentNotice)}</Alert>{/if}
 					</Card>
 					<div class="flex justify-end border-t border-line pt-4"><Button size="medium" variant="primary" type="submit" disabled={savingEntry} class="disabled:cursor-wait disabled:opacity-60">{$t(savingEntry ? 'Saving…' : editingEntryId ? ACTION_LABELS.save : ACTION_LABELS.add)}</Button></div>
@@ -699,7 +699,7 @@
 					</Table.Root>
 					<p class="border-t border-line px-4 py-3 text-xs leading-5 text-ink-subtle">{$t("Showing {count} measurements. Values keep the field label and unit that were active when they were saved.", { count: entries.length })}</p>
 				</Card>
-				{#if hasMoreEntries && !moreEntriesError}<div class="mt-4 flex flex-col items-center gap-2"><div bind:this={loadMoreSentinel} class="h-px w-full" aria-hidden="true"></div><Button variant="ghost" type="button" onclick={() => void loadMoreEntries()} disabled={loadingMoreEntries} aria-live="polite" class="min-h-11 rounded-xl border border-line-strong px-5 text-sm font-semibold text-ink-secondary transition hover:border-accent-ink hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink disabled:cursor-wait disabled:opacity-50">{$t('Load more measurements')}</Button></div>{/if}
+				{#if hasMoreEntries && !moreEntriesError}<div class="mt-4 flex flex-col items-center gap-2"><div bind:this={loadMoreSentinel} class="h-px w-full" aria-hidden="true"></div><Button size="small" variant="secondary" type="button" onclick={() => void loadMoreEntries()} disabled={loadingMoreEntries} aria-live="polite" class="min-h-11 disabled:cursor-wait">{$t('Load more measurements')}</Button></div>{/if}
 				{#if loadingMoreEntries}
 					<Skeleton variant="line" label={$t('Loading older records…')} class="mt-3" />
 				{:else if moreEntriesError}

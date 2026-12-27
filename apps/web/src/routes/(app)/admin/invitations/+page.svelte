@@ -203,7 +203,7 @@
 				<Card as="section" variant="surface" class="p-6 sm:p-8" aria-labelledby="pending-heading">
 					<div class="flex flex-wrap items-center justify-between gap-3">
 						<h2 id="pending-heading" class="text-xl font-semibold">{$t("Pending invitations")}</h2>
-						<Button type="button" onclick={() => void loadInvitations()} variant="secondary" size="small" class="rounded-lg border-line-strong bg-transparent text-sm font-medium shadow-none hover:not-disabled:border-accent-ink">{$t("Refresh")}</Button>
+						<Button type="button" onclick={() => void loadInvitations()} variant="secondary" size="small">{$t("Refresh")}</Button>
 					</div>
 					{#if loading}
 						<Skeleton variant="list" label={$t("Loading invitations…")} class="mt-5" />
@@ -220,8 +220,8 @@
 									<p class="mt-1 text-xs text-ink-muted">{$t(invitation.is_expired ? 'Expired' : 'Expires')} {formatDateTime(invitation.expires_at)}</p>
 									</div>
 									<div class="flex shrink-0 gap-2">
-									<Button type="button" disabled={busy} onclick={() => void updateInvitation(invitation, 'resend')} aria-label={$t('Resend invitation to {email}', { email: invitation.email })} variant="secondary" size="small" class="rounded-lg border-line-strong bg-transparent text-sm font-medium shadow-none hover:not-disabled:border-accent-ink">{$t("Resend")}</Button>
-									<Button type="button" disabled={busy} onclick={() => { invitationToRevoke = invitation; revokeOpen = true; }} aria-label={$t('Revoke invitation to {email}', { email: invitation.email })} variant="ghost" size="small" class="rounded-lg border-line-strong text-sm font-medium text-danger hover:not-disabled:border-danger hover:not-disabled:bg-transparent hover:not-disabled:text-danger focus-visible:outline-danger">{$t("Revoke")}</Button>
+									<Button type="button" disabled={busy} onclick={() => void updateInvitation(invitation, 'resend')} aria-label={$t('Resend invitation to {email}', { email: invitation.email })} variant="secondary" size="small">{$t("Resend")}</Button>
+									<Button type="button" disabled={busy} onclick={() => { invitationToRevoke = invitation; revokeOpen = true; }} aria-label={$t('Revoke invitation to {email}', { email: invitation.email })} variant="danger" size="small">{$t("Revoke")}</Button>
 									</div>
 								</li>
 							{/each}
