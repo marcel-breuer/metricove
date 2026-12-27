@@ -164,6 +164,7 @@ class RecipesModuleTest extends TestCase
         $query->shouldReceive('where')->once()->with('user_id', $actor->id)->andReturnSelf();
         $query->shouldReceive('where')->once()->with('idempotency_key', $key)->andReturnSelf();
         $query->shouldReceive('first')->once()->andReturn($prior);
+        DB::shouldReceive('getConnections')->once()->andReturn([]);
         DB::shouldReceive('transaction')->once()->andThrow(new UniqueConstraintViolationException('pgsql', 'insert', [], new \PDOException('duplicate key')));
         DB::shouldReceive('table')->once()->with('recipe_cookings')->andReturn($query);
 

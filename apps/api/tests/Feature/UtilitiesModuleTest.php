@@ -13,8 +13,10 @@ use App\Services\Modules\ModuleAccessService;
 use App\Services\Modules\ModuleManagementService;
 use App\Services\Utilities\UtilityTariffService;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
@@ -228,6 +230,112 @@ class UtilitiesModuleTest extends TestCase
         $this->actingAs($admin, 'web')->postJson('/api/utilities/meters', [
             'name' => 'Invalid meter', 'meter_type' => 'steam', 'visibility' => 'household',
         ])->assertUnprocessable()->assertJsonValidationErrors('meter_type');
+    }
+
+    public function test_meter_list_and_today_trends_follow_corrections_and_deleted_readings(): void
+    {
+        $admin = $this->admin();
+        $this->grant($admin, ['view' => true, 'create' => true, 'edit' => true, 'manage' => true]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'utilities', true);
+        $meterId = (int) $this->actingAs($admin, 'web')->postJson('/api/utilities/meters', [
+            'name' => 'Trend meter', 'meter_type' => 'electricity', 'visibility' => 'private',
+        ])->assertCreated()->json('meter.id');
+
+        $this->read($admin, $meterId, '2026-10-01', '100');
+        $middleId = (int) $this->read($admin, $meterId, '2026-10-10', '150')->json('reading.id');
+        $this->read($admin, $meterId, '2026-10-20', '200');
+
+        $this->assertSame([
+            ['end_date' => '2026-10-10', 'consumption' => '50.000000'],
+            ['end_date' => '2026-10-20', 'consumption' => '50.000000'],
+        ], $this->actingAs($admin, 'web')->getJson('/api/utilities/meters')->assertOk()->json('meters.0.trend'));
+
+        $this->actingAs($admin, 'web')->patchJson('/api/utilities/readings/'.$middleId, [
+            'reading_date' => '2026-10-10', 'value' => '160', 'note' => null, 'reason' => 'Corrected reading',
+        ])->assertOk();
+        $this->assertSame([
+            ['end_date' => '2026-10-10', 'consumption' => '60.000000'],
+            ['end_date' => '2026-10-20', 'consumption' => '40.000000'],
+        ], $this->actingAs($admin, 'web')->getJson('/api/dashboard/today')->assertOk()->json('cards.readings.utilities.0.trend'));
+
+        $this->actingAs($admin, 'web')->deleteJson('/api/utilities/readings/'.$middleId)->assertOk();
+        $meter = $this->actingAs($admin, 'web')->getJson('/api/utilities/meters')->assertOk()->json('meters.0');
+        $this->assertSame(['value' => '200.000000', 'date' => '2026-10-20'], $meter['latest_reading']);
+        $this->assertSame([['end_date' => '2026-10-20', 'consumption' => '100.000000']], $meter['trend']);
+    }
+
+    public function test_meter_list_and_today_trends_do_not_cross_a_private_reading(): void
+    {
+        $admin = $this->admin();
+        $owner = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $viewer = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $this->grant($admin, ['view' => true]);
+        $this->grant($owner, ['view' => true, 'create' => true, 'manage' => true]);
+        $this->grant($viewer, ['view' => true]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'utilities', true);
+
+        $meterId = (int) $this->actingAs($admin, 'web')->postJson('/api/utilities/meters', [
+            'name' => 'Shared meter', 'meter_type' => 'water', 'visibility' => 'household',
+        ])->assertCreated()->json('meter.id');
+        $this->read($admin, $meterId, '2026-10-01', '100');
+        UtilityReading::query()->create([
+            'utility_meter_id' => $meterId,
+            'owner_user_id' => $owner->id,
+            'created_by_user_id' => $owner->id,
+            'is_private' => true,
+            'reading_date' => '2026-10-10',
+            'value' => '150',
+        ]);
+        $this->read($admin, $meterId, '2026-10-20', '200');
+
+        $meter = $this->actingAs($viewer, 'web')->getJson('/api/utilities/meters')->assertOk()->json('meters.0');
+        $this->assertSame(['value' => '200.000000', 'date' => '2026-10-20'], $meter['latest_reading']);
+        $this->assertSame([], $meter['trend']);
+
+        $history = $this->actingAs($viewer, 'web')->getJson('/api/utilities/meters/'.$meterId)->assertOk();
+        $this->assertCount(2, $history->json('readings'));
+        $this->assertNull($history->json('readings.1.consumption_since_previous'));
+
+        $dashboard = $this->actingAs($viewer, 'web')->getJson('/api/dashboard/today')->assertOk();
+        $this->assertSame([], $dashboard->json('cards.readings.utilities.0.trend'));
+        $this->assertStringNotContainsString('150.000000', $dashboard->getContent());
+    }
+
+    public function test_meter_list_reads_summaries_with_bounded_query_count(): void
+    {
+        $admin = $this->admin();
+        $this->grant($admin, ['view' => true, 'create' => true, 'manage' => true]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'utilities', true);
+
+        foreach (range(1, 6) as $meterNumber) {
+            $meterId = (int) $this->actingAs($admin, 'web')->postJson('/api/utilities/meters', [
+                'name' => "Meter {$meterNumber}", 'meter_type' => 'water', 'visibility' => 'private',
+            ])->assertCreated()->json('meter.id');
+            foreach (range(1, 14) as $readingNumber) {
+                UtilityReading::query()->create([
+                    'utility_meter_id' => $meterId,
+                    'owner_user_id' => $admin->id,
+                    'created_by_user_id' => $admin->id,
+                    'is_private' => true,
+                    'reading_date' => CarbonImmutable::parse('2026-10-01')->addDays($readingNumber)->format('Y-m-d'),
+                    'value' => (string) ($meterNumber * 100 + $readingNumber * 10),
+                ]);
+            }
+        }
+
+        $queryCount = 0;
+        DB::listen(static function (QueryExecuted $query) use (&$queryCount): void {
+            if (str_starts_with(strtolower(ltrim($query->sql)), 'select')) {
+                $queryCount++;
+            }
+        });
+
+        $meters = $this->actingAs($admin, 'web')->getJson('/api/utilities/meters')->assertOk()->json('meters');
+
+        $this->assertCount(6, $meters);
+        $this->assertCount(12, $meters[0]['trend']);
+        $this->assertSame('10.000000', $meters[0]['trend'][0]['consumption']);
+        $this->assertLessThanOrEqual(20, $queryCount, 'Meter list queries must stay bounded as the number of meters grows.');
     }
 
     public function test_corrections_preserve_audit_history_and_validate_both_neighbors(): void

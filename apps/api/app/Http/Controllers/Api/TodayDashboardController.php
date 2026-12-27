@@ -16,7 +16,9 @@ class TodayDashboardController extends Controller
      *
      * @queryParam shopping_list_id integer Select a visible shopping list. Example: 2
      *
-     * @response 200 scenario="First-run dashboard" {"date":"2026-12-05","first_run":true,"onboarding_modules":["shopping"],"cards":{}}
+     * @response 200 scenario="Dashboard readings" {"date":"2026-12-01","first_run":false,"onboarding_modules":["utilities"],"cards":{"readings":{"utilities":[{"id":1,"meter_id":2,"meter_name":"Water meter","reading_date":"2026-12-01","value":"1234.000000","unit":"m³","trend":[{"end_date":"2026-12-01","consumption":"12.000000"}]}],"can_add_utility":true,"vehicles":[{"id":3,"vehicle_id":4,"vehicle_name":"City car","reading_date":"2026-12-01","value":"12345.000","unit":"km","source":"odometer"}],"can_add_vehicle":false}}}
+     *
+     * @responseField cards.readings.utilities.trend array Latest up to 12 visible utility consumption intervals for each meter shown.
      */
     public function __invoke(Request $request, TodayDashboardService $dashboard): JsonResponse
     {

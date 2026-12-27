@@ -109,6 +109,22 @@ class OpenApiContractTest extends TestCase
         $this->assertArrayHasKey('422', $operation['responses']);
     }
 
+    public function test_meter_dashboard_and_tracker_lists_document_additive_latest_values(): void
+    {
+        $spec = $this->contract()->committed();
+        $schemas = $spec['components']['schemas'];
+        $meterIndex = $spec['paths']['/api/utilities/meters']['get']['responses']['200']['content']['application/json']['schema'];
+        $trackerIndex = $spec['paths']['/api/tracking/trackers']['get']['responses']['200']['content']['application/json']['schema'];
+        $today = $spec['paths']['/api/dashboard/today']['get']['responses']['200']['content']['application/json']['schema'];
+
+        $this->assertSame('#/components/schemas/UtilityMeterIndexItem', $meterIndex['properties']['meters']['items']['$ref']);
+        $this->assertSame(['value', 'date'], $schemas['UtilityLatestReading']['required']);
+        $this->assertSame(12, $schemas['UtilityMeterIndexItem']['properties']['trend']['maxItems']);
+        $this->assertSame('#/components/schemas/UtilityTrendInterval', $schemas['UtilityDashboardReading']['properties']['trend']['items']['$ref']);
+        $this->assertSame('#/components/schemas/TrackerDefinitionIndexItem', $trackerIndex['properties']['trackers']['items']['$ref']);
+        $this->assertSame('#/components/schemas/TrackerLatestEntry', $schemas['TrackerDefinitionIndexItem']['properties']['latest_entry']['oneOf'][0]['$ref']);
+    }
+
     public function test_household_search_contract_limits_query_and_returns_only_record_references(): void
     {
         $operation = $this->contract()->committed()['paths']['/api/search']['get'];

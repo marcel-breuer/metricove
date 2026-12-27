@@ -15,6 +15,12 @@ use Illuminate\Support\Facades\Storage;
 
 class TrackingController extends Controller
 {
+    /**
+     * @response 200 scenario="Visible trackers with a latest visible entry" {"trackers":[{"id":1,"name":"Weekly steps","description":null,"visibility":"household","schema_version":1,"can_manage_schema":true,"latest_entry":{"id":4,"recorded_at":"2026-12-01T10:00:00.000000Z","values":[{"key":"01JGF3H3H3H3H3H3H3H3H3H3H3","label":"Steps","type":"number","unit":"steps","value":"8123.000000"}]},"fields":[{"id":2,"key":"01JGF3H3H3H3H3H3H3H3H3H3H3","label":"Steps","type":"number","unit":"steps","required":true,"minimum":"0.000000","maximum":null,"active":true,"created_version":1,"retired_version":null,"sort_order":0}],"created_at":"2026-12-01T10:00:00.000000Z","updated_at":"2026-12-01T10:00:00.000000Z"}]}
+     *
+     * @responseField trackers.latest_entry ?object Latest entry the member may view, or null when no visible entry exists.
+     * @responseField trackers.latest_entry.values.value string|boolean Decimal and text values are strings; boolean field values are booleans.
+     */
     public function index(Request $request, TrackerSchemaService $trackers): JsonResponse
     {
         return response()->json(['trackers' => $trackers->index($this->actor($request))]);

@@ -115,6 +115,136 @@ class ApiContractGenerator extends OpenApiGenerator
                     ],
                 ],
             ],
+            'UtilityTrendInterval' => [
+                'type' => 'object',
+                'required' => ['end_date', 'consumption'],
+                'properties' => [
+                    'end_date' => ['type' => 'string', 'format' => 'date'],
+                    'consumption' => ['type' => 'string', 'description' => 'Exact decimal consumption in the meter unit.'],
+                ],
+            ],
+            'UtilityLatestReading' => [
+                'type' => 'object',
+                'required' => ['value', 'date'],
+                'properties' => [
+                    'value' => ['type' => 'string', 'description' => 'Exact decimal in the meter unit.'],
+                    'date' => ['type' => 'string', 'format' => 'date'],
+                ],
+            ],
+            'UtilityMeterIndexItem' => [
+                'type' => 'object',
+                'required' => ['id', 'name', 'meter_type', 'meter_label', 'unit', 'description', 'visibility', 'alert_threshold', 'created_at', 'updated_at', 'latest_reading', 'trend'],
+                'properties' => [
+                    'id' => ['type' => 'integer'],
+                    'name' => ['type' => 'string'],
+                    'meter_type' => ['type' => 'string'],
+                    'meter_label' => ['type' => 'string'],
+                    'unit' => ['type' => 'string'],
+                    'description' => ['type' => ['string', 'null']],
+                    'visibility' => ['type' => 'string', 'enum' => ['private', 'household']],
+                    'alert_threshold' => ['type' => ['string', 'null']],
+                    'created_at' => ['type' => ['string', 'null'], 'format' => 'date-time'],
+                    'updated_at' => ['type' => ['string', 'null'], 'format' => 'date-time'],
+                    'latest_reading' => ['oneOf' => [
+                        ['$ref' => '#/components/schemas/UtilityLatestReading'],
+                        ['type' => 'null'],
+                    ]],
+                    'trend' => [
+                        'type' => 'array',
+                        'maxItems' => 12,
+                        'description' => 'Latest visible adjacent-reading consumption intervals, in chronological order.',
+                        'items' => ['$ref' => '#/components/schemas/UtilityTrendInterval'],
+                    ],
+                ],
+            ],
+            'UtilityDashboardReading' => [
+                'type' => 'object',
+                'required' => ['id', 'meter_id', 'meter_name', 'reading_date', 'value', 'unit', 'trend'],
+                'properties' => [
+                    'id' => ['type' => 'integer'],
+                    'meter_id' => ['type' => 'integer'],
+                    'meter_name' => ['type' => 'string'],
+                    'reading_date' => ['type' => 'string', 'format' => 'date'],
+                    'value' => ['type' => 'string'],
+                    'unit' => ['type' => 'string'],
+                    'trend' => [
+                        'type' => 'array',
+                        'maxItems' => 12,
+                        'items' => ['$ref' => '#/components/schemas/UtilityTrendInterval'],
+                    ],
+                ],
+            ],
+            'VehicleDashboardReading' => [
+                'type' => 'object',
+                'required' => ['id', 'vehicle_id', 'vehicle_name', 'reading_date', 'value', 'unit', 'source'],
+                'properties' => [
+                    'id' => ['type' => 'integer'],
+                    'vehicle_id' => ['type' => 'integer'],
+                    'vehicle_name' => ['type' => 'string'],
+                    'reading_date' => ['type' => 'string', 'format' => 'date'],
+                    'value' => ['type' => 'string'],
+                    'unit' => ['type' => 'string'],
+                    'source' => ['type' => 'string'],
+                ],
+            ],
+            'TrackerEntryValueSnapshot' => [
+                'type' => 'object',
+                'required' => ['key', 'label', 'type', 'unit', 'value'],
+                'properties' => [
+                    'key' => ['type' => 'string'],
+                    'label' => ['type' => 'string'],
+                    'type' => ['type' => 'string', 'enum' => ['number', 'text', 'date', 'boolean']],
+                    'unit' => ['type' => ['string', 'null']],
+                    'value' => ['oneOf' => [
+                        ['type' => 'string', 'description' => 'Decimal, text or calendar-date value.'],
+                        ['type' => 'boolean'],
+                    ]],
+                ],
+            ],
+            'TrackerLatestEntry' => [
+                'type' => 'object',
+                'required' => ['id', 'recorded_at', 'values'],
+                'properties' => [
+                    'id' => ['type' => 'integer'],
+                    'recorded_at' => ['type' => 'string', 'format' => 'date-time'],
+                    'values' => ['type' => 'array', 'items' => ['$ref' => '#/components/schemas/TrackerEntryValueSnapshot']],
+                ],
+            ],
+            'TrackerDefinitionIndexItem' => [
+                'type' => 'object',
+                'required' => ['id', 'name', 'description', 'visibility', 'schema_version', 'can_manage_schema', 'latest_entry', 'fields', 'created_at', 'updated_at'],
+                'properties' => [
+                    'id' => ['type' => 'integer'],
+                    'name' => ['type' => 'string'],
+                    'description' => ['type' => ['string', 'null']],
+                    'visibility' => ['type' => 'string', 'enum' => ['private', 'household']],
+                    'schema_version' => ['type' => 'integer'],
+                    'can_manage_schema' => ['type' => 'boolean'],
+                    'latest_entry' => ['oneOf' => [
+                        ['$ref' => '#/components/schemas/TrackerLatestEntry'],
+                        ['type' => 'null'],
+                    ], 'description' => 'Latest entry visible to this member; private entries are omitted unless the member owns them or has an exact record view grant.'],
+                    'fields' => [
+                        'type' => 'array',
+                        'items' => ['type' => 'object', 'required' => ['id', 'key', 'label', 'type', 'unit', 'required', 'minimum', 'maximum', 'active', 'created_version', 'retired_version', 'sort_order'], 'properties' => [
+                            'id' => ['type' => 'integer'],
+                            'key' => ['type' => 'string'],
+                            'label' => ['type' => 'string'],
+                            'type' => ['type' => 'string'],
+                            'unit' => ['type' => ['string', 'null']],
+                            'required' => ['type' => 'boolean'],
+                            'minimum' => ['type' => ['string', 'null']],
+                            'maximum' => ['type' => ['string', 'null']],
+                            'active' => ['type' => 'boolean'],
+                            'created_version' => ['type' => 'integer'],
+                            'retired_version' => ['type' => ['integer', 'null']],
+                            'sort_order' => ['type' => 'integer'],
+                        ]],
+                    ],
+                    'created_at' => ['type' => ['string', 'null'], 'format' => 'date-time'],
+                    'updated_at' => ['type' => ['string', 'null'], 'format' => 'date-time'],
+                ],
+            ],
             'Error' => $error,
             'ValidationError' => [
                 'type' => 'object', 'required' => ['message', 'errors'],
@@ -198,7 +328,7 @@ class ApiContractGenerator extends OpenApiGenerator
                 'api/recipes', 'api/recipes/{recipe}', 'api/recipes/{id}' => 'For linked ingredients, name is read from the current catalog entry. Legacy rows without an ingredient_id keep their saved name.',
                 'api/pantry' => 'For linked ingredients, name is read from the current catalog entry. Legacy items without an ingredient_id keep their saved name.',
                 'api/shopping/lists/{list}', 'api/shopping/lists/{id}' => 'For linked ingredients in list items, name is read from the current catalog entry. Legacy items without an ingredient_id keep their saved name.',
-                'api/dashboard/today' => 'Returns cards only for enabled modules and records the member may view. The optional shopping_list_id must identify a visible shopping list.',
+                'api/dashboard/today' => 'Returns cards only for enabled modules and records the member may view. An explicit shopping_list_id selects that visible list; without one, an empty default list falls back to the first visible list with open items.',
                 'api/receipts' => 'For a linked finance expense, the receipt owner receives a receipt-scoped summary with amount, currency, date and category. Shared receipt viewers receive no linked_expense details; sharing never grants access to a private financial transaction or category.',
                 default => null,
             };
@@ -251,6 +381,26 @@ class ApiContractGenerator extends OpenApiGenerator
                 ]]];
             }
 
+            if ($endpoint->uri === 'api/utilities/meters') {
+                $pathItem['responses']['200']['content'] = ['application/json' => ['schema' => [
+                    'type' => 'object',
+                    'required' => ['meters'],
+                    'properties' => [
+                        'meters' => ['type' => 'array', 'items' => ['$ref' => '#/components/schemas/UtilityMeterIndexItem']],
+                    ],
+                ]]];
+            }
+
+            if ($endpoint->uri === 'api/tracking/trackers') {
+                $pathItem['responses']['200']['content'] = ['application/json' => ['schema' => [
+                    'type' => 'object',
+                    'required' => ['trackers'],
+                    'properties' => [
+                        'trackers' => ['type' => 'array', 'items' => ['$ref' => '#/components/schemas/TrackerDefinitionIndexItem']],
+                    ],
+                ]]];
+            }
+
             if ($endpoint->uri === 'api/dashboard/today') {
                 $pathItem['responses']['200']['content'] = ['application/json' => ['schema' => [
                     'type' => 'object',
@@ -262,6 +412,18 @@ class ApiContractGenerator extends OpenApiGenerator
                         'cards' => [
                             'type' => 'object',
                             'description' => 'Permission-filtered cards. Available keys include due, meals, shopping, pantry, readings and analytics.',
+                            'properties' => [
+                                'readings' => [
+                                    'type' => 'object',
+                                    'description' => 'Utility and vehicle readings visible to this member.',
+                                    'properties' => [
+                                        'utilities' => ['type' => 'array', 'items' => ['$ref' => '#/components/schemas/UtilityDashboardReading']],
+                                        'can_add_utility' => ['type' => 'boolean'],
+                                        'vehicles' => ['type' => 'array', 'items' => ['$ref' => '#/components/schemas/VehicleDashboardReading']],
+                                        'can_add_vehicle' => ['type' => 'boolean'],
+                                    ],
+                                ],
+                            ],
                             'additionalProperties' => true,
                         ],
                     ],

@@ -11,6 +11,7 @@ use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\UploadedFile;
@@ -36,16 +37,28 @@ class UtilityService
     public function index(User $actor): array
     {
         $this->access->authorize($actor, self::MODULE, ModuleCapability::View);
-
-        return $this->visibleMeters($actor)
+        $meters = $this->visibleMeters($actor)
             ->orderBy('name')
             ->orderBy('id')
-            ->get()
-            ->map(fn (UtilityMeter $meter): array => $this->presentMeter($meter))
+            ->get();
+        $summaries = $this->readingSummaries($actor, $meters);
+
+        return $meters
+            ->map(fn (UtilityMeter $meter): array => [
+                ...$this->presentMeter($meter),
+                ...$summaries[(int) $meter->id],
+            ])
             ->all();
     }
 
-    /** @return list<array{id: int, meter_id: int, meter_name: string, reading_date: string, value: string, unit: string}> */
+    public function hasVisibleMeters(User $actor): bool
+    {
+        $this->access->authorize($actor, self::MODULE, ModuleCapability::View);
+
+        return $this->visibleMeters($actor)->exists();
+    }
+
+    /** @return list<array{id: int, meter_id: int, meter_name: string, reading_date: string, value: string, unit: string, trend: list<array{end_date: string, consumption: string}>}> */
     public function latestReadings(User $actor, int $limit = 8): array
     {
         $this->access->authorize($actor, self::MODULE, ModuleCapability::View);
@@ -67,22 +80,105 @@ class UtilityService
                     });
             });
 
-        return UtilityReading::query()
+        $latest = UtilityReading::query()
             ->join('utility_meters as dashboard_meters', 'dashboard_meters.id', '=', 'utility_readings.utility_meter_id')
             ->joinSub($ranked, 'visible_latest_readings', fn ($join) => $join->on('visible_latest_readings.id', '=', 'utility_readings.id'))
             ->where('visible_latest_readings.reading_rank', 1)
             ->orderByDesc('utility_readings.reading_date')
             ->orderByDesc('utility_readings.id')
             ->limit(max(1, min($limit, 20)))
-            ->get(['utility_readings.*', 'dashboard_meters.name as dashboard_meter_name', 'dashboard_meters.unit as dashboard_meter_unit'])
-            ->map(static fn (UtilityReading $reading): array => [
-                'id' => (int) $reading->id,
-                'meter_id' => (int) $reading->utility_meter_id,
-                'meter_name' => (string) $reading->getAttribute('dashboard_meter_name'),
-                'reading_date' => CarbonImmutable::parse($reading->getRawOriginal('reading_date'))->format('Y-m-d'),
-                'value' => (string) $reading->value,
-                'unit' => (string) $reading->getAttribute('dashboard_meter_unit'),
-            ])->all();
+            ->get(['utility_readings.*', 'dashboard_meters.name as dashboard_meter_name', 'dashboard_meters.unit as dashboard_meter_unit']);
+        $meters = $latest->isEmpty()
+            ? new Collection
+            : UtilityMeter::query()->whereIn('id', $latest->pluck('utility_meter_id'))->get();
+        $summaries = $this->readingSummaries($actor, $meters);
+
+        return $latest->map(static fn (UtilityReading $reading): array => [
+            'id' => (int) $reading->id,
+            'meter_id' => (int) $reading->utility_meter_id,
+            'meter_name' => (string) $reading->getAttribute('dashboard_meter_name'),
+            'reading_date' => CarbonImmutable::parse($reading->getRawOriginal('reading_date'))->format('Y-m-d'),
+            'value' => (string) $reading->value,
+            'unit' => (string) $reading->getAttribute('dashboard_meter_unit'),
+            'trend' => $summaries[(int) $reading->utility_meter_id]['trend'] ?? [],
+        ])->all();
+    }
+
+    /**
+     * @param  Collection<int, UtilityMeter>  $meters
+     * @return array<int, array{latest_reading: ?array{value: string, date: string}, trend: list<array{end_date: string, consumption: string}>}>
+     */
+    private function readingSummaries(User $actor, Collection $meters): array
+    {
+        $summaries = [];
+        foreach ($meters as $meter) {
+            $summaries[(int) $meter->id] = ['latest_reading' => null, 'trend' => []];
+        }
+
+        if ($meters->isEmpty()) {
+            return $summaries;
+        }
+
+        $ranked = DB::table('utility_readings as candidate')
+            ->select(['candidate.id', 'candidate.utility_meter_id'])
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY candidate.utility_meter_id ORDER BY candidate.reading_date DESC, candidate.id DESC) AS reading_rank')
+            ->whereIn('candidate.utility_meter_id', $meters->modelKeys());
+        $readings = UtilityReading::query()
+            ->joinSub($ranked, 'recent_meter_readings', fn ($join) => $join->on('recent_meter_readings.id', '=', 'utility_readings.id'))
+            ->where('recent_meter_readings.reading_rank', '<=', 201)
+            ->orderBy('utility_readings.utility_meter_id')
+            ->orderBy('utility_readings.reading_date')
+            ->orderBy('utility_readings.id')
+            ->get(['utility_readings.*']);
+        $allows = $this->access->resourcePermissions(
+            $actor,
+            self::MODULE,
+            [ModuleCapability::View, ModuleCapability::Edit],
+            $meters->concat($readings),
+        );
+        $byMeter = $readings->groupBy('utility_meter_id');
+
+        foreach ($meters as $meter) {
+            $candidates = $byMeter->get($meter->id, new Collection);
+            $context = $candidates->count() > 200 ? $candidates->shift() : null;
+            $previous = null;
+            $trend = [];
+            $latestReading = null;
+
+            foreach ($candidates as $reading) {
+                if (! $allows($reading, ModuleCapability::View)) {
+                    $previous = null;
+
+                    continue;
+                }
+
+                if ($reading === $context) {
+                    $previous = $reading;
+
+                    continue;
+                }
+
+                $presented = $this->presentReading($actor, $reading, $meter, $previous, $allows);
+                $latestReading = [
+                    'value' => (string) $reading->value,
+                    'date' => $reading->reading_date->format('Y-m-d'),
+                ];
+                if ($presented['consumption_since_previous'] !== null) {
+                    $trend[] = [
+                        'end_date' => $reading->reading_date->format('Y-m-d'),
+                        'consumption' => (string) $presented['consumption_since_previous'],
+                    ];
+                }
+                $previous = $reading;
+            }
+
+            $summaries[(int) $meter->id] = [
+                'latest_reading' => $latestReading,
+                'trend' => array_slice($trend, -12),
+            ];
+        }
+
+        return $summaries;
     }
 
     /** @param array<string, mixed> $data
@@ -405,6 +501,7 @@ class UtilityService
             ->cursor();
     }
 
+    /** @return Builder<UtilityMeter> */
     private function visibleMeters(User $actor): Builder
     {
         $morphType = (new UtilityMeter)->getMorphClass();
