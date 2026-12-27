@@ -1,12 +1,12 @@
 {
 	"name": "Metricove",
 	"short_name": "Metricove",
-	"description": "Household management with shopping lists and tasks that keep working offline.",
+	"description": "Records and shared tools for one household.",
 	"start_url": "/",
 	"scope": "/",
 	"display": "standalone",
 	"background_color": "#f5f6f8",
-	"theme_color": "#f5f6f8",
+	"theme_color": "#0f766a",
 	"icons": [
 		{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
 		{ "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

@@ -109,9 +109,7 @@
 </svelte:head>
 
 <AuthShell
-	eyebrow="One-time household setup"
 	title="Set up your household."
-	description="Create the first administrator account for this installation. Setup closes after the first account is created."
 	wide
 >
 	{#if state === 'loading'}

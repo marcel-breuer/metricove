@@ -1,14 +1,11 @@
 <script lang="ts">
-	import { Card } from '#lib/components/ui/card/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
-	import { Label } from '#lib/components/ui/label/index.js';
+	import AuthShell from '#lib/ui/AuthShell.svelte';
+	import TextField from '#lib/ui/TextField.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import { t } from '#lib/i18n';
 	import { onMount } from 'svelte';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
-
-	const inputClass = 'min-h-0 w-full rounded-xl border border-line-strong bg-page! px-3 py-2.5 text-ink shadow-none! outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20';
 
 	let resetToken = '';
 	let email = '';
@@ -86,45 +83,31 @@
 	<meta name="description" content={$t("Choose a new password for your Metricove account.")} />
 </svelte:head>
 
-<main class="min-h-screen bg-page px-6 py-10 text-ink sm:px-10 sm:py-16">
-	<div class="mx-auto flex min-h-[calc(100vh-5rem)] max-w-xl flex-col">
-		<a href="/" class="flex items-center gap-3 text-sm font-semibold text-accent-ink">
-			<span class="grid size-9 place-items-center rounded-xl bg-accent/10 text-lg">M</span>
-			Metricove
-		</a>
+<AuthShell
+	title="Choose a new password"
+	note="The reset link expires and cannot be reused after a successful reset."
+	wide
+>
+	<form class="mt-6 grid gap-4" onsubmit={resetPassword} aria-labelledby="auth-title" aria-busy={busy}>
+		<div>
+			<TextField id="email" name="email" label="Email address" type="email" autocomplete="email" bind:value={email} required maxlength={255} aria-describedby="email-help" />
+			<p id="email-help" class="mt-2 text-xs leading-[1.5] text-ink-muted">{$t("Enter the email address that received the reset link.")}</p>
+		</div>
+		<div>
+			<TextField id="password" name="password" label="New password" type="password" autocomplete="new-password" bind:value={password} minlength={12} required />
+			<p class="mt-2 text-xs leading-[1.5] text-ink-muted">{$t("Use at least 12 characters.")}</p>
+		</div>
+		<TextField id="password_confirmation" name="password_confirmation" label="Confirm new password" type="password" autocomplete="new-password" bind:value={confirmation} required />
+		{#if message}
+			<Notice tone="success" message={message} />
+		{/if}
+		{#if error}
+			<Notice tone="error" message={error} />
+		{/if}
+		<Button fullWidth size="large" disabled={busy || Boolean(message) || !resetToken} class="disabled:cursor-wait disabled:opacity-60">
+			{$t(busy ? 'Saving…' : 'Set new password')}
+		</Button>
+	</form>
 
-		<Card as="section" variant="surface" class="my-auto  p-6 sm:p-8">
-			<p class="text-sm font-medium text-ink-muted">{$t("Account recovery")}</p>
-			<h1 class="mt-3 text-3xl font-semibold tracking-tight">{$t("Choose a new password")}</h1>
-			<form class="mt-8 space-y-5" onsubmit={resetPassword}>
-				<div>
-					<Label variant="field" for="email" class="mb-2 block text-sm font-medium text-ink-secondary">{$t("Email address")}</Label>
-					<Input variant="soft" id="email" name="email" type="email" autocomplete="email" bind:value={email} required maxlength={255} aria-describedby="email-help" class={inputClass} />
-					<p id="email-help" class="mt-2 text-xs text-ink-muted">{$t("Enter the email address that received the reset link.")}</p>
-				</div>
-				<div>
-					<Label variant="field" for="password" class="mb-2 block text-sm font-medium text-ink-secondary">{$t("New password")}</Label>
-					<Input variant="soft" id="password" name="password" type="password" autocomplete="new-password" bind:value={password} minlength={12} required class={inputClass} />
-					<p class="mt-2 text-xs text-ink-muted">{$t("Use at least 12 characters.")}</p>
-				</div>
-				<div>
-					<Label variant="field" for="password_confirmation" class="mb-2 block text-sm font-medium text-ink-secondary">{$t("Confirm new password")}</Label>
-					<Input variant="soft" id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" bind:value={confirmation} required class={inputClass} />
-				</div>
-				{#if message}
-					<Notice tone="success" message={message} />
-				{/if}
-				{#if error}
-					<Notice tone="error" message={error} />
-				{/if}
-				<Button fullWidth size="large" disabled={busy || Boolean(message) || !resetToken} class="min-h-0 rounded-lg border-0 py-3 hover:not-disabled:bg-accent/90 hover:not-disabled:brightness-100 disabled:cursor-wait disabled:opacity-60">
-					{$t(busy ? 'Saving…' : 'Set new password')}
-				</Button>
-			</form>
-
-			<a href="/login" class="mt-5 inline-flex text-sm font-semibold text-accent-ink hover:text-accent-ink">{$t("Return to sign in")}</a>
-		</Card>
-
-		<footer class="border-t border-line pt-5 text-sm text-ink-subtle">{$t("The reset link expires and cannot be reused after a successful reset.")}</footer>
-	</div>
-</main>
+	<a href="/login" class="mt-5 inline-flex text-sm font-semibold text-accent-ink hover:text-ink focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-ink">{$t("Return to sign in")}</a>
+</AuthShell>

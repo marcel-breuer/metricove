@@ -71,12 +71,10 @@
 </svelte:head>
 
 <AuthShell
-	eyebrow="Welcome back"
 	title="Sign in"
-	description="Enter the email address and password registered for this installation."
-	note="Your account is tied to this Metricove installation."
+	description="Use your account email and password."
 >
-	<form class="mt-8 grid gap-5" onsubmit={signIn} aria-busy={busy}>
+	<form class="mt-7 grid gap-4" onsubmit={signIn} aria-busy={busy}>
 		<TextField
 			id="email"
 			name="email"
@@ -99,11 +97,11 @@
 				bind:value={password}
 				required
 			/>
-			<div class="mt-3 flex justify-end">
+			<div class="mt-2 flex justify-end">
 		<a href="/password/forgot" class="text-[0.8125rem] font-[650] text-accent-ink decoration-1 underline-offset-[0.2em] hover:text-ink focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-ink">{$t('Forgot password?')}</a>
 			</div>
 		</div>
-		{#if error}<Notice class="-mt-0.5" tone="error" message={$t(error)} />{/if}
+		{#if error}<Notice tone="error" message={$t(error)} />{/if}
 		<Button type="submit" fullWidth disabled={busy} size="large">
 			{busy ? $t('Signing in…') : $t('Sign in')}
 		</Button>
