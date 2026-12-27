@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BrandMark from '#lib/ui/BrandMark.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
@@ -9,7 +10,7 @@
 	import { onMount } from 'svelte';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 
-	const inputClass = 'min-h-0 w-full rounded-[10px] border border-line-strong bg-page! px-3 py-2.5 text-ink shadow-none! outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20';
+	const inputClass = 'min-h-0 w-full rounded-xl border border-line-strong bg-page! px-3 py-2.5 text-ink shadow-none! outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20';
 
 	let invitationToken = '';
 	let name = '';
@@ -84,28 +85,28 @@
 
 <main class="min-h-screen bg-page px-6 py-10 text-ink sm:px-10 sm:py-16">
 	<div class="mx-auto flex min-h-[calc(100vh-5rem)] max-w-xl flex-col">
-		<a href="/" class="flex items-center gap-3 text-sm font-semibold text-accent-ink">
-			<span class="grid size-9 place-items-center rounded-xl bg-accent/10 text-lg">M</span>
+		<a href="/" class="flex items-center gap-3 text-sm font-semibold text-ink">
+			<span class="grid size-9 place-items-center rounded-xl bg-accent text-on-accent"><BrandMark class="size-6" /></span>
 			Metricove
 		</a>
 
-		<Card as="section" variant="glass" class="my-auto rounded-[20px] p-6 sm:p-8">
+		<Card as="section" variant="surface" class="my-auto  p-6 sm:p-8">
 			<p class="text-sm font-medium text-ink-muted">{$t("Household invitation")}</p>
 			<h1 id="invitation-form-heading" class="mt-3 text-3xl font-semibold tracking-tight">{$t("Create your account")}</h1>
 			<p class="mt-3 text-sm leading-6 text-ink-secondary">{$t("Choose the name and password you want to use for your Metricove account.")}</p>
 			<form class="mt-8 space-y-5" onsubmit={claimInvitation} aria-labelledby="invitation-form-heading">
 				<div>
 					<Label variant="field" for="name" class="mb-2 block text-sm font-medium text-ink-secondary">{$t("Your name")}</Label>
-					<Input variant="glass" id="name" name="name" autocomplete="name" bind:value={name} required maxlength={255} class={inputClass} />
+					<Input variant="soft" id="name" name="name" autocomplete="name" bind:value={name} required maxlength={255} class={inputClass} />
 				</div>
 				<div>
 					<Label variant="field" for="password" class="mb-2 block text-sm font-medium text-ink-secondary">{$t("Password")}</Label>
-					<Input variant="glass" id="password" name="password" type="password" autocomplete="new-password" aria-describedby="invitation-password-guidance" bind:value={password} minlength={12} required class={inputClass} />
+					<Input variant="soft" id="password" name="password" type="password" autocomplete="new-password" aria-describedby="invitation-password-guidance" bind:value={password} minlength={12} required class={inputClass} />
 					<p id="invitation-password-guidance" class="mt-2 text-xs text-ink-muted">{$t("Use at least 12 characters.")}</p>
 				</div>
 				<div>
 					<Label variant="field" for="password_confirmation" class="mb-2 block text-sm font-medium text-ink-secondary">{$t("Confirm password")}</Label>
-					<Input variant="glass" id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" aria-describedby="invitation-password-guidance" bind:value={confirmation} required class={inputClass} />
+					<Input variant="soft" id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" aria-describedby="invitation-password-guidance" bind:value={confirmation} required class={inputClass} />
 				</div>
 				{#if message}
 					<Notice tone="success" message={message} />

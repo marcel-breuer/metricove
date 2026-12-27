@@ -103,12 +103,14 @@ describe('shared UI components', () => {
 			area: 'Home & mobility', title: 'Vehicles',
 			details: text('<p>Private</p>'), actions: text('<button>Bearbeiten</button>')
 		} });
-		expect(body).toContain('Wohnen &amp; Mobilität');
+		expect(body).not.toContain('Wohnen &amp; Mobilität');
+		expect(body).toContain('bg-area-home-mobility-tint');
 		expect(body).toContain('>Fahrzeuge</h1>');
 		expect(body).toContain('<p>Private</p>');
 		expect(body.indexOf('<button>Bearbeiten</button>')).toBeGreaterThan(body.indexOf('Fahrzeuge'));
 		expect(render(PageHeading, { props: { area: 'Household', title: 'Fahrzeuge', translateTitle: false } }).body)
 			.toContain('>Fahrzeuge</h1>');
+		expect(render(PageHeading, { props: { eyebrow: 'Household', title: 'Tasks' } }).body).not.toContain('>Haushalt</p>');
 	});
 	it('keeps record content literal and renders optional actions after the heading', () => {
 		setUserPreferences({ language: 'de' });

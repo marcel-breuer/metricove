@@ -85,14 +85,14 @@
 
 {#if confirmation !== undefined}
 	<AlertDialog.Root bind:open>
-		<AlertDialog.Content variant="glass" class={classes} interactOutsideBehavior="close">
+		<AlertDialog.Content variant="surface" class={classes} interactOutsideBehavior="close">
 			{@render frame(alertHeading, alertMessage)}
 		</AlertDialog.Content>
 	</AlertDialog.Root>
 {:else}
 	<Dialog.Root bind:open>
 		<Dialog.Content
-			variant="glass"
+			variant="surface"
 			showCloseButton={false}
 			data-size={size}
 			class={classes}

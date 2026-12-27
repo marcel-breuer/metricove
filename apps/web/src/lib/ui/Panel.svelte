@@ -15,6 +15,6 @@
 	} = $props();
 </script>
 
-<Card as="section" variant="glass" class="{paddings[padding]} {className}">
+<Card as="section" variant="surface" class="{paddings[padding]} {className}">
 	{@render children()}
 </Card>

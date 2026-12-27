@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { AvailableModule } from './app-shell';
 import { hasGermanTranslation } from './i18n';
-import { buildMobileTabLinks, buildNavigationGroups, buildQuickCreateGroups, clearQuickCreateFromUrl, groupModulesByNavigationArea, isCommandShortcut, navigationAreaForModule, navigationOpenState, navigationRegistry, quickCreateHref, quickCreateRegistry, shouldOpenQuickCreate } from './navigation';
+import { areaKeyForModule, buildMobileTabLinks, buildNavigationGroups, buildQuickCreateGroups, clearQuickCreateFromUrl, groupModulesByNavigationArea, isCommandShortcut, navigationAreaForModule, navigationOpenState, navigationRegistry, quickCreateHref, quickCreateRegistry, shouldOpenQuickCreate } from './navigation';
 
 const available = (key: string, view = true): AvailableModule => ({
 	key,
@@ -32,6 +32,10 @@ describe('navigation registry', () => {
 		expect(navigationAreaForModule('ingredients')).toBe('Kitchen');
 		expect(navigationAreaForModule('vehicles')).toBe('Home & mobility');
 		expect(navigationAreaForModule('tracking')).toBe('Data');
+		expect(areaKeyForModule('ingredients')).toBe('kitchen');
+		expect(areaKeyForModule('utilities')).toBe('home-mobility');
+		expect(areaKeyForModule('core')).toBeUndefined();
+		expect(navigationAreaForModule('core')).toBe('Other modules');
 		expect(hasGermanTranslation(navigationAreaForModule('tracking'))).toBe(true);
 	});
 

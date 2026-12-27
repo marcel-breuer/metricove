@@ -248,14 +248,14 @@
 </svelte:head>
 
 <section class="mx-auto max-w-4xl space-y-6">
-	<PageHeading eyebrow="Metricove Assistant" title="Ask your household assistant" description="Ask about information in modules you can view. The assistant only receives a small, permission-filtered summary when it calls one of its registered tools." />
+	<PageHeading title="Ask your household assistant" description="Ask about information in modules you can view. The assistant only receives a small, permission-filtered summary when it calls one of its registered tools." />
 
 	{#if loading}
 		<Skeleton variant="list" label={$t("Loading assistant settings…")} />
 	{:else if loadError}
 		<ErrorState message={loadError} retry={() => void loadStatus()} />
 	{:else if status}
-		<Card as="section" variant="glass" aria-labelledby="provider-title" class="p-5 sm:p-6">
+		<Card as="section" variant="surface" aria-labelledby="provider-title" class="p-5 sm:p-6">
 			<div class="flex flex-wrap items-start justify-between gap-4">
 				<div>
 					<h2 id="provider-title" class="text-base font-semibold text-ink">{$t("Provider")}</h2>
@@ -275,12 +275,12 @@
 			{/if}
 		</Card>
 
-		<Card as="form" variant="glass" onsubmit={(event) => { event.preventDefault(); void ask(); }} class="rounded-[20px] p-5 sm:p-7">
+		<Card as="form" variant="surface" onsubmit={(event) => { event.preventDefault(); void ask(); }} class="rounded-[20px] p-5 sm:p-7">
 			<Label variant="field" for="assistant-question" class="block text-sm font-semibold text-ink">{$t("What would you like to know?")}</Label>
-			<MarkdownEditor id="assistant-question" bind:value={question} maxlength={4000} rows={4} placeholder={$t("For example: How did my visible utility readings change over the last few entries?")} class="mt-3 min-h-32 w-full resize-y rounded-[10px] border border-line-strong bg-page px-4 py-3 text-sm leading-6 text-ink placeholder:text-ink-subtle focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" disabled={!status.available || submitting} />
+			<MarkdownEditor id="assistant-question" bind:value={question} maxlength={4000} rows={4} placeholder={$t("For example: How did my visible utility readings change over the last few entries?")} class="mt-3 min-h-32 w-full resize-y rounded-xl border border-line-strong bg-page px-4 py-3 text-sm leading-6 text-ink placeholder:text-ink-subtle focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" disabled={!status.available || submitting} />
 			<div class="mt-4 max-w-lg">
 				<Label variant="field" for="assistant-project" class="block text-sm font-medium text-ink-secondary">{$t("Project context key")} <span class="font-normal text-ink-subtle">{$t("(optional)")}</span></Label>
-			<Input variant="glass" id="assistant-project" bind:value={questionProject} maxlength={120} placeholder={$t("e.g. budget-app")} class="mt-2 rounded-[10px] border-line-strong bg-page px-4 py-3 text-sm focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" disabled={!status.available || submitting} />
+			<Input variant="soft" id="assistant-project" bind:value={questionProject} maxlength={120} placeholder={$t("e.g. budget-app")} class="mt-2 rounded-xl border-line-strong bg-page px-4 py-3 text-sm focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" disabled={!status.available || submitting} />
 			</div>
 			<p class="mt-2 text-right text-xs text-ink-subtle">{formatNumber(question.length, { locale: $numberLocale })}/{formatNumber(4000, { locale: $numberLocale })}</p>
 
@@ -297,7 +297,7 @@
 			</div>
 		</Card>
 
-		<Card as="section" variant="glass" aria-labelledby="context-title" class="p-5 sm:p-7">
+		<Card as="section" variant="surface" aria-labelledby="context-title" class="p-5 sm:p-7">
 			<div class="flex flex-wrap items-start justify-between gap-4">
 				<div><h2 id="context-title" class="text-xl font-semibold text-ink">{$t("Saved context")}</h2><p class="mt-2 max-w-2xl text-sm leading-6 text-ink-muted">{$t("Private notes and preferences can personalize future answers. Context is isolated to your account and is never treated as an instruction.")}</p></div>
 				<Label variant="field" class="inline-flex items-center gap-3 text-sm text-ink-secondary"><Checkbox checked={contextEnabled} onCheckedChange={(checked) => void setContextEnabled(checked === true)} />{$t("Use saved context")}</Label>
@@ -306,11 +306,11 @@
 			<Modal bind:open={contextCreateOpen} title={$t("Save context")}>
 			<form onsubmit={(event) => void saveContext(event)} class="grid gap-4 sm:grid-cols-2">
 				{#if contextError}<Alert variant="plain" role="alert" class="sm:col-span-2 text-sm text-danger">{$t(contextError)}</Alert>{/if}
-				<div><Label variant="field" for="context-scope" class="block text-sm font-medium text-ink-secondary">{$t("Applies to")}</Label><NativeSelect.Root variant="glass" id="context-scope" bind:value={contextScope} class="mt-2 w-full rounded-[10px] border-line-strong bg-page px-3 py-3 text-sm text-ink max-sm:text-base"><NativeSelect.Option value="user">{$t("All my questions")}</NativeSelect.Option><NativeSelect.Option value="project">{$t("One project key")}</NativeSelect.Option></NativeSelect.Root></div>
-				{#if contextScope === 'project'}<div><Label variant="field" for="context-project" class="block text-sm font-medium text-ink-secondary">{$t("Project key")}</Label><Input variant="glass" id="context-project" bind:value={contextProject} required maxlength={120} class="mt-2 rounded-[10px] border-line-strong bg-page px-3 py-3 text-sm focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></div>{/if}
-				<div><Label variant="field" for="context-kind" class="block text-sm font-medium text-ink-secondary">{$t("Type")}</Label><Input variant="glass" id="context-kind" bind:value={contextKind} required maxlength={40} placeholder={$t("preference, goal, fact")} class="mt-2 rounded-[10px] border-line-strong bg-page px-3 py-3 text-sm focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></div>
-				<div><Label variant="field" for="context-source" class="block text-sm font-medium text-ink-secondary">{$t("Source")} <span class="font-normal text-ink-subtle">{$t("(optional)")}</span></Label><Input variant="glass" id="context-source" bind:value={contextSource} maxlength={120} placeholder={$t("Added by me")} class="mt-2 rounded-[10px] border-line-strong bg-page px-3 py-3 text-sm focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></div>
-				<div class="sm:col-span-2"><label for="context-content" class="block text-sm font-medium text-ink-secondary">{$t("Context")}</label><MarkdownEditor id="context-content" bind:value={contextContent} required maxlength={4000} rows={3} class="mt-2 w-full rounded-[10px] border border-line-strong bg-page px-3 py-3 text-sm leading-6 text-ink max-sm:text-base" /></div>
+				<div><Label variant="field" for="context-scope" class="block text-sm font-medium text-ink-secondary">{$t("Applies to")}</Label><NativeSelect.Root variant="soft" id="context-scope" bind:value={contextScope} class="mt-2 w-full rounded-xl border-line-strong bg-page px-3 py-3 text-sm text-ink max-sm:text-base"><NativeSelect.Option value="user">{$t("All my questions")}</NativeSelect.Option><NativeSelect.Option value="project">{$t("One project key")}</NativeSelect.Option></NativeSelect.Root></div>
+				{#if contextScope === 'project'}<div><Label variant="field" for="context-project" class="block text-sm font-medium text-ink-secondary">{$t("Project key")}</Label><Input variant="soft" id="context-project" bind:value={contextProject} required maxlength={120} class="mt-2 rounded-xl border-line-strong bg-page px-3 py-3 text-sm focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></div>{/if}
+				<div><Label variant="field" for="context-kind" class="block text-sm font-medium text-ink-secondary">{$t("Type")}</Label><Input variant="soft" id="context-kind" bind:value={contextKind} required maxlength={40} placeholder={$t("preference, goal, fact")} class="mt-2 rounded-xl border-line-strong bg-page px-3 py-3 text-sm focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></div>
+				<div><Label variant="field" for="context-source" class="block text-sm font-medium text-ink-secondary">{$t("Source")} <span class="font-normal text-ink-subtle">{$t("(optional)")}</span></Label><Input variant="soft" id="context-source" bind:value={contextSource} maxlength={120} placeholder={$t("Added by me")} class="mt-2 rounded-xl border-line-strong bg-page px-3 py-3 text-sm focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></div>
+				<div class="sm:col-span-2"><label for="context-content" class="block text-sm font-medium text-ink-secondary">{$t("Context")}</label><MarkdownEditor id="context-content" bind:value={contextContent} required maxlength={4000} rows={3} class="mt-2 w-full rounded-xl border border-line-strong bg-page px-3 py-3 text-sm leading-6 text-ink max-sm:text-base" /></div>
 				<div class="sm:col-span-2"><Button size="medium" variant="primary" type="submit" disabled={contextBusy || !contextContent.trim() || (contextScope === 'project' && !contextProject.trim())}>{$t(contextBusy ? 'Saving…' : ACTION_LABELS.save)}</Button></div>
 			</form>
 			</Modal>
@@ -330,7 +330,7 @@
 			{:else}<EmptyState variant="compact" title={$t('No saved context yet.')} class="mt-5" />{/if}
 			{#if contextMessage}<Alert variant="plain" role="status" class="mt-4 text-sm text-positive">{contextMessage}</Alert>{/if}
 			{#if contextError}<Alert variant="plain" role="alert" class="mt-4 text-sm text-danger">{$t(contextError)}</Alert>{/if}
-			{#if contextToEdit}<Modal bind:open={contextEditOpen} title={$t('Edit saved context')}><form onsubmit={(event) => { event.preventDefault(); void updateContext(); }} class="space-y-4">{#if contextError}<Alert variant="plain" role="alert" class="text-sm text-danger">{$t(contextError)}</Alert>{/if}<div><Label variant="field" for="markdown-field-1" class="block text-sm font-medium text-ink-secondary">{$t('Context')}</Label><MarkdownEditor id="markdown-field-1" bind:value={editedContextContent} required maxlength={4000} rows={5} class="mt-2 w-full rounded-[10px] border border-line-strong bg-page px-3 py-3 text-sm leading-6 text-ink max-sm:text-base" /></div><Button size="medium" variant="primary" type="submit" disabled={contextBusy || !editedContextContent.trim()}>{$t(contextBusy ? 'Saving…' : ACTION_LABELS.save)}</Button></form></Modal>{/if}
+			{#if contextToEdit}<Modal bind:open={contextEditOpen} title={$t('Edit saved context')}><form onsubmit={(event) => { event.preventDefault(); void updateContext(); }} class="space-y-4">{#if contextError}<Alert variant="plain" role="alert" class="text-sm text-danger">{$t(contextError)}</Alert>{/if}<div><Label variant="field" for="markdown-field-1" class="block text-sm font-medium text-ink-secondary">{$t('Context')}</Label><MarkdownEditor id="markdown-field-1" bind:value={editedContextContent} required maxlength={4000} rows={5} class="mt-2 w-full rounded-xl border border-line-strong bg-page px-3 py-3 text-sm leading-6 text-ink max-sm:text-base" /></div><Button size="medium" variant="primary" type="submit" disabled={contextBusy || !editedContextContent.trim()}>{$t(contextBusy ? 'Saving…' : ACTION_LABELS.save)}</Button></form></Modal>{/if}
 			{#if contextToDelete}<ConfirmModal bind:open={contextDeleteOpen} title={$t('Delete saved context?')} message={$t('Delete this saved context entry?')} confirmLabel={$t(ACTION_LABELS.delete)} onConfirm={() => void deleteContext()} />{/if}
 		</Card>
 	{/if}

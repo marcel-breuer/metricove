@@ -100,7 +100,7 @@
 	<TextField id="automation-name" label={$t('Rule name')} bind:value={form.name} required maxlength={120} />
 	<label class="grid gap-1.5 text-sm text-ink-secondary">
 		{$t('Visibility')}
-		<NativeSelect.Root variant="glass" bind:value={form.visibility}>
+		<NativeSelect.Root variant="soft" bind:value={form.visibility}>
 			<NativeSelect.Option value="private">{$t('Private')}</NativeSelect.Option>
 			<NativeSelect.Option value="household">{$t('Shared')}</NativeSelect.Option>
 		</NativeSelect.Root>
@@ -111,7 +111,7 @@
 	<div class="grid gap-4 sm:grid-cols-2">
 		<label class="grid gap-1.5 text-sm text-ink-secondary">
 			{$t('Trigger')}
-			<NativeSelect.Root variant="glass" bind:value={form.trigger} onchange={() => {
+			<NativeSelect.Root variant="soft" bind:value={form.trigger} onchange={() => {
 				form.subject_id = null;
 				form.trigger_threshold = null;
 			}}>
@@ -127,7 +127,7 @@
 		{:else}
 			<label class="grid gap-1.5 text-sm text-ink-secondary">
 				{$t('Trigger record')}
-				<NativeSelect.Root required variant="glass" bind:value={form.subject_id} disabled={subjects.length === 0}>
+				<NativeSelect.Root required variant="soft" bind:value={form.subject_id} disabled={subjects.length === 0}>
 					<NativeSelect.Option value={null}>{$t(subjects.length ? 'Select a record' : 'No eligible records')}</NativeSelect.Option>
 					{#each subjects as item (item.id)}
 						<NativeSelect.Option value={item.id}>{item.name}</NativeSelect.Option>
@@ -146,7 +146,7 @@
 	{/if}
 	<label class="grid gap-1.5 text-sm text-ink-secondary">
 		{$t('Action')}
-		<NativeSelect.Root variant="glass" bind:value={form.action}>
+		<NativeSelect.Root variant="soft" bind:value={form.action}>
 			{#each Object.entries(actionLabels) as [value, label] (value)}
 				<NativeSelect.Option {value}>{$t(label)}</NativeSelect.Option>
 			{/each}
@@ -160,7 +160,7 @@
 		{:else}
 			<label class="grid gap-1.5 text-sm text-ink-secondary">
 				{$t('Shopping list')}
-				<NativeSelect.Root required variant="glass" bind:value={form.shopping_list_id} disabled={lists.length === 0}>
+				<NativeSelect.Root required variant="soft" bind:value={form.shopping_list_id} disabled={lists.length === 0}>
 					<NativeSelect.Option value={null}>{$t(lists.length ? 'Select a shopping list' : 'No eligible shopping lists')}</NativeSelect.Option>
 					{#each lists as destination (destination.id)}
 						<NativeSelect.Option value={destination.id}>{destination.name}</NativeSelect.Option>

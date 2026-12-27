@@ -9,7 +9,7 @@ bun run dev --host 0.0.0.0
 
 The app is served at `http://localhost:5173`; its JSON health check is at `/health`.
 
-Add registry components from `apps/web` with `bunx shadcn-svelte@latest add <component>`. The CLI installs them in `src/lib/components/ui`. Use existing wrappers in `src/lib/ui` where they provide the app's shared behavior. The semantic colors and glass utilities live in `src/app.css` and follow the app's light and dark theme preference.
+Add registry components from `apps/web` with `bunx shadcn-svelte@latest add <component>`. The CLI installs them in `src/lib/components/ui`. Use existing wrappers in `src/lib/ui` where they provide the app's shared behavior. Neutral surface, area color and shared surface utilities live in `src/app.css` and follow the app's light and dark theme preference. Content surfaces are opaque; blur is reserved for shell chrome and transient menus.
 
 Run the frontend checks with
 

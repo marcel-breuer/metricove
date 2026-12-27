@@ -86,7 +86,7 @@
 	{#if error}
 		<Notice tone="error" message={error} class="mt-5" />
 	{/if}
-	<Card variant="glass" class="mt-7 rounded-[20px] p-5 sm:p-6">
+	<Card variant="surface" class="mt-7  p-5 sm:p-6">
 		<div class="flex items-center justify-between">
 			<h2 class="text-xl font-semibold text-ink">{$t('Your notifications')}</h2>
 			<div class="flex gap-2">

@@ -15,6 +15,8 @@
 	import { getContext } from 'svelte';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import { groupModulesByNavigationArea } from '#lib/navigation';
+	import { areaKeyForModule } from '#lib/navigation';
+	import IconTile from '#lib/ui/IconTile.svelte';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
@@ -245,7 +247,9 @@
 					<ul class="divide-y divide-line px-4 sm:px-6">
 					{#each group.modules as module (module.key)}
 							<li class="grid gap-4 py-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-8">
-								<div class="min-w-0">
+								<div class="flex min-w-0 items-start gap-3">
+									<IconTile area={areaKeyForModule(module.key) ?? 'data'} icon={module.key} size="sm" class="mt-0.5" />
+									<div class="min-w-0">
 									<div class="flex flex-wrap items-center gap-3">
 										<h3 class="text-base font-semibold text-ink">{$t(module.label)}</h3>
 									</div>
@@ -259,6 +263,7 @@
 								{#if module.active_dependents.length > 0}
 									<p class="mt-2 text-xs text-warning">{$t("Used by enabled modules:")} {module.active_dependents.map((key) => modules.find((entry) => entry.key === key)?.label ?? key).join(', ')}</p>
 								{/if}
+									</div>
 								</div>
 
 								<div class="flex items-center justify-between gap-3 sm:justify-end">

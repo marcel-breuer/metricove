@@ -683,7 +683,7 @@
 		<ErrorState message={loadError} retry={() => void loadReceipts()} />
 	{/if}
 	{#if canCreate}
-		<Card id="receipt-upload" as="section" variant="glass" class="p-5 sm:p-6" aria-labelledby="receipt-upload-heading">
+		<Card id="receipt-upload" as="section" variant="surface" class="p-5 sm:p-6" aria-labelledby="receipt-upload-heading">
 			<div class="mb-5">
 				<h2 id="receipt-upload-heading" class="text-xl font-semibold text-ink">{$t('Scan a new receipt')}</h2>
 				<p class="mt-1 text-sm leading-6 text-ink-muted">{$t('Local OCR suggests invoice fields. Nothing is saved until you confirm the preview.')}</p>
@@ -741,7 +741,7 @@
 						<form id="receipt-review-form" class="min-w-0 space-y-5" onsubmit={confirmReceipt}>
 							<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
 								<div class="block text-sm font-[550] text-ink-secondary"><Label variant="field" for="receipt-entry-type" class="block">{$t('Entry type')}</Label>
-									<NativeSelect.Root variant="glass" id="receipt-entry-type" bind:value={targetType} class="mt-2">
+									<NativeSelect.Root variant="soft" id="receipt-entry-type" bind:value={targetType} class="mt-2">
 										{#each availableTargetOptions as option}
 											<NativeSelect.Option value={option.value}>{$t(option.label)}</NativeSelect.Option>
 										{/each}
@@ -749,14 +749,14 @@
 								</div>
 								{#if targetType === 'vehicle'}
 									<div class="block text-sm font-[550] text-ink-secondary"><Label variant="field" for="receipt-entry-vehicle" class="block">{$t('Vehicle')}</Label>
-										<NativeSelect.Root variant="glass" id="receipt-entry-vehicle" bind:value={vehicleId} required class="mt-2">
+										<NativeSelect.Root variant="soft" id="receipt-entry-vehicle" bind:value={vehicleId} required class="mt-2">
 											{#each options.vehicles as vehicle (vehicle.id)}
 												<NativeSelect.Option value={vehicle.id}>{vehicle.name} · {vehicle.make} {vehicle.model}</NativeSelect.Option>
 											{/each}
 										</NativeSelect.Root>
 									</div>
 									<div class="block text-sm font-[550] text-ink-secondary"><Label variant="field" for="receipt-entry-vehicle-category" class="block">{$t('Vehicle cost category')}</Label>
-										<NativeSelect.Root variant="glass" id="receipt-entry-vehicle-category" bind:value={vehicleCategory} required class="mt-2">
+										<NativeSelect.Root variant="soft" id="receipt-entry-vehicle-category" bind:value={vehicleCategory} required class="mt-2">
 											{#each vehicleCostCategories as category (category.value)}
 												<NativeSelect.Option value={category.value}>{$t(category.label)}</NativeSelect.Option>
 											{/each}
@@ -764,36 +764,36 @@
 									</div>
 								{/if}
 								<Label variant="field" class="block text-sm font-medium text-ink-secondary">{$t('Description')}
-									<Input variant="glass" bind:value={description} required maxlength={200} class="mt-2" />
+									<Input variant="soft" bind:value={description} required maxlength={200} class="mt-2" />
 								</Label>
 								<div class="min-w-0 font-[550]">
 									<Label variant="field" for="receipt-merchant" class="block text-sm font-medium text-ink-secondary">{$t('Merchant')}</Label>
-									<Input variant="glass" id="receipt-merchant" bind:value={merchant} oninput={() => clearFieldReview('merchant')} maxlength={200} class="mt-2" />
+									<Input variant="soft" id="receipt-merchant" bind:value={merchant} oninput={() => clearFieldReview('merchant')} maxlength={200} class="mt-2" />
 									{@render fieldReview('merchant', merchant)}
 								</div>
 								<div class="min-w-0 font-[550]">
 									<Label variant="field" for="receipt-invoice-number" class="block text-sm font-medium text-ink-secondary">{$t('Invoice number')} <span class="font-normal text-ink-subtle">{$t('Optional')}</span></Label>
-									<Input variant="glass" id="receipt-invoice-number" bind:value={invoiceNumber} oninput={() => clearFieldReview('invoice_number')} maxlength={100} class="mt-2" />
+									<Input variant="soft" id="receipt-invoice-number" bind:value={invoiceNumber} oninput={() => clearFieldReview('invoice_number')} maxlength={100} class="mt-2" />
 									{@render fieldReview('invoice_number', invoiceNumber)}
 								</div>
 								<div class="min-w-0 font-[550]">
 									<Label variant="field" for="receipt-invoice-date" class="block text-sm font-medium text-ink-secondary">{$t('Invoice date')}</Label>
-									<Input variant="glass" id="receipt-invoice-date" bind:value={invoiceDate} oninput={() => clearFieldReview('invoice_date')} type="date" required class="mt-2" />
+									<Input variant="soft" id="receipt-invoice-date" bind:value={invoiceDate} oninput={() => clearFieldReview('invoice_date')} type="date" required class="mt-2" />
 									{@render fieldReview('invoice_date', invoiceDate)}
 								</div>
 								<div class="min-w-0 font-[550]">
 									<Label variant="field" for="receipt-amount" class="block text-sm font-medium text-ink-secondary">{$t('Total amount')}</Label>
-									<Input variant="glass" id="receipt-amount" bind:value={amount} oninput={() => { clearFieldReview('amount'); updateReceiptFuelCalculation('amount'); }} required inputmode="decimal" class="mt-2" placeholder={formatDecimalInput('125.00', $numberLocale)} />
+									<Input variant="soft" id="receipt-amount" bind:value={amount} oninput={() => { clearFieldReview('amount'); updateReceiptFuelCalculation('amount'); }} required inputmode="decimal" class="mt-2" placeholder={formatDecimalInput('125.00', $numberLocale)} />
 									{@render fieldReview('amount', amount)}
 								</div>
 								<div class="min-w-0 font-[550]">
 									<Label variant="field" for="receipt-currency" class="block text-sm font-medium text-ink-secondary">{$t('Currency')}</Label>
-									<Input variant="glass" id="receipt-currency" bind:value={currency} oninput={() => clearFieldReview('currency')} required maxlength={3} class="mt-2" placeholder="EUR" />
+									<Input variant="soft" id="receipt-currency" bind:value={currency} oninput={() => clearFieldReview('currency')} required maxlength={3} class="mt-2" placeholder="EUR" />
 									{@render fieldReview('currency', currency)}
 								</div>
 								<div class="min-w-0 font-[550]">
 									<Label variant="field" for="receipt-tax-amount" class="block text-sm font-medium text-ink-secondary">{$t('Tax amount')} <span class="font-normal text-ink-subtle">{$t('Optional')}</span></Label>
-									<Input variant="glass" id="receipt-tax-amount" bind:value={taxAmount} oninput={() => clearFieldReview('tax_amount')} inputmode="decimal" class="mt-2" placeholder={formatDecimalInput('19.00', $numberLocale)} />
+									<Input variant="soft" id="receipt-tax-amount" bind:value={taxAmount} oninput={() => clearFieldReview('tax_amount')} inputmode="decimal" class="mt-2" placeholder={formatDecimalInput('19.00', $numberLocale)} />
 									{@render fieldReview('tax_amount', taxAmount)}
 								</div>
 							</div>
@@ -804,17 +804,17 @@
 									<div class="grid gap-4 sm:grid-cols-3">
 										<div class="min-w-0">
 										<Label variant="field" for="receipt-fuel-liters" class="block text-sm font-medium text-ink-secondary">{$t('Fuel quantity (liters)')} <span class="font-normal text-ink-subtle">{$t('Optional')}</span></Label>
-										<Input variant="glass" id="receipt-fuel-liters" bind:value={fuelLiters} oninput={() => { clearFieldReview('fuel_liters'); updateReceiptFuelCalculation('fuel_liters'); }} type="text" inputmode="decimal" class="mt-2" />
+										<Input variant="soft" id="receipt-fuel-liters" bind:value={fuelLiters} oninput={() => { clearFieldReview('fuel_liters'); updateReceiptFuelCalculation('fuel_liters'); }} type="text" inputmode="decimal" class="mt-2" />
 										{@render fieldReview('fuel_liters', fuelLiters)}
 										</div>
 										<div class="min-w-0">
 										<Label variant="field" for="receipt-fuel-unit-price" class="block text-sm font-medium text-ink-secondary">{$t('Price per liter')} <span class="font-normal text-ink-subtle">{$t('Optional')}</span></Label>
-										<Input variant="glass" id="receipt-fuel-unit-price" bind:value={fuelUnitPrice} oninput={() => { clearFieldReview('fuel_unit_price'); updateReceiptFuelCalculation('fuel_unit_price'); }} type="text" inputmode="decimal" class="mt-2" />
+										<Input variant="soft" id="receipt-fuel-unit-price" bind:value={fuelUnitPrice} oninput={() => { clearFieldReview('fuel_unit_price'); updateReceiptFuelCalculation('fuel_unit_price'); }} type="text" inputmode="decimal" class="mt-2" />
 										{@render fieldReview('fuel_unit_price', fuelUnitPrice)}
 										</div>
 										<div class="min-w-0">
 										<Label variant="field" for="receipt-fuel-odometer-value" class="block text-sm font-medium text-ink-secondary">{$t('Odometer reading')} <span class="font-normal text-ink-subtle">{$t('Optional')}</span></Label>
-										<Input variant="glass" id="receipt-fuel-odometer-value" bind:value={fuelOdometerValue} oninput={() => clearFieldReview('fuel_odometer_value')} type="text" inputmode="decimal" class="mt-2" />
+										<Input variant="soft" id="receipt-fuel-odometer-value" bind:value={fuelOdometerValue} oninput={() => clearFieldReview('fuel_odometer_value')} type="text" inputmode="decimal" class="mt-2" />
 										{@render fieldReview('fuel_odometer_value', fuelOdometerValue)}
 										</div>
 									</div>
@@ -831,12 +831,12 @@
 					<legend class="px-2 text-sm font-semibold text-ink-secondary">{$t('Charging details')}</legend>
 					<p class="mb-3 text-xs leading-5 text-ink-muted">{$t('Enter energy for the charging record. Price per kWh can be calculated from the invoice total.')}</p>
 					<div class="grid gap-4 sm:grid-cols-3">
-						<Label variant="field" for="receipt-charging-kwh" class="block text-sm font-medium text-ink-secondary">{$t('Energy (kWh)')}<Input variant="glass" id="receipt-charging-kwh" bind:value={chargingKwh} required type="text" inputmode="decimal" class="mt-2" /></Label>
-						<Label variant="field" for="receipt-charging-unit-price" class="block text-sm font-medium text-ink-secondary">{$t('Price per kWh')} <span class="font-normal text-ink-subtle">{$t('Optional')}</span><Input variant="glass" id="receipt-charging-unit-price" bind:value={chargingUnitPrice} type="text" inputmode="decimal" class="mt-2" /></Label>
-						<Label variant="field" for="receipt-charging-odometer" class="block text-sm font-medium text-ink-secondary">{$t('Odometer reading')} <span class="font-normal text-ink-subtle">{$t('Optional')}</span><Input variant="glass" id="receipt-charging-odometer" bind:value={chargingOdometerValue} type="text" inputmode="decimal" class="mt-2" /></Label>
-						<div class="block text-sm font-medium text-ink-secondary"><Label variant="field" for="receipt-charging-type">{$t('Charger type')}</Label><NativeSelect.Root variant="glass" id="receipt-charging-type" bind:value={chargingChargerType} required class="mt-2 w-full"><NativeSelect.Option value="home">{$t('Home charger')}</NativeSelect.Option><NativeSelect.Option value="ac">{$t('AC')}</NativeSelect.Option><NativeSelect.Option value="dc">{$t('DC')}</NativeSelect.Option></NativeSelect.Root></div>
-						<Label variant="field" for="receipt-charging-start-soc" class="block text-sm font-medium text-ink-secondary">{$t('Start state of charge (%)')} <span class="font-normal text-ink-subtle">{$t('Optional')}</span><Input variant="glass" id="receipt-charging-start-soc" bind:value={chargingStartSoc} type="number" min="0" max="100" step="1" class="mt-2" /></Label>
-						<Label variant="field" for="receipt-charging-end-soc" class="block text-sm font-medium text-ink-secondary">{$t('End state of charge (%)')} <span class="font-normal text-ink-subtle">{$t('Optional')}</span><Input variant="glass" id="receipt-charging-end-soc" bind:value={chargingEndSoc} type="number" min="0" max="100" step="1" class="mt-2" /></Label>
+						<Label variant="field" for="receipt-charging-kwh" class="block text-sm font-medium text-ink-secondary">{$t('Energy (kWh)')}<Input variant="soft" id="receipt-charging-kwh" bind:value={chargingKwh} required type="text" inputmode="decimal" class="mt-2" /></Label>
+						<Label variant="field" for="receipt-charging-unit-price" class="block text-sm font-medium text-ink-secondary">{$t('Price per kWh')} <span class="font-normal text-ink-subtle">{$t('Optional')}</span><Input variant="soft" id="receipt-charging-unit-price" bind:value={chargingUnitPrice} type="text" inputmode="decimal" class="mt-2" /></Label>
+						<Label variant="field" for="receipt-charging-odometer" class="block text-sm font-medium text-ink-secondary">{$t('Odometer reading')} <span class="font-normal text-ink-subtle">{$t('Optional')}</span><Input variant="soft" id="receipt-charging-odometer" bind:value={chargingOdometerValue} type="text" inputmode="decimal" class="mt-2" /></Label>
+						<div class="block text-sm font-medium text-ink-secondary"><Label variant="field" for="receipt-charging-type">{$t('Charger type')}</Label><NativeSelect.Root variant="soft" id="receipt-charging-type" bind:value={chargingChargerType} required class="mt-2 w-full"><NativeSelect.Option value="home">{$t('Home charger')}</NativeSelect.Option><NativeSelect.Option value="ac">{$t('AC')}</NativeSelect.Option><NativeSelect.Option value="dc">{$t('DC')}</NativeSelect.Option></NativeSelect.Root></div>
+						<Label variant="field" for="receipt-charging-start-soc" class="block text-sm font-medium text-ink-secondary">{$t('Start state of charge (%)')} <span class="font-normal text-ink-subtle">{$t('Optional')}</span><Input variant="soft" id="receipt-charging-start-soc" bind:value={chargingStartSoc} type="number" min="0" max="100" step="1" class="mt-2" /></Label>
+						<Label variant="field" for="receipt-charging-end-soc" class="block text-sm font-medium text-ink-secondary">{$t('End state of charge (%)')} <span class="font-normal text-ink-subtle">{$t('Optional')}</span><Input variant="soft" id="receipt-charging-end-soc" bind:value={chargingEndSoc} type="number" min="0" max="100" step="1" class="mt-2" /></Label>
 					</div>
 					<div class="mt-3 flex items-start gap-2 text-sm text-ink-secondary"><Checkbox id="receipt-charging-full" bind:checked={chargingFullCharge} class="mt-1" /><Label variant="field" for="receipt-charging-full" class="block"><span class="font-medium">{$t('Full charge')}</span></Label></div>
 				</fieldset>
@@ -866,7 +866,7 @@
 	{/if}
 
 	{#if canView}
-		<Card as="section" variant="glass" class="p-5 sm:p-6" aria-labelledby="saved-receipts-heading">
+		<Card as="section" variant="surface" class="p-5 sm:p-6" aria-labelledby="saved-receipts-heading">
 			<div class="flex flex-wrap items-end justify-between gap-3">
 				<div>
 					<h2 id="saved-receipts-heading" class="text-xl font-semibold text-ink">{$t('Receipt archive')}</h2>
@@ -879,7 +879,7 @@
 					<div class="mt-5 space-y-3">
 						<form class="flex flex-wrap items-end gap-2" onsubmit={applyReceiptFilters} aria-label={$t('Search receipts')}>
 							<Label variant="field" class="block min-w-48 flex-1">{$t('Search merchant or invoice number')}
-								<Input variant="glass" bind:value={receiptSearch} type="search" maxlength={100} class="mt-2 text-sm max-sm:text-base" />
+								<Input variant="soft" bind:value={receiptSearch} type="search" maxlength={100} class="mt-2 text-sm max-sm:text-base" />
 							</Label>
 							<Button type="submit" size="small" disabled={loading}>{$t('Search')}</Button>
 						</form>
@@ -892,19 +892,19 @@
 						<Disclosure summary="More filters" hint={$t('Receipts found') + ': ' + formatNumber(pagination.total)} defaultOpen={false}>
 			<form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onsubmit={applyReceiptFilters} aria-label={$t('Filter receipts')}>
 				<Label variant="field" class="block gap-0">{$t('Invoice date from')}
-					<Input variant="glass" bind:value={dateFrom} type="date" class="mt-2 text-sm max-sm:text-base" />
+					<Input variant="soft" bind:value={dateFrom} type="date" class="mt-2 text-sm max-sm:text-base" />
 				</Label>
 				<Label variant="field" class="block gap-0">{$t('Invoice date to')}
-					<Input variant="glass" bind:value={dateTo} type="date" class="mt-2 text-sm max-sm:text-base" />
+					<Input variant="soft" bind:value={dateTo} type="date" class="mt-2 text-sm max-sm:text-base" />
 				</Label>
 				<Label variant="field" class="block gap-0">{$t('Minimum amount')}
-					<Input variant="glass" bind:value={minAmount} inputmode="decimal" class="mt-2 text-sm max-sm:text-base" />
+					<Input variant="soft" bind:value={minAmount} inputmode="decimal" class="mt-2 text-sm max-sm:text-base" />
 				</Label>
 				<Label variant="field" class="block gap-0">{$t('Maximum amount')}
-					<Input variant="glass" bind:value={maxAmount} inputmode="decimal" class="mt-2 text-sm max-sm:text-base" />
+					<Input variant="soft" bind:value={maxAmount} inputmode="decimal" class="mt-2 text-sm max-sm:text-base" />
 				</Label>
 				<Label variant="field" class="block gap-0">{$t('Currency')}
-					<NativeSelect.Root variant="glass" bind:value={currencyFilter} required={Boolean(minAmount || maxAmount)} class="mt-2">
+					<NativeSelect.Root variant="soft" bind:value={currencyFilter} required={Boolean(minAmount || maxAmount)} class="mt-2">
 						<NativeSelect.Option value="">{$t('All currencies')}</NativeSelect.Option>
 						{#each currencies as receiptCurrency (receiptCurrency)}
 							<NativeSelect.Option value={receiptCurrency}>{receiptCurrency}</NativeSelect.Option>
@@ -912,20 +912,20 @@
 					</NativeSelect.Root>
 				</Label>
 				<Label variant="field" class="block gap-0">{$t('Target')}
-					<NativeSelect.Root variant="glass" bind:value={targetFilter} class="mt-2">
+					<NativeSelect.Root variant="soft" bind:value={targetFilter} class="mt-2">
 						<NativeSelect.Option value="">{$t('All targets')}</NativeSelect.Option>
 						<NativeSelect.Option value="archive">{$t('Archived only')}</NativeSelect.Option>
 						<NativeSelect.Option value="vehicle">{$t('Vehicle cost')}</NativeSelect.Option>
 					</NativeSelect.Root>
 				</Label>
 				<Label variant="field" class="block gap-0">{$t('Category')}
-					<NativeSelect.Root variant="glass" bind:value={categoryFilter} class="mt-2">
+					<NativeSelect.Root variant="soft" bind:value={categoryFilter} class="mt-2">
 						<NativeSelect.Option value="">{$t('All categories')}</NativeSelect.Option>
 						{#each categoryFilters as option (option.value)}<NativeSelect.Option value={option.value}>{categoryFilterLabel(option)}</NativeSelect.Option>{/each}
 					</NativeSelect.Root>
 				</Label>
 				<Label variant="field" class="block gap-0">{$t('Sharing status')}
-					<NativeSelect.Root variant="glass" bind:value={sharingStatusFilter} class="mt-2">
+					<NativeSelect.Root variant="soft" bind:value={sharingStatusFilter} class="mt-2">
 						<NativeSelect.Option value="">{$t('All sharing states')}</NativeSelect.Option>
 						<NativeSelect.Option value="private">{$t('Private')}</NativeSelect.Option>
 						<NativeSelect.Option value="shared">{$t('Shared with household')}</NativeSelect.Option>
@@ -982,14 +982,14 @@
 							</div>
 						{/if}
 						{#if targetLinkReceiptId === receipt.id}
-							<Card as="form" variant="glass" class="mt-3 space-y-3 rounded-xl p-4" onsubmit={(event) => { event.preventDefault(); void (targetActionMode === 'link' ? saveReceiptTarget() : createReceiptTarget()); }}>
+							<Card as="form" variant="surface" class="mt-3 space-y-3  p-4" onsubmit={(event) => { event.preventDefault(); void (targetActionMode === 'link' ? saveReceiptTarget() : createReceiptTarget()); }}>
 								<div class="flex flex-wrap items-end gap-3">
 									<div class="block min-w-48 flex-1 text-sm font-[550] text-ink-secondary"><Label variant="field" for="receipt-link-type" class="block">{$t('Target type')}</Label>
-									<NativeSelect.Root variant="glass" id="receipt-link-type" bind:value={linkTargetType} onchange={() => { targetRecordId = ''; void loadTargetOptions(); }} class="mt-2"><NativeSelect.Option value="vehicle">{$t('Vehicle cost')}</NativeSelect.Option></NativeSelect.Root>
+									<NativeSelect.Root variant="soft" id="receipt-link-type" bind:value={linkTargetType} onchange={() => { targetRecordId = ''; void loadTargetOptions(); }} class="mt-2"><NativeSelect.Option value="vehicle">{$t('Vehicle cost')}</NativeSelect.Option></NativeSelect.Root>
 									</div>
 									{#if targetActionMode === 'link'}
 										<Label variant="field" class="block min-w-48 flex-[2] text-sm font-medium text-ink-secondary">{$t('Search targets')}
-											<Input variant="glass" bind:value={linkSearch} oninput={() => { targetRecordId = ''; }} class="mt-2" />
+											<Input variant="soft" bind:value={linkSearch} oninput={() => { targetRecordId = ''; }} class="mt-2" />
 										</Label>
 										<Button type="button" onclick={() => void loadTargetOptions()} disabled={targetOptionsLoading} variant="secondary" size="small" class="min-h-10 rounded-lg border-line-strong bg-transparent text-sm shadow-none">{$t('Search')}</Button>
 									{/if}
@@ -1001,15 +1001,15 @@
 										{:else if targetOptionsError}
 											<ErrorState message={targetOptionsError} retry={() => void loadTargetOptions()} class="mt-2" />
 										{/if}
-										<NativeSelect.Root variant="glass" id="receipt-link-record" bind:value={targetRecordId} required disabled={targetOptionsLoading || targetMatches.length === 0} class="mt-2"><NativeSelect.Option value="">{$t(targetOptionsLoading ? 'Loading…' : 'No matching entries')}</NativeSelect.Option>{#each targetMatches as target (target.id)}<NativeSelect.Option value={target.id}>{target.label}</NativeSelect.Option>{/each}</NativeSelect.Root>
+										<NativeSelect.Root variant="soft" id="receipt-link-record" bind:value={targetRecordId} required disabled={targetOptionsLoading || targetMatches.length === 0} class="mt-2"><NativeSelect.Option value="">{$t(targetOptionsLoading ? 'Loading…' : 'No matching entries')}</NativeSelect.Option>{#each targetMatches as target (target.id)}<NativeSelect.Option value={target.id}>{target.label}</NativeSelect.Option>{/each}</NativeSelect.Root>
 									</div>
 								{:else}
 									<div class="grid gap-3 sm:grid-cols-2">
 										<div class="block text-sm font-[550] text-ink-secondary"><Label variant="field" for="receipt-link-vehicle" class="block">{$t('Vehicle')}</Label>
-											<NativeSelect.Root variant="glass" id="receipt-link-vehicle" bind:value={targetVehicleId} required disabled={targetCreateVehicles.length === 0} class="mt-2">{#each targetCreateVehicles as vehicle (vehicle.id)}<NativeSelect.Option value={vehicle.id}>{vehicle.name} · {vehicle.make} {vehicle.model}</NativeSelect.Option>{/each}</NativeSelect.Root>
+											<NativeSelect.Root variant="soft" id="receipt-link-vehicle" bind:value={targetVehicleId} required disabled={targetCreateVehicles.length === 0} class="mt-2">{#each targetCreateVehicles as vehicle (vehicle.id)}<NativeSelect.Option value={vehicle.id}>{vehicle.name} · {vehicle.make} {vehicle.model}</NativeSelect.Option>{/each}</NativeSelect.Root>
 										</div>
 										<div class="block text-sm font-[550] text-ink-secondary"><Label variant="field" for="receipt-link-vehicle-category" class="block">{$t('Vehicle cost category')}</Label>
-											<NativeSelect.Root variant="glass" id="receipt-link-vehicle-category" bind:value={targetVehicleCategory} class="mt-2">{#each vehicleCostCategories as category (category.value)}<NativeSelect.Option value={category.value}>{$t(category.label)}</NativeSelect.Option>{/each}</NativeSelect.Root>
+											<NativeSelect.Root variant="soft" id="receipt-link-vehicle-category" bind:value={targetVehicleCategory} class="mt-2">{#each vehicleCostCategories as category (category.value)}<NativeSelect.Option value={category.value}>{$t(category.label)}</NativeSelect.Option>{/each}</NativeSelect.Root>
 										</div>
 									</div>
 								{/if}

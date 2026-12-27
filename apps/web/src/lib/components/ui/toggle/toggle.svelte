@@ -7,7 +7,7 @@
 			variant: {
 				default: "bg-transparent",
 				outline: "border-input hover:bg-muted border bg-transparent shadow-xs",
-				"theme-choice": "cursor-pointer rounded-xl border border-line bg-page text-xs leading-[1.1] font-semibold text-ink-secondary transition-none hover:border-accent-ink hover:bg-page hover:text-ink focus-visible:border-line focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent-ink aria-pressed:bg-accent-ink/12 data-[state=on]:border-accent-ink data-[state=on]:bg-accent-ink/12 data-[state=on]:text-ink data-[state=on]:hover:bg-accent-ink/12 data-[state=on]:focus-visible:border-accent-ink",
+				"theme-choice": "cursor-pointer rounded-xl border border-transparent bg-surface-subtle text-xs leading-[1.1] font-semibold text-ink-secondary transition-none hover:bg-line/50 hover:text-ink focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent-ink aria-pressed:bg-accent aria-pressed:text-on-accent data-[state=on]:bg-accent data-[state=on]:text-on-accent data-[state=on]:hover:bg-accent data-[state=on]:focus-visible:border-transparent",
 			},
 			size: {
 				default: "h-9 min-w-9 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",

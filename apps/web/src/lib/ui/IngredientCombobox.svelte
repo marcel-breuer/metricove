@@ -122,7 +122,7 @@
 <div class="relative min-w-0 {className}">
 	<Input
 		id={inputId}
-		variant="glass"
+		variant="soft"
 		bind:ref={inputRef}
 		{value}
 		oninput={onInput}

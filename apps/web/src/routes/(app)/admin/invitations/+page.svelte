@@ -181,7 +181,7 @@
 			</div>
 
 			<div class="space-y-6">
-				<Card as="section" variant="glass" class="p-6 sm:p-8" aria-labelledby="invite-heading">
+				<Card as="section" variant="surface" class="p-6 sm:p-8" aria-labelledby="invite-heading">
 					<h2 id="invite-heading" class="text-xl font-semibold">{$t("Send an invitation")}</h2>
 					<Button size="medium" variant="primary" type="button" onclick={() => (createOpen = true)} class="mt-5">{$t(ACTION_LABELS.create)}</Button>
 					{#if message}<Notice tone="success" message={message} class="mt-4" />{/if}
@@ -191,7 +191,7 @@
 					<form class="space-y-5" onsubmit={createInvitation}>
 						<div>
 							<Label variant="field" for="email" class="mb-2 block text-sm font-medium text-ink-secondary">{$t("Recipient email")}</Label>
-							<Input variant="glass" id="email" name="email" type="email" autocomplete="email" bind:value={email} required maxlength={255} />
+							<Input variant="soft" id="email" name="email" type="email" autocomplete="email" bind:value={email} required maxlength={255} />
 						</div>
 						{#if error}<Notice tone="error" message={error} />{/if}
 						<Button size="medium" variant="primary" type="submit" disabled={busy} fullWidth class="disabled:cursor-wait disabled:opacity-60">
@@ -200,7 +200,7 @@
 					</form>
 				</Modal>
 
-				<Card as="section" variant="glass" class="p-6 sm:p-8" aria-labelledby="pending-heading">
+				<Card as="section" variant="surface" class="p-6 sm:p-8" aria-labelledby="pending-heading">
 					<div class="flex flex-wrap items-center justify-between gap-3">
 						<h2 id="pending-heading" class="text-xl font-semibold">{$t("Pending invitations")}</h2>
 						<Button type="button" onclick={() => void loadInvitations()} variant="secondary" size="small" class="rounded-lg border-line-strong bg-transparent text-sm font-medium shadow-none hover:not-disabled:border-accent-ink">{$t("Refresh")}</Button>

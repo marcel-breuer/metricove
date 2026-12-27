@@ -42,6 +42,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 	import Notice from '#lib/ui/Notice.svelte';
 	import UndoToast from '#lib/ui/UndoToast.svelte';
 	import ModuleIcon from '#lib/ui/ModuleIcon.svelte';
+	import BrandMark from '#lib/ui/BrandMark.svelte';
 	import { numberLocale, setUserPreferences, t } from '#lib/i18n';
 	import { formatNumber } from '#lib/number-format';
 	import { MEASUREMENT_UNITS } from '#lib/measurement-units';
@@ -98,7 +99,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 	let assistantAvailable = $state(false);
 	let navigationOpen = $state<Record<string, boolean>>({});
 	let createMenuOpen = $state(false);
-	const accountItemClass = 'min-h-11 cursor-pointer rounded-[10px] px-3 text-ink-secondary focus:bg-surface-subtle focus:text-ink';
+	const accountItemClass = 'min-h-11 cursor-pointer rounded-xl px-3 text-ink-secondary focus:bg-surface-subtle focus:text-ink';
 	const searchTypeLabels: Record<string, string> = { tasks: 'Tasks', notes: 'Notes', recipes: 'Recipes', vehicles: 'Vehicles', utilities: 'Utilities', tracking: 'Tracking', shopping: 'Shopping', pantry: 'Pantry' };
 
 	const shellContext: AppShellContext = {
@@ -462,15 +463,15 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 
 {#snippet brand()}
 	<a href="/" class="flex items-center gap-3 px-2 text-lg font-semibold tracking-tight text-ink">
-		<span class="grid size-9 place-items-center rounded-xl bg-[color-mix(in_srgb,var(--color-accent)_12%,transparent)] text-lg text-accent-ink" aria-hidden="true">M</span>
-		<span>Metric<span class="text-accent-ink">ove</span></span>
+		<span class="grid size-9 place-items-center rounded-xl bg-accent text-on-accent"><BrandMark class="size-6" /></span>
+		<span>Metricove</span>
 	</a>
 {/snippet}
 
 {#snippet navLinks(links: NavigationLink[])}
 	<div class="space-y-1">
 		{#each links as link (link.href)}
-			<a href={link.href} aria-current={isActive(link.href) ? 'page' : undefined} class="relative flex min-h-11 items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm font-medium transition-colors {isActive(link.href) ? 'bg-accent-ink/10 text-accent-ink before:absolute before:left-0 before:h-[1.6rem] before:w-[3px] before:rounded-r-full before:bg-accent' : 'text-ink-secondary hover:bg-surface-subtle hover:text-ink'}">
+			<a href={link.href} aria-current={isActive(link.href) ? 'page' : undefined} class="relative flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors {isActive(link.href) ? 'bg-accent-ink/10 text-accent-ink before:absolute before:left-0 before:h-[1.6rem] before:w-[3px] before:rounded-r-full before:bg-accent' : 'text-ink-secondary hover:bg-surface-subtle hover:text-ink'}">
 				<ModuleIcon name={link.icon} />
 				<span class="min-w-0 truncate">{$t(link.label)}</span>
 			</a>
@@ -482,7 +483,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 	<nav aria-label={$t(label)} class="no-scrollbar min-h-0 flex-1 space-y-6 overflow-y-auto">
 		{#each mainNavigationGroups as group (group.id)}
 			<Collapsible.Root open={navigationOpen[group.id] ?? false} onOpenChange={(open) => setNavigationOpen(group.id, open)}>
-				<Collapsible.Trigger class="group flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-[10px] px-3 py-2 text-left text-xs font-semibold text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
+				<Collapsible.Trigger class="group flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-xs font-semibold text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
 					<span>{$t(group.label)}</span>
 					<ChevronDown class="size-4 shrink-0 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
 				</Collapsible.Trigger>
@@ -508,7 +509,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 				<span class="min-w-0 flex-1"><span class="block truncate text-sm font-medium text-ink">{currentUser?.name ?? $t('Loading account')}</span><span class="mt-0.5 block text-xs text-ink-muted">{$t('Profile & account')}</span></span>
 				<ChevronUp class="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
 			</DropdownMenu.Trigger>
-			<DropdownMenu.Content variant="glass" side="top" sideOffset={8} loop portalProps={{ disabled: inDrawer }}>
+			<DropdownMenu.Content variant="chrome" side="top" sideOffset={8} loop portalProps={{ disabled: inDrawer }}>
 				<DropdownMenu.Group>
 					<DropdownMenu.Item class={accountItemClass}>
 						{#snippet child({ props })}
@@ -527,16 +528,16 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 	</div>
 {/snippet}
 
-<div class="app-shell atmospheric-page min-h-screen text-ink lg:flex">
+<div class="app-shell bg-page min-h-screen text-ink lg:flex">
 	<a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-40 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-lg focus:bg-accent focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-accent">{$t('Skip to content')}</a>
-	<aside class="glass-chrome sticky top-0 hidden h-screen w-64 shrink-0 border-r px-4 py-6 lg:flex lg:flex-col">
+	<aside class="surface-chrome sticky top-0 hidden h-screen w-64 shrink-0 border-r px-4 py-6 lg:flex lg:flex-col">
 		<div class="mb-8">{@render brand()}</div>
 		{@render navigation('Main navigation')}
 		{@render account()}
 	</aside>
 
 	<div class="min-w-0 flex-1">
-		<header bind:this={headerElement} class="{headerTall ? 'relative' : 'sticky top-0'} z-20 border-b glass-chrome px-4 sm:px-7 lg:px-10">
+		<header bind:this={headerElement} class="{headerTall ? 'relative' : 'sticky top-0'} z-20 border-b surface-chrome px-4 sm:px-7 lg:px-10">
 			<div class="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-3 py-2 sm:py-3">
 				<div class="flex min-w-0 flex-1 items-center gap-3 sm:flex-[0_1_auto]">
 					<Sheet.Root bind:open={drawerOpen}>
@@ -545,7 +546,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 					}}>
 							<Menu aria-hidden="true" class="size-5" strokeWidth={1.7} />
 						</Sheet.Trigger>
-					<Sheet.Content variant="glass" side="left" showCloseButton={false} onCloseAutoFocus={(event) => returnOverlayFocus(event, drawerOpener)} class="gap-0 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] data-[side=left]:w-[min(20rem,88vw)] motion-safe:animate-drawer-in">
+					<Sheet.Content variant="chrome" side="left" showCloseButton={false} onCloseAutoFocus={(event) => returnOverlayFocus(event, drawerOpener)} class="gap-0 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] data-[side=left]:w-[min(20rem,88vw)] motion-safe:animate-drawer-in">
 							<Sheet.Title class="sr-only">{$t('Main navigation')}</Sheet.Title>
 							<div class="mb-6 flex items-center justify-between">
 								{@render brand()}
@@ -557,19 +558,22 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 							{@render account(true)}
 						</Sheet.Content>
 					</Sheet.Root>
-					<div class="min-w-0">
-						<p class="text-base font-semibold tracking-tight text-ink [overflow-wrap:anywhere]">{pageTitle}</p>
-						<p class="hidden text-xs text-ink-muted xl:block">{$t('Your household, in one private place')}</p>
+					<div class="flex min-w-0 items-center gap-3">
+						<span class="grid size-9 shrink-0 place-items-center rounded-xl bg-accent text-on-accent lg:hidden"><BrandMark class="size-6" /></span>
+						<div class="min-w-0">
+							<p class="text-base font-semibold tracking-tight text-ink [overflow-wrap:anywhere]">{pageTitle}</p>
+							<p class="hidden text-xs text-ink-muted xl:block">{$t('Your household, in one private place')}</p>
+						</div>
 					</div>
 				<NotificationBell />
 				</div>
 				{#if !loading && quickCreateGroups.length > 0}
 					<DropdownMenu.Root bind:open={createMenuOpen}>
-						<DropdownMenu.Trigger aria-label={$t('New')} aria-keyshortcuts="N" class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-accent px-4 py-2 text-sm font-semibold text-on-accent transition-[filter] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink max-sm:gap-0 max-sm:px-2">
+						<DropdownMenu.Trigger aria-label={$t('New')} aria-keyshortcuts="N" class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent transition-[filter] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink max-sm:gap-0 max-sm:px-2">
 							<Plus aria-hidden="true" class="size-4" strokeWidth={2} />
 							<span class="max-sm:sr-only">{$t('New')}</span>
 						</DropdownMenu.Trigger>
-						<DropdownMenu.Content variant="glass" align="end" sideOffset={8} class="max-h-[min(70dvh,32rem)] w-64 overflow-y-auto">
+						<DropdownMenu.Content variant="chrome" align="end" sideOffset={8} class="max-h-[min(70dvh,32rem)] w-64 overflow-y-auto">
 							{#each quickCreateGroups as group (group.id)}
 								<DropdownMenu.Group>
 									<DropdownMenu.GroupHeading class="px-3 py-1.5 text-xs font-semibold text-ink-muted">{$t(group.label)}</DropdownMenu.GroupHeading>

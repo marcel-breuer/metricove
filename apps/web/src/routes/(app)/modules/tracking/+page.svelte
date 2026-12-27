@@ -229,7 +229,7 @@ import { canonicalizeDecimalInput, formatNumber } from '#lib/number-format';
 			{:else if trackers.length === 0}
 				<EmptyState title={$t('No trackers yet.')} description="Create a private tracker for yourself, or ask an administrator to create a household template. Existing measurements are never visible to administrators unless their owner shares them." class="mt-5" />
 			{:else}
-				<Card as="ul" variant="glass" class="mt-5 divide-y divide-line rounded-[20px]">
+				<Card as="ul" variant="surface" class="mt-5 divide-y divide-line ">
 					{#each trackers as tracker (tracker.id)}
 						<li class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
 							<a href={'/modules/tracking/' + tracker.id} class="group flex min-h-16 min-w-0 flex-1 flex-col gap-4 transition hover:bg-surface focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-accent-ink sm:flex-row sm:items-center sm:justify-between">
@@ -262,16 +262,16 @@ import { canonicalizeDecimalInput, formatNumber } from '#lib/number-format';
 			<form id="tracker-create-form" class="grid gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" onsubmit={createTracker}>
 				<div class="grid h-fit gap-4 sm:grid-cols-2 lg:grid-cols-1">
 					<label class="block text-sm font-medium text-ink-secondary">{$t("Tracker name")}
-						<Input variant="glass" bind:value={name} required maxlength={120} class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("Daily steps")} />
+						<Input variant="soft" bind:value={name} required maxlength={120} class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("Daily steps")} />
 					</label>
 					<label class="block text-sm font-medium text-ink-secondary">{$t("Visibility")}
-						<NativeSelect.Root variant="glass" bind:value={visibility} class="mt-2 w-full">
+						<NativeSelect.Root variant="soft" bind:value={visibility} class="mt-2 w-full">
 							{#if canCreatePrivate}<NativeSelect.Option value="private">{$t("Private to me")}</NativeSelect.Option>{/if}
 							{#if canCreateShared}<NativeSelect.Option value="household">{$t("Household template")}</NativeSelect.Option>{/if}
 						</NativeSelect.Root>
 					</label>
 					<div class="block text-sm font-medium text-ink-secondary sm:col-span-2 lg:col-span-1"><label for="markdown-extra-96929">{$t("Description")} <span class="font-normal text-ink-subtle">{$t("(optional)")}</span>
-						</label><MarkdownEditor id="markdown-extra-96929" bind:value={description} maxlength={500} rows={4} class="mt-2 w-full rounded-[10px] border border-line-strong bg-page px-3 py-2.5 text-sm leading-6 text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("What does this tracker help you follow?")} /></div>
+						</label><MarkdownEditor id="markdown-extra-96929" bind:value={description} maxlength={500} rows={4} class="mt-2 w-full rounded-xl border border-line-strong bg-page px-3 py-2.5 text-sm leading-6 text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("What does this tracker help you follow?")} /></div>
 				</div>
 
 				<div class="border-t border-line pt-6 lg:border-t-0 lg:pt-0">
@@ -284,16 +284,16 @@ import { canonicalizeDecimalInput, formatNumber } from '#lib/number-format';
 							<Card as="li" variant="inset" class="p-4">
 								<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(10rem,0.8fr)_minmax(9rem,0.7fr)_auto]">
 									<label class="block text-sm font-medium text-ink-secondary">{$t("Field name")}
-										<Input variant="glass" bind:value={field.label} required maxlength={120} class="mt-2 min-h-11 w-full rounded-[10px] border glass-control px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("Steps")} />
+										<Input variant="soft" bind:value={field.label} required maxlength={120} class="mt-2 min-h-11 w-full rounded-xl border surface-inset px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("Steps")} />
 									</label>
 									<label class="block text-sm font-medium text-ink-secondary">{$t("Type")}
-										<NativeSelect.Root variant="glass" bind:value={field.type} class="mt-2 w-full">
+										<NativeSelect.Root variant="soft" bind:value={field.type} class="mt-2 w-full">
 											<NativeSelect.Option value="number">{$t("Number")}</NativeSelect.Option><NativeSelect.Option value="text">{$t("Text")}</NativeSelect.Option><NativeSelect.Option value="date">{$t("Date")}</NativeSelect.Option><NativeSelect.Option value="boolean">{$t("Yes / no")}</NativeSelect.Option>
 										</NativeSelect.Root>
 									</label>
 									{#if field.type === 'number'}
 										<label class="block text-sm font-medium text-ink-secondary">{$t("Unit")}
-											<Input variant="glass" bind:value={field.unit} required maxlength={32} class="mt-2 min-h-11 w-full rounded-[10px] border glass-control px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("kg, steps…")} />
+											<Input variant="soft" bind:value={field.unit} required maxlength={32} class="mt-2 min-h-11 w-full rounded-xl border surface-inset px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("kg, steps…")} />
 										</label>
 									{:else}
 										<div class="hidden lg:block"></div>
@@ -305,8 +305,8 @@ import { canonicalizeDecimalInput, formatNumber } from '#lib/number-format';
 								</div>
 								{#if field.type === 'number'}
 									<div class="mt-4 grid gap-4 sm:grid-cols-2">
-										<label class="block text-xs font-medium text-ink-muted">{$t("Minimum")} <span class="font-normal">{$t("(optional)")}</span><Input variant="glass" bind:value={field.minimum} inputmode="decimal" class="mt-2 min-h-10 w-full rounded-[10px] border glass-control px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("No minimum")} /></label>
-										<label class="block text-xs font-medium text-ink-muted">{$t("Maximum")} <span class="font-normal">{$t("(optional)")}</span><Input variant="glass" bind:value={field.maximum} inputmode="decimal" class="mt-2 min-h-10 w-full rounded-[10px] border glass-control px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("No maximum")} /></label>
+										<label class="block text-xs font-medium text-ink-muted">{$t("Minimum")} <span class="font-normal">{$t("(optional)")}</span><Input variant="soft" bind:value={field.minimum} inputmode="decimal" class="mt-2 min-h-10 w-full rounded-xl border surface-inset px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("No minimum")} /></label>
+										<label class="block text-xs font-medium text-ink-muted">{$t("Maximum")} <span class="font-normal">{$t("(optional)")}</span><Input variant="soft" bind:value={field.maximum} inputmode="decimal" class="mt-2 min-h-10 w-full rounded-xl border surface-inset px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("No maximum")} /></label>
 									</div>
 								{/if}
 							</Card>
@@ -326,7 +326,7 @@ import { canonicalizeDecimalInput, formatNumber } from '#lib/number-format';
 		</Modal>
 		{#if trackerToDelete}<ConfirmModal bind:open={deleteModalOpen} title={$t('Delete tracker?')} message={$t('Delete “{name}” and all its measurements?', { name: trackerToDelete.name })} busy={deletingTrackerId === trackerToDelete.id} onConfirm={() => void deleteTracker(trackerToDelete!)} />{/if}
 	{:else}
-		<Card as="p" variant="glass" class="mt-8 rounded-xl px-4 py-5 text-sm leading-6 text-ink-muted">{$t("Your account does not have permission to create a tracker. Ask an administrator to grant it.")}</Card>
+		<Card as="p" variant="surface" class="mt-8  px-4 py-5 text-sm leading-6 text-ink-muted">{$t("Your account does not have permission to create a tracker. Ask an administrator to grant it.")}</Card>
 	{/if}
 	<QuickRecordPicker bind:open={entryPickerOpen} title={$t('Choose a tracker')} description={$t('Choose a tracker you can access to add an entry.')} emptyMessage={$t('No trackers are available to read. Create one or ask for read-only access.')} busy={loading} {loadError} onRetry={() => void loadTrackers()} records={trackers.map((tracker) => ({ id: tracker.id, label: tracker.name }))} onSelect={(id) => void goto(`/modules/tracking/${id}?new=entry`)} />
 </section>

@@ -224,7 +224,7 @@
 			<Notice tone="error" message={error} class="mt-8" />
 		{/if}
 
-		<Card as="section" variant="glass" class="mt-10 rounded-[20px] p-5 sm:p-8" aria-labelledby="members-heading">
+		<Card as="section" variant="surface" class="mt-10  p-5 sm:p-8" aria-labelledby="members-heading">
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				<div>
 					<h2 id="members-heading" class="text-xl font-semibold">{$t("Household members")}</h2>
@@ -266,7 +266,7 @@
 	</Card>
 	{#if memberToRemove}<ConfirmModal bind:open={removeModalOpen} title={$t('Remove household member?')} message={$t('Remove {name} from this household? This cannot be undone.', { name: memberToRemove.name })} busy={busy} confirmLabel={$t(ACTION_LABELS.remove)} onConfirm={() => void removeMember(memberToRemove!)} />{/if}
 
-		<Card as="section" variant="glass" class="mt-8 rounded-[20px] p-5 sm:p-8" aria-labelledby="audit-heading">
+		<Card as="section" variant="surface" class="mt-8  p-5 sm:p-8" aria-labelledby="audit-heading">
 			<div>
 				<h2 id="audit-heading" class="text-xl font-semibold">{$t("Recent access history")}</h2>
 				<p class="mt-1 text-sm text-ink-muted">{$t("The latest 100 role and account status changes.")}</p>

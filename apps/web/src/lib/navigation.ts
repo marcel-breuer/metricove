@@ -17,6 +17,16 @@ export type NavigationGroup = {
 	links: NavigationLink[];
 };
 
+export type AreaKey = 'today' | 'household' | 'kitchen' | 'home-mobility' | 'data';
+
+const areaIcons: Record<AreaKey, string> = {
+	today: 'overview',
+	household: 'members',
+	kitchen: 'shopping',
+	'home-mobility': 'utilities',
+	data: 'analytics'
+};
+
 export type AdminModuleGroup<T> = {
 	id: string;
 	label: string;
@@ -100,14 +110,27 @@ export const navigationRegistry: NavigationGroup[] = [
 ];
 
 export function navigationAreaForModule(moduleKey: string): string {
-	if (moduleKey === 'ingredients') return 'Kitchen';
+	const areaKey = areaKeyForModule(moduleKey);
+	return areaKey ? navigationRegistry.find((group) => group.id === areaKey)?.label ?? 'Other modules' : 'Other modules';
+}
+
+/** Module-to-area ownership comes from the same registry used to build navigation. */
+export function areaKeyForModule(moduleKey: string): AreaKey | undefined {
+	if (moduleKey === 'ingredients') return 'kitchen';
 	for (const group of navigationRegistry) {
 		if (group.region !== 'main') continue;
-		if (group.links.some((link) => link.moduleKey === moduleKey || link.anyModuleKeys?.includes(moduleKey))) {
-			return group.label;
-		}
+		if (group.links.some((link) => link.moduleKey === moduleKey)) return group.id as AreaKey;
 	}
-	return 'Other modules';
+	return undefined;
+}
+
+export function areaKeyForLabel(label: string): AreaKey | undefined {
+	const group = navigationRegistry.find((candidate) => candidate.label === label);
+	return group?.region === 'main' ? group.id as AreaKey : undefined;
+}
+
+export function areaIconForKey(area: AreaKey): string {
+	return areaIcons[area];
 }
 
 export function groupModulesByNavigationArea<T extends { key: string }>(modules: T[]): AdminModuleGroup<T>[] {

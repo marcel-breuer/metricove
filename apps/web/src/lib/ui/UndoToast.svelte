@@ -13,7 +13,7 @@
 </script>
 
 {#if action}
-	<div class="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-lg items-center justify-between gap-4 rounded-lg border border-line bg-surface p-4 shadow-lg" role="status" aria-live="polite" onmouseenter={pauseUndo} onmouseleave={resumeUndo} onfocusin={pauseUndo} onfocusout={resumeUndo}>
+	<div class="surface-card fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-lg items-center justify-between gap-4 p-4" role="status" aria-live="polite" onmouseenter={pauseUndo} onmouseleave={resumeUndo} onfocusin={pauseUndo} onfocusout={resumeUndo}>
 		<span>{$t(action.message)}</span>
 		{#if action.undo}
 			<Button size="small" variant="secondary" type="button" onclick={() => void runUndo()}>{$t('Undo')}</Button>

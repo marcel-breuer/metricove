@@ -23,7 +23,7 @@
 <Label for={id} variant="field" class={className}>
 	<span class={fieldLabel}>{$t(label)}</span>
 	<NativeSelect.Root
-		variant="glass"
+		variant="soft"
 		{id}
 		value={value}
 		onchange={(event) => onchange?.(event.currentTarget.value)}

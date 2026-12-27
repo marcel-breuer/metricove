@@ -367,18 +367,18 @@
 	{/if}
 
 	{#if !shell.loading && !canView}
-		<Card as="section" variant="glass" class="p-6 text-sm text-ink-secondary">{$t("Pantry access is not enabled for your account.")}</Card>
+		<Card as="section" variant="surface" class="p-6 text-sm text-ink-secondary">{$t("Pantry access is not enabled for your account.")}</Card>
 	{:else}
 		<section class="grid grid-cols-3 gap-2 sm:gap-3" aria-label={$t("Pantry summary")}>
-			<Card variant="glass" class="min-w-0 p-3 sm:p-5">
+			<Card variant="surface" class="min-w-0 p-3 sm:p-5">
 				<p class="line-clamp-2 text-xs leading-tight text-ink-muted sm:text-sm">{$t("Stock lines")}</p>
 				<p class="mt-1 text-xl font-semibold text-ink sm:mt-2 sm:text-3xl">{loading ? '—' : formatNumber(totalStockLines)}</p>
 			</Card>
-			<Card variant={expiringTone === 'neutral' ? 'glass' : expiringTone} class="min-w-0 p-3 sm:p-5">
+			<Card variant={expiringTone === 'neutral' ? 'surface' : expiringTone} class="min-w-0 p-3 sm:p-5">
 				<p class="line-clamp-2 text-xs leading-tight sm:text-sm {expiringTone === 'neutral' ? 'text-ink-muted' : 'text-warning/70'}">{$t("Expiring in 7 days")}</p>
 				<p class="mt-1 text-xl font-semibold sm:mt-2 sm:text-3xl {expiringTone === 'neutral' ? 'text-ink' : 'text-warning'}">{loading ? '—' : formatNumber(expiringSoon)}</p>
 			</Card>
-			<Card variant={expiredTone === 'neutral' ? 'glass' : expiredTone} class="min-w-0 p-3 sm:p-5">
+			<Card variant={expiredTone === 'neutral' ? 'surface' : expiredTone} class="min-w-0 p-3 sm:p-5">
 				<p class="line-clamp-2 text-xs leading-tight sm:text-sm {expiredTone === 'neutral' ? 'text-ink-muted' : 'text-danger/70'}">{$t("Past best-before")}</p>
 				<p class="mt-1 text-xl font-semibold sm:mt-2 sm:text-3xl {expiredTone === 'neutral' ? 'text-ink' : 'text-danger'}">{loading ? '—' : formatNumber(expired)}</p>
 			</Card>
@@ -394,11 +394,11 @@
 				{#if !editingItem}
 					<label class="{field}">
 						<span class="{fieldLabel}">{$t("Starting quantity")}</span>
-						<Input variant="glass" bind:value={quantity} type="text" inputmode="decimal" required class={control} placeholder={$t('e.g. 1')} />
+						<Input variant="soft" bind:value={quantity} type="text" inputmode="decimal" required class={control} placeholder={$t('e.g. 1')} />
 					</label>
 					<label class="{field}">
 						<span class="{fieldLabel}">{$t("Unit")}</span>
-						<NativeSelect.Root variant="glass" bind:value={unit} required>
+						<NativeSelect.Root variant="soft" bind:value={unit} required>
 							{@const unitGroups = groupedMeasurementUnitOptions(unit, unitOptions, $uiLanguage)}
 							{#each unitGroups.common as option (option)}<NativeSelect.Option value={option}>{unitLabel(option, $uiLanguage)}</NativeSelect.Option>{/each}
 							{#if unitGroups.other.length > 0}<NativeSelect.OptGroup label={$t('Other units')}>{#each unitGroups.other as option (option)}<NativeSelect.Option value={option}>{unitLabel(option, $uiLanguage)}</NativeSelect.Option>{/each}</NativeSelect.OptGroup>{/if}
@@ -409,20 +409,20 @@
 				{/if}
 				<label class="{field} sm:col-span-2">
 					<span class="{fieldLabel}">{$t("Storage location")} <span class="font-normal text-ink-muted">{$t("(optional)")}</span></span>
-					<Input variant="glass" bind:value={location} maxlength={120} class={control} placeholder={$t("Fridge, pantry shelf")} />
+					<Input variant="soft" bind:value={location} maxlength={120} class={control} placeholder={$t("Fridge, pantry shelf")} />
 				</label>
 				<label class="{field}">
 					<span class="{fieldLabel}">{$t("Best-before date")} <span class="font-normal text-ink-muted">{$t("(optional)")}</span></span>
-					<Input variant="glass" bind:value={bestBefore} type="date" class={control} />
+					<Input variant="soft" bind:value={bestBefore} type="date" class={control} />
 				</label>
 				<label class="{field}">
 					<span class="{fieldLabel}">{$t("Minimum quantity")} <span class="font-normal text-ink-muted">{$t("(optional)")}</span></span>
-					<Input variant="glass" bind:value={minQuantity} type="text" inputmode="decimal" class={control} placeholder={$t('e.g. 1')} />
+					<Input variant="soft" bind:value={minQuantity} type="text" inputmode="decimal" class={control} placeholder={$t('e.g. 1')} />
 				</label>
 				{#if !editingItem && canManageShared}
 					<label class="{field}">
 						<span class="{fieldLabel}">{$t("Visibility")}</span>
-						<NativeSelect.Root variant="glass" bind:value={visibility}>
+						<NativeSelect.Root variant="soft" bind:value={visibility}>
 							<NativeSelect.Option value="private">{$t("Private to me")}</NativeSelect.Option>
 							<NativeSelect.Option value="household">{$t("Shared with household")}</NativeSelect.Option>
 						</NativeSelect.Root>
@@ -444,7 +444,7 @@
 			{:else}
 				<label class={field}>
 					<span class={fieldLabel}>{$t('Shopping list')}</span>
-					<NativeSelect.Root variant="glass" bind:value={shoppingListId}>
+					<NativeSelect.Root variant="soft" bind:value={shoppingListId}>
 						{#each shoppingLists as list (list.id)}<NativeSelect.Option value={String(list.id)}>{list.name}</NativeSelect.Option>{/each}
 					</NativeSelect.Root>
 				</label>
@@ -484,7 +484,7 @@
 			{:else}
 				<div class="grid gap-3 lg:grid-cols-2">
 					{#each items as item (item.id)}
-						<Card as="article" variant="glass" class="overflow-hidden rounded-[20px]">
+						<Card as="article" variant="surface" class="overflow-hidden ">
 							<div use:swipeActions={{ delete: item.can_edit ? () => { itemToDelete = item; deleteOpen = true; } : undefined }} class="p-5">
 								<div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
 									<div class="min-w-0">
@@ -510,9 +510,9 @@
 								</div>
 				{#if adjustmentItem?.id === item.id}
 					<Modal bind:open={adjustmentOpen} title={$t('Adjust stock')} description={item.name}>
-									<Card as="form" variant="inset" onsubmit={saveAdjustment} class="mt-5 grid gap-3 rounded-xl border-positive/15 bg-positive/[0.04] p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-						<label class="space-y-2 text-xs text-ink-secondary"><span>{$t("Change in")} {displayUnit(item.unit)} <span class="text-ink-subtle">{$t("(use minus to remove)")}</span></span><Input variant="glass" bind:value={adjustment} type="text" inputmode="decimal" required class="w-full rounded-[10px] border border-line bg-page px-3 py-2.5 text-sm text-ink outline-none focus:border-positive/50 max-sm:text-base" placeholder={$t("e.g. 0.5 or -1")} /></label>
-										<label class="space-y-2 text-xs text-ink-secondary"><span>{$t("Note")} <span class="text-ink-subtle">{$t("(optional)")}</span></span><Input variant="glass" bind:value={adjustmentNote} maxlength={500} class="w-full rounded-[10px] border border-line bg-page px-3 py-2.5 text-sm text-ink outline-none focus:border-positive/50 max-sm:text-base" placeholder={$t("Used for dinner")} /></label>
+									<Card as="form" variant="inset" onsubmit={saveAdjustment} class="mt-5 grid gap-3  border-positive/15 bg-positive/[0.04] p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+						<label class="space-y-2 text-xs text-ink-secondary"><span>{$t("Change in")} {displayUnit(item.unit)} <span class="text-ink-subtle">{$t("(use minus to remove)")}</span></span><Input variant="soft" bind:value={adjustment} type="text" inputmode="decimal" required class="w-full rounded-xl border border-line bg-page px-3 py-2.5 text-sm text-ink outline-none focus:border-positive/50 max-sm:text-base" placeholder={$t("e.g. 0.5 or -1")} /></label>
+										<label class="space-y-2 text-xs text-ink-secondary"><span>{$t("Note")} <span class="text-ink-subtle">{$t("(optional)")}</span></span><Input variant="soft" bind:value={adjustmentNote} maxlength={500} class="w-full rounded-xl border border-line bg-page px-3 py-2.5 text-sm text-ink outline-none focus:border-positive/50 max-sm:text-base" placeholder={$t("Used for dinner")} /></label>
 						<div class="flex gap-2"><Button size="medium" variant="primary" disabled={saving} class="disabled:opacity-50">{$t(ACTION_LABELS.save)}</Button><Button size="medium" variant="ghost" type="button" onclick={() => { adjustmentItem = null; adjustmentOpen = false; }}>{$t(ACTION_LABELS.cancel)}</Button></div>
 					</Card>
 					</Modal>

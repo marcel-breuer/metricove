@@ -47,5 +47,5 @@
 			><tool.icon class="size-4" aria-hidden="true" /></Button>
 		{/each}
 	</div>
-	<Textarea {...attrs} variant="glass" bind:ref={textarea} bind:value {oninput} class={className} />
+	<Textarea {...attrs} variant="soft" bind:ref={textarea} bind:value {oninput} class={className} />
 </div>

@@ -93,7 +93,7 @@
 	{#if message}
 		<Notice tone="success" class="mt-5" message={message} />
 	{/if}
-	<Card variant="glass" class="mt-7 rounded-[20px] p-5 sm:p-6">
+	<Card variant="surface" class="mt-7  p-5 sm:p-6">
 		<div class="flex flex-wrap items-center justify-between gap-3">
 			<div class="flex items-center gap-3 text-sm text-ink-secondary">
 				<Checkbox id="select-all-pending" checked={allSelected} disabled={pending.length === 0} onCheckedChange={toggleAll} />

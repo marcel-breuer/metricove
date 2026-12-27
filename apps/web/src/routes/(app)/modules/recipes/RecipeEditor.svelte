@@ -148,25 +148,25 @@
 		<div class="space-y-5">
 			<Label variant="field">
 				<span class="{fieldLabel}">{$t('Title')}</span>
-				<Input variant="glass" bind:value={form.title} required maxlength={180} />
+				<Input variant="soft" bind:value={form.title} required maxlength={180} />
 			</Label>
 			<div class="grid gap-4 sm:grid-cols-2">
 				<Label variant="field">
 					<span class="{fieldLabel}">{$t('Category')} <span class="text-xs font-normal text-ink-muted">{$t('optional')}</span></span>
-					<Input variant="glass" bind:value={form.category} maxlength={80} placeholder={$t('Dinner')} />
+					<Input variant="soft" bind:value={form.category} maxlength={80} placeholder={$t('Dinner')} />
 				</Label>
 				<Label variant="field">
 					<span class="{fieldLabel}">{$t('People')}</span>
-					<Input variant="glass" bind:value={() => form.servings, (value) => (form.servings = value == null ? '' : String(value))} type="number" min="1" max="1000" required={!editing} />
+					<Input variant="soft" bind:value={() => form.servings, (value) => (form.servings = value == null ? '' : String(value))} type="number" min="1" max="1000" required={!editing} />
 				</Label>
 				<Label variant="field">
 					<span class="{fieldLabel}">{$t('Prep time')} <span class="text-xs font-normal text-ink-muted">{$t('minutes')}</span></span>
-					<Input variant="glass" bind:value={() => form.preparationMinutes, (value) => (form.preparationMinutes = value == null ? '' : String(value))} type="number" min="1" max="1440" placeholder={$t('Optional')} />
+					<Input variant="soft" bind:value={() => form.preparationMinutes, (value) => (form.preparationMinutes = value == null ? '' : String(value))} type="number" min="1" max="1440" placeholder={$t('Optional')} />
 				</Label>
 				{#if (!editing && visibilityOptions.length > 1) || (editing && recipe?.can_change_visibility)}
 					<div class="{field} font-[550]">
 						<Label variant="field" for="{formId}-visibility" class={fieldLabel}>{$t('Visibility')}</Label>
-						<NativeSelect.Root variant="glass" id="{formId}-visibility" bind:value={form.visibility}>
+						<NativeSelect.Root variant="soft" id="{formId}-visibility" bind:value={form.visibility}>
 							{#each (editing ? allVisibilityOptions : visibilityOptions) as option}<NativeSelect.Option value={option}>{$t(option === 'private' ? 'Private' : 'Household')}</NativeSelect.Option>{/each}
 						</NativeSelect.Root>
 					</div>
@@ -247,11 +247,11 @@
 						<div class="order-3 grid grid-cols-2 gap-2 sm:contents">
 							<Label variant="field" class="text-xs text-ink-muted">
 								<span class={index > 0 ? 'sm:sr-only' : ''}>{$t('Quantity')}</span>
-								<Input variant="glass" bind:value={ingredient.quantity} type="text" inputmode="decimal" placeholder={$t('Optional')} />
+								<Input variant="soft" bind:value={ingredient.quantity} type="text" inputmode="decimal" placeholder={$t('Optional')} />
 							</Label>
 							<div class="grid gap-2 font-[550]">
 								<Label variant="field" for="{formId}-ingredient-unit-{index}" class={index > 0 ? 'sm:sr-only' : ''}>{$t('Unit')}</Label>
-								<NativeSelect.Root variant="glass" id="{formId}-ingredient-unit-{index}" bind:value={ingredient.unit}>
+								<NativeSelect.Root variant="soft" id="{formId}-ingredient-unit-{index}" bind:value={ingredient.unit}>
 									<NativeSelect.Option value="">{$t('Optional')}</NativeSelect.Option>
 									{@const unitGroups = groupedMeasurementUnitOptions(ingredient.unit, unitOptions, $uiLanguage)}
 									{#each unitGroups.common as unit (unit)}<NativeSelect.Option value={unit}>{unitLabel(unit, $uiLanguage)}</NativeSelect.Option>{/each}
@@ -261,7 +261,7 @@
 						</div>
 						<Label variant="field" class="order-4 col-span-2 text-xs text-ink-muted sm:col-span-1">
 							<span class={index > 0 ? 'sm:sr-only' : ''}>{$t('Note')} <span class="text-ink-subtle">{$t('optional')}</span></span>
-							<Input variant="glass" bind:value={ingredient.note} maxlength={255} placeholder={$t('finely grated')} />
+							<Input variant="soft" bind:value={ingredient.note} maxlength={255} placeholder={$t('finely grated')} />
 						</Label>
 					</li>
 				{/each}

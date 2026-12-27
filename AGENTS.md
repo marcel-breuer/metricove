@@ -33,9 +33,9 @@ These instructions apply to humans and AI assistants (Codex, Copilot, Claude Cod
 
 ## UI analysis and design changes
 
-> UI is built with the latest shadcn. Use shadcn components for all new and changed UI, add them via the shadcn CLI, apply the glass look through the theme and variants, and keep the existing design tokens and colors. Do not introduce another component library or hand-rolled replacements for components shadcn provides.
+Metricove uses shadcn-svelte. Reuse its shared components and theme variants. Content cards stay opaque and neutral with a 20px radius, hairline, and soft neutral light shadow; dark depth comes from surface steps and hairlines. Blur belongs to shell chrome, menus, popovers, sheets, and the command palette. Dialogs stay opaque. Teal is the only action color; area colors are reserved for icon tiles and chart marks. Keep behavior, responsive access, and localization intact; add no component library.
 
-Metricove uses shadcn-svelte in its SvelteKit UI. For new UI views, redesigns, and targeted UI reviews, use the repository skill `$ui-polish` (vendored from unslop) at [.agents/skills/ui-polish/SKILL.md](.agents/skills/ui-polish/SKILL.md). Audit the rendered interface before proposing or making visual changes, then follow the skill's direction and review steps. Preserve Metricove's branding, design tokens, shared component APIs, responsive behavior, accessibility, and localization rules in [Frontend components and i18n](.agents/skills/frontend-components-i18n/SKILL.md). Keep existing product behavior and agent rules; make only changes supported by the audit, and do not introduce a full redesign without the user's request.
+For UI changes, use the repository skill `$ui-polish` at [.agents/skills/ui-polish/SKILL.md](.agents/skills/ui-polish/SKILL.md) and follow [Frontend components and i18n](.agents/skills/frontend-components-i18n/SKILL.md). Review rendered pages in both themes and supported languages before finishing.
 
 ## CI/CD-Pipeline
 

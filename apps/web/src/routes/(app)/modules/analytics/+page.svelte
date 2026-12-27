@@ -231,7 +231,7 @@
 	{#if error}<Notice tone="error" message={error} class="mt-5" />{/if}
 	{#if message}<Notice tone="success" message={message} class="mt-5" />{/if}
 
-	<Card as="section" variant="glass" class="mt-6 p-4 sm:p-6 print:break-after-page" aria-labelledby="report-heading">
+	<Card as="section" variant="surface" class="mt-6 p-4 sm:p-6 print:break-after-page" aria-labelledby="report-heading">
 		<div class="flex flex-wrap items-end justify-between gap-4 print:hidden">
 			<div>
 				<h2 id="report-heading" class="text-xl font-semibold text-ink">{$t('Monthly report and yearly review')}</h2>
@@ -239,7 +239,7 @@
 			</div>
 			<div class="flex flex-wrap items-end gap-3">
 				<label class="text-sm text-ink-secondary">{$t('Year')}<Input type="number" min="2000" max="2100" bind:value={reportYear} class="mt-1 w-28" /></label>
-				<label class="text-sm text-ink-secondary">{$t('Period')}<NativeSelect.Root variant="glass" bind:value={reportMonth} class="mt-1 w-40"><NativeSelect.Option value={null}>{$t('Full year')}</NativeSelect.Option>{#each Object.entries(monthLabels) as [value, label] (value)}<NativeSelect.Option value={Number(value)}>{$t(label)}</NativeSelect.Option>{/each}</NativeSelect.Root></label>
+				<label class="text-sm text-ink-secondary">{$t('Period')}<NativeSelect.Root variant="soft" bind:value={reportMonth} class="mt-1 w-40"><NativeSelect.Option value={null}>{$t('Full year')}</NativeSelect.Option>{#each Object.entries(monthLabels) as [value, label] (value)}<NativeSelect.Option value={Number(value)}>{$t(label)}</NativeSelect.Option>{/each}</NativeSelect.Root></label>
 				<Button size="small" variant="secondary" onclick={loadReport} disabled={reportLoading}>{$t('View report')}</Button>
 				<Button size="small" variant="secondary" onclick={() => window.print()}>{$t('Print report')}</Button>
 			</div>
@@ -281,7 +281,7 @@
 
 	{#if canCreate}
 		<Modal bind:open={createOpen} title={$t('Add a chart')} description={$t('Available charts follow your current module access.')}>
-		<Card as="section" variant="glass" class="p-4 sm:p-6" aria-labelledby="add-widget-heading">
+		<Card as="section" variant="surface" class="p-4 sm:p-6" aria-labelledby="add-widget-heading">
 			<div class="flex flex-wrap items-start justify-between gap-3">
 				<div><h2 id="add-widget-heading" class="text-lg font-semibold text-ink">{$t("Add a chart")}</h2><p class="mt-1 text-sm text-ink-muted">{$t("Available charts follow your current module access.")}</p></div>
 				<Badge class="border-line-strong px-3 py-1 font-medium text-ink-muted leading-4 whitespace-normal">{$t('{count} / 12 widgets', { count: widgets.length })}</Badge>
@@ -291,31 +291,31 @@
 			{:else}
 				<form class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3" onsubmit={createWidget}>
 					<label class="block text-xs font-medium text-ink-secondary">{$t('Data table')}
-						<NativeSelect.Root variant="glass" bind:value={metricKey} class="mt-1.5 w-full">
+						<NativeSelect.Root variant="soft" bind:value={metricKey} class="mt-1.5 w-full">
 							{#each catalog as metric (metric.key)}<NativeSelect.Option value={metric.key}>{$t(metric.table_label)} · {$t(metric.source_label)}</NativeSelect.Option>{/each}
 						</NativeSelect.Root>
 					</label>
 					<label class="block text-xs font-medium text-ink-secondary">{$t('Measure column')}
-						<NativeSelect.Root variant="glass" bind:value={measureKey} class="mt-1.5 w-full">
+						<NativeSelect.Root variant="soft" bind:value={measureKey} class="mt-1.5 w-full">
 							<NativeSelect.Option value="change">{$t('Change between readings')} · {selectedMetric?.measure_columns[1]}</NativeSelect.Option><NativeSelect.Option value="value">{$t('Recorded value')} · {selectedMetric?.measure_columns[0]}</NativeSelect.Option>
 						</NativeSelect.Root>
 					</label>
 					<label class="block text-xs font-medium text-ink-secondary">{$t('Group column')}
-						<NativeSelect.Root variant="glass" bind:value={groupKey} class="mt-1.5 w-full">
+						<NativeSelect.Root variant="soft" bind:value={groupKey} class="mt-1.5 w-full">
 							<NativeSelect.Option value="unit">{$t(selectedMetric?.group_columns[0] ?? 'Unit')}</NativeSelect.Option><NativeSelect.Option value="record">{$t(selectedMetric?.group_columns[1] ?? 'Record name')}</NativeSelect.Option>
 						</NativeSelect.Root>
 					</label>
 					<p class="text-xs leading-5 text-ink-muted sm:col-span-2 xl:col-span-3">{$t('Date column')}: <code class="font-mono">{selectedMetric?.date_column}</code> · {$t('Only rows visible to your account are included.')}</p>
 					<label class="block text-xs font-medium text-ink-secondary">{$t("Widget title")}
-						<Input variant="glass" bind:value={title} maxlength={80} placeholder={$t(catalog.find((metric) => metric.key === metricKey)?.label ?? 'A clear title')} class="mt-1.5 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink placeholder:text-ink-subtle focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
+						<Input variant="soft" bind:value={title} maxlength={80} placeholder={$t(catalog.find((metric) => metric.key === metricKey)?.label ?? 'A clear title')} class="mt-1.5 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink placeholder:text-ink-subtle focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
 					</label>
 					<label class="block text-xs font-medium text-ink-secondary">{$t("Time range")}
-						<NativeSelect.Root variant="glass" bind:value={rangeKey} class="mt-1.5 w-full">
+						<NativeSelect.Root variant="soft" bind:value={rangeKey} class="mt-1.5 w-full">
 							{#each analyticsRanges as range (range.value)}<NativeSelect.Option value={range.value}>{$t(range.label)}</NativeSelect.Option>{/each}
 						</NativeSelect.Root>
 					</label>
 					<label class="block text-xs font-medium text-ink-secondary">{$t("Chart type")}
-						<NativeSelect.Root variant="glass" bind:value={chartType} class="mt-1.5 w-full">
+						<NativeSelect.Root variant="soft" bind:value={chartType} class="mt-1.5 w-full">
 							<NativeSelect.Option value="line">{$t("Line")}</NativeSelect.Option><NativeSelect.Option value="bar">{$t("Bars")}</NativeSelect.Option>
 						</NativeSelect.Root>
 					</label>
@@ -335,7 +335,7 @@
 	{:else}
 		<div class="mt-6 grid gap-4 xl:grid-cols-2">
 			{#each widgets as widget (widget.id)}
-				<Card as="article" variant="glass" class="min-w-0 rounded-[20px] p-4 sm:p-6">
+				<Card as="article" variant="surface" class="min-w-0  p-4 sm:p-6">
 					<div class="flex flex-wrap items-start justify-between gap-3">
 						<div class="min-w-0"><p class="text-xs font-medium text-accent-ink">{catalog.find((metric) => metric.key === widget.metric_key)?.source_label ?? 'Source unavailable'} · {analyticsRanges.find((range) => range.value === widget.range_key)?.label}</p><h2 class="mt-1 truncate text-xl font-semibold text-ink">{widget.title}</h2></div>
 						{#if canEdit}<Button variant="ghost" type="button" onclick={() => beginEdit(widget)} class="shrink-0 rounded-lg border border-line-strong px-3 py-2 text-xs font-semibold text-ink-secondary transition hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">{$t("Configure")}</Button>{/if}
@@ -384,11 +384,11 @@
 					{#if editingId === widget.id}
 						<Modal bind:open={editOpen} title={$t('Edit widget')}>
 						<Card as="form" variant="inset" class="mt-4 grid gap-3 p-4 sm:grid-cols-2" onsubmit={(event) => { event.preventDefault(); void saveWidget(widget); }}>
-							<label class="block text-xs font-medium text-ink-secondary">{$t("Widget title")}<Input variant="glass" bind:value={editTitle} maxlength={80} required class="mt-1.5 min-h-10 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink focus:border-accent-ink focus:outline-none max-sm:text-base" /></label>
-							<label class="block text-xs font-medium text-ink-secondary">{$t("Time range")}<NativeSelect.Root variant="glass" bind:value={editRange} class="mt-1.5 w-full">{#each analyticsRanges as range (range.value)}<NativeSelect.Option value={range.value}>{$t(range.label)}</NativeSelect.Option>{/each}</NativeSelect.Root></label>
-							<label class="block text-xs font-medium text-ink-secondary">{$t("Chart type")}<NativeSelect.Root variant="glass" bind:value={editChart} class="mt-1.5 w-full"><NativeSelect.Option value="line">{$t("Line")}</NativeSelect.Option><NativeSelect.Option value="bar">{$t("Bars")}</NativeSelect.Option></NativeSelect.Root></label>
-			<label class="block text-xs font-medium text-ink-secondary">{$t('Measure column')}<NativeSelect.Root variant="glass" bind:value={editMeasure} class="mt-1.5 w-full"><NativeSelect.Option value="change">{$t('Change between readings')}</NativeSelect.Option><NativeSelect.Option value="value">{$t('Recorded value')}</NativeSelect.Option></NativeSelect.Root></label>
-			<label class="block text-xs font-medium text-ink-secondary">{$t('Group column')}<NativeSelect.Root variant="glass" bind:value={editGroup} class="mt-1.5 w-full"><NativeSelect.Option value="unit">{$t('Unit')}</NativeSelect.Option><NativeSelect.Option value="record">{$t('Record name')}</NativeSelect.Option></NativeSelect.Root></label>
+							<label class="block text-xs font-medium text-ink-secondary">{$t("Widget title")}<Input variant="soft" bind:value={editTitle} maxlength={80} required class="mt-1.5 min-h-10 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink focus:border-accent-ink focus:outline-none max-sm:text-base" /></label>
+							<label class="block text-xs font-medium text-ink-secondary">{$t("Time range")}<NativeSelect.Root variant="soft" bind:value={editRange} class="mt-1.5 w-full">{#each analyticsRanges as range (range.value)}<NativeSelect.Option value={range.value}>{$t(range.label)}</NativeSelect.Option>{/each}</NativeSelect.Root></label>
+							<label class="block text-xs font-medium text-ink-secondary">{$t("Chart type")}<NativeSelect.Root variant="soft" bind:value={editChart} class="mt-1.5 w-full"><NativeSelect.Option value="line">{$t("Line")}</NativeSelect.Option><NativeSelect.Option value="bar">{$t("Bars")}</NativeSelect.Option></NativeSelect.Root></label>
+			<label class="block text-xs font-medium text-ink-secondary">{$t('Measure column')}<NativeSelect.Root variant="soft" bind:value={editMeasure} class="mt-1.5 w-full"><NativeSelect.Option value="change">{$t('Change between readings')}</NativeSelect.Option><NativeSelect.Option value="value">{$t('Recorded value')}</NativeSelect.Option></NativeSelect.Root></label>
+			<label class="block text-xs font-medium text-ink-secondary">{$t('Group column')}<NativeSelect.Root variant="soft" bind:value={editGroup} class="mt-1.5 w-full"><NativeSelect.Option value="unit">{$t('Unit')}</NativeSelect.Option><NativeSelect.Option value="record">{$t('Record name')}</NativeSelect.Option></NativeSelect.Root></label>
 							<div class="flex items-end gap-2"><Button size="medium" variant="primary" disabled={saving} class="disabled:opacity-50">{$t(ACTION_LABELS.save)}</Button><Button size="medium" variant="ghost" type="button" onclick={() => { editingId = null; editOpen = false; }}>{$t(ACTION_LABELS.cancel)}</Button><Button size="small" variant="ghost" type="button" disabled={saving} onclick={() => { widgetToRemove = widget; removeOpen = true; }} class="ml-auto disabled:opacity-50 text-ink-muted hover:text-destructive">{$t(ACTION_LABELS.remove)}</Button></div>
 										</Card>
 						</Modal>

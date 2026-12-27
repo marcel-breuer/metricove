@@ -31,10 +31,10 @@
 			disabled={option.disabled}
 			onclick={() => onSelect(option.value)}
 			class={cn(
-				'min-h-11 shrink-0 rounded-full border px-3 text-xs font-medium',
+				'min-h-11 shrink-0 rounded-full border border-transparent px-3 text-xs font-medium',
 				selected
-					? 'border-accent-ink/25 bg-accent/10 text-accent-ink'
-					: 'border-line bg-surface/[0.03] text-ink-muted hover:text-ink'
+					? 'bg-accent text-on-accent hover:not-disabled:bg-accent'
+					: 'bg-surface-subtle text-ink-muted hover:bg-line/50 hover:text-ink'
 			)}
 		>
 			{$t(option.label)}

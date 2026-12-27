@@ -164,15 +164,15 @@
 			<Panel>
 				<h2 class="text-lg font-semibold">{$t('Your notebook')}</h2>
 				<div class="mt-4 grid gap-3 md:grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] md:items-end">
-					<form class="flex gap-2" onsubmit={applySearch}><Label for="note-search" class="sr-only">{$t('Search notes')}</Label><Input variant="glass" id="note-search" bind:value={searchInput} placeholder={$t('Search title, text or tags')} class="min-w-0 flex-1" /><Button type="submit" variant="secondary">{$t('Search')}</Button></form>
-					<div class="{field} gap-1"><Label for="note-folder-filter" class="text-xs text-ink-muted">{$t('Folder')}</Label><NativeSelect.Root variant="glass" id="note-folder-filter" bind:value={folderFilter} onchange={() => { pagination.current_page = 1; void loadNotes(); }}><NativeSelect.Option value="">{$t('All folders')}</NativeSelect.Option>{#each folders as folder (folder.id)}<NativeSelect.Option value={String(folder.id)}>{folder.name}</NativeSelect.Option>{/each}</NativeSelect.Root>
+					<form class="flex gap-2" onsubmit={applySearch}><Label for="note-search" class="sr-only">{$t('Search notes')}</Label><Input variant="soft" id="note-search" bind:value={searchInput} placeholder={$t('Search title, text or tags')} class="min-w-0 flex-1" /><Button type="submit" variant="secondary">{$t('Search')}</Button></form>
+					<div class="{field} gap-1"><Label for="note-folder-filter" class="text-xs text-ink-muted">{$t('Folder')}</Label><NativeSelect.Root variant="soft" id="note-folder-filter" bind:value={folderFilter} onchange={() => { pagination.current_page = 1; void loadNotes(); }}><NativeSelect.Option value="">{$t('All folders')}</NativeSelect.Option>{#each folders as folder (folder.id)}<NativeSelect.Option value={String(folder.id)}>{folder.name}</NativeSelect.Option>{/each}</NativeSelect.Root>
 						{#if foldersLoading}
 							<Skeleton variant="line" label={$t('Loading note folders…')} />
 						{:else if foldersError}
 							<ErrorState message={foldersError} retry={() => void loadFolders()} />
 						{/if}
 					</div>
-					<div class="{field} gap-1"><Label for="note-status-filter" class="text-xs text-ink-muted">{$t('Show')}</Label><NativeSelect.Root variant="glass" id="note-status-filter" value={statusFilter} onchange={(event) => setStatus(event.currentTarget.value === 'archived' ? 'archived' : 'active')}><NativeSelect.Option value="active">{$t('Active notes')}</NativeSelect.Option><NativeSelect.Option value="archived">{$t('Archived notes')}</NativeSelect.Option></NativeSelect.Root></div>
+					<div class="{field} gap-1"><Label for="note-status-filter" class="text-xs text-ink-muted">{$t('Show')}</Label><NativeSelect.Root variant="soft" id="note-status-filter" value={statusFilter} onchange={(event) => setStatus(event.currentTarget.value === 'archived' ? 'archived' : 'active')}><NativeSelect.Option value="active">{$t('Active notes')}</NativeSelect.Option><NativeSelect.Option value="archived">{$t('Archived notes')}</NativeSelect.Option></NativeSelect.Root></div>
 				</div>
 				{#if loading}<Skeleton variant="list" label={$t('Loading notes…')} class="mt-5" />
 				{:else if loadError}
@@ -182,7 +182,7 @@
 					<ul class="mt-5 grid gap-3 md:grid-cols-2">
 						{#each notes as note (note.id)}
 							<li>
-								<Card as="a" variant="glass" href="/modules/notes/{note.id}" class="flex h-full flex-col rounded-xl px-4 py-3 transition-colors hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
+								<Card as="a" variant="surface" href="/modules/notes/{note.id}" class="flex h-full flex-col  px-4 py-3 transition-colors hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
 									<span class="flex items-center justify-between gap-2"><span class="truncate font-medium text-ink">{note.title}</span>{#if note.shared_with_household}<Badge tone="accent" class="shrink-0">{$t('Shared')}</Badge>{/if}</span>
 									<span class="mt-1 line-clamp-2 text-sm leading-5 text-ink-muted">{note.preview || $t('No preview text.')}</span>
 									<span class="mt-auto flex flex-wrap items-center gap-1.5 pt-2">
@@ -200,8 +200,8 @@
 			{#if canCreate || canEdit}
 				<Panel class="h-fit">
 					<h2 class="text-sm font-semibold">{$t('Private folders')}</h2>
-					{#if canCreate}<form class="mt-3 flex gap-2" onsubmit={saveFolder}><Label for="note-folder-name" class="sr-only">{$t('Folder name')}</Label><Input variant="glass" id="note-folder-name" bind:value={folderName} placeholder={$t('New folder')} maxlength={80} class="min-w-0 flex-1" /><Button variant="secondary" size="medium" type="submit">{$t(ACTION_LABELS.create)}</Button></form>{/if}
-					{#if folderEditId}<form class="mt-3 flex flex-wrap gap-2" onsubmit={saveFolder}><Label for="note-folder-edit" class="sr-only">{$t('Folder name')}</Label><Input variant="glass" id="note-folder-edit" bind:value={folderEditName} maxlength={80} required class="min-w-0 flex-1" /><Button size="medium" variant="secondary" type="submit">{$t(ACTION_LABELS.save)}</Button><Button size="medium" variant="ghost" type="button" onclick={() => { folderEditId = null; folderEditName = ''; }}>{$t(ACTION_LABELS.cancel)}</Button></form>{/if}
+					{#if canCreate}<form class="mt-3 flex gap-2" onsubmit={saveFolder}><Label for="note-folder-name" class="sr-only">{$t('Folder name')}</Label><Input variant="soft" id="note-folder-name" bind:value={folderName} placeholder={$t('New folder')} maxlength={80} class="min-w-0 flex-1" /><Button variant="secondary" size="medium" type="submit">{$t(ACTION_LABELS.create)}</Button></form>{/if}
+					{#if folderEditId}<form class="mt-3 flex flex-wrap gap-2" onsubmit={saveFolder}><Label for="note-folder-edit" class="sr-only">{$t('Folder name')}</Label><Input variant="soft" id="note-folder-edit" bind:value={folderEditName} maxlength={80} required class="min-w-0 flex-1" /><Button size="medium" variant="secondary" type="submit">{$t(ACTION_LABELS.save)}</Button><Button size="medium" variant="ghost" type="button" onclick={() => { folderEditId = null; folderEditName = ''; }}>{$t(ACTION_LABELS.cancel)}</Button></form>{/if}
 					<ul class="mt-3 space-y-1">{#each folders as folder (folder.id)}<li class="flex items-center justify-between gap-2 rounded-lg py-1.5 text-sm text-ink-secondary"><span class="truncate">{folder.name} <span class="text-xs text-ink-subtle">({formatNumber(folder.note_count)})</span></span>{#if canEdit}<RowActions onEdit={() => { folderEditId = folder.id; folderEditName = folder.name; }} onRemove={() => void deleteFolder(folder)} />{/if}</li>{/each}</ul>
 				</Panel>
 			{/if}

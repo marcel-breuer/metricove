@@ -1,9 +1,12 @@
-import { afterEach, describe, expect, it } from 'bun:test';
+import { afterEach, describe, expect, it, mock } from 'bun:test';
 import { render } from 'svelte/server';
 import { setUserPreferences } from '../i18n';
 import type { NavigationLink } from '../navigation';
 
 import './test-rendering';
+
+// The tab bar only needs the notification store; keep the HTTP client out of this render test.
+mock.module('#lib/api-client', () => ({ apiRequest: async () => ({ unread_count: 0 }) }));
 
 const { default: MobileTabBar } = await import('./MobileTabBar.svelte');
 

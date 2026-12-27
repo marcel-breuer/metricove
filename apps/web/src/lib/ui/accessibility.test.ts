@@ -36,7 +36,26 @@ describe('WCAG non-text contrast', () => {
 				}
 			}
 			expect(contrast(color(tokens, 'ink'), color(tokens, 'surface'))).toBeGreaterThanOrEqual(9);
-			expect(contrast(color(tokens, 'accent'), color(tokens, 'on-accent'))).toBeGreaterThanOrEqual(3);
+			for (const foreground of ['ink-secondary', 'ink-muted', 'ink-subtle']) {
+				for (const surface of ['page', 'surface', 'surface-subtle', 'control']) {
+					expect(contrast(color(tokens, foreground), color(tokens, surface))).toBeGreaterThanOrEqual(4.5);
+				}
+			}
+			expect(contrast(color(tokens, 'accent'), color(tokens, 'on-accent'))).toBeGreaterThanOrEqual(4.5);
+		});
+	}
+});
+
+describe('area icon contrast', () => {
+	const areas = ['today', 'household', 'kitchen', 'home-mobility', 'data', 'electricity', 'gas', 'water'];
+	for (const [theme, tokens] of Object.entries({ light: lightTokens, dark: darkTokens })) {
+		it(`${theme} area colors contrast with their tint and card`, () => {
+			for (const area of areas) {
+				const strong = color(tokens, `area-${area}`);
+				for (const surface of [`area-${area}-tint`, 'surface']) {
+					expect(contrast(strong, color(tokens, surface))).toBeGreaterThanOrEqual(3);
+				}
+			}
 		});
 	}
 });
