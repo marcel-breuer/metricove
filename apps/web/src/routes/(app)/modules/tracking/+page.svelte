@@ -11,21 +11,29 @@
 	import MarkdownInline from '#lib/ui/MarkdownInline.svelte';
 	import MarkdownEditor from '#lib/ui/MarkdownEditor.svelte';
 	import Badge from '#lib/ui/Badge.svelte';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import Notice from '#lib/ui/Notice.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
-	import { numberLocale, t, visibilityLabel } from '#lib/i18n';
+	import { formatDate, numberLocale, t, visibilityLabel } from '#lib/i18n';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { getContext, onMount } from 'svelte';
+	import { get } from 'svelte/store';
+	import { MoreHorizontal, RotateCw } from '@lucide/svelte';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import Modal from '#lib/ui/Modal.svelte';
 	import QuickRecordPicker from '#lib/ui/QuickRecordPicker.svelte';
 	import { clearQuickCreateFromUrl } from '#lib/navigation';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
-import { canonicalizeDecimalInput, formatNumber } from '#lib/number-format';
-	import { newTrackerField, type Tracker, type TrackerFieldDraft, type TrackerResponse } from '#lib/tracking';
+	import { canonicalizeDecimalInput, formatNumber } from '#lib/number-format';
+	import { newTrackerField, type Tracker, type TrackerFieldDraft, type TrackerResponse, type TrackerValue } from '#lib/tracking';
+
+	type TrackerListSummary = Tracker & {
+		latest_entry?: { id: number; recorded_at: string; values: TrackerValue[] } | null;
+	};
+	type TrackerListResponse = TrackerResponse & { trackers?: TrackerListSummary[] };
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	const access = $derived(shell.modules.find((module) => module.key === 'tracking'));
@@ -35,7 +43,7 @@ import { canonicalizeDecimalInput, formatNumber } from '#lib/number-format';
 	const createRequested = $derived(page.url.searchParams.get('create') === '1');
 	const entryPickerRequested = $derived(page.url.searchParams.get('new') === 'entry');
 
-	let trackers = $state<Tracker[]>([]);
+	let trackers = $state<TrackerListSummary[]>([]);
 	let loading = $state(true);
 	let saving = $state(false);
 	let deletingTrackerId = $state<number | null>(null);
@@ -88,7 +96,7 @@ import { canonicalizeDecimalInput, formatNumber } from '#lib/number-format';
 				await goto('/login');
 				return;
 			}
-			const result = (await response.json()) as TrackerResponse;
+			const result = (await response.json()) as TrackerListResponse;
 			if (!response.ok) throw new Error(result.message ?? 'Trackers are unavailable. Check your access and try again.');
 			trackers = result.trackers ?? [];
 		} catch {
@@ -96,6 +104,14 @@ import { canonicalizeDecimalInput, formatNumber } from '#lib/number-format';
 		} finally {
 			loading = false;
 		}
+	}
+
+	function trackerValueText(value: TrackerValue): string {
+		if (value.value === null) return '—';
+		if (value.type === 'boolean') return get(t)(value.value ? 'Yes' : 'No');
+		if (value.type === 'date') return formatDate(String(value.value), { day: 'numeric', month: 'short', year: 'numeric' });
+		if (value.type === 'number') return formatNumber(String(value.value), { locale: $numberLocale });
+		return String(value.value);
 	}
 
 	function addField(): void {
@@ -205,10 +221,10 @@ import { canonicalizeDecimalInput, formatNumber } from '#lib/number-format';
 </svelte:head>
 
 <section class="mx-auto max-w-screen-xl">
-	<PageHeading area="Data" title="Tracking" description="Choose fields for the measurements that matter to your household. Each measurement is saved with its own owner, date and unit.">
+	<PageHeading area="Data" title="Tracking" description="Follow household measurements with dated entries and units.">
 		{#snippet actions()}
 			{#if canCreatePrivate || canCreateShared}
-				<Button size="medium" variant="primary" type="button" onclick={() => (createOpen = true)}>{$t(ACTION_LABELS.create)}</Button>
+				<Button size="medium" variant={trackers.length === 0 ? 'primary' : 'secondary'} type="button" onclick={() => (createOpen = true)}>{$t(ACTION_LABELS.create)}</Button>
 			{/if}
 		{/snippet}
 	</PageHeading>
@@ -219,8 +235,8 @@ import { canonicalizeDecimalInput, formatNumber } from '#lib/number-format';
 	{#if canView}
 		<section class="mt-8" aria-labelledby="trackers-heading">
 			<div class="flex flex-wrap items-center justify-between gap-3">
-				<div><h2 id="trackers-heading" class="text-xl font-semibold text-ink">{$t("Your trackers")}</h2><p class="mt-1 text-sm text-ink-muted">{$t("Shared templates are available to members with tracking access; entries stay private to each owner.")}</p></div>
-				<Button size="small" variant="secondary" type="button" onclick={() => void loadTrackers()} disabled={loading}>{$t("Refresh")}</Button>
+				<div><h2 id="trackers-heading" class="text-xl font-semibold text-ink">{$t("Your trackers")}</h2><p class="mt-1 max-w-2xl text-sm leading-5 text-ink-muted">{$t("Shared templates are available to members with tracking access; entries stay private to each owner.")}</p></div>
+				<Button size="small" variant="ghost" type="button" aria-label={$t('Refresh')} title={$t('Refresh')} onclick={() => void loadTrackers()} disabled={loading} class="size-11 min-h-11 min-w-11 p-0"><RotateCw class="size-4" aria-hidden="true" /><span class="sr-only">{$t('Refresh')}</span></Button>
 			</div>
 			{#if loading}
 				<Skeleton variant="list" label={$t("Loading trackers…")} class="mt-5" />
@@ -229,21 +245,38 @@ import { canonicalizeDecimalInput, formatNumber } from '#lib/number-format';
 			{:else if trackers.length === 0}
 				<EmptyState title={$t('No trackers yet.')} description="Create a private tracker for yourself, or ask an administrator to create a household template. Existing measurements are never visible to administrators unless their owner shares them." class="mt-5" />
 			{:else}
-				<Card as="ul" variant="surface" class="mt-5 divide-y divide-line ">
+				<Card as="ul" variant="surface" class="mt-5 divide-y divide-line">
 					{#each trackers as tracker (tracker.id)}
-						<li class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-							<a href={'/modules/tracking/' + tracker.id} class="group flex min-h-16 min-w-0 flex-1 flex-col gap-4 transition hover:bg-surface focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-accent-ink sm:flex-row sm:items-center sm:justify-between">
-								<span class="min-w-0">
-									<span class="flex flex-wrap items-center gap-2">
-										<span class="font-semibold text-ink">{tracker.name}</span>
-										<Badge>{$t(visibilityLabel(tracker.visibility))}</Badge>
+						<li class="grid min-w-0 gap-4 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-5">
+							<a href={'/modules/tracking/' + tracker.id} class="group min-w-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
+								<span class="flex flex-wrap items-center gap-x-2 gap-y-1"><span class="break-words font-semibold text-ink">{tracker.name}</span><Badge>{$t(visibilityLabel(tracker.visibility))}</Badge></span>
+								<MarkdownInline class="mt-1 block text-sm leading-5 text-ink-muted" value={tracker.description ?? tracker.fields.map((field) => field.label).join(' · ')} />
+								{#if tracker.latest_entry?.values.length}
+									<span class="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-3">
+										{#each tracker.latest_entry.values as value (value.key)}
+											<span class="min-w-0"><span class="block break-words text-xs text-ink-muted">{value.label}</span><span class={`mt-1 block break-words tabular-nums ${value.type === 'number' ? 'text-2xl font-semibold text-ink' : 'text-base font-medium text-ink'}`}>{trackerValueText(value)}{#if value.type === 'number' && value.unit}<span class="ml-1 text-sm font-normal text-ink-secondary">{value.unit}</span>{/if}</span></span>
+										{/each}
 									</span>
-									<MarkdownInline class="mt-1 block text-sm leading-5 text-ink-muted" value={tracker.description ?? tracker.fields.map((field) => field.label).join(' · ')} />
-									<span class="mt-2 block text-xs text-ink-subtle">{formatNumber(tracker.fields.length)} {$t(tracker.fields.length === 1 ? 'field' : 'fields')} · {$t("Version")} {tracker.schema_version}</span>
-								</span>
-								<span class="inline-flex items-center gap-2 text-sm font-medium text-accent-ink group-hover:text-accent-ink">{$t("Open history")} <span aria-hidden="true">→</span></span>
+									<span class="mt-3 block text-xs tabular-nums text-ink-muted">{$t('Latest entry')}: {formatDate(tracker.latest_entry.recorded_at, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+								{:else}
+									<span class="mt-3 block text-sm text-ink-muted">{$t('No entries yet')}</span>
+								{/if}
+								<span class="mt-3 block text-xs text-ink-subtle">{formatNumber(tracker.fields.length)} {$t(tracker.fields.length === 1 ? 'field' : 'fields')} · {$t("Version")} {tracker.schema_version}</span>
+								<span class="mt-2 inline-flex items-center gap-2 text-sm font-medium text-accent-ink">{$t("Open history")} <span aria-hidden="true">→</span></span>
 							</a>
-							{#if tracker.can_manage_schema}<Button size="small" variant="ghost" type="button" disabled={deletingTrackerId === tracker.id} onclick={() => { trackerToDelete = tracker; deleteModalOpen = true; }} class="shrink-0 disabled:opacity-50 text-destructive">{$t(deletingTrackerId === tracker.id ? 'Deleting…' : ACTION_LABELS.delete)}</Button>{/if}
+							<div class="flex items-center justify-end gap-2">
+								{#if canCreatePrivate}<Button href={`/modules/tracking/${tracker.id}?new=entry`} size="small" variant="primary">{$t('Record')}</Button>{/if}
+								{#if tracker.can_manage_schema}
+									<DropdownMenu.Root>
+										<DropdownMenu.Trigger>
+											{#snippet child({ props })}<Button {...props} type="button" size="small" variant="ghost" aria-label={$t('Actions for {name}', { name: tracker.name })} title={$t('Actions for {name}', { name: tracker.name })} class="size-11 min-h-11 min-w-11 p-0"><MoreHorizontal class="size-4" aria-hidden="true" /></Button>{/snippet}
+										</DropdownMenu.Trigger>
+										<DropdownMenu.Content variant="chrome" align="end" sideOffset={4}>
+											<DropdownMenu.Item variant="destructive" disabled={deletingTrackerId === tracker.id} onSelect={() => { trackerToDelete = tracker; deleteModalOpen = true; }}>{$t(deletingTrackerId === tracker.id ? 'Deleting…' : ACTION_LABELS.delete)}</DropdownMenu.Item>
+										</DropdownMenu.Content>
+									</DropdownMenu.Root>
+								{/if}
+							</div>
 						</li>
 					{/each}
 				</Card>

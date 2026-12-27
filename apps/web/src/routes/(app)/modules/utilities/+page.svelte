@@ -7,15 +7,16 @@
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
-	import MarkdownInline from '#lib/ui/MarkdownInline.svelte';
 	import MarkdownEditor from '#lib/ui/MarkdownEditor.svelte';
 	import Badge from '#lib/ui/Badge.svelte';
+	import Sparkline from '#lib/ui/Sparkline.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
-	import { t, uiLanguage, visibilityLabel } from '#lib/i18n';
+	import { formatDate, t, visibilityLabel } from '#lib/i18n';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { getContext, onMount } from 'svelte';
+	import { Droplets, Flame, RotateCw, Zap } from '@lucide/svelte';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import Modal from '#lib/ui/Modal.svelte';
@@ -24,7 +25,13 @@
 	import Button from '#lib/ui/Button.svelte';
 	import { canonicalizeDecimalInput, formatMeasurement } from '#lib/number-format';
 	import { numberLocale } from '#lib/i18n';
-	import { utilityMeterTypes, type UtilityMeter, type UtilitiesResponse, type UtilityVisibility } from '#lib/utilities';
+	import { utilityMeterTypes, type UtilityMeter, type UtilityMeterType, type UtilitiesResponse, type UtilityVisibility } from '#lib/utilities';
+
+	type UtilityMeterSummary = UtilityMeter & {
+		latest_reading?: { value: string; date: string } | null;
+		trend?: Array<{ end_date: string; consumption: string }>;
+	};
+	type UtilityListResponse = UtilitiesResponse & { meters?: UtilityMeterSummary[] };
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
 	const access = $derived(shell.modules.find((module) => module.key === 'utilities'));
@@ -33,7 +40,7 @@
 	const canCreateShared = $derived(shell.currentUser?.is_admin === true && (access?.capabilities.manage ?? false));
 	const readingPickerRequested = $derived(page.url.searchParams.get('new') === 'reading');
 
-	let meters = $state<UtilityMeter[]>([]);
+	let meters = $state<UtilityMeterSummary[]>([]);
 	let loading = $state(true);
 	let saving = $state(false);
 	let createOpen = $state(false);
@@ -71,7 +78,7 @@
 		try {
 			const response = await fetch('/api/utilities/meters', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
 			if (response.status === 401) { await goto('/login'); return; }
-			const result = (await response.json()) as UtilitiesResponse;
+			const result = (await response.json()) as UtilityListResponse;
 			if (!response.ok) throw new Error(result.message ?? 'Meters are unavailable. Check your access and try again.');
 			meters = result.meters ?? [];
 		} catch {
@@ -111,6 +118,32 @@
 			saving = false;
 		}
 	}
+
+	function meterTileClass(type: UtilityMeterType): string {
+		return {
+			electricity: 'bg-area-electricity-tint text-area-electricity',
+			gas: 'bg-area-gas-tint text-area-gas',
+			water: 'bg-area-water-tint text-area-water'
+		}[type];
+	}
+
+	function intervalChangeKey(meter: UtilityMeterSummary): string {
+		const trend = meter.trend ?? [];
+		if (trend.length < 2) return 'First interval recorded';
+		const current = Number(trend[trend.length - 1].consumption);
+		const previous = Number(trend[trend.length - 2].consumption);
+		if (!Number.isFinite(current) || !Number.isFinite(previous)) return 'First interval recorded';
+		if (current > previous) return 'More than previous interval';
+		if (current < previous) return 'Less than previous interval';
+		return 'Same as previous interval';
+	}
+
+	function trendValues(meter: UtilityMeterSummary): Array<number | null> {
+		return (meter.trend ?? []).map(({ consumption }) => {
+			const value = Number(consumption);
+			return Number.isFinite(value) ? value : null;
+		});
+	}
 </script>
 
 <svelte:head>
@@ -119,10 +152,13 @@
 </svelte:head>
 
 <section class="mx-auto max-w-screen-xl">
-	<PageHeading area="Home & mobility" title="Utilities" description="Keep dated electricity, gas and water readings together. Metricove derives interval usage from the cumulative register and highlights unusually large jumps.">
+	<PageHeading area="Home & mobility" title="Utilities">
 		{#snippet actions()}
-			{#if canCreatePrivate || canCreateShared}
-				<Button size="medium" variant="primary" type="button" onclick={() => (createOpen = true)}>{$t(ACTION_LABELS.create)}</Button>
+			{#if canCreatePrivate}
+				<Button size="medium" variant="primary" type="button" onclick={() => (readingPickerOpen = true)}>{$t('Record reading')}</Button>
+				{#if canCreateShared}<Button size="medium" variant="secondary" type="button" onclick={() => (createOpen = true)}>{$t('Add a meter')}</Button>{/if}
+			{:else if canCreateShared}
+				<Button size="medium" variant="primary" type="button" onclick={() => (createOpen = true)}>{$t('Add a meter')}</Button>
 			{/if}
 		{/snippet}
 	</PageHeading>
@@ -131,7 +167,7 @@
 
 	{#if canView}
 		<section class="mt-8" aria-labelledby="meters-heading">
-			<div class="flex flex-wrap items-center justify-between gap-3"><div><h2 id="meters-heading" class="text-xl font-semibold text-ink">{$t("Meters")}</h2><p class="mt-1 text-sm text-ink-muted">{$t("Private meters are visible to their owner. Shared meters are visible to members with read-only permission for Utilities.")}</p></div><Button size="small" variant="secondary" type="button" onclick={() => void loadMeters()} disabled={loading}>{$t("Refresh")}</Button></div>
+			<div class="flex flex-wrap items-center justify-between gap-3"><div><h2 id="meters-heading" class="text-xl font-semibold text-ink">{$t("Meters")}</h2><p class="mt-1 max-w-2xl text-sm leading-5 text-ink-muted">{$t("Private meters are visible to their owner. Shared meters are visible to members with read-only permission for Utilities.")}</p></div><Button size="small" variant="ghost" type="button" aria-label={$t('Refresh')} title={$t('Refresh')} onclick={() => void loadMeters()} disabled={loading} class="size-11 min-h-11 min-w-11 p-0"><RotateCw class="size-4" aria-hidden="true" /><span class="sr-only">{$t('Refresh')}</span></Button></div>
 			{#if loading}
 				<Skeleton variant="list" label={$t("Loading meters…")} class="mt-5" />
 			{:else if loadError}
@@ -139,11 +175,29 @@
 			{:else if meters.length === 0}
 				<EmptyState title={$t('No meters yet.')} description="Add a private meter for your own records, or ask an active administrator to create one shared across the household." class="mt-5" />
 			{:else}
-				<ul class="mt-5 grid gap-3 md:grid-cols-2">
+				<ul class="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
 					{#each meters as meter (meter.id)}
-						<li><Card as="a" variant="surface" href={`/modules/utilities/${meter.id}`} class="group flex min-h-32 flex-col justify-between  p-5 transition hover:border-accent-ink/50 hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
-							<span><span class="flex flex-wrap items-center justify-between gap-2"><span class="font-semibold text-ink">{meter.name}</span><Badge>{$t(visibilityLabel(meter.visibility))}</Badge></span><span class="mt-2 block text-sm text-ink-muted">{meter.meter_label} · {meter.unit}</span><MarkdownInline class="mt-1 block text-xs text-ink-subtle" value={meter.description || (meter.alert_threshold ? $t('Alert above {value} {unit} per interval', { value: formatMeasurement(meter.alert_threshold, meter.unit), unit: meter.unit }) : $t('No interval alert set'))} /></span>
-							<span class="mt-5 inline-flex items-center gap-2 text-sm font-medium text-accent-ink group-hover:text-accent-ink">{$t("Open readings")} <span aria-hidden="true">→</span></span>
+						<li><Card as="a" variant="surface" href={`/modules/utilities/${meter.id}${meter.latest_reading ? '' : '?new=reading'}`} class="group flex min-h-52 min-w-0 flex-col p-4 transition-colors hover:border-line-strong hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink sm:p-5">
+							<span class="flex min-w-0 items-start gap-3">
+								<span aria-hidden="true" class={`grid size-11 shrink-0 place-items-center rounded-[14px] ${meterTileClass(meter.meter_type)}`}>
+									{#if meter.meter_type === 'electricity'}<Zap class="size-5" strokeWidth={1.7} />{:else if meter.meter_type === 'gas'}<Flame class="size-5" strokeWidth={1.7} />{:else}<Droplets class="size-5" strokeWidth={1.7} />{/if}
+								</span>
+								<span class="min-w-0 flex-1">
+									<span class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1"><span class="break-words font-semibold text-ink">{meter.name}</span><Badge class="shrink-0">{$t(visibilityLabel(meter.visibility))}</Badge></span>
+									<span class="mt-1 block text-sm text-ink-muted">{$t(meter.meter_label)} · {meter.unit}</span>
+								</span>
+							</span>
+							{#if meter.trend?.length}
+								<span class="mt-5 block">
+									<span class="block text-xs text-ink-muted">{$t('Latest interval')}</span>
+									<span class="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 tabular-nums text-3xl font-semibold text-ink"><span>{formatMeasurement(meter.trend[meter.trend.length - 1].consumption, meter.unit, $numberLocale)}</span><span class="text-base font-normal text-ink-secondary">{meter.unit}</span></span>
+									<span class="mt-1 block text-sm text-ink-secondary">{$t(intervalChangeKey(meter))}</span>
+									<Sparkline values={trendValues(meter)} area={meter.meter_type} label={$t('Recent interval consumption for {meter}', { meter: meter.name })} class="mt-3 h-8" />
+								</span>
+							{:else}
+								<span class="mt-5 block"><span class="block text-xs text-ink-muted">{$t('Latest interval')}</span><span class="mt-1 block text-lg font-medium text-ink-secondary">{$t('No reading yet')}</span><span class="mt-1 block text-sm text-accent-ink">{$t('Record the first reading')}</span></span>
+							{/if}
+							{#if meter.latest_reading}<span class="mt-auto block pt-4 text-xs tabular-nums text-ink-muted">{$t('Reading')}: {formatMeasurement(meter.latest_reading.value, meter.unit, $numberLocale)} {meter.unit} · {formatDate(meter.latest_reading.date, { day: 'numeric', month: 'short', year: 'numeric' })}</span>{/if}
 						</Card></li>
 					{/each}
 				</ul>
