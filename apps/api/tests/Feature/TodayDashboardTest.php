@@ -70,6 +70,32 @@ class TodayDashboardTest extends TestCase
         $this->actingAs($viewer, 'web')->getJson('/api/dashboard/today?shopping_list_id=0')->assertUnprocessable();
     }
 
+    public function test_shopping_dashboard_chooses_an_open_list_only_when_no_list_was_requested(): void
+    {
+        $admin = $this->member(true);
+        $this->enable($admin, ['shopping']);
+        $this->grant($admin, 'shopping', ['view' => true, 'create' => true]);
+
+        $openListId = (int) $this->actingAs($admin, 'web')->postJson('/api/shopping/lists', [
+            'name' => 'B Open list',
+        ])->assertCreated()->json('list.id');
+        $this->actingAs($admin, 'web')->postJson("/api/shopping/lists/{$openListId}/items", [
+            'name' => 'Oats',
+        ])->assertCreated();
+        $emptyListId = (int) $this->actingAs($admin, 'web')->postJson('/api/shopping/lists', [
+            'name' => 'A Empty default',
+        ])->assertCreated()->json('list.id');
+
+        $defaultDashboard = $this->actingAs($admin, 'web')->getJson('/api/dashboard/today')->assertOk();
+        $this->assertSame($emptyListId, $defaultDashboard->json('cards.shopping.lists.0.id'));
+        $this->assertSame($openListId, $defaultDashboard->json('cards.shopping.active_list.id'));
+        $this->assertSame('Oats', $defaultDashboard->json('cards.shopping.items.0.name'));
+
+        $explicitDashboard = $this->actingAs($admin, 'web')->getJson('/api/dashboard/today?shopping_list_id='.$emptyListId)->assertOk();
+        $this->assertSame($emptyListId, $explicitDashboard->json('cards.shopping.active_list.id'));
+        $this->assertSame([], $explicitDashboard->json('cards.shopping.items'));
+    }
+
     public function test_manage_without_create_does_not_add_a_module_to_onboarding_actions(): void
     {
         $admin = $this->member(true);

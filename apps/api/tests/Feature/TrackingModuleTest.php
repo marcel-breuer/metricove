@@ -11,14 +11,66 @@ use App\Models\User;
 use App\Services\Modules\ModuleAccessService;
 use App\Services\Modules\ModuleManagementService;
 use App\Services\Receipts\LocalReceiptOcr;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class TrackingModuleTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_tracker_list_shows_latest_visible_values_with_bounded_queries(): void
+    {
+        $admin = $this->admin();
+        $member = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $this->grant($admin, ['view' => true, 'create' => true, 'manage' => true]);
+        $this->grant($member, ['view' => true, 'create' => true]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'tracking', true);
+
+        foreach (range(1, 6) as $number) {
+            $response = $this->actingAs($admin, 'web')->postJson('/api/tracking/trackers', [
+                'name' => "Tracker {$number}",
+                'visibility' => 'household',
+                'fields' => [[
+                    'label' => 'Reading', 'type' => 'number', 'unit' => 'count', 'is_required' => true,
+                    'minimum' => null, 'maximum' => null,
+                ]],
+            ])->assertCreated();
+            $trackerId = (int) $response->json('tracker.id');
+            $fieldKey = (string) $response->json('tracker.fields.0.key');
+            $actor = $number === 6 ? $member : $admin;
+            $this->actingAs($actor, 'web')->postJson('/api/tracking/trackers/'.$trackerId.'/entries', [
+                'schema_version' => 1,
+                'recorded_at' => sprintf('2026-10-%02dT10:00:00Z', $number),
+                'values' => [$fieldKey => (string) ($number * 10)],
+            ])->assertCreated();
+        }
+
+        $queryCount = 0;
+        DB::listen(static function (QueryExecuted $query) use (&$queryCount): void {
+            if (str_starts_with(strtolower(ltrim($query->sql)), 'select')) {
+                $queryCount++;
+            }
+        });
+
+        $adminTrackers = $this->actingAs($admin, 'web')->getJson('/api/tracking/trackers')->assertOk()->json('trackers');
+        $byName = collect($adminTrackers)->keyBy('name');
+        $this->assertCount(6, $adminTrackers);
+        $this->assertSame('20.000000', $byName['Tracker 2']['latest_entry']['values'][0]['value']);
+        $this->assertNull($byName['Tracker 6']['latest_entry']);
+        $this->assertStringNotContainsString('60.000000', json_encode($adminTrackers, JSON_THROW_ON_ERROR));
+        $this->assertLessThanOrEqual(20, $queryCount, 'Tracker list queries must stay bounded as the number of trackers grows.');
+
+        $memberTrackers = $this->actingAs($member, 'web')->getJson('/api/tracking/trackers')->assertOk()->json('trackers');
+        $memberTracker = collect($memberTrackers)->firstWhere('name', 'Tracker 6');
+        $this->assertSame('60.000000', $memberTracker['latest_entry']['values'][0]['value']);
+
+        app(ModuleManagementService::class)->setEnabled($admin, 'tracking', false);
+        $this->actingAs($admin, 'web')->getJson('/api/tracking/trackers')->assertNotFound();
+    }
 
     public function test_tracker_entry_attachments_are_private_and_ocr_suggestions_require_member_review(): void
     {

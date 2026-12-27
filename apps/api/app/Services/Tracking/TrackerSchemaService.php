@@ -4,10 +4,12 @@ namespace App\Services\Tracking;
 
 use App\Enums\ModuleCapability;
 use App\Models\TrackerDefinition;
+use App\Models\TrackerEntry;
 use App\Models\TrackerField;
 use App\Models\TrackerSchemaRevision;
 use App\Models\User;
 use App\Services\Modules\ModuleAccessService;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -25,12 +27,21 @@ class TrackerSchemaService
     public function index(User $actor): array
     {
         $this->access->authorize($actor, 'tracking', ModuleCapability::View);
-
-        return $this->visibleDefinitions($actor, ModuleCapability::View)
+        $definitions = $this->visibleDefinitions($actor, ModuleCapability::View)
             ->with(['fields' => fn ($query) => $query->whereNull('retired_version')->orderBy('sort_order')])
             ->orderByDesc('updated_at')
-            ->get()
-            ->map(fn (TrackerDefinition $definition): array => $this->present($actor, $definition))
+            ->get();
+        $canManage = $this->access->resourcePermissions($actor, 'tracking', [ModuleCapability::Manage], $definitions);
+        $latestEntries = $this->latestEntries($actor, $definitions->modelKeys());
+
+        return $definitions
+            ->map(fn (TrackerDefinition $definition): array => $this->present(
+                $actor,
+                $definition,
+                canManage: $canManage,
+                latestEntry: $latestEntries[(int) $definition->id] ?? null,
+                includeLatestEntry: true,
+            ))
             ->all();
     }
 
@@ -216,6 +227,7 @@ class TrackerSchemaService
         return $definition;
     }
 
+    /** @return Builder<TrackerDefinition> */
     private function visibleDefinitions(User $actor, ModuleCapability $capability): Builder
     {
         $morphType = (new TrackerDefinition)->getMorphClass();
@@ -235,8 +247,14 @@ class TrackerSchemaService
     }
 
     /** @return array<string, mixed> */
-    private function present(User $actor, TrackerDefinition $definition, bool $includeRetired = false): array
-    {
+    private function present(
+        User $actor,
+        TrackerDefinition $definition,
+        bool $includeRetired = false,
+        ?\Closure $canManage = null,
+        ?array $latestEntry = null,
+        bool $includeLatestEntry = false,
+    ): array {
         if (! $definition->relationLoaded('fields')) {
             $definition->load([
                 'fields' => fn (HasMany $query) => $includeRetired
@@ -251,12 +269,82 @@ class TrackerSchemaService
             'description' => $definition->description,
             'visibility' => $definition->is_private ? 'private' : 'household',
             'schema_version' => $definition->schema_version,
-            'can_manage_schema' => $this->canAuthorize($actor, ModuleCapability::Manage, $definition),
+            'can_manage_schema' => $canManage === null
+                ? $this->canAuthorize($actor, ModuleCapability::Manage, $definition)
+                : $canManage($definition, ModuleCapability::Manage),
+            ...($includeLatestEntry ? ['latest_entry' => $latestEntry] : []),
             'fields' => $definition->fields
                 ->map(fn (TrackerField $field): array => $this->presentField($field))
                 ->all(),
             'created_at' => $definition->created_at?->toISOString(),
             'updated_at' => $definition->updated_at?->toISOString(),
+        ];
+    }
+
+    /** @param list<int|string> $definitionIds
+     * @return array<int, array{id: int, recorded_at: string, values: list<array{key: string, label: string, type: string, unit: ?string, value: mixed}>}>
+     */
+    private function latestEntries(User $actor, array $definitionIds): array
+    {
+        if ($definitionIds === []) {
+            return [];
+        }
+
+        $morphType = (new TrackerEntry)->getMorphClass();
+        $ranked = DB::table('tracker_entries as candidate')
+            ->select(['candidate.id', 'candidate.tracker_definition_id'])
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY candidate.tracker_definition_id ORDER BY candidate.recorded_at DESC, candidate.id DESC) AS entry_rank')
+            ->whereIn('candidate.tracker_definition_id', $definitionIds)
+            ->where(function (QueryBuilder $query) use ($actor, $morphType): void {
+                $query->where('candidate.owner_user_id', $actor->id)
+                    ->orWhereExists(function (QueryBuilder $permissions) use ($actor, $morphType): void {
+                        $permissions->selectRaw('1')
+                            ->from('resource_user_permissions')
+                            ->whereColumn('resource_user_permissions.resource_id', 'candidate.id')
+                            ->where('resource_user_permissions.resource_type', $morphType)
+                            ->where('resource_user_permissions.user_id', $actor->id)
+                            ->where('resource_user_permissions.capability', ModuleCapability::View->value);
+                    });
+            });
+        $entries = TrackerEntry::query()
+            ->joinSub($ranked, 'visible_latest_tracker_entries', fn ($join) => $join->on('visible_latest_tracker_entries.id', '=', 'tracker_entries.id'))
+            ->where('visible_latest_tracker_entries.entry_rank', 1)
+            ->with(['values' => fn ($query) => $query->orderBy('id')])
+            ->get(['tracker_entries.*']);
+
+        return $entries->mapWithKeys(fn (TrackerEntry $entry): array => [
+            (int) $entry->tracker_definition_id => $this->presentLatestEntry($entry),
+        ])->all();
+    }
+
+    /** @return array{id: int, recorded_at: string, values: list<array{key: string, label: string, type: string, unit: ?string, value: mixed}>} */
+    private function presentLatestEntry(TrackerEntry $entry): array
+    {
+        $values = [];
+        foreach ($entry->values as $value) {
+            $stored = match ($value->data_type_snapshot) {
+                'number' => $value->decimal_value,
+                'text' => $value->text_value,
+                'date' => $value->date_value === null
+                    ? null
+                    : CarbonImmutable::parse($value->date_value)->format('Y-m-d'),
+                'boolean' => $value->boolean_value,
+                default => null,
+            };
+
+            $values[] = [
+                'key' => $value->field_key_snapshot,
+                'label' => $value->field_label_snapshot,
+                'type' => $value->data_type_snapshot,
+                'unit' => $value->unit_snapshot,
+                'value' => $stored,
+            ];
+        }
+
+        return [
+            'id' => (int) $entry->id,
+            'recorded_at' => CarbonImmutable::parse($entry->recorded_at)->toISOString(),
+            'values' => $values,
         ];
     }
 

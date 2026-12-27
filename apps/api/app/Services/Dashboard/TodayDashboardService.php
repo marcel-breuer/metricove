@@ -91,6 +91,8 @@ class TodayDashboardService
             $activeList = $lists[0] ?? null;
             if ($shoppingListId !== null) {
                 $activeList = collect($lists)->firstWhere('id', $shoppingListId) ?? $activeList;
+            } elseif ($activeList !== null && $activeList['open_item_count'] === 0) {
+                $activeList = collect($lists)->first(static fn (array $list): bool => $list['open_item_count'] > 0) ?? $activeList;
             }
             $items = [];
             if ($activeList !== null) {
@@ -114,8 +116,7 @@ class TodayDashboardService
         if ($canView('utilities') || $canView('vehicles')) {
             $readings = [];
             if ($canView('utilities')) {
-                $meters = $this->utilities->index($actor);
-                $hasRecords = $hasRecords || $meters !== [];
+                $hasRecords = $hasRecords || $this->utilities->hasVisibleMeters($actor);
                 $readings['utilities'] = $this->utilities->latestReadings($actor);
                 $readings['can_add_utility'] = $canCreate('utilities');
             }

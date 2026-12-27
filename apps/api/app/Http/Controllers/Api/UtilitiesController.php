@@ -47,6 +47,12 @@ class UtilitiesController extends Controller
         return response()->json($tariffs->costSummary($this->actor($request), $meter, $validated['from'] ?? null, $validated['to'] ?? null));
     }
 
+    /**
+     * @response 200 scenario="Visible meters with recent readings" {"meters":[{"id":1,"name":"Water meter","meter_type":"water","meter_label":"Water","unit":"m³","description":null,"visibility":"household","alert_threshold":null,"created_at":"2026-12-01T10:00:00.000000Z","updated_at":"2026-12-01T10:00:00.000000Z","latest_reading":{"value":"1234.000000","date":"2026-12-01"},"trend":[{"end_date":"2026-12-01","consumption":"12.000000"}]}]}
+     *
+     * @responseField meters.latest_reading ?object Latest visible reading, or null when the meter has no visible readings.
+     * @responseField meters.trend array Latest up to 12 visible consumption intervals.
+     */
     public function index(Request $request, UtilityService $utilities): JsonResponse
     {
         return response()->json(['meters' => $utilities->index($this->actor($request))]);
