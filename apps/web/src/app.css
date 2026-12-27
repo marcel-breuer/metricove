@@ -230,6 +230,12 @@ html[data-theme="dark"] {
 
 main :focus-visible { scroll-margin-block: 5rem; }
 
+.app-nav-link { min-height: 36px; }
+
+@media (pointer: coarse) {
+	.app-nav-link { min-height: 44px; }
+}
+
 @media (forced-colors: active) {
 	:focus-visible { outline-color: Highlight; }
 	.surface-card, .surface-dialog, .surface-chrome { border-color: CanvasText; }
@@ -271,11 +277,6 @@ main :focus-visible { scroll-margin-block: 5rem; }
 		select,
 		textarea
 	) { font-size: 16px; }
-}
-
-/* The header exposes the same create actions when a zoomed viewport is short. */
-@media (max-height: 360px) {
-	.quick-add-fab { display: none; }
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active), print {
