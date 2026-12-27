@@ -1,10 +1,14 @@
 # Metricove
 
-**An open-source, self-hosted home for household metrics, everyday organization, and AI-assisted insights.**
+**A self-hosted web app for household records and shared everyday tasks.**
 
-> **Status:** First-run setup, sign-in, email-only invitations, household administration and the API services for the modules below are implemented. The SvelteKit app and self-hosted Docker Compose runtime are in place; product development continues.
+> **Status:** First-run setup, sign-in, email invitations, household administration and the API services for the modules below are implemented. The SvelteKit app and Docker Compose runtime are in place; module development continues.
 
-Metricove is designed for a **single household per installation**. Members can track utility meters, vehicles, expenses, custom measurements, recipes, meals, shopping lists and assigned household tasks. Household administrators enable modules and manage who may use them.
+Each installation serves one household. Members can record utility readings, vehicle details, expenses, custom measurements, recipes, meals, shopping lists and household tasks. Administrators enable modules and manage member access.
+
+## Interface
+
+The web app opens on the sign-in screen. The first administrator uses `/setup`; invited members create accounts from their invitation links. After sign-in, navigation and available actions follow the enabled modules and each member's permissions. The interface supports light, dark and device-selected appearance.
 
 ## Product principles
 
@@ -92,8 +96,6 @@ The API health checks are `/up` and `/api/health`; the web health check is `/hea
 ## Contributing
 
 We welcome bug reports, feature proposals, documentation, tests and code contributions. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Development tasks, automated testing and release work are managed in [GitHub Issues](https://github.com/marcel-breuer/metricove/issues).
-
-**AI coding agents:** Read the canonical [AGENTS.md](AGENTS.md) first, then load only relevant [shared skills](.agents/skills/README.md). Every change must respect access controls, modularity and test requirements.
 
 ## Project status and licensing
 
