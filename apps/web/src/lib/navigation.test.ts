@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { AvailableModule } from './app-shell';
 import { hasGermanTranslation } from './i18n';
-import { buildMobileTabLinks, buildNavigationGroups, buildQuickCreateGroups, clearQuickCreateFromUrl, groupModulesByNavigationArea, isCommandShortcut, navigationAreaForModule, navigationOpenState, navigationRegistry, quickCreateHref, quickCreateRegistry, shouldOpenQuickCreate } from './navigation';
+import { areaKeyForModule, buildMobileTabLinks, buildNavigationGroups, buildQuickCreateGroups, clearQuickCreateFromUrl, groupModulesByNavigationArea, isCommandShortcut, navigationAreaForModule, navigationIconForPath, navigationOpenState, navigationRegistry, quickCreateHref, quickCreateRegistry, shouldOpenQuickCreate } from './navigation';
 
 const available = (key: string, view = true): AvailableModule => ({
 	key,
@@ -32,6 +32,10 @@ describe('navigation registry', () => {
 		expect(navigationAreaForModule('ingredients')).toBe('Kitchen');
 		expect(navigationAreaForModule('vehicles')).toBe('Home & mobility');
 		expect(navigationAreaForModule('tracking')).toBe('Data');
+		expect(areaKeyForModule('ingredients')).toBe('kitchen');
+		expect(areaKeyForModule('utilities')).toBe('home-mobility');
+		expect(areaKeyForModule('core')).toBeUndefined();
+		expect(navigationAreaForModule('core')).toBe('Other modules');
 		expect(hasGermanTranslation(navigationAreaForModule('tracking'))).toBe(true);
 	});
 
@@ -67,6 +71,15 @@ describe('navigation registry', () => {
 		expect(links.map((link) => link.href)).toContain('/assistant');
 		expect(links.map((link) => link.href)).toContain('/admin/settings');
 		expect(links.map((link) => link.href)).toContain('/profile');
+	});
+});
+
+describe('page heading icons', () => {
+	it('uses the module icon on lists and detail pages', () => {
+		expect(navigationIconForPath('/')).toBe('overview');
+		expect(navigationIconForPath('/modules/recipes')).toBe('recipes');
+		expect(navigationIconForPath('/modules/vehicles/1')).toBe('vehicles');
+		expect(navigationIconForPath('/unknown')).toBeUndefined();
 	});
 });
 

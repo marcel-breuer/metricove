@@ -8,7 +8,7 @@
 	import { onMount } from 'svelte';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 
-	const inputClass = 'min-h-0 w-full rounded-[10px] border border-line-strong bg-page! px-3 py-2.5 text-ink shadow-none! outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20';
+	const inputClass = 'min-h-0 w-full rounded-xl border border-line-strong bg-page! px-3 py-2.5 text-ink shadow-none! outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20';
 
 	let resetToken = '';
 	let email = '';
@@ -93,23 +93,23 @@
 			Metricove
 		</a>
 
-		<Card as="section" variant="glass" class="my-auto rounded-[20px] p-6 sm:p-8">
+		<Card as="section" variant="surface" class="my-auto  p-6 sm:p-8">
 			<p class="text-sm font-medium text-ink-muted">{$t("Account recovery")}</p>
 			<h1 class="mt-3 text-3xl font-semibold tracking-tight">{$t("Choose a new password")}</h1>
 			<form class="mt-8 space-y-5" onsubmit={resetPassword}>
 				<div>
 					<Label variant="field" for="email" class="mb-2 block text-sm font-medium text-ink-secondary">{$t("Email address")}</Label>
-					<Input variant="glass" id="email" name="email" type="email" autocomplete="email" bind:value={email} required maxlength={255} aria-describedby="email-help" class={inputClass} />
+					<Input variant="soft" id="email" name="email" type="email" autocomplete="email" bind:value={email} required maxlength={255} aria-describedby="email-help" class={inputClass} />
 					<p id="email-help" class="mt-2 text-xs text-ink-muted">{$t("Enter the email address that received the reset link.")}</p>
 				</div>
 				<div>
 					<Label variant="field" for="password" class="mb-2 block text-sm font-medium text-ink-secondary">{$t("New password")}</Label>
-					<Input variant="glass" id="password" name="password" type="password" autocomplete="new-password" bind:value={password} minlength={12} required class={inputClass} />
+					<Input variant="soft" id="password" name="password" type="password" autocomplete="new-password" bind:value={password} minlength={12} required class={inputClass} />
 					<p class="mt-2 text-xs text-ink-muted">{$t("Use at least 12 characters.")}</p>
 				</div>
 				<div>
 					<Label variant="field" for="password_confirmation" class="mb-2 block text-sm font-medium text-ink-secondary">{$t("Confirm new password")}</Label>
-					<Input variant="glass" id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" bind:value={confirmation} required class={inputClass} />
+					<Input variant="soft" id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" bind:value={confirmation} required class={inputClass} />
 				</div>
 				{#if message}
 					<Notice tone="success" message={message} />

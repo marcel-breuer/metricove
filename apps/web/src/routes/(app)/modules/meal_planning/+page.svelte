@@ -428,7 +428,7 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 					>
 						<Ellipsis class="size-4" aria-hidden="true" />
 					</DropdownMenu.Trigger>
-					<DropdownMenu.Content variant="glass" align="end" sideOffset={4}>
+					<DropdownMenu.Content variant="chrome" align="end" sideOffset={4}>
 						{#if slot.recipe && !slot.cooked_at && canViewRecipes}<DropdownMenu.Item onSelect={() => void openCookSlot(slot)}>{$t('Mark as cooked')}</DropdownMenu.Item>{/if}
 						<DropdownMenu.Item onSelect={() => openEdit(slot)}>{$t('Move')}</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={() => openEdit(slot)}>{$t(ACTION_LABELS.edit)}</DropdownMenu.Item>
@@ -473,10 +473,10 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 		{#if error}<Notice tone="error" message={error} class="mb-5" />{/if}
 		<form id="meal-slot-form" onsubmit={saveSlot} class="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
 			<label class="text-xs font-medium text-ink-muted">{$t("Day")}
-				<Input variant="glass" bind:value={plannedFor} type="date" required class="mt-1.5 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
+				<Input variant="soft" bind:value={plannedFor} type="date" required class="mt-1.5 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
 			</label>
 			<label class="text-xs font-medium text-ink-muted">{$t("Meal")}
-				<NativeSelect.Root variant="glass" bind:value={mealType} class="mt-1.5 w-full [&>select]:text-sm max-sm:[&>select]:text-base">
+				<NativeSelect.Root variant="soft" bind:value={mealType} class="mt-1.5 w-full [&>select]:text-sm max-sm:[&>select]:text-base">
 					{#each mealTypes as entry}<NativeSelect.Option value={entry.key}>{$t(entry.label)}</NativeSelect.Option>{/each}
 				</NativeSelect.Root>
 			</label>
@@ -486,32 +486,32 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 					<Button variant="ghost" type="button" onclick={() => { dishType = 'free_text'; dishName = ''; }} class="mt-2 block min-h-9 text-xs font-semibold text-accent-ink hover:text-accent-ink">{$t("Convert to a dish name")}</Button>
 				</Alert>
 			{:else}<label class="text-xs font-medium text-ink-muted">{$t("Dish source")}
-				<NativeSelect.Root variant="glass" bind:value={dishType} class="mt-1.5 w-full [&>select]:text-sm max-sm:[&>select]:text-base">
+				<NativeSelect.Root variant="soft" bind:value={dishType} class="mt-1.5 w-full [&>select]:text-sm max-sm:[&>select]:text-base">
 					<NativeSelect.Option value="free_text">{$t("Write a dish name")}</NativeSelect.Option>
 					{#if canViewRecipes}<NativeSelect.Option value="recipe">{$t("Link a recipe")}</NativeSelect.Option>{/if}
 				</NativeSelect.Root>
 			</label>{/if}
 			<label class="text-xs font-medium text-ink-muted">{$t("People")}
-				<Input variant="glass" bind:value={servings} type="number" min="1" max="1000" required class="mt-1.5 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
+				<Input variant="soft" bind:value={servings} type="number" min="1" max="1000" required class="mt-1.5 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
 			</label>
 			{#if dishType === 'recipe' && (canViewRecipes || editingSlotId === null)}
 				<label class="text-xs font-medium text-ink-muted sm:col-span-2">{$t("Recipe you can view")}
-					<NativeSelect.Root variant="glass" bind:value={recipeId} required class="mt-1.5 w-full [&>select]:text-sm max-sm:[&>select]:text-base">
+					<NativeSelect.Root variant="soft" bind:value={recipeId} required class="mt-1.5 w-full [&>select]:text-sm max-sm:[&>select]:text-base">
 						<NativeSelect.Option value="">{$t("Choose a recipe")}</NativeSelect.Option>
 						{#each recipeChoices as recipe}<NativeSelect.Option value={recipe.id}>{recipe.title}</NativeSelect.Option>{/each}
 					</NativeSelect.Root>
 				</label>
 			{:else if dishType === 'free_text'}
 				<label class="text-xs font-medium text-ink-muted sm:col-span-2">{$t("Dish name")}
-					<Input variant="glass" bind:value={dishName} maxlength={180} required placeholder={$t("For example, tomato soup")} class="mt-1.5 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink placeholder:text-ink-subtle focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
+					<Input variant="soft" bind:value={dishName} maxlength={180} required placeholder={$t("For example, tomato soup")} class="mt-1.5 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink placeholder:text-ink-subtle focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
 				</label>
 			{/if}
 			<label class="text-xs font-medium text-ink-muted sm:col-span-2">{$t("Note")} <span class="font-normal text-ink-subtle">{$t("(optional)")}</span>
-				<Input variant="glass" bind:value={notes} maxlength={2000} placeholder={$t("Anything to remember?")} class="mt-1.5 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink placeholder:text-ink-subtle focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
+				<Input variant="soft" bind:value={notes} maxlength={2000} placeholder={$t("Anything to remember?")} class="mt-1.5 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink placeholder:text-ink-subtle focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
 			</label>
 			{#if editingSlotId === null && canManageShared && canCreate}
 				<label class="text-xs font-medium text-ink-muted">{$t("Who can see it?")}
-					<NativeSelect.Root variant="glass" bind:value={visibility} class="mt-1.5 w-full [&>select]:text-sm max-sm:[&>select]:text-base">
+					<NativeSelect.Root variant="soft" bind:value={visibility} class="mt-1.5 w-full [&>select]:text-sm max-sm:[&>select]:text-base">
 						<NativeSelect.Option value="private">{$t("Only me")}</NativeSelect.Option>
 						<NativeSelect.Option value="household">{$t("Household plan")}</NativeSelect.Option>
 					</NativeSelect.Root>
@@ -529,7 +529,7 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 	{:else if loadError}
 		<ErrorState message={loadError} retry={() => void loadWeek()} />
 	{:else if !canView}
-		<Card variant="glass" class="p-7 text-sm leading-6 text-ink-muted">{$t("Meal Planning is enabled, but your account does not have read-only permission. Ask a household administrator to grant it.")}</Card>
+		<Card variant="surface" class="p-7 text-sm leading-6 text-ink-muted">{$t("Meal Planning is enabled, but your account does not have read-only permission. Ask a household administrator to grant it.")}</Card>
 	{:else}
 		{#if week?.slots.length === 0}<EmptyState variant="compact" title={$t('No meals are planned for this week.')} />{/if}
 		<p class="text-xs text-ink-muted">{$t('Drag an editable meal to an empty slot, or use Move to choose its day and meal.')}</p>
@@ -583,7 +583,7 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 		</div>
 	{/if}
 
-	<Card as="footer" variant="glass" class="px-5 py-4 text-xs leading-5 text-ink-subtle">
+	<Card as="footer" variant="surface" class="px-5 py-4 text-xs leading-5 text-ink-subtle">
 		{$t("Meal plans do not change shopping lists. Recipe links appear only when you can view both Meal Planning and that recipe.")}
 	</Card>
 	{#if slotToRemove}<ConfirmModal bind:open={removeOpen} title={$t('Remove meal from the plan?')} message={$t('This removes the meal from your plan. The linked recipe stays unchanged.')} confirmLabel={$t(ACTION_LABELS.remove)} busy={removingSlot} onConfirm={() => void removeSlot(slotToRemove!)} />{/if}

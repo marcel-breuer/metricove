@@ -332,11 +332,11 @@
 {#if loading}
 	<Skeleton variant="list" label={$t("Loading meter…")} />
 {:else if !canView}
-	<Card as="section" variant="warning" class="mx-auto max-w-2xl p-6 sm:p-8"><p class="text-sm font-medium text-warning">{$t("Read-only permission for Utilities is required.")}</p><h1 class="mt-2 text-2xl font-semibold text-ink">{$t("This meter is private to its authorized members.")}</h1><p class="mt-3 text-sm leading-6 text-ink-muted">{$t("An administrator can enable Utilities and grant the specific module permission. Private meter records still require an explicit record grant.")}</p><a href="/modules/utilities" class="mt-6 inline-flex rounded-xl border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink-secondary hover:border-accent-ink">{$t("Back to Utilities")}</a></Card>
+	<Card as="section" variant="warning" class="mx-auto max-w-2xl p-6 sm:p-8"><p class="text-sm font-medium text-warning">{$t("Read-only permission for Utilities is required.")}</p><h1 class="mt-2 text-2xl font-semibold text-ink">{$t("This meter is private to its authorized members.")}</h1><p class="mt-3 text-sm leading-6 text-ink-muted">{$t("An administrator can enable Utilities and grant the specific module permission. Private meter records still require an explicit record grant.")}</p><a href="/modules/utilities" class="mt-6 inline-flex rounded-xl bg-surface-subtle px-4 py-2.5 text-sm font-semibold text-ink-secondary hover:bg-line/60">{$t("Back to Utilities")}</a></Card>
 {:else if meter && !loadError}
 	<section class="mx-auto max-w-screen-xl">
 		<BackLink href="/modules/utilities" label={$t('All meters')} />
-		<PageHeading class="mt-5 border-b border-line pb-6" area="Home & mobility" title={meter?.name ?? ''} translateTitle={false}>
+		<PageHeading class="mt-5" area="Home & mobility" title={meter?.name ?? ''} translateTitle={false}>
 			{#snippet details()}{#if meter}<p class="mt-2 text-sm text-ink-muted">{meter.meter_label} · {$t(visibilityLabel(meter.visibility))}</p><Markdown class="mt-2 max-w-2xl text-sm leading-6 text-ink-muted" value={meter.description ?? $t('Readings are cumulative. Consumption is calculated from adjacent dates in chronological order.')} />{/if}{/snippet}
 			{#snippet actions()}
 				{#if meter}
@@ -349,7 +349,7 @@
 							<DropdownMenu.Trigger>
 								{#snippet child({ props })}<Button {...props} type="button" size="small" variant="secondary" aria-label={$t('Actions')}><MoreHorizontal class="size-4" aria-hidden="true" /></Button>{/snippet}
 							</DropdownMenu.Trigger>
-							<DropdownMenu.Content variant="glass" align="end" sideOffset={4}>
+							<DropdownMenu.Content variant="chrome" align="end" sideOffset={4}>
 								<DropdownMenu.Item onSelect={() => void openMeterSettings()}>{$t(ACTION_LABELS.edit)}</DropdownMenu.Item>
 							</DropdownMenu.Content>
 						</DropdownMenu.Root>
@@ -363,9 +363,9 @@
 
 		{#if canManage}
 			<Modal bind:open={meterModalOpen} title={$t('Edit meter settings')}>
-			<Card as="form" variant="glass" class="mt-6 grid gap-4 rounded-[20px] p-5 sm:grid-cols-[1fr_1fr_auto] sm:items-end" onsubmit={saveMeter}>
-				<label class="block text-sm font-medium text-ink-secondary">{$t("Meter name")}<Input variant="glass" bind:value={meterName} required maxlength={120} class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></label>
-				<label class="block text-sm font-medium text-ink-secondary">{$t("Interval alert threshold")} <span class="font-normal text-ink-subtle">({meter.unit})</span><Input variant="glass" bind:value={alertThreshold} inputmode="decimal" class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("No alert")} /></label>
+			<Card as="form" variant="surface" class="mt-6 grid gap-4  p-5 sm:grid-cols-[1fr_1fr_auto] sm:items-end" onsubmit={saveMeter}>
+				<label class="block text-sm font-medium text-ink-secondary">{$t("Meter name")}<Input variant="soft" bind:value={meterName} required maxlength={120} class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></label>
+				<label class="block text-sm font-medium text-ink-secondary">{$t("Interval alert threshold")} <span class="font-normal text-ink-subtle">({meter.unit})</span><Input variant="soft" bind:value={alertThreshold} inputmode="decimal" class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("No alert")} /></label>
 				<Button size="medium" variant="primary" type="submit" disabled={saving} class="disabled:opacity-50">{$t(saving ? 'Saving…' : ACTION_LABELS.save)}</Button>
 			</Card>
 			</Modal>
@@ -373,8 +373,8 @@
 
 		<RecordTabs tabs={meterTabs}>
 		<Tabs.Content value="overview" class="mt-8 space-y-8">
-		<div class="grid gap-3 sm:grid-cols-2"><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Latest interval")}</span><span class="mt-1 block text-lg font-semibold text-ink">{formatMeasurement(latestUsage?.consumption_since_previous, meter.unit)} <span class="text-sm font-medium text-ink-muted">{meter.unit}</span></span></Card><Card variant="glass" class="rounded-xl px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Alerts")}</span><span class="mt-1 block text-lg font-semibold {alertCount > 0 ? 'text-warning' : 'text-ink'}">{formatNumber(alertCount)}</span></Card></div>
-		<Card as="section" variant="glass" class="rounded-[20px] p-5 sm:p-7" aria-labelledby="trend-heading">
+		<div class="grid gap-3 sm:grid-cols-2"><Card variant="surface" class=" px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Latest interval")}</span><span class="mt-1 block text-lg font-semibold text-ink">{formatMeasurement(latestUsage?.consumption_since_previous, meter.unit)} <span class="text-sm font-medium text-ink-muted">{meter.unit}</span></span></Card><Card variant="surface" class=" px-4 py-3"><span class="block text-xs text-ink-subtle">{$t("Alerts")}</span><span class="mt-1 block text-lg font-semibold {alertCount > 0 ? 'text-warning' : 'text-ink'}">{formatNumber(alertCount)}</span></Card></div>
+		<Card as="section" variant="surface" class=" p-5 sm:p-7" aria-labelledby="trend-heading">
 			<div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-sm font-medium text-accent-ink">{$t("Consumption trend")}</p><h2 id="trend-heading" class="mt-1 text-xl font-semibold text-ink">{$t("Usage between readings")}</h2></div><p class="text-xs text-ink-subtle">{$t("Latest")} {formatNumber(chartData.length)} {$t("intervals ·")} {meter.unit}</p></div>
 			{#if chartData.length === 0}
 				<Alert variant="plain" role="status" class="mt-5 rounded-xl border border-line bg-page px-4 py-5 text-sm text-ink-muted">{$t("Add a second dated reading to see consumption.")}</Alert>
@@ -391,7 +391,7 @@
 				</svg></div>
 			{/if}
 		</Card>
-		<Card as="section" variant="glass" class="rounded-[20px] p-5 sm:p-7" aria-labelledby="tariffs-heading">
+		<Card as="section" variant="surface" class=" p-5 sm:p-7" aria-labelledby="tariffs-heading">
 			<div class="flex flex-wrap items-start justify-between gap-3"><div><p class="text-sm font-medium text-accent-ink">{$t('Tariffs')}</p><h2 id="tariffs-heading" class="mt-1 text-xl font-semibold text-ink">{$t('Costs and advance payments')}</h2></div>
 				{#if costSummary}<div class="text-right">{#if costSummary.cost}<p class="text-sm font-semibold text-ink">{$t('Period cost')}: {formatCurrency(costSummary.cost, costSummary.currency, $numberLocale)}</p>{/if}{#if costSummary.forecast_yearly}<p class="mt-1 text-xs text-ink-muted">{$t('Yearly forecast')}: {formatCurrency(costSummary.forecast_yearly, costSummary.currency, $numberLocale)}</p>{/if}{#if costSummary.advance_payment}<p class="mt-1 text-xs text-ink-muted">{$t('Advance payments')}: {formatCurrency(costSummary.advance_payment, costSummary.currency, $numberLocale)} · {$t(costSummary.advance_status === 'under' ? 'Advances too low' : costSummary.advance_status === 'over' ? 'Advances too high' : costSummary.advance_status === 'ok' ? 'Advances match' : 'Unavailable')}</p>{/if}</div>{/if}
 			</div>
@@ -403,11 +403,11 @@
 			{/if}
 			{#if tariffs.length > 0}<ul class="mt-5 divide-y divide-line">{#each tariffs as tariff (tariff.id)}<li class="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0"><span class="text-sm font-medium text-ink">{$t('From')} {formatDate(tariff.valid_from)}</span><span class="flex flex-wrap items-center gap-2 text-sm tabular-nums text-ink-secondary">{formatUnitPrice(tariff.unit_price, costSummary?.currency ?? 'EUR', $numberLocale)}/{meter.unit}{#if tariff.base_fee_monthly} · {formatCurrency(tariff.base_fee_monthly, costSummary?.currency ?? 'EUR', $numberLocale)} {$t('monthly base fee')}{/if}{#if canEditTariffs}<Button size="small" variant="ghost" type="button" onclick={() => editTariff(tariff)}>{$t('Edit')}</Button><Button size="small" variant="ghost" type="button" onclick={() => { tariffToDelete = tariff; tariffDeleteOpen = true; }}>{$t('Delete')}</Button>{/if}</span></li>{/each}</ul>{:else}<EmptyState variant="compact" title={$t('No tariffs have been added.')} class="mt-4" />{/if}
 			{#if canCreateTariffs || (editingTariffId !== null && canEditTariffs)}<form class="mt-5 grid gap-3 border-t border-line pt-5 sm:grid-cols-2 lg:grid-cols-4" onsubmit={saveTariff}>
-				<label class="text-sm font-medium text-ink-secondary">{$t('Valid from')}<Input variant="glass" bind:value={tariffDate} type="date" required class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink" /></label>
-				<label class="text-sm font-medium text-ink-secondary">{$t('Price per unit')} ({meter.unit})<Input variant="glass" bind:value={tariffPrice} inputmode="decimal" required class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink" /></label>
-				<label class="text-sm font-medium text-ink-secondary">{$t('Monthly base fee')}<Input variant="glass" bind:value={tariffBaseFee} inputmode="decimal" class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink" /></label>
-				<label class="text-sm font-medium text-ink-secondary">{$t('Monthly advance payment')}<Input variant="glass" bind:value={tariffAdvance} inputmode="decimal" class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink" /></label>
-				<label class="text-sm font-medium text-ink-secondary sm:col-span-2">{$t('Note')}<Input variant="glass" bind:value={tariffNote} maxlength={2000} class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink" /></label>
+				<label class="text-sm font-medium text-ink-secondary">{$t('Valid from')}<Input variant="soft" bind:value={tariffDate} type="date" required class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink" /></label>
+				<label class="text-sm font-medium text-ink-secondary">{$t('Price per unit')} ({meter.unit})<Input variant="soft" bind:value={tariffPrice} inputmode="decimal" required class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink" /></label>
+				<label class="text-sm font-medium text-ink-secondary">{$t('Monthly base fee')}<Input variant="soft" bind:value={tariffBaseFee} inputmode="decimal" class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink" /></label>
+				<label class="text-sm font-medium text-ink-secondary">{$t('Monthly advance payment')}<Input variant="soft" bind:value={tariffAdvance} inputmode="decimal" class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink" /></label>
+				<label class="text-sm font-medium text-ink-secondary sm:col-span-2">{$t('Note')}<Input variant="soft" bind:value={tariffNote} maxlength={2000} class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink" /></label>
 				<div class="flex items-end gap-2"><Button size="medium" variant="primary" type="submit" disabled={saving}>{$t(saving ? 'Saving…' : editingTariffId === null ? 'Save tariff' : 'Update tariff')}</Button>{#if editingTariffId !== null}<Button size="medium" variant="ghost" type="button" onclick={cancelTariffEdit}>{$t('Cancel')}</Button>{/if}</div>
 			</form>{/if}
 		</Card>
@@ -418,9 +418,9 @@
 			{#if canCreate}
 				<Modal bind:open={readingModalOpen} title={$t('Add reading')}>
 					<form class="mt-5 space-y-4" onsubmit={saveReading}>
-						<label class="block text-sm font-medium text-ink-secondary">{$t("Reading date")}<Input variant="glass" bind:value={readingDate} type="date" required class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></label>
-						<label class="block text-sm font-medium text-ink-secondary">{$t("Cumulative value")} <span class="font-normal text-ink-subtle">({meter.unit})</span><Input variant="glass" bind:value={readingValue} type="number" min={0} step={1} required inputmode="numeric" class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder="1234" /></label>
-						<div class="block text-sm font-medium text-ink-secondary"><label for="markdown-field-3">{$t("Note")} <span class="font-normal text-ink-subtle">{$t("(optional)")}</span></label><MarkdownEditor id="markdown-field-3" bind:value={readingNote} maxlength={2000} rows={2} class="mt-2 w-full rounded-[10px] border border-line-strong bg-page px-3 py-2.5 text-sm leading-6 text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("Meter display or context")} /></div>
+						<label class="block text-sm font-medium text-ink-secondary">{$t("Reading date")}<Input variant="soft" bind:value={readingDate} type="date" required class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></label>
+						<label class="block text-sm font-medium text-ink-secondary">{$t("Cumulative value")} <span class="font-normal text-ink-subtle">({meter.unit})</span><Input variant="soft" bind:value={readingValue} type="number" min={0} step={1} required inputmode="numeric" class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder="1234" /></label>
+						<div class="block text-sm font-medium text-ink-secondary"><label for="markdown-field-3">{$t("Note")} <span class="font-normal text-ink-subtle">{$t("(optional)")}</span></label><MarkdownEditor id="markdown-field-3" bind:value={readingNote} maxlength={2000} rows={2} class="mt-2 w-full rounded-xl border border-line-strong bg-page px-3 py-2.5 text-sm leading-6 text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("Meter display or context")} /></div>
 						<label class="block text-sm font-medium text-ink-secondary">{$t("Meter photo")} <span class="font-normal text-ink-subtle">{$t("(optional, max 5 MB)")}</span><Input variant="file" type="file" accept="image/jpeg,image/png,image/webp" onchange={(event) => { readingPhoto = event.currentTarget.files?.[0] ?? null; }} class="mt-2" /></label>
 						<Button size="medium" variant="primary" type="submit" disabled={saving} class="w-full disabled:cursor-wait disabled:opacity-60">{$t(saving ? 'Saving…' : ACTION_LABELS.add)}</Button>
 					</form>
@@ -434,13 +434,13 @@
 				{:else}
 				<ol class="mt-4 space-y-3">
 					{#each [...readings].reverse() as reading (reading.id)}
-						<Card as="li" variant={reading.alert ? 'warning' : 'glass'} class={['p-4 sm:p-5', reading.alert && 'border-warning/30 bg-warning/[0.06]']}>
+						<Card as="li" variant={reading.alert ? 'warning' : 'surface'} class={['p-4 sm:p-5', reading.alert && 'border-warning/30 bg-warning/[0.06]']}>
 							<div class="flex flex-wrap items-start justify-between gap-4">
 								<div><div class="flex flex-wrap items-center gap-2"><time datetime={reading.reading_date} class="font-semibold text-ink">{formatDate(reading.reading_date)}</time>{#if reading.alert}<Badge class="bg-warning/15 px-2 py-0.5 font-semibold text-warning border-0 leading-4 whitespace-normal">{$t("Usage alert")}</Badge>{/if}{#if reading.revision_count > 0}<Badge class="border-line-strong px-2 py-0.5 text-ink-muted font-normal leading-4 whitespace-normal">{formatNumber(reading.revision_count)} {$t(reading.revision_count === 1 ? 'correction' : 'corrections')}</Badge>{/if}</div><p class="mt-2 text-2xl font-semibold tracking-tight text-ink">{formatMeasurement(reading.value, reading.unit)} <span class="text-sm font-medium text-ink-muted">{reading.unit}</span></p></div>
 								<div class="min-w-36 text-left sm:text-right"><span class="block text-xs text-ink-subtle">{$t("Since previous")}</span><span class="mt-1 block text-base font-semibold {reading.alert ? 'text-warning' : 'text-accent-ink'}">{formatMeasurement(reading.consumption_since_previous, meter.unit)} {reading.consumption_since_previous === null ? '' : reading.unit}</span>{#if reading.days_since_previous !== null}<span class="mt-1 block text-xs text-ink-subtle">{$t('{count} days since the previous reading', { count: reading.days_since_previous })}</span>{/if}</div>
 							</div>
 							{#if reading.note}<Markdown class="mt-3 text-sm leading-6 text-ink-secondary" value={reading.note} />{/if}
-							{#if reading.photo_url}<a href={reading.photo_url} target="_blank" rel="noreferrer" class="mt-3 inline-flex rounded-lg border border-line-strong p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink"><img src={reading.photo_url} alt={$t('Meter photo for {date}', { date: formatDate(reading.reading_date) })} loading="lazy" class="max-h-36 max-w-48 rounded-md object-cover" /></a>{/if}
+							{#if reading.photo_url}<a href={reading.photo_url} target="_blank" rel="noreferrer" class="mt-3 inline-flex rounded-xl bg-surface-subtle p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink"><img src={reading.photo_url} alt={$t('Meter photo for {date}', { date: formatDate(reading.reading_date) })} loading="lazy" class="max-h-36 max-w-48 rounded-md object-cover" /></a>{/if}
 							<div class="mt-4 flex flex-wrap gap-3 border-t border-line pt-3">
 								{#if canEdit}<Button size="small" variant="secondary" type="button" onclick={() => beginCorrection(reading)}>{$t(ACTION_LABELS.edit)}</Button>{/if}
 								{#if reading.revision_count > 0}<Button variant="ghost" type="button" onclick={() => void loadRevisions(reading.id)} class="rounded-lg px-2 py-1 text-sm font-medium text-ink-secondary hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">{$t(revisionsByReading[reading.id] ? (revisionsByReading[reading.id].length ? 'Hide correction history' : 'Correction history') : 'Correction history')}</Button>{/if}
@@ -448,10 +448,10 @@
 							{#if editingReadingId === reading.id}
 								<Modal bind:open={correctionModalOpen} title={$t('Edit meter reading')}>
 								<Card as="form" variant="inset" class="mt-4 grid gap-3 p-4 sm:grid-cols-2" onsubmit={saveCorrection}>
-									<label class="block text-sm font-medium text-ink-secondary">{$t("Corrected date")}<Input variant="glass" bind:value={correctionDate} type="date" required class="mt-2 min-h-10 w-full rounded-[10px] border glass-control px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></label>
-									<label class="block text-sm font-medium text-ink-secondary">{$t("Corrected value (")}{reading.unit})<Input variant="glass" bind:value={correctionValue} required inputmode="decimal" class="mt-2 min-h-10 w-full rounded-[10px] border glass-control px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></label>
-									<div class="block text-sm font-medium text-ink-secondary sm:col-span-2"><label for="markdown-field-4">{$t("Note")}</label><MarkdownEditor id="markdown-field-4" bind:value={correctionNote} maxlength={2000} rows={2} class="mt-2 w-full rounded-[10px] border glass-control px-3 py-2 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></div>
-									<label class="block text-sm font-medium text-ink-secondary sm:col-span-2">{$t("Reason for correction")} <span class="font-normal text-ink-subtle">{$t("(optional)")}</span><Input variant="glass" bind:value={correctionReason} maxlength={500} class="mt-2 min-h-10 w-full rounded-[10px] border glass-control px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("Explain why the original reading changed")} /></label>
+									<label class="block text-sm font-medium text-ink-secondary">{$t("Corrected date")}<Input variant="soft" bind:value={correctionDate} type="date" required class="mt-2 min-h-10 w-full rounded-xl border surface-inset px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></label>
+									<label class="block text-sm font-medium text-ink-secondary">{$t("Corrected value (")}{reading.unit})<Input variant="soft" bind:value={correctionValue} required inputmode="decimal" class="mt-2 min-h-10 w-full rounded-xl border surface-inset px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></label>
+									<div class="block text-sm font-medium text-ink-secondary sm:col-span-2"><label for="markdown-field-4">{$t("Note")}</label><MarkdownEditor id="markdown-field-4" bind:value={correctionNote} maxlength={2000} rows={2} class="mt-2 w-full rounded-xl border surface-inset px-3 py-2 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></div>
+									<label class="block text-sm font-medium text-ink-secondary sm:col-span-2">{$t("Reason for correction")} <span class="font-normal text-ink-subtle">{$t("(optional)")}</span><Input variant="soft" bind:value={correctionReason} maxlength={500} class="mt-2 min-h-10 w-full rounded-xl border surface-inset px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("Explain why the original reading changed")} /></label>
 									<div class="flex flex-wrap gap-2 sm:col-span-2"><Button size="medium" variant="primary" type="submit" disabled={correcting} class="disabled:opacity-50">{$t(correcting ? 'Saving…' : ACTION_LABELS.save)}</Button><Button size="medium" variant="ghost" type="button" onclick={() => { editingReadingId = null; correctionModalOpen = false; }}>{$t(ACTION_LABELS.cancel)}</Button></div>
 								</Card>
 								</Modal>
@@ -467,7 +467,7 @@
 		</div>
 		</Tabs.Content>
 		<Tabs.Content value="settings" class="mt-8">
-			<Card as="section" variant="glass" class="rounded-[20px] p-5 sm:p-7">
+			<Card as="section" variant="surface" class=" p-5 sm:p-7">
 				<h2 class="text-xl font-semibold text-ink">{$t('Settings')}</h2>
 				<dl class="mt-5 grid gap-4 sm:grid-cols-2">
 					<div><dt class="text-sm text-ink-muted">{$t('Meter name')}</dt><dd class="mt-1 font-medium text-ink">{meter.name}</dd></div>
@@ -487,6 +487,6 @@
 			message={loadError || $t("It may have been removed, Utilities may be disabled, or you may not have a record-level grant.")}
 			retry={() => void loadMeter()}
 		/>
-		<a href="/modules/utilities" class="mt-6 inline-flex rounded-xl border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink-secondary hover:border-accent-ink">{$t("Back to Utilities")}</a>
+		<a href="/modules/utilities" class="mt-6 inline-flex rounded-xl bg-surface-subtle px-4 py-2.5 text-sm font-semibold text-ink-secondary hover:bg-line/60">{$t("Back to Utilities")}</a>
 	</Card>
 {/if}

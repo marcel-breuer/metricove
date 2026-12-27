@@ -25,6 +25,6 @@
 <Modal bind:open {title} confirmation={message}>
 	{#snippet footer()}
 		<AlertDialogCancel variant="ghost" type="button" disabled={busy}>{$t(ACTION_LABELS.cancel)}</AlertDialogCancel>
-		<Button variant="danger" size="small" type="button" disabled={busy} onclick={() => void onConfirm()}>{busy ? $t('Working…') : $t(confirmLabel)}</Button>
+		<Button variant="destructive" size="small" type="button" disabled={busy} onclick={() => void onConfirm()}>{busy ? $t('Working…') : $t(confirmLabel)}</Button>
 	{/snippet}
 </Modal>

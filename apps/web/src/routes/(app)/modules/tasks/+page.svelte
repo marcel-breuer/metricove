@@ -474,43 +474,43 @@
 				<form id="task-form" class="grid gap-x-6 gap-y-5 md:grid-cols-2 lg:grid-cols-4" onsubmit={saveTask}>
 				<Label variant="field" class="block gap-0 md:col-span-2 lg:col-span-4">
 					<span class="mb-1.5 block text-sm font-medium text-ink-secondary">{$t('Task title')}</span>
-					<Input variant="glass" required maxlength={180} bind:value={title} placeholder={$t('e.g. Book the car service')} />
+					<Input variant="soft" required maxlength={180} bind:value={title} placeholder={$t('e.g. Book the car service')} />
 				</Label>
 				<div class="block md:col-span-2 lg:col-span-4"><Label for="markdown-extra-72554" variant="field" class="gap-0">
 					<span class="mb-1.5 block text-sm font-medium text-ink-secondary">{$t('Details')}</span>
 					</Label><MarkdownEditor id="markdown-extra-72554" maxlength={4000} bind:value={description} rows={6} placeholder={$t('Add the context someone needs to get it done.')} class="resize-y" /></div>
 				<Label variant="field" class="block gap-0">
 					<span class="mb-1.5 block text-sm font-medium text-ink-secondary">{$t('Due date')}</span>
-					<Input variant="glass" type="datetime-local" bind:value={dueInput} oninput={() => (taskTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')} />
+					<Input variant="soft" type="datetime-local" bind:value={dueInput} oninput={() => (taskTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')} />
 				</Label>
 				<Label variant="field" class="block gap-0">
 					<span class="mb-1.5 block text-sm font-medium text-ink-secondary">{$t('Priority')}</span>
-					<NativeSelect.Root variant="glass" bind:value={priority}>
+					<NativeSelect.Root variant="soft" bind:value={priority}>
 						<option value="low">{$t('Low')}</option><option value="medium">{$t('Medium')}</option><option value="high">{$t('High')}</option>
 					</NativeSelect.Root>
 				</Label>
 				{#if canAssign}
 					<Label variant="field" class="block gap-0">
 						<span class="mb-1.5 block text-sm font-medium text-ink-secondary">{$t('Assignee')}</span>
-						<NativeSelect.Root variant="glass" bind:value={assigneeId}><option value="">{$t('Unassigned')}</option>{#each assignees as assignee (assignee.id)}<option value={String(assignee.id)}>{assignee.name}</option>{/each}</NativeSelect.Root>
+						<NativeSelect.Root variant="soft" bind:value={assigneeId}><option value="">{$t('Unassigned')}</option>{#each assignees as assignee (assignee.id)}<option value={String(assignee.id)}>{assignee.name}</option>{/each}</NativeSelect.Root>
 					</Label>
 				{/if}
 				<Label variant="field" class="block gap-0">
 					<span class="mb-1.5 block text-sm font-medium text-ink-secondary">{$t('Repeats')}</span>
-					<NativeSelect.Root variant="glass" bind:value={frequency}>
+					<NativeSelect.Root variant="soft" bind:value={frequency}>
 						<option value="none">{$t('Does not repeat')}</option><option value="daily">{$t('Daily')}</option><option value="weekly">{$t('Weekly')}</option><option value="monthly">{$t('Monthly')}</option><option value="yearly">{$t('Yearly')}</option>
 					</NativeSelect.Root>
 				</Label>
 				{#if frequency !== 'none'}
 					<Label variant="field" class="block gap-0">
 						<span class="mb-1.5 block text-sm font-medium text-ink-secondary">{$t('Every')}</span>
-						<Input variant="glass" type="number" min="1" max="99" bind:value={interval} required />
+						<Input variant="soft" type="number" min="1" max="99" bind:value={interval} required />
 					</Label>
 				{/if}
 				{#if canCreateShared && !editing}
 						<Label variant="field" class="block gap-0">
 						<span class="mb-1.5 block text-sm font-medium text-ink-secondary">{$t('Visibility')}</span>
-						<NativeSelect.Root variant="glass" bind:value={visibility}><option value="private">{$t('Private')}</option><option value="household">{$t('Shared with household')}</option></NativeSelect.Root>
+						<NativeSelect.Root variant="soft" bind:value={visibility}><option value="private">{$t('Private')}</option><option value="household">{$t('Shared with household')}</option></NativeSelect.Root>
 					</Label>
 				{/if}
 				</form>
@@ -531,11 +531,11 @@
 					<FilterChips label={$t('Task views')} options={presetOptions} value={activePreset ?? ''} onSelect={selectPreset} />
 					<Disclosure summary="Filter and sort" defaultOpen={false} class="w-full">
 				<div class="grid w-full gap-3 sm:grid-cols-2 xl:grid-cols-5">
-					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Status')}<NativeSelect.Root variant="glass" bind:value={taskFilters.status} onchange={updateFilters}><option value="open">{$t('Open')}</option><option value="completed">{$t('Completed')}</option><option value="all">{$t('All')}</option></NativeSelect.Root></Label>
-					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Priority')}<NativeSelect.Root variant="glass" bind:value={taskFilters.priority} onchange={updateFilters}><option value="all">{$t('All priorities')}</option><option value="high">{$t('High')}</option><option value="medium">{$t('Medium')}</option><option value="low">{$t('Low')}</option></NativeSelect.Root></Label>
-					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Due date')}<NativeSelect.Root variant="glass" bind:value={taskFilters.due} onchange={updateFilters}><option value="all">{$t('Any date')}</option><option value="today">{$t('Today')}</option><option value="overdue">{$t('Overdue')}</option><option value="upcoming">{$t('Upcoming')}</option><option value="none">{$t('No due date')}</option></NativeSelect.Root></Label>
-					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Assignee')}<NativeSelect.Root variant="glass" bind:value={taskFilters.assigneeId} onchange={updateFilters}><option value="">{$t('Anyone')}</option>{#each visibleAssignees as assignee (assignee.id)}<option value={String(assignee.id)}>{assignee.name}</option>{/each}</NativeSelect.Root></Label>
-					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Sort by')}<NativeSelect.Root variant="glass" bind:value={taskFilters.sort} onchange={updateFilters}><option value="due_at">{$t('Due date')}</option><option value="priority">{$t('Priority')}</option><option value="assignee">{$t('Assignee')}</option></NativeSelect.Root></Label>
+					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Status')}<NativeSelect.Root variant="soft" bind:value={taskFilters.status} onchange={updateFilters}><option value="open">{$t('Open')}</option><option value="completed">{$t('Completed')}</option><option value="all">{$t('All')}</option></NativeSelect.Root></Label>
+					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Priority')}<NativeSelect.Root variant="soft" bind:value={taskFilters.priority} onchange={updateFilters}><option value="all">{$t('All priorities')}</option><option value="high">{$t('High')}</option><option value="medium">{$t('Medium')}</option><option value="low">{$t('Low')}</option></NativeSelect.Root></Label>
+					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Due date')}<NativeSelect.Root variant="soft" bind:value={taskFilters.due} onchange={updateFilters}><option value="all">{$t('Any date')}</option><option value="today">{$t('Today')}</option><option value="overdue">{$t('Overdue')}</option><option value="upcoming">{$t('Upcoming')}</option><option value="none">{$t('No due date')}</option></NativeSelect.Root></Label>
+					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Assignee')}<NativeSelect.Root variant="soft" bind:value={taskFilters.assigneeId} onchange={updateFilters}><option value="">{$t('Anyone')}</option>{#each visibleAssignees as assignee (assignee.id)}<option value={String(assignee.id)}>{assignee.name}</option>{/each}</NativeSelect.Root></Label>
+					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Sort by')}<NativeSelect.Root variant="soft" bind:value={taskFilters.sort} onchange={updateFilters}><option value="due_at">{$t('Due date')}</option><option value="priority">{$t('Priority')}</option><option value="assignee">{$t('Assignee')}</option></NativeSelect.Root></Label>
 				</div>
 					</Disclosure>
 				</div>
@@ -554,9 +554,9 @@
 					onAction={hasActiveTaskFilters ? clearTaskFilters : undefined}
 				/>
 			{:else}
-				<ul class="mt-5 space-y-3">
+				<ul class="mt-5 divide-y divide-line border-y border-line">
 					{#each tasks as task (task.id)}
-						<Card as="li" variant="inset" id="task-{task.id}" class="rounded-2xl p-4 sm:p-5">
+						<li id="task-{task.id}" class="py-4 sm:py-5">
 							<div use:swipeActions={{ complete: task.can_complete ? () => void completeTask(task) : undefined, delete: task.can_edit ? () => { deleteTarget = task; deleteOpen = true; } : undefined }} class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
 								<div class="min-w-0 flex-1">
 									<div class="flex flex-wrap items-center gap-2"><h3 class="text-base font-semibold text-ink">{task.title}</h3><Badge class="px-2.5 py-1 font-medium {task.priority === 'high' ? 'bg-danger/10 text-danger' : task.priority === 'medium' ? 'bg-warning/10 text-warning' : 'bg-surface-subtle text-ink-secondary'} border-0 leading-4 whitespace-normal">{$t(task.priority[0].toUpperCase() + task.priority.slice(1))}</Badge><Badge class="border-line-strong px-2.5 py-1 text-ink-secondary font-normal leading-4 whitespace-normal">{$t(task.visibility === 'private' ? 'Private' : 'Shared')}</Badge>{#if task.is_completed}<Badge class="bg-positive/10 px-2.5 py-1 text-positive border-0 font-normal leading-4 whitespace-normal">{$t('Completed')}</Badge>{/if}</div>
@@ -580,14 +580,14 @@
 								</div>
 								{#if checklistOpenId === task.id}
 									{#if task.checklist_items.length === 0}<EmptyState variant="compact" title={$t('No checklist items yet.')} class="mt-2" />{/if}
-									<ol class="mt-3 space-y-3">
+									<ol class="mt-3 divide-y divide-line border-y border-line">
 										{#each task.checklist_items as item, index (item.id)}
-											<Card as="li" variant="glass" id="task-{task.id}-checklist-item-{item.id}" class="rounded-xl p-3">
+											<li id="task-{task.id}-checklist-item-{item.id}" class="py-3">
 												{#if editingChecklistItemId === item.id}
 													<form class="grid gap-3 sm:grid-cols-2" onsubmit={(event) => void saveChecklistItem(event, task, item)}>
-										<Label variant="field" class="gap-0 sm:col-span-2"><span class="mb-1 block text-xs text-ink-muted">{$t('Checklist item')}</span><Input variant="glass" required maxlength={180} bind:value={checklistEditTitle} /></Label>
-										<Label variant="field" class="gap-0"><span class="mb-1 block text-xs text-ink-muted">{$t('Due date')}</span><Input variant="glass" type="datetime-local" bind:value={checklistEditDueInput} /></Label>
-										<Label variant="field" class="gap-0"><span class="mb-1 block text-xs text-ink-muted">{$t('Remind before due')}</span><NativeSelect.Root variant="glass" bind:value={checklistEditLead} disabled={!checklistEditDueInput}><option value="0">{$t('At due time')}</option><option value="15">15 {$t('minutes')}</option><option value="60">1 {$t('hour')}</option><option value="1440">1 {$t('day')}</option><option value="10080">1 {$t('week')}</option></NativeSelect.Root></Label>
+										<Label variant="field" class="gap-0 sm:col-span-2"><span class="mb-1 block text-xs text-ink-muted">{$t('Checklist item')}</span><Input variant="soft" required maxlength={180} bind:value={checklistEditTitle} /></Label>
+										<Label variant="field" class="gap-0"><span class="mb-1 block text-xs text-ink-muted">{$t('Due date')}</span><Input variant="soft" type="datetime-local" bind:value={checklistEditDueInput} /></Label>
+										<Label variant="field" class="gap-0"><span class="mb-1 block text-xs text-ink-muted">{$t('Remind before due')}</span><NativeSelect.Root variant="soft" bind:value={checklistEditLead} disabled={!checklistEditDueInput}><option value="0">{$t('At due time')}</option><option value="15">15 {$t('minutes')}</option><option value="60">1 {$t('hour')}</option><option value="1440">1 {$t('day')}</option><option value="10080">1 {$t('week')}</option></NativeSelect.Root></Label>
 														<div class="flex gap-2 sm:col-span-2"><Button variant="primary" type="submit" size="medium">{$t(ACTION_LABELS.save)}</Button><Button type="button" variant="ghost" size="medium" onclick={() => (editingChecklistItemId = null)}>{$t(ACTION_LABELS.cancel)}</Button></div>
 													</form>
 												{:else}
@@ -599,14 +599,14 @@
 										{#if task.can_edit_checklist && !task.is_completed}<div class="flex flex-wrap items-center gap-3"><div class="flex gap-1"><Button variant="ghost" size="small" aria-label={$t('Move up')} disabled={index === 0} onclick={() => void moveChecklistItem(task, item, -1)}>↑</Button><Button variant="ghost" size="small" aria-label={$t('Move down')} disabled={index === task.checklist_items.length - 1} onclick={() => void moveChecklistItem(task, item, 1)}>↓</Button></div><RowActions onEdit={() => editChecklistItem(item)} onDelete={() => { checklistDeleteTarget = { task, item }; checklistDeleteOpen = true; }} /></div>{/if}
 													</div>
 												{/if}
-											</Card>
+											</li>
 										{/each}
 									</ol>
 									{#if task.can_edit_checklist && !task.is_completed}
 										<form class="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2" onsubmit={(event) => void addChecklistItem(event, task)}>
-											<Label variant="field" class="gap-0 sm:col-span-2"><span class="mb-1 block text-xs text-ink-muted">{$t('New checklist item')}</span><Input variant="glass" required maxlength={180} bind:value={checklistTitle} placeholder={$t('e.g. Take a photo of the meter')} /></Label>
-											<Label variant="field" class="gap-0"><span class="mb-1 block text-xs text-ink-muted">{$t('Due date')}</span><Input variant="glass" type="datetime-local" bind:value={checklistDueInput} /></Label>
-							<Label variant="field" class="gap-0"><span class="mb-1 block text-xs text-ink-muted">{$t('Remind before due')}</span><NativeSelect.Root variant="glass" bind:value={checklistLead} disabled={!checklistDueInput}><option value="0">{$t('At due time')}</option><option value="15">15 {$t('minutes')}</option><option value="60">1 {$t('hour')}</option><option value="1440">1 {$t('day')}</option><option value="10080">1 {$t('week')}</option></NativeSelect.Root></Label>
+											<Label variant="field" class="gap-0 sm:col-span-2"><span class="mb-1 block text-xs text-ink-muted">{$t('New checklist item')}</span><Input variant="soft" required maxlength={180} bind:value={checklistTitle} placeholder={$t('e.g. Take a photo of the meter')} /></Label>
+											<Label variant="field" class="gap-0"><span class="mb-1 block text-xs text-ink-muted">{$t('Due date')}</span><Input variant="soft" type="datetime-local" bind:value={checklistDueInput} /></Label>
+							<Label variant="field" class="gap-0"><span class="mb-1 block text-xs text-ink-muted">{$t('Remind before due')}</span><NativeSelect.Root variant="soft" bind:value={checklistLead} disabled={!checklistDueInput}><option value="0">{$t('At due time')}</option><option value="15">15 {$t('minutes')}</option><option value="60">1 {$t('hour')}</option><option value="1440">1 {$t('day')}</option><option value="10080">1 {$t('week')}</option></NativeSelect.Root></Label>
 											<div class="sm:col-span-2"><Button size="medium" variant="primary" type="submit">{$t(ACTION_LABELS.add)}</Button></div>
 										</form>
 									{/if}
@@ -616,10 +616,10 @@
 								<div class="mt-4 border-t border-line pt-4"><p class="text-xs font-semibold text-ink-muted">{$t('Completion history')}</p>
 									{#if historyLoading[task.id]}<Skeleton variant="line" label={$t('Loading completion history…')} class="mt-2" />
 								{:else if historyErrors[task.id]}<ErrorState message={$t('Completion history could not be loaded.')} retry={() => void loadHistory(task.id, true)} class="mt-2" />
-								{:else if (histories[task.id] ?? []).length === 0}<EmptyState variant="compact" title={$t('No completed occurrences yet.')} class="mt-2" />{:else}<ol class="mt-3 space-y-3">{#each histories[task.id] as completion (completion.id)}<Card as="li" variant="inset" class="rounded-xl p-3"><div class="flex flex-wrap justify-between gap-2 text-sm text-ink-secondary"><span>{$t('Occurrence')} {formatNumber(completion.occurrence_number)} · {completion.completed_by ?? $t('Former member')}</span><time datetime={completion.completed_at}>{formatDateTime(completion.completed_at)}</time></div>{#if completion.checklist_items.length > 0}<ul class="mt-2 space-y-1 text-xs text-ink-muted">{#each completion.checklist_items as item, itemIndex (`${completion.id}-${itemIndex}`)}<li>{item.is_completed ? '✓' : '○'} {item.title}{#if item.completed_by} · {item.completed_by}{/if}</li>{/each}</ul>{/if}</Card>{/each}</ol>{/if}
+								{:else if (histories[task.id] ?? []).length === 0}<EmptyState variant="compact" title={$t('No completed occurrences yet.')} class="mt-2" />{:else}<ol class="mt-3 divide-y divide-line border-y border-line">{#each histories[task.id] as completion (completion.id)}<li class="py-3"><div class="flex flex-wrap justify-between gap-2 text-sm text-ink-secondary"><span>{$t('Occurrence')} {formatNumber(completion.occurrence_number)} · {completion.completed_by ?? $t('Former member')}</span><time datetime={completion.completed_at}>{formatDateTime(completion.completed_at)}</time></div>{#if completion.checklist_items.length > 0}<ul class="mt-2 space-y-1 text-xs text-ink-muted">{#each completion.checklist_items as item, itemIndex (`${completion.id}-${itemIndex}`)}<li>{item.is_completed ? '✓' : '○'} {item.title}{#if item.completed_by} · {item.completed_by}{/if}</li>{/each}</ul>{/if}</li>{/each}</ol>{/if}
 								</div>
 							{/if}
-						</Card>
+						</li>
 					{/each}
 				</ul>
 				<p class="mt-4 text-xs text-ink-subtle">{$t('Showing up to 200 visible tasks.')}</p>

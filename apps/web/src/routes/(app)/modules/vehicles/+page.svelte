@@ -148,7 +148,7 @@
 
 	{#if canView}
 		<section class="mt-8" aria-labelledby="vehicles-heading">
-			<div class="flex flex-wrap items-center justify-between gap-3"><div><h2 id="vehicles-heading" class="text-xl font-semibold text-ink">{$t("Your vehicles")}</h2><p class="mt-1 text-sm text-ink-muted">{$t("Private records are visible to their owner and explicitly authorized members.")}</p></div><Button type="button" variant="secondary" onclick={() => void loadVehicles()} disabled={loading} class="min-h-10 rounded-lg border-line-strong bg-transparent px-3 py-0 text-sm font-medium text-ink-secondary hover:not-disabled:bg-surface-subtle">{$t("Refresh")}</Button></div>
+			<div class="flex flex-wrap items-center justify-between gap-3"><div><h2 id="vehicles-heading" class="text-xl font-semibold text-ink">{$t("Your vehicles")}</h2><p class="mt-1 text-sm text-ink-muted">{$t("Private records are visible to their owner and explicitly authorized members.")}</p></div><Button size="small" type="button" variant="secondary" onclick={() => void loadVehicles()} disabled={loading} class="min-h-10">{$t("Refresh")}</Button></div>
 			{#if loading}
 				<Skeleton variant="list" label={$t("Loading vehicles…")} class="mt-5" />
 			{:else if loadError}
@@ -158,7 +158,7 @@
 			{:else}
 				<ul class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
 					{#each vehicles as vehicle (vehicle.id)}
-						<li><Card as="a" variant="glass" href={`/modules/vehicles/${vehicle.id}`} class="group flex min-h-40 flex-col justify-between rounded-[20px] p-5 transition hover:border-accent-ink/50 hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
+						<li><Card as="a" variant="surface" href={`/modules/vehicles/${vehicle.id}`} class="group flex min-h-40 flex-col justify-between  p-5 transition hover:border-accent-ink/50 hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
 							<span><span class="flex flex-wrap items-start justify-between gap-2"><span class="font-semibold text-ink">{vehicle.name}</span><Badge>{$t(visibilityLabel(vehicle.visibility))}</Badge></span><span class="mt-2 block text-sm text-ink-muted">{vehicle.make} {vehicle.model}{vehicle.model_year ? ` · ${vehicle.model_year}` : ''}</span><span class="mt-1 block text-xs capitalize text-ink-subtle">{vehicle.fuel_type} {$t("· odometer in")} {vehicle.odometer_unit}</span></span>
 							<span class="mt-5 inline-flex items-center gap-2 text-sm font-medium text-accent-ink group-hover:text-accent-ink">{$t("Open vehicle record")} <span aria-hidden="true">→</span></span>
 						</Card></li>
@@ -169,7 +169,7 @@
 				{:else if costComparisonError}
 					<ErrorState message={$t('Cost summary unavailable.')} retry={() => void loadCostComparison()} class="mt-6" />
 				{:else if costComparison?.vehicles.some((summary) => summary.currencies.length > 0)}
-					<Card variant="glass" class="mt-6 rounded-[20px] p-5 sm:p-6">
+					<Card variant="surface" class="mt-6  p-5 sm:p-6">
 						<div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="text-lg font-semibold text-ink">{$t("Annual cost comparison")}</h2><span class="text-sm tabular-nums text-ink-muted">{costComparison.year}</span></div>
 						<ul class="mt-4 divide-y divide-line">{#each costComparison.vehicles.filter((summary) => summary.currencies.length > 0) as summary (`${summary.vehicle.id}-${summary.year}`)}
 			<li class="grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"><a class="font-medium text-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink" href={`/modules/vehicles/${summary.vehicle.id}`}>{summary.vehicle.name}</a><div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">{#each summary.currencies as currency (currency.currency)}<span class="tabular-nums text-ink-secondary">{formatCurrency(currency.total, currency.currency, $numberLocale)}{#if currency.cost_per_km !== null}<span class="text-ink-muted"> · {formatCurrency(currency.cost_per_km, currency.currency, $numberLocale)}/{summary.distance_unit}</span>{/if}</span>{/each}</div></li>
@@ -187,14 +187,14 @@
 		<div>
 			<p class="mb-6 max-w-2xl text-sm leading-6 text-ink-muted">{$t("Choose the odometer unit before recording mileage. The unit is fixed once readings or maintenance mileage exist.")}</p>
 			<form id="vehicle-create-form" class="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4" onsubmit={createVehicle}>
-				<Label variant="field" class="block text-sm font-medium text-ink-secondary">{$t("Display name")}<Input variant="glass" bind:value={name} required maxlength={120} class="mt-2" placeholder={$t("Daily car")} /></Label>
-				<Label variant="field" class="block text-sm font-medium text-ink-secondary">{$t("Make")}<Input variant="glass" bind:value={make} required maxlength={80} class="mt-2" placeholder={$t("Volvo")} /></Label>
-				<Label variant="field" class="block text-sm font-medium text-ink-secondary">{$t("Model")}<Input variant="glass" bind:value={model} required maxlength={80} class="mt-2" placeholder="V60" /></Label>
-				<Label variant="field" class="block text-sm font-medium text-ink-secondary">{$t("Model year")} <span class="font-normal text-ink-subtle">{$t("(optional)")}</span><Input variant="glass" bind:value={() => modelYear, (value) => (modelYear = value == null ? '' : String(value))} type="number" min="1886" max="2200" class="mt-2" placeholder="2022" /></Label>
-				<div class="block text-sm font-[550] text-ink-secondary"><Label variant="field" for="vehicle-create-fuel-type" class="block">{$t("Fuel type")}</Label><NativeSelect.Root variant="glass" id="vehicle-create-fuel-type" bind:value={fuelType} class="mt-2">{#each vehicleFuelTypes as fuel}<NativeSelect.Option value={fuel.value}>{$t(fuel.label)}</NativeSelect.Option>{/each}</NativeSelect.Root></div>
-				<div class="block text-sm font-[550] text-ink-secondary"><Label variant="field" for="vehicle-create-odometer-unit" class="block">{$t("Odometer unit")}</Label><NativeSelect.Root variant="glass" id="vehicle-create-odometer-unit" bind:value={odometerUnit} class="mt-2"><NativeSelect.Option value="km">{$t("Kilometres · km")}</NativeSelect.Option><NativeSelect.Option value="mi">{$t("Miles · mi")}</NativeSelect.Option></NativeSelect.Root></div>
-				<div class="block text-sm font-[550] text-ink-secondary"><Label variant="field" for="vehicle-create-visibility" class="block">{$t("Visibility")}</Label><NativeSelect.Root variant="glass" id="vehicle-create-visibility" bind:value={visibility} class="mt-2">{#if canCreatePrivate}<NativeSelect.Option value="private">{$t("Private to me")}</NativeSelect.Option>{/if}{#if canCreateShared}<NativeSelect.Option value="household">{$t("Shared household vehicle")}</NativeSelect.Option>{/if}</NativeSelect.Root></div>
-				<div class="block text-sm font-medium text-ink-secondary sm:col-span-2"><Label variant="field" for="markdown-field-6">{$t("Description")} <span class="font-normal text-ink-subtle">{$t("(optional)")}</span></Label><MarkdownEditor id="markdown-field-6" bind:value={description} maxlength={2000} rows={2} class="mt-2 w-full rounded-[10px] border border-line-strong bg-page px-3 py-2.5 text-sm leading-6 text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("Context for this vehicle")} /></div>
+				<Label variant="field" class="block text-sm font-medium text-ink-secondary">{$t("Display name")}<Input variant="soft" bind:value={name} required maxlength={120} class="mt-2" placeholder={$t("Daily car")} /></Label>
+				<Label variant="field" class="block text-sm font-medium text-ink-secondary">{$t("Make")}<Input variant="soft" bind:value={make} required maxlength={80} class="mt-2" placeholder={$t("Volvo")} /></Label>
+				<Label variant="field" class="block text-sm font-medium text-ink-secondary">{$t("Model")}<Input variant="soft" bind:value={model} required maxlength={80} class="mt-2" placeholder="V60" /></Label>
+				<Label variant="field" class="block text-sm font-medium text-ink-secondary">{$t("Model year")} <span class="font-normal text-ink-subtle">{$t("(optional)")}</span><Input variant="soft" bind:value={() => modelYear, (value) => (modelYear = value == null ? '' : String(value))} type="number" min="1886" max="2200" class="mt-2" placeholder="2022" /></Label>
+				<div class="block text-sm font-[550] text-ink-secondary"><Label variant="field" for="vehicle-create-fuel-type" class="block">{$t("Fuel type")}</Label><NativeSelect.Root variant="soft" id="vehicle-create-fuel-type" bind:value={fuelType} class="mt-2">{#each vehicleFuelTypes as fuel}<NativeSelect.Option value={fuel.value}>{$t(fuel.label)}</NativeSelect.Option>{/each}</NativeSelect.Root></div>
+				<div class="block text-sm font-[550] text-ink-secondary"><Label variant="field" for="vehicle-create-odometer-unit" class="block">{$t("Odometer unit")}</Label><NativeSelect.Root variant="soft" id="vehicle-create-odometer-unit" bind:value={odometerUnit} class="mt-2"><NativeSelect.Option value="km">{$t("Kilometres · km")}</NativeSelect.Option><NativeSelect.Option value="mi">{$t("Miles · mi")}</NativeSelect.Option></NativeSelect.Root></div>
+				<div class="block text-sm font-[550] text-ink-secondary"><Label variant="field" for="vehicle-create-visibility" class="block">{$t("Visibility")}</Label><NativeSelect.Root variant="soft" id="vehicle-create-visibility" bind:value={visibility} class="mt-2">{#if canCreatePrivate}<NativeSelect.Option value="private">{$t("Private to me")}</NativeSelect.Option>{/if}{#if canCreateShared}<NativeSelect.Option value="household">{$t("Shared household vehicle")}</NativeSelect.Option>{/if}</NativeSelect.Root></div>
+				<div class="block text-sm font-medium text-ink-secondary sm:col-span-2"><Label variant="field" for="markdown-field-6">{$t("Description")} <span class="font-normal text-ink-subtle">{$t("(optional)")}</span></Label><MarkdownEditor id="markdown-field-6" bind:value={description} maxlength={2000} rows={2} class="mt-2 w-full rounded-xl border border-line-strong bg-page px-3 py-2.5 text-sm leading-6 text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("Context for this vehicle")} /></div>
 				<div class="sm:col-span-2 lg:col-span-4"><p class="text-xs leading-5 text-ink-subtle">{$t("Private vehicle, insurance, mileage and cost details are hidden from administrators unless the owner grants access.")}</p></div>
 			</form>
 		</div>
@@ -204,7 +204,7 @@
 			{/snippet}
 		</Modal>
 	{:else}
-		<Card as="p" variant="glass" class="mt-8 rounded-xl px-4 py-5 text-sm leading-6 text-ink-muted">{$t("Your account does not have permission to create a vehicle. Ask an administrator to grant it.")}</Card>
+		<Card as="p" variant="surface" class="mt-8  px-4 py-5 text-sm leading-6 text-ink-muted">{$t("Your account does not have permission to create a vehicle. Ask an administrator to grant it.")}</Card>
 	{/if}
 	<QuickRecordPicker bind:open={odometerPickerOpen} title={$t('Choose a vehicle')} description={$t('Choose a vehicle you can access to add an odometer reading.')} emptyMessage={$t('No vehicles are available to read. Create one or ask for read-only access.')} busy={loading} {loadError} onRetry={() => void loadVehicles()} records={vehicles.map((vehicle) => ({ id: vehicle.id, label: [vehicle.name, vehicle.make, vehicle.model].filter(Boolean).join(' · ') }))} onSelect={(id) => void goto(`/modules/vehicles/${id}?new=odometer`)} />
 </section>

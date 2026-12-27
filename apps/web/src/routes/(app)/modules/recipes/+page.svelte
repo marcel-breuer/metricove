@@ -190,10 +190,10 @@ import { formatNumber } from '#lib/number-format';
 	<section aria-labelledby="recipe-list-title" class="space-y-6">
 		<div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:items-end">
 			<Label variant="field" class="block gap-0">{$t("Search recipes and ingredients")}
-				<Input variant="glass" bind:value={search} type="search" placeholder={$t("Try tomato, soup or breakfast")} class="mt-1.5" />
+				<Input variant="soft" bind:value={search} type="search" placeholder={$t("Try tomato, soup or breakfast")} class="mt-1.5" />
 			</Label>
 			<Label variant="field" class="block gap-0">{$t("Category")}
-				<NativeSelect.Root variant="glass" bind:value={categoryFilter} class="mt-1.5">
+				<NativeSelect.Root variant="soft" bind:value={categoryFilter} class="mt-1.5">
 					<NativeSelect.Option value="all">{$t("All categories")}</NativeSelect.Option>
 					{#each categories as recipeCategory}<NativeSelect.Option value={recipeCategory}>{recipeCategory}</NativeSelect.Option>{/each}
 				</NativeSelect.Root>
@@ -222,7 +222,7 @@ import { formatNumber } from '#lib/number-format';
 		{:else}
 			<ul class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
 				{#each visibleRecipes as recipe (recipe.id)}
-					<Card as="li" variant="glass" class="flex min-w-0 flex-col overflow-hidden">
+					<Card as="li" variant="surface" class="flex min-w-0 flex-col overflow-hidden">
 						{#if recipe.photo_url}{#if recipe.photo_is_pdf}<a href={recipe.photo_url} target="_blank" rel="noreferrer" class="flex aspect-[16/9] items-center gap-3 border-b border-line bg-surface-subtle px-5 text-sm font-medium text-ink-secondary hover:text-accent-ink">{$t('Open recipe PDF')}<Badge class="rounded border-line-strong px-2 py-1 text-xs text-ink-muted">PDF</Badge></a>{:else}<img src={recipe.photo_url} alt={$t('Photo of {title}', { title: recipe.title })} loading="lazy" class="aspect-[16/9] w-full border-b border-line object-cover" />{/if}{/if}
 						<div class="flex flex-1 flex-col gap-3 p-5">
 							<div class="flex items-start justify-between gap-3">
@@ -261,11 +261,11 @@ import { formatNumber } from '#lib/number-format';
 				</div>
 				<form onsubmit={importRecipe} class="space-y-4">
 					{#if importType === 'url'}
-						<Label variant="field"><span class="{fieldLabel}">{$t('Recipe page URL')}</span><Input variant="glass" bind:value={importUrl} type="url" required maxlength={2048} placeholder="https://example.com/recipe" /></Label>
+						<Label variant="field"><span class="{fieldLabel}">{$t('Recipe page URL')}</span><Input variant="soft" bind:value={importUrl} type="url" required maxlength={2048} placeholder="https://example.com/recipe" /></Label>
 					{:else}
 						<Label variant="field"><span class="{fieldLabel}">{$t('Recipe PDF')}</span><Input variant="file" type="file" accept="application/pdf,.pdf" required onchange={chooseImportFile} /><span class="text-xs text-ink-muted">{$t('PDF up to 10 MB; scanned PDFs are not supported yet.')}</span></Label>
 					{/if}
-					<div class="grid gap-2"><Label variant="field" for="recipe-import-visibility"><span class="{fieldLabel}">{$t('Save as')}</span></Label><NativeSelect.Root variant="glass" id="recipe-import-visibility" bind:value={importVisibility}>{#each formVisibilityOptions as option}<NativeSelect.Option value={option}>{$t(option === 'private' ? 'Private' : 'Household')}</NativeSelect.Option>{/each}</NativeSelect.Root></div>
+					<div class="grid gap-2"><Label variant="field" for="recipe-import-visibility"><span class="{fieldLabel}">{$t('Save as')}</span></Label><NativeSelect.Root variant="soft" id="recipe-import-visibility" bind:value={importVisibility}>{#each formVisibilityOptions as option}<NativeSelect.Option value={option}>{$t(option === 'private' ? 'Private' : 'Household')}</NativeSelect.Option>{/each}</NativeSelect.Root></div>
 					{#if importError}<Notice tone="error" message={importError} />{/if}
 					<Button type="submit" fullWidth disabled={importBusy || (importType === 'pdf' && !importFile)}>{$t(importBusy ? 'Reading recipe…' : 'Parse recipe')}</Button>
 				</form>

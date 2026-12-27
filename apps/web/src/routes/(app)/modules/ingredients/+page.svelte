@@ -264,16 +264,16 @@
 	{#if message}<Notice tone="success" message={message} />{/if}
 	{#if error}<Notice tone="error" message={error} />{/if}
 	{#if !shell.loading && !canView}
-		<Card variant="glass" class="p-6 text-sm text-ink-secondary">{$t('Ingredient catalog access is not enabled for your account.')}</Card>
+		<Card variant="surface" class="p-6 text-sm text-ink-secondary">{$t('Ingredient catalog access is not enabled for your account.')}</Card>
 	{:else}
 		<label class="grid gap-2 text-sm font-medium text-ink-secondary" for="ingredient-catalog-search">
 			{$t('Search ingredients')}
-			<Input id="ingredient-catalog-search" variant="glass" bind:value={search} oninput={searchChanged} maxlength={180} placeholder={$t('Search ingredients')} />
+			<Input id="ingredient-catalog-search" variant="soft" bind:value={search} oninput={searchChanged} maxlength={180} placeholder={$t('Search ingredients')} />
 		</label>
 		<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 			<label class="grid gap-2 text-sm font-medium text-ink-secondary" for="ingredient-catalog-usage">
 				{$t('Usage')}
-				<NativeSelect.Root id="ingredient-catalog-usage" variant="glass" bind:value={usage} onchange={resetCatalogPage}>
+				<NativeSelect.Root id="ingredient-catalog-usage" variant="soft" bind:value={usage} onchange={resetCatalogPage}>
 					<NativeSelect.Option value="all">{$t('All ingredients')}</NativeSelect.Option>
 					<NativeSelect.Option value="used">{$t('With visible references')}</NativeSelect.Option>
 					<NativeSelect.Option value="unused">{$t('Without visible references')}</NativeSelect.Option>
@@ -281,14 +281,14 @@
 			</label>
 			<label class="grid gap-2 text-sm font-medium text-ink-secondary" for="ingredient-catalog-sort">
 				{$t('Sort by name')}
-				<NativeSelect.Root id="ingredient-catalog-sort" variant="glass" bind:value={sort} onchange={resetCatalogPage}>
+				<NativeSelect.Root id="ingredient-catalog-sort" variant="soft" bind:value={sort} onchange={resetCatalogPage}>
 					<NativeSelect.Option value="asc">{$t('Name A–Z')}</NativeSelect.Option>
 					<NativeSelect.Option value="desc">{$t('Name Z–A')}</NativeSelect.Option>
 				</NativeSelect.Root>
 			</label>
 			<label class="grid gap-2 text-sm font-medium text-ink-secondary" for="ingredient-catalog-page-size">
 				{$t('Items per page')}
-				<NativeSelect.Root id="ingredient-catalog-page-size" variant="glass" bind:value={pageSize} onchange={resetCatalogPage}>
+				<NativeSelect.Root id="ingredient-catalog-page-size" variant="soft" bind:value={pageSize} onchange={resetCatalogPage}>
 					<NativeSelect.Option value="25">25</NativeSelect.Option>
 					<NativeSelect.Option value="50">50</NativeSelect.Option>
 					<NativeSelect.Option value="100">100</NativeSelect.Option>
@@ -296,7 +296,7 @@
 			</label>
 		</div>
 		{#if pagination.total > 0}<p class="text-sm text-ink-muted" aria-live="polite">{$t('Showing {start}–{end} of {total} ingredients', { start: formatNumber((catalogPage - 1) * Number(pageSize) + 1), end: formatNumber(Math.min(catalogPage * Number(pageSize), pagination.total)), total: formatNumber(pagination.total) })}</p>{/if}
-		<Card variant="glass" class="overflow-hidden">
+		<Card variant="surface" class="overflow-hidden">
 			{#if loading}
 				<Skeleton variant="list" label={$t('Loading ingredients…')} class="p-6" />
 			{:else if loadError}
@@ -339,8 +339,8 @@
 	<Modal bind:open={editOpen} title={$t('Rename ingredient')} description={editing.name}>
 		<Notice tone="warning" message={recipeImpact(editing)} class="mb-4" />
 		<form id="ingredient-rename-form" onsubmit={saveEdit} class="grid gap-4 sm:grid-cols-2">
-			<label class="grid gap-2 text-sm font-medium text-ink-secondary" for="ingredient-name">{$t('Ingredient name')}<Input id="ingredient-name" variant="glass" bind:value={editName} required maxlength={180} /></label>
-			<label class="grid gap-2 text-sm font-medium text-ink-secondary" for="ingredient-category">{$t('Category')} <span class="font-normal text-ink-muted">{$t('optional')}</span><Input id="ingredient-category" variant="glass" bind:value={editCategory} maxlength={80} /></label>
+			<label class="grid gap-2 text-sm font-medium text-ink-secondary" for="ingredient-name">{$t('Ingredient name')}<Input id="ingredient-name" variant="soft" bind:value={editName} required maxlength={180} /></label>
+			<label class="grid gap-2 text-sm font-medium text-ink-secondary" for="ingredient-category">{$t('Category')} <span class="font-normal text-ink-muted">{$t('optional')}</span><Input id="ingredient-category" variant="soft" bind:value={editCategory} maxlength={80} /></label>
 		</form>
 		{#if collisionTarget}
 			<Notice tone="warning" message={$t('This name matches an existing ingredient: {name}.', { name: collisionTarget.name })} class="mt-4" />
@@ -359,11 +359,11 @@
 		{#if error}<Notice tone="error" message={error} class="mb-4" />{/if}
 		<label class="mb-4 grid gap-2 text-sm font-medium text-ink-secondary" for="ingredient-merge-search">
 			{$t('Find target ingredient')}
-			<Input id="ingredient-merge-search" variant="glass" bind:value={mergeSearch} oninput={searchMergeTargets} maxlength={180} placeholder={$t('Search ingredients')} />
+			<Input id="ingredient-merge-search" variant="soft" bind:value={mergeSearch} oninput={searchMergeTargets} maxlength={180} placeholder={$t('Search ingredients')} />
 		</label>
 		<label class="grid gap-2 text-sm font-medium text-ink-secondary" for="ingredient-merge-target">
 			{$t('Merge into')}
-			<select id="ingredient-merge-target" class="min-h-11 rounded-[10px] border border-control-line bg-control px-3 py-2 text-base text-ink focus:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink" bind:value={mergeTargetId}>
+			<select id="ingredient-merge-target" class="min-h-11 rounded-xl border border-control-line bg-control px-3 py-2 text-base text-ink focus:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink" bind:value={mergeTargetId}>
 				{#each mergeCandidates.filter((item) => item.id !== mergeSource?.id) as ingredient (ingredient.id)}<option value={ingredient.id}>{ingredient.name}</option>{/each}
 			</select>
 		</label>

@@ -171,9 +171,9 @@
 		{/snippet}
 	</PageHeading>
 	{#if onboarding && !onboarding.dismissed && onboarding.steps.length > 0}
-		<Card as="section" variant="glass" class="mt-6 p-5 sm:p-6" aria-labelledby="onboarding-title">
+		<Card as="section" variant="surface" class="mt-6 p-5 sm:p-6" aria-labelledby="onboarding-title">
 			<div class="flex items-start justify-between gap-4"><div><p class="text-sm font-medium text-accent-ink">{$t('Getting started')}</p><h2 id="onboarding-title" class="mt-1 text-xl font-semibold text-ink">{$t('Your setup checklist')}</h2></div><Button size="small" variant="ghost" type="button" onclick={() => void setOnboardingDismissed(true)}>{$t('Dismiss')}</Button></div>
-			<ul class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{#each onboarding.steps as step (step.key)}<li><a href={step.href} class="flex min-h-12 items-center gap-3 rounded-xl border border-line bg-page px-3 py-2 text-sm hover:bg-surface-subtle"><span aria-hidden="true" class="grid size-6 shrink-0 place-items-center rounded-full border border-line text-xs">{step.done ? '✓' : '○'}</span><span class={step.done ? 'text-ink-muted line-through' : 'font-medium text-ink'}>{$t(step.label)}</span></a></li>{/each}</ul>
+			<ul class="mt-4 grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3">{#each onboarding.steps as step (step.key)}<li><a href={step.href} class="flex min-h-12 items-center gap-3 border-b border-line px-2 py-2 text-sm transition-colors hover:bg-surface-subtle"><span aria-hidden="true" class="grid size-6 shrink-0 place-items-center rounded-full border border-line text-xs">{step.done ? '✓' : '○'}</span><span class={step.done ? 'text-ink-muted line-through' : 'font-medium text-ink'}>{$t(step.label)}</span></a></li>{/each}</ul>
 		</Card>
 	{/if}
 
@@ -200,7 +200,7 @@
 			{#each visibleWidgets as widget (widget.key)}
 				{@const cardClass = widget.size === 'large' ? 'min-w-0 p-4 sm:p-5 lg:col-span-2' : 'min-w-0 p-4 sm:p-5'}
 				{#if widget.key === 'due' && dashboard.cards.due}
-					<Card as="section" variant="glass" class={cardClass} aria-labelledby="today-due-heading">
+					<Card as="section" variant="surface" class={cardClass} aria-labelledby="today-due-heading">
 						<header class="flex items-start justify-between gap-3">
 							<div><h2 id="today-due-heading" class="text-lg font-semibold text-ink">{$t('Due')}</h2><p class="mt-1 text-sm text-ink-muted">{$t('Overdue, today and the next few days')}</p></div>
 							{#if dashboard.cards.due.tasks.length + dashboard.cards.due.reminders.length > 0}<span class="rounded-lg border border-line bg-page px-2.5 py-1 text-xs tabular-nums text-ink-muted">{formatNumber(dashboard.cards.due.tasks.length + dashboard.cards.due.reminders.length, { locale: $numberLocale })}</span>{/if}
@@ -225,7 +225,7 @@
 						{/if}
 					</Card>
 				{:else if widget.key === 'meals' && dashboard.cards.meals}
-					<Card as="section" variant="glass" class={cardClass} aria-labelledby="today-meals-heading">
+					<Card as="section" variant="surface" class={cardClass} aria-labelledby="today-meals-heading">
 						<header class="flex items-center justify-between gap-3"><h2 id="today-meals-heading" class="text-lg font-semibold text-ink">{$t('Meals today')}</h2><Button href="/modules/meal_planning" size="small" variant="ghost">{$t('Meal plan')}</Button></header>
 						{#if dashboard.cards.meals.slots.length === 0}
 							<EmptyState variant="compact" title={$t('Nothing is planned for today.')} class="mt-4" />
@@ -238,12 +238,12 @@
 						{/if}
 					</Card>
 				{:else if widget.key === 'shopping' && dashboard.cards.shopping}
-					<Card as="section" variant="glass" class={cardClass} aria-labelledby="today-shopping-heading">
+					<Card as="section" variant="surface" class={cardClass} aria-labelledby="today-shopping-heading">
 						<header class="flex flex-wrap items-center justify-between gap-3">
 							<h2 id="today-shopping-heading" class="text-lg font-semibold text-ink">{$t('Shopping')}</h2>
 							{#if dashboard.cards.shopping.lists.length > 1}
 								<label class="sr-only" for="today-shopping-list">{$t('Active shopping list')}</label>
-								<NativeSelect.Root id="today-shopping-list" variant="glass" bind:value={activeListId} onchange={() => void loadDashboard(Number(activeListId))} class="max-w-52 text-sm">
+								<NativeSelect.Root id="today-shopping-list" variant="soft" bind:value={activeListId} onchange={() => void loadDashboard(Number(activeListId))} class="max-w-52 text-sm">
 									{#each dashboard.cards.shopping.lists as list (list.id)}<NativeSelect.Option value={String(list.id)}>{list.name}</NativeSelect.Option>{/each}
 								</NativeSelect.Root>
 							{:else if dashboard.cards.shopping.active_list}
@@ -265,7 +265,7 @@
 						{/if}
 					</Card>
 				{:else if widget.key === 'pantry' && dashboard.cards.pantry}
-					<Card as="section" variant="glass" class={cardClass} aria-labelledby="today-pantry-heading">
+					<Card as="section" variant="surface" class={cardClass} aria-labelledby="today-pantry-heading">
 						<header class="flex items-center justify-between gap-3"><h2 id="today-pantry-heading" class="text-lg font-semibold text-ink">{$t('Expiring soon')}</h2><Button href="/modules/pantry" size="small" variant="ghost">{$t('Pantry')}</Button></header>
 						{#if dashboard.cards.pantry.items.length === 0}
 							<EmptyState variant="compact" title={$t('No pantry items expire in the next seven days.')} class="mt-4" />
@@ -278,7 +278,7 @@
 						{/if}
 					</Card>
 				{:else if widget.key === 'readings' && dashboard.cards.readings}
-					<Card as="section" variant="glass" class={cardClass} aria-labelledby="today-readings-heading">
+					<Card as="section" variant="surface" class={cardClass} aria-labelledby="today-readings-heading">
 						<header class="flex flex-wrap items-center justify-between gap-3"><h2 id="today-readings-heading" class="text-lg font-semibold text-ink">{$t('Latest readings')}</h2><div class="flex flex-wrap gap-2">{#if dashboard.cards.readings.can_add_utility}<Button href="/modules/utilities?new=reading" size="small" variant="secondary">{$t('Add meter reading')}</Button>{/if}{#if dashboard.cards.readings.can_add_vehicle}<Button href="/modules/vehicles?new=odometer" size="small" variant="secondary">{$t('Add odometer reading')}</Button>{/if}</div></header>
 						{#if (dashboard.cards.readings.utilities?.length ?? 0) + (dashboard.cards.readings.vehicles?.length ?? 0) === 0}
 							<EmptyState variant="compact" title={$t('No readings have been recorded yet.')} class="mt-4" />
@@ -294,7 +294,7 @@
 						{/if}
 					</Card>
 				{:else if widget.key === 'analytics' && dashboard.cards.analytics?.widgets.length}
-					<Card as="section" variant="glass" class={cardClass} aria-labelledby="today-analytics-heading">
+					<Card as="section" variant="surface" class={cardClass} aria-labelledby="today-analytics-heading">
 						<header class="flex items-center justify-between gap-3"><div><h2 id="today-analytics-heading" class="text-lg font-semibold text-ink">{$t('Pinned analytics')}</h2><p class="mt-1 text-sm text-ink-muted">{$t('Charts you have saved to your private dashboard.')}</p></div><Button href="/modules/analytics" size="small" variant="ghost">{$t('Open Analytics')}</Button></header>
 						<div class="mt-4 grid gap-3 sm:grid-cols-2 {widget.size === 'large' ? 'xl:grid-cols-3' : ''}">
 							{#each dashboard.cards.analytics.widgets.slice(0, 6) as widget (widget.id)}

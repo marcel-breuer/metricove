@@ -8,7 +8,7 @@
 	import { onMount } from 'svelte';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 
-	const inputClass = 'min-h-0 w-full rounded-[10px] border border-line-strong bg-page! px-3 py-2.5 text-ink shadow-none! outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20';
+	const inputClass = 'min-h-0 w-full rounded-xl border border-line-strong bg-page! px-3 py-2.5 text-ink shadow-none! outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20';
 
 	let email = '';
 	let message = '';
@@ -72,7 +72,7 @@
 			Metricove
 		</a>
 
-		<Card as="section" variant="glass" class="my-auto rounded-[20px] p-6 sm:p-8">
+		<Card as="section" variant="surface" class="my-auto  p-6 sm:p-8">
 			<p class="text-sm font-medium text-ink-muted">{$t("Account recovery")}</p>
 			<h1 class="mt-3 text-3xl font-semibold tracking-tight">{$t("Reset your password")}</h1>
 			<p class="mt-3 text-sm leading-6 text-ink-secondary">{$t("Enter your account email. If it matches an account, we will send a reset link.")}</p>
@@ -80,7 +80,7 @@
 			<form class="mt-8 space-y-5" onsubmit={requestReset}>
 				<div>
 					<Label variant="field" for="email" class="mb-2 block text-sm font-medium text-ink-secondary">{$t("Email address")}</Label>
-					<Input variant="glass" id="email" name="email" type="email" autocomplete="email" bind:value={email} required maxlength={255} class={inputClass} />
+					<Input variant="soft" id="email" name="email" type="email" autocomplete="email" bind:value={email} required maxlength={255} class={inputClass} />
 				</div>
 				{#if message}
 					<Notice tone="success" message={message} />

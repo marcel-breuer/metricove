@@ -4,7 +4,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { cn } from '#lib/utils.js';
 
-	const variants = { primary: 'default', secondary: 'secondary', ghost: 'ghost', danger: 'destructive' } as const;
+	const variants = { primary: 'default', secondary: 'secondary', ghost: 'ghost', danger: 'danger', destructive: 'destructive' } as const;
 	const sizes = { small: 'sm', medium: 'default', large: 'lg' } as const;
 
 	type Props = Omit<HTMLButtonAttributes, 'class'> & {

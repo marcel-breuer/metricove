@@ -761,7 +761,7 @@
 		{:else}
 		<div class="grid gap-5 lg:grid-cols-[minmax(0,min(17rem,30%))_minmax(0,1fr)]">
 			<aside class="space-y-4">
-				<Card as="section" variant="glass" class="overflow-hidden p-0" aria-labelledby="shopping-list-heading">
+				<Card as="section" variant="surface" class="overflow-hidden p-0" aria-labelledby="shopping-list-heading">
 					<div class="flex items-center justify-between gap-3 px-4 py-3">
 						<h2 id="shopping-list-heading" class="text-sm font-semibold text-ink">{$t("Your lists")}</h2>
 						{#if lists.length >= 80}<span class="shrink-0 text-xs tabular-nums text-ink-subtle">{$t('{count} of 100', { count: lists.length })}</span>{/if}
@@ -800,11 +800,11 @@
 								<IngredientCombobox bind:inputRef={quickNameInput} bind:value={quickName} bind:ingredientId={quickIngredientId} label={$t('Item')} maxlength={180} required placeholder={$t("Apples, olive oil…")} class="mt-1.5" />
 							</label>
 							<label class="text-xs font-medium text-ink-muted">{$t("Quantity")}
-								<Input variant="glass" bind:value={quickQuantity} type="text" inputmode="decimal" maxlength={15} placeholder={$t('e.g. 2')} aria-invalid={quickPairError === 'quantity'} aria-describedby={quickPairError === 'quantity' ? 'shopping-quick-quantity-error' : undefined} class="mt-1.5 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink placeholder:text-ink-subtle focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
+								<Input variant="soft" bind:value={quickQuantity} type="text" inputmode="decimal" maxlength={15} placeholder={$t('e.g. 2')} aria-invalid={quickPairError === 'quantity'} aria-describedby={quickPairError === 'quantity' ? 'shopping-quick-quantity-error' : undefined} class="mt-1.5 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink placeholder:text-ink-subtle focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
 								{#if quickPairError === 'quantity'}<span id="shopping-quick-quantity-error" class="mt-1 block text-xs text-danger">{$t('Enter both a quantity and its unit, or leave both empty.')}</span>{/if}
 							</label>
 							<label class="text-xs font-medium text-ink-muted">{$t("Unit")}
-								<NativeSelect.Root variant="glass" bind:value={quickUnit} aria-invalid={quickPairError === 'unit'} aria-describedby={quickPairError === 'unit' ? 'shopping-quick-unit-error' : undefined} class="mt-1.5 w-full">
+								<NativeSelect.Root variant="soft" bind:value={quickUnit} aria-invalid={quickPairError === 'unit'} aria-describedby={quickPairError === 'unit' ? 'shopping-quick-unit-error' : undefined} class="mt-1.5 w-full">
 									<NativeSelect.Option value="">{$t('No unit')}</NativeSelect.Option>
 									{@const unitGroups = groupedMeasurementUnitOptions(quickUnit, unitOptions, $uiLanguage)}
 									{#each unitGroups.common as option (option)}<NativeSelect.Option value={option}>{unitLabel(option, $uiLanguage)}</NativeSelect.Option>{/each}
@@ -820,7 +820,7 @@
 					{/if}
 
 					{#if activeList.can_add_items}
-						<Card as="section" variant="glass" class="border-accent-ink/25 p-4 sm:p-5" aria-labelledby="meal-suggestions-title">
+						<Card as="section" variant="surface" class="p-4 sm:p-5" aria-labelledby="meal-suggestions-title">
 							<div>
 								<p class="text-xs font-semibold text-accent-ink">{$t("From the weekly plan")}</p>
 								<h2 id="meal-suggestions-title" class="mt-1 text-lg font-semibold text-ink">{$t("Add ingredients from the weekly plan")}</h2>
@@ -828,9 +828,9 @@
 							</div>
 							<form onsubmit={previewMealSuggestions} class="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
 								<label class="block text-xs font-medium text-ink-muted">{$t("Week starting Monday")}
-									<Input variant="glass" bind:value={suggestionWeekStart} onchange={invalidateMealPreview} type="date" required class="mt-1.5 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
+									<Input variant="soft" bind:value={suggestionWeekStart} onchange={invalidateMealPreview} type="date" required class="mt-1.5 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
 								</label>
-								<Button variant="ghost" type="submit" disabled={suggestionLoading || suggestionImporting} class="min-h-11 rounded-xl border border-accent-ink/40 px-4 text-sm font-semibold text-accent-ink hover:bg-accent/10 disabled:opacity-60">{$t(suggestionLoading ? 'Preparing…' : 'Review suggestions')}</Button>
+								<Button variant="secondary" type="submit" disabled={suggestionLoading || suggestionImporting} class="min-h-11 rounded-xl px-4 text-sm font-semibold disabled:opacity-60">{$t(suggestionLoading ? 'Preparing…' : 'Review suggestions')}</Button>
 							</form>
 
 							{#if suggestionLoading}
@@ -855,7 +855,7 @@
 											<li class="grid min-h-12 grid-cols-[auto_minmax(0,1fr)_5.5rem_3.5rem] items-center gap-3 py-1.5">
 												<Checkbox checked={selectedSuggestionIds.includes(suggestion.id)} onCheckedChange={(checked) => setSuggestionSelected(suggestion.id, checked)} aria-label={$t('Select {item}', { item: suggestion.name })} class="size-4 shrink-0" />
 												<span class="min-w-0 break-words text-sm font-medium text-ink">{suggestion.name}</span>
-												<Input variant="glass" bind:value={suggestionQuantities[suggestion.id]} type="text" inputmode="decimal" autocomplete="off" aria-label={$t('Quantity to add for {item}', { item: suggestion.name })} class="min-h-9 w-full rounded-md border border-line-strong bg-page px-2 text-right text-sm tabular-nums text-ink focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
+												<Input variant="soft" bind:value={suggestionQuantities[suggestion.id]} type="text" inputmode="decimal" autocomplete="off" aria-label={$t('Quantity to add for {item}', { item: suggestion.name })} class="min-h-9 w-full rounded-md border border-line-strong bg-page px-2 text-right text-sm tabular-nums text-ink focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
 												<span class="truncate text-sm text-ink-subtle">{displayUnit(suggestion.unit)}</span>
 											</li>
 										{/each}
@@ -872,7 +872,7 @@
 						</Card>
 					{/if}
 
-					<Card variant="glass">
+					<Card variant="surface">
 						<header class="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
 							<div class="min-w-0">
 								<div class="flex flex-wrap items-center gap-2">
@@ -883,26 +883,26 @@
 							</div>
 							<div class="flex flex-wrap items-center gap-2">
 								<label class="sr-only" for="shopping-filter">{$t("Show items")}</label>
-								<NativeSelect.Root variant="glass" id="shopping-filter" bind:value={filter} class="w-fit [&>select]:min-h-10 [&>select]:w-auto [&>select]:px-3 [&>select]:py-1 [&>select]:text-xs max-sm:[&>select]:text-base">
+								<NativeSelect.Root variant="soft" id="shopping-filter" bind:value={filter} class="w-fit [&>select]:min-h-10 [&>select]:w-auto [&>select]:px-3 [&>select]:py-1 [&>select]:text-xs max-sm:[&>select]:text-base">
 									<NativeSelect.Option value="open">{$t("To buy")}</NativeSelect.Option>
 									<NativeSelect.Option value="checked">{$t("Checked")}</NativeSelect.Option>
 									<NativeSelect.Option value="all">{$t("All items")}</NativeSelect.Option>
 								</NativeSelect.Root>
 								<label class="sr-only" for="shopping-sort">{$t("Sort items")}</label>
-								<NativeSelect.Root variant="glass" id="shopping-sort" bind:value={sortMode} class="w-fit [&>select]:min-h-10 [&>select]:w-auto [&>select]:px-3 [&>select]:py-1 [&>select]:text-xs max-sm:[&>select]:text-base">
+								<NativeSelect.Root variant="soft" id="shopping-sort" bind:value={sortMode} class="w-fit [&>select]:min-h-10 [&>select]:w-auto [&>select]:px-3 [&>select]:py-1 [&>select]:text-xs max-sm:[&>select]:text-base">
 									<NativeSelect.Option value="manual">{$t("List order")}</NativeSelect.Option>
 									<NativeSelect.Option value="name">{$t("Name A–Z")}</NativeSelect.Option>
 								</NativeSelect.Root>
 								<Button variant={shoppingMode ? 'primary' : 'ghost'} type="button" aria-pressed={shoppingMode} onclick={() => { shoppingMode = !shoppingMode; checkedExpanded = false; if (shoppingMode) filter = 'all'; }} class="min-h-11 rounded-lg px-3 text-xs sm:min-h-10">{$t(shoppingMode ? 'Exit shopping mode' : 'Shopping mode')}</Button>
 								{#if activeList.can_edit}
-									<Button variant="ghost" type="button" onclick={() => (renameModalOpen = true)} class="min-h-10 rounded-lg border border-line-strong px-3 text-xs text-ink-secondary hover:border-accent-ink/60">{$t("Rename list")}</Button>
+									<Button size="small" variant="secondary" type="button" onclick={() => (renameModalOpen = true)} class="min-h-10">{$t("Rename list")}</Button>
 								{/if}
 				{#if canAddToPantry && activeList.can_edit && checkedItems.some((item) => !item.pantry_received)}
-					<Button variant="ghost" type="button" onclick={() => askToAddToPantry(checkedItems)} class="min-h-10 rounded-lg border border-line-strong px-3 text-xs text-ink-secondary hover:border-accent-ink/60">{$t('Add checked items to pantry')}</Button>
+					<Button size="small" variant="secondary" type="button" onclick={() => askToAddToPantry(checkedItems)} class="min-h-10">{$t('Add checked items to pantry')}</Button>
 				{/if}
 							</div>
 						</header>
-						{#if activeList.can_edit}<Modal bind:open={renameModalOpen} title={$t('Rename shopping list')}><form onsubmit={renameList} class="space-y-4"><label class="block text-sm font-medium text-ink-secondary" for="shopping-list-name">{$t('List name')}<Input variant="glass" id="shopping-list-name" bind:value={activeList.name} maxlength={160} required class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink max-sm:text-base" /></label><Button variant="ghost" type="submit" disabled={saving} class="min-h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent">{$t('Rename')}</Button></form></Modal>{/if}
+						{#if activeList.can_edit}<Modal bind:open={renameModalOpen} title={$t('Rename shopping list')}><form onsubmit={renameList} class="space-y-4"><label class="block text-sm font-medium text-ink-secondary" for="shopping-list-name">{$t('List name')}<Input variant="soft" id="shopping-list-name" bind:value={activeList.name} maxlength={160} required class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink max-sm:text-base" /></label><Button variant="ghost" type="submit" disabled={saving} class="min-h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent">{$t('Rename')}</Button></form></Modal>{/if}
 
 						{#if visibleGroups.length || (shoppingMode && checkedItems.length > 0 && filter === 'all')}
 							<div class="divide-y divide-line">
@@ -922,10 +922,10 @@
 											<div class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
 												{#if item.is_checked}
 													<Button variant="ghost" type="button" onclick={() => void setChecked(item, false)} class="min-h-10 rounded-lg border border-accent-ink/30 px-2.5 text-xs font-medium text-accent-ink hover:bg-accent/10">{$t("Put back")}</Button>
-													{#if canAddToPantry && !item.pantry_received}<Button variant="ghost" type="button" onclick={() => askToAddToPantry([item])} class="min-h-10 rounded-lg border border-line-strong px-2.5 text-xs text-ink-secondary hover:border-accent-ink/60">{$t('Add to pantry')}</Button>{/if}
+													{#if canAddToPantry && !item.pantry_received}<Button size="small" variant="secondary" type="button" onclick={() => askToAddToPantry([item])} class="min-h-10">{$t('Add to pantry')}</Button>{/if}
 												{:else}
-												<Button variant="ghost" type="button" disabled={shoppingMode || sortMode !== 'manual' || groupEdges.first.has(item.id)} onclick={() => void moveItem(item, 'up')} aria-label={$t('Move {item} up', { item: item.name })} class="min-h-10 w-10 rounded-lg border border-line-strong text-sm text-ink-secondary hover:border-accent-ink/60 disabled:opacity-30">↑</Button>
-												<Button variant="ghost" type="button" disabled={shoppingMode || sortMode !== 'manual' || groupEdges.last.has(item.id)} onclick={() => void moveItem(item, 'down')} aria-label={$t('Move {item} down', { item: item.name })} class="min-h-10 w-10 rounded-lg border border-line-strong text-sm text-ink-secondary hover:border-accent-ink/60 disabled:opacity-30">↓</Button>
+												<Button size="small" variant="secondary" type="button" disabled={shoppingMode || sortMode !== 'manual' || groupEdges.first.has(item.id)} onclick={() => void moveItem(item, 'up')} aria-label={$t('Move {item} up', { item: item.name })} class="min-h-10 w-10 disabled:opacity-30">↑</Button>
+												<Button size="small" variant="secondary" type="button" disabled={shoppingMode || sortMode !== 'manual' || groupEdges.last.has(item.id)} onclick={() => void moveItem(item, 'down')} aria-label={$t('Move {item} down', { item: item.name })} class="min-h-10 w-10 disabled:opacity-30">↓</Button>
 												{/if}
 											<RowActions onEdit={() => startEdit(item)} onRemove={() => { itemToRemove = item; removeModalOpen = true; }} />
 											</div>
@@ -939,11 +939,11 @@
 								<IngredientCombobox bind:value={editName} bind:ingredientId={editIngredientId} label={$t('Item name')} maxlength={180} required class="mt-1" />
 												</label>
 												<label class="text-xs font-medium text-ink-muted">{$t("Quantity")}
-													<Input variant="glass" bind:value={editQuantity} type="text" inputmode="decimal" maxlength={15} aria-invalid={editPairError === 'quantity'} aria-describedby={editPairError === 'quantity' ? 'shopping-edit-quantity-error' : undefined} class="mt-1 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink max-sm:text-base" />
+													<Input variant="soft" bind:value={editQuantity} type="text" inputmode="decimal" maxlength={15} aria-invalid={editPairError === 'quantity'} aria-describedby={editPairError === 'quantity' ? 'shopping-edit-quantity-error' : undefined} class="mt-1 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink max-sm:text-base" />
 													{#if editPairError === 'quantity'}<span id="shopping-edit-quantity-error" class="mt-1 block text-xs text-danger">{$t('Enter both a quantity and its unit, or leave both empty.')}</span>{/if}
 												</label>
 												<label class="text-xs font-medium text-ink-muted">{$t("Unit")}
-													<NativeSelect.Root variant="glass" bind:value={editUnit} aria-invalid={editPairError === 'unit'} aria-describedby={editPairError === 'unit' ? 'shopping-edit-unit-error' : undefined} class="mt-1">
+													<NativeSelect.Root variant="soft" bind:value={editUnit} aria-invalid={editPairError === 'unit'} aria-describedby={editPairError === 'unit' ? 'shopping-edit-unit-error' : undefined} class="mt-1">
 														<NativeSelect.Option value="">{$t('No unit')}</NativeSelect.Option>
 														{@const unitGroups = groupedMeasurementUnitOptions(editUnit, unitOptions, $uiLanguage)}
 														{#each unitGroups.common as option (option)}<NativeSelect.Option value={option}>{unitLabel(option, $uiLanguage)}</NativeSelect.Option>{/each}
@@ -976,7 +976,7 @@
 						{/if}
 					</Card>
 
-					<Card as="section" variant="glass" class="overflow-hidden rounded-[20px]">
+					<Card as="section" variant="surface" class="overflow-hidden ">
 						<Button variant="ghost" type="button" aria-expanded={historyOpen} onclick={() => void toggleHistory()} class="flex min-h-12 w-full items-center justify-between gap-4 px-4 text-left text-sm font-medium text-ink-secondary hover:bg-surface sm:px-5">
 							<span>{$t("List activity")}</span><span class="text-xs text-ink-subtle">{$t(historyOpen ? 'Hide' : 'Show last 100 events')} <span aria-hidden="true">{$t(historyOpen ? '−' : '+')}</span></span>
 						</Button>
@@ -1002,7 +1002,7 @@
 						{/if}
 					</Card>
 {#if pantryTransferItems.length}<ConfirmModal bind:open={pantryTransferOpen} title={$t('Add checked items to pantry?')} message={$t('Copy {count} checked shopping item(s) to your private pantry?', { count: pantryTransferItems.length })} confirmLabel={$t('Add to pantry')} onConfirm={() => void addCheckedItemsToPantry()} />{/if}
-{#if pendingRecipeDraft}<Modal bind:open={recipeReviewOpen} title={$t('Review recipe ingredients')} description={pendingRecipeDraft.servings ? $t('Recipe quantities for {recipe} start from {count} servings.', { recipe: pendingRecipeDraft.recipeTitle, count: pendingRecipeDraft.servings }) : $t('Recipe serving count is missing. Set it before adding ingredients.')}><div class="space-y-3"><label class="block text-sm font-medium text-ink-secondary" for="recipe-shopping-servings">{$t('Servings for shopping list')}<Input id="recipe-shopping-servings" type="number" min="1" max="1000" step="1" bind:value={recipeTargetServings} class="mt-1.5 min-h-11 w-full" /></label>{#if !validRecipeTargetServings}<p class="text-sm text-warning" role="alert">{$t('Enter servings from 1 to 1000.')}</p>{/if}<ul class="max-h-64 divide-y divide-line overflow-y-auto rounded-xl border border-line px-3">{#each pendingRecipeDraft.items as item, index}<li class="space-y-2 py-3 text-sm text-ink-secondary"><div class="flex flex-wrap items-baseline justify-between gap-2"><span>{item.name}</span>{#if item.quantity}<span class="text-ink-muted">{formatMeasurement(recipeShoppingPreview[index].quantity)} {displayUnit(recipeShoppingPreview[index].unit)}</span>{/if}</div>{#if item.quantity}{#if recipeShoppingUnitOptions(item.unit, shell.measurementUnits).length > 1}<div class="flex flex-wrap items-center gap-2"><label class="text-xs text-ink-muted" for="recipe-shopping-unit-{index}">{$t('Convert to')}</label><NativeSelect.Root id="recipe-shopping-unit-{index}" variant="glass" value={recipeTargetUnits[index] ?? item.unit} onchange={(event) => (recipeTargetUnits = { ...recipeTargetUnits, [index]: event.currentTarget.value })} class="w-fit">{#each recipeShoppingUnitOptions(item.unit, shell.measurementUnits) as unit}<NativeSelect.Option value={unit}>{unitLabel(unit, $uiLanguage)}</NativeSelect.Option>{/each}</NativeSelect.Root></div>{/if}{#if recipeShoppingPreview[index].rounded}<p class="text-xs text-warning">{$t('Rounded to shopping-list precision.')}</p>{/if}{#if !recipeShoppingPreview[index].supported}<p class="text-xs text-warning" role="alert">{$t('This amount cannot be scaled safely. Edit the recipe quantity or unit.')}</p>{/if}{/if}</li>{/each}</ul><div class="flex justify-end gap-2"><Button variant="ghost" type="button" onclick={() => { recipeReviewOpen = false; pendingRecipeDraft = undefined; recipeTargetServings = ''; recipeTargetUnits = {}; }} class="min-h-10 rounded-lg border border-line-strong px-3">{$t('Cancel')}</Button><Button variant="primary" type="button" disabled={saving || !recipeSourceServingsAvailable || !validRecipeTargetServings || recipeShoppingPreview.some((item) => item.quantity && !item.supported)} onclick={() => void addRecipeItemsToShopping()} class="min-h-10 rounded-lg px-4">{$t('Add ingredients')}</Button></div></div></Modal>{/if}
+{#if pendingRecipeDraft}<Modal bind:open={recipeReviewOpen} title={$t('Review recipe ingredients')} description={pendingRecipeDraft.servings ? $t('Recipe quantities for {recipe} start from {count} servings.', { recipe: pendingRecipeDraft.recipeTitle, count: pendingRecipeDraft.servings }) : $t('Recipe serving count is missing. Set it before adding ingredients.')}><div class="space-y-3"><label class="block text-sm font-medium text-ink-secondary" for="recipe-shopping-servings">{$t('Servings for shopping list')}<Input id="recipe-shopping-servings" type="number" min="1" max="1000" step="1" bind:value={recipeTargetServings} class="mt-1.5 min-h-11 w-full" /></label>{#if !validRecipeTargetServings}<p class="text-sm text-warning" role="alert">{$t('Enter servings from 1 to 1000.')}</p>{/if}<ul class="max-h-64 divide-y divide-line overflow-y-auto rounded-xl border border-line px-3">{#each pendingRecipeDraft.items as item, index}<li class="space-y-2 py-3 text-sm text-ink-secondary"><div class="flex flex-wrap items-baseline justify-between gap-2"><span>{item.name}</span>{#if item.quantity}<span class="text-ink-muted">{formatMeasurement(recipeShoppingPreview[index].quantity)} {displayUnit(recipeShoppingPreview[index].unit)}</span>{/if}</div>{#if item.quantity}{#if recipeShoppingUnitOptions(item.unit, shell.measurementUnits).length > 1}<div class="flex flex-wrap items-center gap-2"><label class="text-xs text-ink-muted" for="recipe-shopping-unit-{index}">{$t('Convert to')}</label><NativeSelect.Root id="recipe-shopping-unit-{index}" variant="soft" value={recipeTargetUnits[index] ?? item.unit} onchange={(event) => (recipeTargetUnits = { ...recipeTargetUnits, [index]: event.currentTarget.value })} class="w-fit">{#each recipeShoppingUnitOptions(item.unit, shell.measurementUnits) as unit}<NativeSelect.Option value={unit}>{unitLabel(unit, $uiLanguage)}</NativeSelect.Option>{/each}</NativeSelect.Root></div>{/if}{#if recipeShoppingPreview[index].rounded}<p class="text-xs text-warning">{$t('Rounded to shopping-list precision.')}</p>{/if}{#if !recipeShoppingPreview[index].supported}<p class="text-xs text-warning" role="alert">{$t('This amount cannot be scaled safely. Edit the recipe quantity or unit.')}</p>{/if}{/if}</li>{/each}</ul><div class="flex justify-end gap-2"><Button variant="ghost" type="button" onclick={() => { recipeReviewOpen = false; pendingRecipeDraft = undefined; recipeTargetServings = ''; recipeTargetUnits = {}; }} class="min-h-10 rounded-lg border border-line-strong px-3">{$t('Cancel')}</Button><Button variant="primary" type="button" disabled={saving || !recipeSourceServingsAvailable || !validRecipeTargetServings || recipeShoppingPreview.some((item) => item.quantity && !item.supported)} onclick={() => void addRecipeItemsToShopping()} class="min-h-10 rounded-lg px-4">{$t('Add ingredients')}</Button></div></div></Modal>{/if}
 {#if itemToRemove}<ConfirmModal bind:open={removeModalOpen} title={$t('Remove shopping item?')} message={$t('You can undo this removal.')} confirmLabel={$t(ACTION_LABELS.remove)} onConfirm={() => void removeItem(itemToRemove!)} />{/if}
 				</section>
 			{/if}
@@ -1010,14 +1010,14 @@
 		{/if}
 		{#if canCreateList}
 			<Modal bind:open={listModalOpen} title={$t('Create a list')}>
-				<Card as="form" variant="glass" onsubmit={createList} class="space-y-3 rounded-[20px] p-4">
+				<Card as="form" variant="surface" onsubmit={createList} class="space-y-3  p-4">
 					<h2 class="text-sm font-semibold text-ink">{$t("Create a list")}</h2>
 					<label class="block text-xs font-medium text-ink-muted">{$t("List name")}
-						<Input variant="glass" bind:value={listName} maxlength={160} required placeholder={$t("Weekly groceries")} class="mt-1.5 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink placeholder:text-ink-subtle focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
+						<Input variant="soft" bind:value={listName} maxlength={160} required placeholder={$t("Weekly groceries")} class="mt-1.5 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink placeholder:text-ink-subtle focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
 					</label>
 					{#if canManageShared}
 						<label class="block text-xs font-medium text-ink-muted">{$t("Who can see it?")}
-							<NativeSelect.Root variant="glass" bind:value={visibility} class="mt-1.5 w-full [&>select]:text-sm max-sm:[&>select]:text-base">
+							<NativeSelect.Root variant="soft" bind:value={visibility} class="mt-1.5 w-full [&>select]:text-sm max-sm:[&>select]:text-base">
 								<NativeSelect.Option value="private">{$t("Only me")}</NativeSelect.Option>
 								<NativeSelect.Option value="household">{$t("Household")}</NativeSelect.Option>
 							</NativeSelect.Root>

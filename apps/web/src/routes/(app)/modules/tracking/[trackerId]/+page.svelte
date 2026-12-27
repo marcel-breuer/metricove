@@ -494,16 +494,16 @@
 {#if loading}
 	<Skeleton variant="list" label={$t("Loading tracker and history…")} />
 {:else if loadError || !tracker}
-	<Card as="section" variant="glass" class="p-6 sm:p-8">
+	<Card as="section" variant="surface" class="p-6 sm:p-8">
 		<p class="text-sm font-medium text-warning">{$t("Tracker unavailable")}</p>
 		<h1 class="mt-2 text-2xl font-semibold text-ink">{$t("You cannot open this tracker.")}</h1>
 		<ErrorState class="mt-3" message={loadError || $t("You cannot open this tracker.")} retry={() => void loadTracker()} />
-		<a href="/modules/tracking" class="mt-6 inline-flex min-h-11 items-center rounded-xl border border-line-strong px-4 text-sm font-semibold text-ink-secondary hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">{$t("Back to trackers")}</a>
+		<a href="/modules/tracking" class="mt-6 inline-flex min-h-11 items-center rounded-xl bg-surface-subtle px-4 text-sm font-semibold text-ink-secondary hover:bg-line/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">{$t("Back to trackers")}</a>
 	</Card>
 {:else if tracker}
 	<section class="mx-auto max-w-screen-xl">
 		<BackLink href="/modules/tracking" label={$t('All trackers')} />
-		<PageHeading class="mt-5 border-b border-line pb-6" area="Data" title={tracker?.name ?? ''} translateTitle={false}>
+		<PageHeading class="mt-5" area="Data" title={tracker?.name ?? ''} translateTitle={false}>
 			{#snippet details()}{#if tracker}
 				<div class="flex flex-wrap items-center gap-2">
 					<p class="text-sm font-medium text-accent-ink">{$t(tracker.visibility === 'household' ? 'Household template' : 'Private tracker')}</p>
@@ -522,7 +522,7 @@
 							<DropdownMenu.Trigger>
 								{#snippet child({ props })}<Button {...props} type="button" size="small" variant="secondary" aria-label={$t('Actions')}><MoreHorizontal class="size-4" aria-hidden="true" /></Button>{/snippet}
 							</DropdownMenu.Trigger>
-							<DropdownMenu.Content variant="glass" align="end" sideOffset={4}>
+							<DropdownMenu.Content variant="chrome" align="end" sideOffset={4}>
 								<DropdownMenu.Item onSelect={beginSchemaEdit}>{$t(ACTION_LABELS.edit)}</DropdownMenu.Item>
 								<DropdownMenu.Item variant="destructive" disabled={deletingTracker} onSelect={() => (deleteTrackerModalOpen = true)}>{$t(deletingTracker ? 'Deleting…' : ACTION_LABELS.delete)}</DropdownMenu.Item>
 							</DropdownMenu.Content>
@@ -541,8 +541,8 @@
 				<form id="tracker-schema-form" class="grid gap-x-8 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" onsubmit={saveSchema}>
 					<div class="grid h-fit gap-4 sm:grid-cols-2 lg:grid-cols-1">
 						<p class="text-sm leading-6 text-ink-muted sm:col-span-2 lg:col-span-1">{$t("Removed fields stay in past measurements. Once a field has values, its type and unit cannot change; add a new field for a new unit.")}</p>
-						<label class="block text-sm font-medium text-ink-secondary">{$t("Tracker name")}<Input variant="glass" bind:value={schemaName} required maxlength={120} class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></label>
-						<div class="block text-sm font-medium text-ink-secondary sm:col-span-2 lg:col-span-1"><label for="markdown-field-5">{$t("Description")}</label><MarkdownEditor id="markdown-field-5" bind:value={schemaDescription} maxlength={500} rows={4} class="mt-2 w-full rounded-[10px] border border-line-strong bg-page px-3 py-2.5 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></div>
+						<label class="block text-sm font-medium text-ink-secondary">{$t("Tracker name")}<Input variant="soft" bind:value={schemaName} required maxlength={120} class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></label>
+						<div class="block text-sm font-medium text-ink-secondary sm:col-span-2 lg:col-span-1"><label for="markdown-field-5">{$t("Description")}</label><MarkdownEditor id="markdown-field-5" bind:value={schemaDescription} maxlength={500} rows={4} class="mt-2 w-full rounded-xl border border-line-strong bg-page px-3 py-2.5 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></div>
 					</div>
 					<div class="space-y-4">
 					<div class="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5 lg:border-t-0 lg:pt-0">
@@ -552,11 +552,11 @@
 					<ol class="space-y-3">
 						{#each schemaFields as field, index (field.local_key)}
 							<Card as="li" variant="inset" class="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(9rem,0.8fr)_minmax(8rem,0.7fr)_auto]">
-								<label class="block text-sm font-medium text-ink-secondary">{$t("Field name")}<Input variant="glass" bind:value={field.label} required maxlength={120} class="mt-2 min-h-11 w-full rounded-[10px] border glass-control px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></label>
-								<label class="block text-sm font-medium text-ink-secondary">{$t("Type")}<NativeSelect.Root variant="glass" bind:value={field.type} class="mt-2 w-full"><NativeSelect.Option value="number">{$t("Number")}</NativeSelect.Option><NativeSelect.Option value="text">{$t("Text")}</NativeSelect.Option><NativeSelect.Option value="date">{$t("Date")}</NativeSelect.Option><NativeSelect.Option value="boolean">{$t("Yes / no")}</NativeSelect.Option></NativeSelect.Root></label>
-								{#if field.type === 'number'}<label class="block text-sm font-medium text-ink-secondary">{$t("Unit")}<Input variant="glass" bind:value={field.unit} required maxlength={32} class="mt-2 min-h-11 w-full rounded-[10px] border glass-control px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></label>{/if}
+								<label class="block text-sm font-medium text-ink-secondary">{$t("Field name")}<Input variant="soft" bind:value={field.label} required maxlength={120} class="mt-2 min-h-11 w-full rounded-xl border surface-inset px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></label>
+								<label class="block text-sm font-medium text-ink-secondary">{$t("Type")}<NativeSelect.Root variant="soft" bind:value={field.type} class="mt-2 w-full"><NativeSelect.Option value="number">{$t("Number")}</NativeSelect.Option><NativeSelect.Option value="text">{$t("Text")}</NativeSelect.Option><NativeSelect.Option value="date">{$t("Date")}</NativeSelect.Option><NativeSelect.Option value="boolean">{$t("Yes / no")}</NativeSelect.Option></NativeSelect.Root></label>
+								{#if field.type === 'number'}<label class="block text-sm font-medium text-ink-secondary">{$t("Unit")}<Input variant="soft" bind:value={field.unit} required maxlength={32} class="mt-2 min-h-11 w-full rounded-xl border surface-inset px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></label>{/if}
 								<div class="flex flex-wrap items-center gap-3 lg:justify-end"><label class="inline-flex min-h-11 items-center gap-2 text-sm text-ink-secondary"><Checkbox bind:checked={field.required} class="size-4" />{$t("Required")}</label><Button variant="ghost" type="button" disabled={schemaFields.length <= 1} onclick={() => removeSchemaField(index)} class="min-h-10 rounded-lg px-3 text-sm text-danger hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:opacity-40">{$t("Retire")}</Button></div>
-								{#if field.type === 'number'}<div class="grid gap-3 sm:col-span-2 sm:grid-cols-2 lg:col-span-4"><label class="text-xs font-medium text-ink-muted">{$t("Minimum")}<Input variant="glass" bind:value={field.minimum} inputmode="decimal" class="mt-2 min-h-10 w-full rounded-[10px] border glass-control px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("No minimum")} /></label><label class="text-xs font-medium text-ink-muted">{$t("Maximum")}<Input variant="glass" bind:value={field.maximum} inputmode="decimal" class="mt-2 min-h-10 w-full rounded-[10px] border glass-control px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("No maximum")} /></label></div>{/if}
+								{#if field.type === 'number'}<div class="grid gap-3 sm:col-span-2 sm:grid-cols-2 lg:col-span-4"><label class="text-xs font-medium text-ink-muted">{$t("Minimum")}<Input variant="soft" bind:value={field.minimum} inputmode="decimal" class="mt-2 min-h-10 w-full rounded-xl border surface-inset px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("No minimum")} /></label><label class="text-xs font-medium text-ink-muted">{$t("Maximum")}<Input variant="soft" bind:value={field.maximum} inputmode="decimal" class="mt-2 min-h-10 w-full rounded-xl border surface-inset px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("No maximum")} /></label></div>{/if}
 							</Card>
 						{/each}
 					</ol>
@@ -570,15 +570,15 @@
 
 		{#if canCreate}
 			<Modal bind:open={entryModalOpen} title={$t(editingEntryId ? 'Edit measurement' : 'Add measurement')} description={$t('Your entries are private to your account by default.')}>
-			<Card as="section" variant="glass" class="p-5 sm:p-7" aria-labelledby="new-entry-heading">
+			<Card as="section" variant="surface" class="p-5 sm:p-7" aria-labelledby="new-entry-heading">
 				<div class="flex flex-wrap items-start justify-between gap-4">
 					<div><p class="text-sm font-medium text-accent-ink">{$t("Quick entry")}</p><h2 id="new-entry-heading" class="mt-1 text-xl font-semibold text-ink">{$t(editingEntryId ? 'Edit measurement' : 'Record a measurement')}</h2><p class="mt-1 text-sm text-ink-muted">{$t("Your entries are private to your account by default.")}</p></div>
 					{#if editingEntryId}<Button size="medium" variant="ghost" type="button" onclick={() => { clearEntryForm(); entryModalOpen = false; }}>{$t(ACTION_LABELS.cancel)}</Button>{/if}
 				</div>
 				<form class="mt-5 space-y-5" onsubmit={saveEntry}>
 					<div class="grid gap-4 sm:grid-cols-2">
-						<label class="block text-sm font-medium text-ink-secondary">{$t("Recorded at")}<Input variant="glass" bind:value={recordedAt} type="datetime-local" required class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></label>
-						<label class="block text-sm font-medium text-ink-secondary">{$t("Note")} <span class="font-normal text-ink-subtle">{$t("(optional)")}</span><Input variant="glass" bind:value={note} maxlength={1000} class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("Add context")} /></label>
+						<label class="block text-sm font-medium text-ink-secondary">{$t("Recorded at")}<Input variant="soft" bind:value={recordedAt} type="datetime-local" required class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></label>
+						<label class="block text-sm font-medium text-ink-secondary">{$t("Note")} <span class="font-normal text-ink-subtle">{$t("(optional)")}</span><Input variant="soft" bind:value={note} maxlength={1000} class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("Add context")} /></label>
 					</div>
 					<div class="grid gap-4 sm:grid-cols-2">
 						{#each activeFields as field (field.key)}
@@ -589,11 +589,11 @@
 									<label class="block text-sm font-medium text-ink-secondary">{field.label}{$t(field.required ? ' · required' : '')}
 										{#if field.type === 'number'}
 										<span class="ml-1 text-xs font-normal text-ink-muted">{field.unit ?? ''}{field.minimum !== null || field.maximum !== null ? ' · ' + (field.minimum === null ? '−∞' : formatMeasurement(field.minimum, field.unit)) + ' ' + $t('to') + ' ' + (field.maximum === null ? '∞' : formatMeasurement(field.maximum, field.unit)) : ''}</span>
-											<Input variant="glass" bind:value={entryValues[field.key]} type="text" inputmode="decimal" required={field.required} class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("Enter a decimal value")} />
+											<Input variant="soft" bind:value={entryValues[field.key]} type="text" inputmode="decimal" required={field.required} class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("Enter a decimal value")} />
 										{:else if field.type === 'date'}
-											<Input variant="glass" bind:value={entryValues[field.key]} type="date" required={field.required} class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
+											<Input variant="soft" bind:value={entryValues[field.key]} type="date" required={field.required} class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
 										{:else}
-											<Input variant="glass" bind:value={entryValues[field.key]} type="text" maxlength={5000} required={field.required} class="mt-2 min-h-11 w-full rounded-[10px] border border-line-strong bg-page px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
+											<Input variant="soft" bind:value={entryValues[field.key]} type="text" maxlength={5000} required={field.required} class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
 										{/if}
 									</label>
 								{/if}
@@ -605,7 +605,7 @@
 							<Input variant="file" type="file" accept="application/pdf,image/jpeg,image/png" onchange={(event) => { attachmentFile = event.currentTarget.files?.[0] ?? null; attachmentNotice = ''; }} class="mt-2" />
 						</label>
 						<p class="mt-2 text-xs leading-5 text-ink-muted">{$t('Attach a PDF or image up to 10 MB. Extracted values are suggestions; check them before saving.')}</p>
-						{#if attachmentFile}<div class="mt-3 flex flex-wrap items-center gap-3"><span class="max-w-full truncate text-sm text-ink-secondary">{attachmentFile.name}</span><Button variant="ghost" type="button" disabled={previewingAttachment} onclick={() => void previewAttachment()} class="min-h-10 rounded-lg border border-line-strong px-3 text-sm font-medium text-ink-secondary hover:border-accent-ink disabled:opacity-50">{$t(previewingAttachment ? 'Reading file…' : 'Read file and suggest values')}</Button></div>{/if}
+						{#if attachmentFile}<div class="mt-3 flex flex-wrap items-center gap-3"><span class="max-w-full truncate text-sm text-ink-secondary">{attachmentFile.name}</span><Button size="small" variant="secondary" type="button" disabled={previewingAttachment} onclick={() => void previewAttachment()} class="min-h-10">{$t(previewingAttachment ? 'Reading file…' : 'Read file and suggest values')}</Button></div>{/if}
 						{#if attachmentNotice}<Alert variant="plain" role="status" class="mt-3 text-sm text-ink-muted">{$t(attachmentNotice)}</Alert>{/if}
 					</Card>
 					<div class="flex justify-end border-t border-line pt-4"><Button size="medium" variant="primary" type="submit" disabled={savingEntry} class="disabled:cursor-wait disabled:opacity-60">{$t(savingEntry ? 'Saving…' : editingEntryId ? ACTION_LABELS.save : ACTION_LABELS.add)}</Button></div>
@@ -618,12 +618,12 @@
 		<Tabs.Content value="overview" class="mt-8">
 		<section aria-labelledby="overview-heading">
 			<div class="flex flex-wrap items-end justify-between gap-3"><div><h2 id="overview-heading" class="text-xl font-semibold text-ink">{$t("Latest measurements")}</h2><p class="mt-1 text-sm text-ink-muted">{formatNumber(entries.length)} {$t("recent measurements")}</p></div></div>
-			{#if entries.length > 0}<Card variant="glass" class="mt-5 p-4"><ol class="divide-y divide-line">{#each entries.slice(0, 3) as entry (entry.id)}<li class="py-3 first:pt-0 last:pb-0"><time datetime={entry.recorded_at} class="text-sm font-medium text-ink-secondary">{formatDate(entry.recorded_at)}</time><p class="mt-1 text-sm text-ink-muted">{entry.values.map((value) => `${value.label}: ${valueForEntry(entry, value.key)}`).join(' · ') || '—'}</p></li>{/each}</ol></Card>{:else}<EmptyState variant="compact" title={$t('No measurements recorded.')} class="mt-5" />{/if}
+			{#if entries.length > 0}<Card variant="surface" class="mt-5 p-4"><ol class="divide-y divide-line">{#each entries.slice(0, 3) as entry (entry.id)}<li class="py-3 first:pt-0 last:pb-0"><time datetime={entry.recorded_at} class="text-sm font-medium text-ink-secondary">{formatDate(entry.recorded_at)}</time><p class="mt-1 text-sm text-ink-muted">{entry.values.map((value) => `${value.label}: ${valueForEntry(entry, value.key)}`).join(' · ') || '—'}</p></li>{/each}</ol></Card>{:else}<EmptyState variant="compact" title={$t('No measurements recorded.')} class="mt-5" />{/if}
 			{#if numericColumns.length > 0}
 				<div class="mt-5 grid gap-4 xl:grid-cols-2">
 					{#each numericColumns as field (field.key)}
 						{@const series = numericSeries(field)}
-						<Card as="article" variant="glass" class="p-4 sm:p-5">
+						<Card as="article" variant="surface" class="p-4 sm:p-5">
 							<div class="flex items-start justify-between gap-3"><div><h3 class="font-semibold text-ink">{field.label}</h3><p class="mt-1 text-xs text-ink-muted">{formatNumber(series.length)} {$t("saved values ·")} {field.unit ? field.unit : 'unit not set'}</p></div><Badge class="border-line-strong px-2.5 py-1 text-ink-muted font-normal leading-4 whitespace-normal">{field.unit ? field.unit : '—'}</Badge></div>
 							{#if series.length > 0}
 								<Card as="div" variant="inset" class="mt-4 overflow-hidden p-2" role="img" aria-label={field.label + ' measurement history'}>
@@ -649,7 +649,7 @@
 			{#if entries.length === 0}
 				<EmptyState title={$t('No measurements recorded.')} description="This history only includes entries you own or that an owner explicitly shared with you." class="mt-5" />
 			{:else}
-				<Card variant="glass" class="mt-5 overflow-hidden rounded-[20px]">
+				<Card variant="surface" class="mt-5 overflow-hidden ">
 					<p id="measurement-history-scroll-hint" class="px-4 pt-3 text-xs leading-5 text-ink-muted sm:hidden">{$t("Swipe or scroll horizontally to view all columns.")}</p>
 					<Table.Root
 						class="min-w-full border-collapse text-left"
@@ -699,7 +699,7 @@
 					</Table.Root>
 					<p class="border-t border-line px-4 py-3 text-xs leading-5 text-ink-subtle">{$t("Showing {count} measurements. Values keep the field label and unit that were active when they were saved.", { count: entries.length })}</p>
 				</Card>
-				{#if hasMoreEntries && !moreEntriesError}<div class="mt-4 flex flex-col items-center gap-2"><div bind:this={loadMoreSentinel} class="h-px w-full" aria-hidden="true"></div><Button variant="ghost" type="button" onclick={() => void loadMoreEntries()} disabled={loadingMoreEntries} aria-live="polite" class="min-h-11 rounded-xl border border-line-strong px-5 text-sm font-semibold text-ink-secondary transition hover:border-accent-ink hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink disabled:cursor-wait disabled:opacity-50">{$t('Load more measurements')}</Button></div>{/if}
+				{#if hasMoreEntries && !moreEntriesError}<div class="mt-4 flex flex-col items-center gap-2"><div bind:this={loadMoreSentinel} class="h-px w-full" aria-hidden="true"></div><Button size="small" variant="secondary" type="button" onclick={() => void loadMoreEntries()} disabled={loadingMoreEntries} aria-live="polite" class="min-h-11 disabled:cursor-wait">{$t('Load more measurements')}</Button></div>{/if}
 				{#if loadingMoreEntries}
 					<Skeleton variant="line" label={$t('Loading older records…')} class="mt-3" />
 				{:else if moreEntriesError}
@@ -711,9 +711,9 @@
 		<Tabs.Content value="fields" class="mt-8">
 		<section aria-labelledby="fields-heading">
 			<h2 id="fields-heading" class="text-xl font-semibold text-ink">{$t('Fields')}</h2>
-			{#if activeFields.length > 0}<Card variant="glass" class="mt-5 p-4"><ul class="divide-y divide-line">{#each activeFields as field (field.key)}<li class="flex flex-wrap justify-between gap-2 py-3 first:pt-0 last:pb-0"><span class="font-medium text-ink-secondary">{field.label}</span><span class="text-sm text-ink-muted">{$t(field.type === 'number' ? 'Number' : field.type === 'text' ? 'Text' : field.type === 'date' ? 'Date' : 'Yes / no')}{field.unit ? ` · ${field.unit}` : ''}</span></li>{/each}</ul></Card>{/if}
+			{#if activeFields.length > 0}<Card variant="surface" class="mt-5 p-4"><ul class="divide-y divide-line">{#each activeFields as field (field.key)}<li class="flex flex-wrap justify-between gap-2 py-3 first:pt-0 last:pb-0"><span class="font-medium text-ink-secondary">{field.label}</span><span class="text-sm text-ink-muted">{$t(field.type === 'number' ? 'Number' : field.type === 'text' ? 'Text' : field.type === 'date' ? 'Date' : 'Yes / no')}{field.unit ? ` · ${field.unit}` : ''}</span></li>{/each}</ul></Card>{/if}
 			{#if revisions.length > 0}
-				<Card variant="glass" class="mt-5 rounded-[20px] p-5">
+				<Card variant="surface" class="mt-5  p-5">
 					<Collapsible.Root>
 						<Collapsible.Trigger class="group flex w-full cursor-pointer items-center gap-1 text-left font-semibold text-ink-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
 							<ChevronRight aria-hidden="true" class="size-3 shrink-0 group-data-[state=open]:rotate-90" />

@@ -94,15 +94,15 @@
 		<div class="grid gap-4 sm:grid-cols-2 lg:col-span-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
 			<Label for="note-title" variant="field" class="{field} sm:col-span-2 lg:col-span-1">
 				<span class="{fieldLabel}">{$t('Title')}</span>
-				<Input variant="glass" id="note-title" required maxlength={180} bind:value={title} />
+				<Input variant="soft" id="note-title" required maxlength={180} bind:value={title} />
 			</Label>
 			<div class={field}>
 				<Label for="note-folder" class={fieldLabel}>{$t('Folder')}</Label>
-				<NativeSelect.Root variant="glass" id="note-folder" bind:value={folderId}><NativeSelect.Option value="">{$t('No folder')}</NativeSelect.Option>{#each folders as folder (folder.id)}<NativeSelect.Option value={String(folder.id)}>{folder.name}</NativeSelect.Option>{/each}</NativeSelect.Root>
+				<NativeSelect.Root variant="soft" id="note-folder" bind:value={folderId}><NativeSelect.Option value="">{$t('No folder')}</NativeSelect.Option>{#each folders as folder (folder.id)}<NativeSelect.Option value={String(folder.id)}>{folder.name}</NativeSelect.Option>{/each}</NativeSelect.Root>
 			</div>
 			<Label for="note-tags" variant="field" class={field}>
 				<span class="{fieldLabel}">{$t('Tags')}</span>
-				<Input variant="glass" id="note-tags" bind:value={tagsText} placeholder={$t('Separate tags with commas')} />
+				<Input variant="soft" id="note-tags" bind:value={tagsText} placeholder={$t('Separate tags with commas')} />
 			</Label>
 		</div>
 		<div class="{field} min-h-0 lg:grid-rows-[auto_minmax(0,1fr)]"><Label for="markdown-extra-63163" class={fieldLabel}>{$t('Markdown')}</Label><MarkdownEditor id="markdown-extra-63163" bind:value={body} oninput={schedulePreview} rows={16} maxlength={100000} placeholder={$t('Write your note in Markdown…')} class="min-h-64 resize-y font-mono text-sm leading-6 lg:h-full lg:resize-none" /></div>

@@ -42,7 +42,7 @@
 	import { currencyDisplay, defaultCurrency, formatDate, formatDateTime, numberLocale, setUserPreferences, t, uiLanguage } from '#lib/i18n';
 	import { getContext } from 'svelte';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
-	import { Tabs } from 'bits-ui';
+	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import { PROFILE_TABS, profileTabUrl, selectedProfileTab, type ProfileTab } from './profile-tabs';
 	import { exportDownloadUrl, type ExportFormat } from './export-utils';
 	import { getMcpActivity, type McpActivityPage, type McpActivityResult, type McpActivityType } from '#lib/mcp-activity';
@@ -494,12 +494,12 @@
 		<div class="flex flex-wrap items-center gap-3"><h1 class="text-2xl font-semibold tracking-tight">{$t('Profile & account')}</h1>{#if user?.is_admin}<Badge tone="accent">{$t('Administrator')}</Badge>{/if}<Button type="button" variant="ghost" onclick={() => void reopenChecklist()}>{$t('Show setup checklist')}</Button></div>
 		{#if onboardingError}<Notice tone="error" message={$t(onboardingError)} />{/if}
 		<Tabs.Root value={profileTab} onValueChange={selectProfileTab} class="mt-6">
-			<Tabs.List class="flex flex-wrap gap-1 border-b border-line p-1" aria-label={$t('Profile & account')}>
-				<Tabs.Trigger value="account" class="min-h-11 shrink-0 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Account')}</Tabs.Trigger>
-				<Tabs.Trigger value="region" class="min-h-11 shrink-0 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Appearance & region')}</Tabs.Trigger>
-				<Tabs.Trigger value="security" class="min-h-11 shrink-0 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Security')}</Tabs.Trigger>
-				<Tabs.Trigger value="exports" class="min-h-11 shrink-0 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Data export')}</Tabs.Trigger>
-				<Tabs.Trigger value="integrations" class="flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-sm data-[state=active]:border-accent-ink data-[state=active]:text-accent-ink">{$t('Integrations')}{#if pendingActionCount > 0}<Badge tone="accent">{formatNumber(pendingActionCount)}</Badge>{/if}</Tabs.Trigger>
+			<Tabs.List variant="line" class="h-auto w-full flex-wrap justify-start gap-x-1 border-b border-line p-0 pb-1 sm:gap-x-2" aria-label={$t('Profile & account')}>
+				<Tabs.Trigger value="account" class="h-auto min-h-11 flex-none rounded-none px-3 py-2 text-sm">{$t('Account')}</Tabs.Trigger>
+				<Tabs.Trigger value="region" class="h-auto min-h-11 flex-none rounded-none px-3 py-2 text-sm">{$t('Appearance & region')}</Tabs.Trigger>
+				<Tabs.Trigger value="security" class="h-auto min-h-11 flex-none rounded-none px-3 py-2 text-sm">{$t('Security')}</Tabs.Trigger>
+				<Tabs.Trigger value="exports" class="h-auto min-h-11 flex-none rounded-none px-3 py-2 text-sm">{$t('Data export')}</Tabs.Trigger>
+				<Tabs.Trigger value="integrations" class="h-auto min-h-11 flex-none items-center gap-2 rounded-none px-3 py-2 text-sm">{$t('Integrations')}{#if pendingActionCount > 0}<Badge tone="accent">{formatNumber(pendingActionCount)}</Badge>{/if}</Tabs.Trigger>
 			</Tabs.List>
 		{#if loading}
 			<Panel padding="large" class="mt-5"><Skeleton variant="list" label={$t('Loading your profile…')} /></Panel>
@@ -551,9 +551,9 @@
 				<form class="mt-6 space-y-5" onsubmit={saveProfile}>
 					<div class="grid gap-5 sm:grid-cols-2"><IconChoiceGroup id="language" label={$t('Language')} value={$uiLanguage} options={languageOptions} onchange={(value) => changeLanguage(value as 'en' | 'de')} /><ThemePicker /></div>
 					<div class="grid gap-5 sm:grid-cols-3">
-						<div class="grid gap-2"><label class="text-sm font-[550] text-ink-secondary" for="number-locale">{$t('Number and date format')}</label><NativeSelect.Root variant="glass" id="number-locale" class="w-full" bind:value={$numberLocale}><NativeSelect.Option value="de-DE">{$t('German (Germany)')} · 1.234,56</NativeSelect.Option><NativeSelect.Option value="en-US">{$t('English (United States)')} · 1,234.56</NativeSelect.Option><NativeSelect.Option value="en-GB">{$t('English (United Kingdom)')} · 1,234.56</NativeSelect.Option></NativeSelect.Root></div>
-						<div class="grid gap-2"><label class="text-sm font-[550] text-ink-secondary" for="default-currency">{$t('Currency')}</label><NativeSelect.Root variant="glass" id="default-currency" class="w-full" bind:value={$defaultCurrency}><NativeSelect.Option value="EUR">EUR</NativeSelect.Option><NativeSelect.Option value="USD">USD</NativeSelect.Option><NativeSelect.Option value="GBP">GBP</NativeSelect.Option><NativeSelect.Option value="CHF">CHF</NativeSelect.Option></NativeSelect.Root></div>
-						<div class="grid gap-2"><label class="text-sm font-[550] text-ink-secondary" for="currency-display">{$t('Currency display')}</label><NativeSelect.Root variant="glass" id="currency-display" class="w-full" bind:value={$currencyDisplay}><NativeSelect.Option value="code">{$t('Currency code (EUR)')}</NativeSelect.Option><NativeSelect.Option value="symbol">{$t('Currency symbol (€)')}</NativeSelect.Option></NativeSelect.Root></div>
+						<div class="grid gap-2"><label class="text-sm font-[550] text-ink-secondary" for="number-locale">{$t('Number and date format')}</label><NativeSelect.Root variant="soft" id="number-locale" class="w-full" bind:value={$numberLocale}><NativeSelect.Option value="de-DE">{$t('German (Germany)')} · 1.234,56</NativeSelect.Option><NativeSelect.Option value="en-US">{$t('English (United States)')} · 1,234.56</NativeSelect.Option><NativeSelect.Option value="en-GB">{$t('English (United Kingdom)')} · 1,234.56</NativeSelect.Option></NativeSelect.Root></div>
+						<div class="grid gap-2"><label class="text-sm font-[550] text-ink-secondary" for="default-currency">{$t('Currency')}</label><NativeSelect.Root variant="soft" id="default-currency" class="w-full" bind:value={$defaultCurrency}><NativeSelect.Option value="EUR">EUR</NativeSelect.Option><NativeSelect.Option value="USD">USD</NativeSelect.Option><NativeSelect.Option value="GBP">GBP</NativeSelect.Option><NativeSelect.Option value="CHF">CHF</NativeSelect.Option></NativeSelect.Root></div>
+						<div class="grid gap-2"><label class="text-sm font-[550] text-ink-secondary" for="currency-display">{$t('Currency display')}</label><NativeSelect.Root variant="soft" id="currency-display" class="w-full" bind:value={$currencyDisplay}><NativeSelect.Option value="code">{$t('Currency code (EUR)')}</NativeSelect.Option><NativeSelect.Option value="symbol">{$t('Currency symbol (€)')}</NativeSelect.Option></NativeSelect.Root></div>
 					</div>
 					<div class="flex items-start gap-3 text-sm text-ink-secondary">
 						<Checkbox id="monthly-digest" bind:checked={monthlyDigestEnabled} class="mt-1" />
@@ -577,15 +577,15 @@
 				<form class="mt-6 space-y-5" onsubmit={changePassword} aria-busy={passwordBusy}>
 					<div>
 						<label for="current-password" class="mb-2 block text-sm font-medium text-ink-secondary">{$t('Current password')}</label>
-						<Input variant="glass" id="current-password" name="current_password" type="password" autocomplete="current-password" bind:value={currentPassword} required class="rounded-[10px] border-line-strong bg-page px-3 py-3 text-ink focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20" />
+						<Input variant="soft" id="current-password" name="current_password" type="password" autocomplete="current-password" bind:value={currentPassword} required class="rounded-xl border-line-strong bg-page px-3 py-3 text-ink focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20" />
 					</div>
 					<div>
 						<label for="new-password" class="mb-2 block text-sm font-medium text-ink-secondary">{$t('New password')}</label>
-						<Input variant="glass" id="new-password" name="password" type="password" autocomplete="new-password" bind:value={newPassword} required minlength={12} class="rounded-[10px] border-line-strong bg-page px-3 py-3 text-ink focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20" />
+						<Input variant="soft" id="new-password" name="password" type="password" autocomplete="new-password" bind:value={newPassword} required minlength={12} class="rounded-xl border-line-strong bg-page px-3 py-3 text-ink focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20" />
 					</div>
 					<div>
 						<label for="confirm-password" class="mb-2 block text-sm font-medium text-ink-secondary">{$t('Confirm new password')}</label>
-						<Input variant="glass" id="confirm-password" name="password_confirmation" type="password" autocomplete="new-password" bind:value={passwordConfirmation} required minlength={12} class="rounded-[10px] border-line-strong bg-page px-3 py-3 text-ink focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20" />
+						<Input variant="soft" id="confirm-password" name="password_confirmation" type="password" autocomplete="new-password" bind:value={passwordConfirmation} required minlength={12} class="rounded-xl border-line-strong bg-page px-3 py-3 text-ink focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20" />
 					</div>
 					<Button type="submit" disabled={passwordBusy}>{passwordBusy ? $t('Changing…') : $t('Change password')}</Button>
 				</form>
@@ -600,7 +600,7 @@
 		{/if}
 		{#if mcpReady}
 		<div class="mt-6 mb-12 space-y-6">
-			{#if mcpActions.length > 0}<Card variant="glass" class="p-6 sm:p-8">
+			{#if mcpActions.length > 0}<Card variant="surface" class="p-6 sm:p-8">
 				<h2 class="text-2xl font-semibold">{$t('Pending MCP actions')}</h2>
 				<p class="mt-3 text-sm leading-6 text-ink-secondary">{$t('A connected MCP client cannot approve its own writes. Review each change here before the client can save it.')}</p>
 				<div class="mt-6 space-y-4">{#each mcpActions as action (action.id)}<Card as="article" variant="inset" class="p-4"><div class="flex items-start justify-between gap-3"><h3 class="font-semibold text-ink">{action.meter ?? $t(action.action)}</h3><Badge>{$t(action.state === 'pending' ? 'Pending' : 'Approved')}</Badge></div>{#if action.meter}<dl class="mt-4 grid grid-cols-2 gap-3 text-sm"><div><dt class="text-ink-subtle">{$t('Date')}</dt><dd class="mt-1 text-ink-secondary">{formatDate(action.reading_date ?? '')}</dd></div><div><dt class="text-ink-subtle">{$t('Reading')}</dt><dd class="mt-1 text-ink-secondary">{formatMeasurement(action.value ?? '', action.unit ?? '')} {unitLabel(action.unit ?? '', $uiLanguage)}</dd></div>{#if action.note}<div class="col-span-2"><dt class="text-ink-subtle">{$t('Note')}</dt><dd class="mt-1 whitespace-pre-wrap text-ink-secondary">{action.note}</dd></div>{/if}</dl>{:else}<dl class="mt-4 space-y-2 text-sm">{#each Object.entries(action.details ?? {}) as [key, value]}<div class="grid grid-cols-[minmax(0,8rem)_1fr] gap-3"><dt class="break-words text-ink-subtle">{approvalFieldLabel(key)}</dt><dd class="break-words text-ink-secondary">{typeof value === 'string' ? value : JSON.stringify(value)}</dd></div>{/each}</dl>{/if}<dl class="mt-4 grid grid-cols-2 gap-3 text-sm"><div class="col-span-2"><dt class="text-ink-subtle">{$t('Requested by')}</dt><dd class="mt-1 text-ink-secondary">{action.token_name}</dd></div><div class="col-span-2"><dt class="text-ink-subtle">{$t('Expires')}</dt><dd class="mt-1 text-ink-secondary">{formatDateTime(action.expires_at)}</dd></div></dl>
@@ -612,7 +612,7 @@
 					{/if}
 				</Card>{/each}</div>
 			</Card>{/if}
-			<Card variant="glass" class="p-6 sm:p-8">
+			<Card variant="surface" class="p-6 sm:p-8">
 				<h2 class="text-2xl font-semibold">{$t('MCP access tokens')}</h2><p class="mt-3 max-w-3xl text-sm leading-6 text-ink-secondary">{$t('Connect an MCP client with this endpoint and a token. A token is shown once and can be revoked here.')}</p><a href="/mcp-docs" class="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-accent-ink underline decoration-accent-ink/40 underline-offset-4">{$t('MCP documentation')}</a>
 				{#if mcpEndpoint}<div class="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-page px-3 py-2"><code class="min-w-0 flex-1 basis-full sm:basis-0 break-all font-mono text-xs text-accent-ink">{mcpEndpoint}</code><Button type="button" size="small" variant="secondary" onclick={() => void copyMcpValue(mcpEndpoint)}>{$t('Copy endpoint')}</Button></div>{/if}
 				{#if newSecret}<Alert variant="warning" role="none" class="mt-4 p-4"><p class="text-sm font-semibold">{$t('Copy this token now. It will not be shown again.')}</p><div class="mt-3 flex flex-wrap items-center gap-3"><code class="min-w-0 flex-1 basis-full sm:basis-0 break-all rounded-lg bg-page p-3 text-xs text-ink">{newSecret}</code><Button type="button" size="small" variant="secondary" onclick={() => void copyMcpValue(newSecret)}>{$t('Copy token')}</Button></div></Alert>{/if}
@@ -623,7 +623,7 @@
 				{@const inactiveTokens = mcpTokens.filter((token) => token.revoked_at || token.expires_at && new Date(token.expires_at).getTime() <= Date.now())}
 				{#if inactiveTokens.length > 0}<Disclosure summary={$t('Inactive tokens ({count})', { count: inactiveTokens.length })} defaultOpen={false} openFrom="(min-width: 9999px)" class="mt-4">{#each inactiveTokens as token (token.id)}{@render tokenCard(token, false)}{/each}</Disclosure>{/if}
 			</Card>
-			<Card variant="glass" class="p-6 sm:p-8"><h2 class="text-2xl font-semibold">{$t('Module access and approvals')}</h2><p class="mt-3 text-sm leading-6 text-ink-secondary">{$t('These settings apply to every token without its own rules. Your own module access still applies.')}</p><McpPermissionTable permissions={modulePermissions} savedPermissions={savedModulePermissions} busy={mcpBusy} message={permissionMessage} error={permissionError} onChange={updateModulePermissions} onSave={saveMcpPermissions} onDiscard={() => { modulePermissions = $state.snapshot(savedModulePermissions); permissionMessage = ''; permissionError = ''; }} /></Card>
+			<Card variant="surface" class="p-6 sm:p-8"><h2 class="text-2xl font-semibold">{$t('Module access and approvals')}</h2><p class="mt-3 text-sm leading-6 text-ink-secondary">{$t('These settings apply to every token without its own rules. Your own module access still applies.')}</p><McpPermissionTable permissions={modulePermissions} savedPermissions={savedModulePermissions} busy={mcpBusy} message={permissionMessage} error={permissionError} onChange={updateModulePermissions} onSave={saveMcpPermissions} onDiscard={() => { modulePermissions = $state.snapshot(savedModulePermissions); permissionMessage = ''; permissionError = ''; }} /></Card>
 			{#if tokenToRevoke}<ConfirmModal bind:open={mcpRevokeOpen} title={$t('Revoke MCP token?')} message={$t('Revoke the token {name}?', { name: tokenToRevoke.name })} confirmLabel={$t('Revoke')} busy={mcpBusy} onConfirm={async () => { if (await revokeMcpToken(tokenToRevoke!.id)) { mcpRevokeOpen = false; tokenToRevoke = null; } }} />{/if}
 			<McpTokenDialog bind:open={mcpCreateOpen} allowedScopes={allowedScopes} savedPermissions={savedModulePermissions} busy={mcpBusy} onCreate={createMcpToken} />
 		</div>
@@ -633,19 +633,19 @@
 		{/snippet}
 		{/if}
 		<section class="mb-12">
-			<Card variant="glass" class="p-6 sm:p-8">
+			<Card variant="surface" class="p-6 sm:p-8">
 				<h2 class="text-xl font-semibold">{$t('Activity')}</h2>
 				<p class="mt-2 text-sm text-ink-secondary">{$t('MCP tool activity contains metadata only. Arguments and field values are never stored.')}</p>
 				<div class="mt-5 grid gap-3 sm:grid-cols-3">
-					<NativeSelect.Root variant="glass" bind:value={activityToken} onchange={() => void loadActivity(1)} aria-label={$t('Token')}>
+					<NativeSelect.Root variant="soft" bind:value={activityToken} onchange={() => void loadActivity(1)} aria-label={$t('Token')}>
 						<NativeSelect.Option value={undefined}>{$t('All tokens')}</NativeSelect.Option>
 						{#each mcpTokens as token}<NativeSelect.Option value={token.id}>{token.name}</NativeSelect.Option>{/each}
 					</NativeSelect.Root>
-					<NativeSelect.Root variant="glass" bind:value={activityModule} onchange={() => void loadActivity(1)} aria-label={$t('Module')}>
+					<NativeSelect.Root variant="soft" bind:value={activityModule} onchange={() => void loadActivity(1)} aria-label={$t('Module')}>
 						<NativeSelect.Option value="">{$t('All modules')}</NativeSelect.Option>
 						{#each mcpModules as module}<NativeSelect.Option value={module}>{$t(moduleScopeLabels[module] ?? module)}</NativeSelect.Option>{/each}
 					</NativeSelect.Root>
-					<NativeSelect.Root variant="glass" bind:value={activityType} onchange={() => void loadActivity(1)} aria-label={$t('Type')}>
+					<NativeSelect.Root variant="soft" bind:value={activityType} onchange={() => void loadActivity(1)} aria-label={$t('Type')}>
 						<NativeSelect.Option value="">{$t('All types')}</NativeSelect.Option><NativeSelect.Option value="read">{$t('Read')}</NativeSelect.Option><NativeSelect.Option value="write">{$t('Write')}</NativeSelect.Option>
 					</NativeSelect.Root>
 				</div>

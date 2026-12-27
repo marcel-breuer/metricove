@@ -45,7 +45,7 @@
 		<EmptyState variant="compact" title={emptyMessage} />
 	{:else}
 		<label for="quick-record-picker" class="block text-sm font-medium text-ink-secondary">{$t('Record')}</label>
-		<NativeSelect.Root id="quick-record-picker" variant="glass" bind:value={selectedId} required class="mt-2">
+		<NativeSelect.Root id="quick-record-picker" variant="soft" bind:value={selectedId} required class="mt-2">
 			<NativeSelect.Option value="">{$t('Choose a record')}</NativeSelect.Option>
 			{#each records as record (record.id)}
 				<NativeSelect.Option value={String(record.id)}>{record.label}</NativeSelect.Option>

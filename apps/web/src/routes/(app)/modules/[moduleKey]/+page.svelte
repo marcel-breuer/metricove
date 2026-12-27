@@ -33,7 +33,7 @@
 {:else if module}
 	<section class="mx-auto max-w-4xl">
 		<PageHeading area={navigationAreaForModule(module.key)} title={module.label} description={module.description} />
-		<Card variant="glass" class="mt-8 rounded-[20px] p-6 sm:p-8">
+		<Card variant="surface" class="mt-8  p-6 sm:p-8">
 			<span class="grid size-11 place-items-center rounded-xl border border-line-strong text-accent-ink"><ModuleIcon name={module.key} /></span>
 			<h2 class="mt-5 text-xl font-semibold text-ink">{$t("This module is ready for its data tools.")}</h2>
 			<p class="mt-2 max-w-2xl text-sm leading-6 text-ink-muted">{$t("The module is enabled and you have access. Its records and entry forms are being delivered in the upcoming module work.")}</p>
@@ -42,7 +42,7 @@
 		<Button href="/" variant="secondary" class="mt-6">{$t("Back to overview")}</Button>
 	</section>
 {:else}
-	<Card as="section" variant="glass" class="mx-auto max-w-2xl rounded-[20px] p-6 sm:p-8">
+	<Card as="section" variant="surface" class="mx-auto max-w-2xl  p-6 sm:p-8">
 		<p class="text-sm font-medium text-warning">{$t("Module unavailable")}</p>
 		<h1 class="mt-2 text-2xl font-semibold tracking-tight text-ink">{$t("You do not have access to this module.")}</h1>
 		<p class="mt-3 text-sm leading-6 text-ink-muted">{$t("An active household administrator can enable modules and grant members permissions.")}</p>

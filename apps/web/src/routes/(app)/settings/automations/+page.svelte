@@ -134,7 +134,7 @@
 		{:else if rules.length === 0}
 			<EmptyState title={$t('No automation rules yet')} />
 		{:else}
-			<Card variant="glass" class="px-4 sm:px-6">
+			<Card variant="surface" class="px-4 sm:px-6">
 				<ul class="divide-y divide-line">
 					{#each rules as rule (rule.id)}
 						<li class="grid gap-3 py-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">

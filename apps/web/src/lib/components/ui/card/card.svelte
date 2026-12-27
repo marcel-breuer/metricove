@@ -4,9 +4,9 @@
 	import type { HTMLAnchorAttributes, HTMLAttributes } from "svelte/elements";
 
 	const variants = {
-		default: "ring-foreground/10 bg-card text-card-foreground gap-(--card-spacing) overflow-hidden rounded-xl py-(--card-spacing) text-sm shadow-xs ring-1 [--card-spacing:--spacing(6)] has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(4)] *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl group/card flex flex-col",
-		glass: panel,
-		inset: "rounded-xl border border-line bg-page",
+		default: `${panel} text-card-foreground gap-(--card-spacing) overflow-hidden py-(--card-spacing) text-sm [--card-spacing:--spacing(6)] has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(4)] *:[img:first-child]:rounded-t-[19px] *:[img:last-child]:rounded-b-[19px] group/card flex flex-col`,
+		surface: panel,
+		inset: "rounded-2xl border border-line bg-page",
 		warning: "rounded-2xl border border-warning/20 bg-warning/5",
 		danger: "rounded-2xl border border-danger/20 bg-danger/5",
 	};

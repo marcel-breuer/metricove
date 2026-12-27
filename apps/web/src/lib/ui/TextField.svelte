@@ -24,5 +24,5 @@
 
 <Label for={id} variant="field" class={className}>
 	<span class={fieldLabel}>{$t(label)}</span>
-	<Input variant="glass" {id} bind:value placeholder={placeholder ? $t(placeholder) : undefined} {...attributes} />
+	<Input variant="soft" {id} bind:value placeholder={placeholder ? $t(placeholder) : undefined} {...attributes} />
 </Label>
