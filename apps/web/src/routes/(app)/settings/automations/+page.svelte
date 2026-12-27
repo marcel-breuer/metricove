@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
-	import Badge from '#lib/ui/Badge.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
@@ -10,6 +10,8 @@
 	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import IconActionRow from '#lib/ui/IconActionRow.svelte';
+	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
 	import { formatDateTime, t, visibilityLabel } from '#lib/i18n';
 	import {
 		actionLabels, deleteRule, fetchHistory, fetchRules, resultLabels, runErrorLabels, toggleRule, triggerLabels,
@@ -110,6 +112,11 @@
 			if (historyRule?.id === rule.id) historyLoading = false;
 		}
 	}
+
+	function lastRunText(run: AutomationRun): string {
+		const text = $t('Last run {date} · {result}', { date: formatDateTime(run.ran_at), result: $t(resultLabels[run.result]) });
+		return run.error ? `${text} ${$t(runErrorLabels[run.error])}` : text;
+	}
 </script>
 
 <svelte:head>
@@ -135,31 +142,27 @@
 			<EmptyState title={$t('No automation rules yet')} />
 		{:else}
 			<Card variant="surface" class="px-4 sm:px-6">
-				<ul class="divide-y divide-line">
+				<ul class="divide-y divide-line border-y border-line">
 					{#each rules as rule (rule.id)}
-						<li class="grid gap-3 py-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-							<div class="min-w-0 space-y-1">
-								<div class="flex flex-wrap items-center gap-2">
-									<h2 class="break-words font-semibold text-ink">{rule.name}</h2>
-									<Badge tone={rule.enabled ? 'success' : 'neutral'}>{$t(rule.enabled ? 'Enabled' : 'Paused')}</Badge>
-									<Badge>{$t(visibilityLabel(rule.visibility))}</Badge>
-								</div>
-								<p class="text-sm text-ink-secondary">{$t(triggerLabels[rule.trigger])} <span aria-hidden="true">→</span> {$t(actionLabels[rule.action])}</p>
-								{#if rule.can_manage && rule.last_run}
-									<p class="text-xs text-ink-muted">
-										{$t('Last run {date} · {result}', { date: formatDateTime(rule.last_run.ran_at), result: $t(resultLabels[rule.last_run.result]) })}
-										{#if rule.last_run.error} {$t(runErrorLabels[rule.last_run.error])}{/if}
-									</p>
-								{/if}
-							</div>
-							{#if rule.can_manage}
-								<div class="flex flex-wrap items-center gap-2">
-									<Button variant="secondary" size="small" disabled={busyRule !== null} onclick={() => void toggle(rule)}>{$t(rule.enabled ? 'Pause' : 'Enable')}</Button>
-									<Button variant="ghost" size="small" disabled={busyRule !== null} onclick={() => openEditor(rule)}>{$t('Edit')}</Button>
-									<Button variant="ghost" size="small" onclick={() => void openHistory(rule)}>{$t('Run history')}</Button>
-									<Button variant="ghost" size="small" disabled={busyRule !== null} onclick={() => { deleting = rule; confirmOpen = true; }}>{$t('Delete')}</Button>
-								</div>
-							{/if}
+						<li>
+							<IconActionRow area="data" icon="settings" title={rule.name} meta={`${$t(rule.enabled ? 'Enabled' : 'Paused')} · ${$t(visibilityLabel(rule.visibility))} · ${$t(triggerLabels[rule.trigger])} → ${$t(actionLabels[rule.action])}`} note={rule.can_manage && rule.last_run ? lastRunText(rule.last_run) : undefined} muted={!rule.enabled}>
+								{#snippet children()}
+									{#if rule.can_manage}
+										<Button variant={rule.enabled ? 'secondary' : 'primary'} size="small" disabled={busyRule !== null} onclick={() => void toggle(rule)}>{$t(rule.enabled ? 'Pause' : 'Enable')}</Button>
+										<DropdownMenu.Root>
+											<DropdownMenu.Trigger disabled={busyRule !== null}>
+												{#snippet child({ props })}<button {...props} type="button" class="grid size-11 place-items-center rounded-full text-ink-muted hover:bg-surface-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label={$t('Actions for {title}', { title: rule.name })}><MoreHorizontal aria-hidden="true" class="size-5" /></button>{/snippet}
+											</DropdownMenu.Trigger>
+											<DropdownMenu.Content variant="chrome" align="end" sideOffset={4}>
+												<DropdownMenu.Item onSelect={() => openEditor(rule)}>{$t('Edit')}</DropdownMenu.Item>
+												<DropdownMenu.Item onSelect={() => void openHistory(rule)}>{$t('Run history')}</DropdownMenu.Item>
+												<DropdownMenu.Separator />
+												<DropdownMenu.Item variant="destructive" onSelect={() => { deleting = rule; confirmOpen = true; }}>{$t('Delete')}</DropdownMenu.Item>
+											</DropdownMenu.Content>
+										</DropdownMenu.Root>
+									{/if}
+								{/snippet}
+							</IconActionRow>
 						</li>
 					{/each}
 				</ul>

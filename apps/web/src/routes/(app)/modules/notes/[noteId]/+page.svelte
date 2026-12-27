@@ -19,6 +19,8 @@
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
 	import NoteEditor from '../NoteEditor.svelte';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
@@ -150,10 +152,23 @@
 			{/if}{/snippet}
 			{#snippet actions()}
 				{#if note}
-					{#if note.can_edit}<Button variant="secondary" size="small" onclick={() => { message = ''; editorOpen = true; }}>{$t(ACTION_LABELS.edit)}</Button>{/if}
-					{#if note.is_owner && note.can_edit}<Button variant="secondary" size="small" onclick={() => void archiveNote(note!, !note!.archived_at)}>{$t(note.archived_at ? 'Restore' : 'Archive')}</Button>{/if}
-					{#if note.can_share}<Button variant="secondary" onclick={() => void toggleSharing(note!)}>{$t(note.shared_with_household ? 'Make private' : 'Share with household')}</Button>{/if}
-					{#if note.is_owner && note.can_edit}<Button variant="danger" size="small" onclick={() => (deleteOpen = true)}>{$t(ACTION_LABELS.delete)}</Button>{/if}
+					{#if note.can_edit}<Button variant="primary" size="small" onclick={() => { message = ''; editorOpen = true; }}>{$t(ACTION_LABELS.edit)}</Button>{/if}
+					{#if note.can_share || (note.is_owner && note.can_edit)}
+						<DropdownMenu.Root>
+							<DropdownMenu.Trigger>
+								{#snippet child({ props })}
+									<button {...props} type="button" class="grid size-11 place-items-center rounded-full text-ink-muted hover:bg-surface-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label={$t('Note actions')}>
+										<MoreHorizontal aria-hidden="true" class="size-5" />
+									</button>
+								{/snippet}
+							</DropdownMenu.Trigger>
+							<DropdownMenu.Content variant="chrome" align="end" sideOffset={4}>
+								{#if note.is_owner && note.can_edit}<DropdownMenu.Item onSelect={() => void archiveNote(note!, !note!.archived_at)}>{$t(note.archived_at ? 'Restore' : 'Archive')}</DropdownMenu.Item>{/if}
+								{#if note.can_share}<DropdownMenu.Item onSelect={() => void toggleSharing(note!)}>{$t(note.shared_with_household ? 'Make private' : 'Share with household')}</DropdownMenu.Item>{/if}
+								{#if note.is_owner && note.can_edit}<DropdownMenu.Separator /><DropdownMenu.Item variant="destructive" onSelect={() => (deleteOpen = true)}>{$t(ACTION_LABELS.delete)}</DropdownMenu.Item>{/if}
+							</DropdownMenu.Content>
+						</DropdownMenu.Root>
+					{/if}
 				{/if}
 			{/snippet}
 		</PageHeading>
@@ -161,7 +176,7 @@
 		{#if !note.is_owner}<Notice tone="info" message="This note is shared for reading. Only its owner can edit it." />{/if}
 
 		<Panel padding="large">
-			{#if note.markdown_html}<article class="prose max-w-none overflow-x-auto text-sm leading-7">{@html note.markdown_html}</article>{:else}<EmptyState variant="compact" title={$t('No preview text.')} />{/if}
+		{#if note.markdown_html}<article class="prose max-w-3xl overflow-x-auto text-sm leading-7">{@html note.markdown_html}</article>{:else}<EmptyState variant="compact" title={$t('No preview text.')} />{/if}
 		</Panel>
 
 		{#if note.can_edit}<NoteEditor bind:open={editorOpen} {note} {folders} onSaved={(saved) => noteSaved(saved)} />{/if}

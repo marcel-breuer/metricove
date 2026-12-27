@@ -47,3 +47,18 @@ export function parseNoteTags(value: string): string[] {
 	}
 	return tags;
 }
+
+/** Removes common Markdown syntax for compact note excerpts. */
+export function plainTextNotePreview(value: string): string {
+	return value
+		.replace(/```[\s\S]*?```/g, ' ')
+		.replace(/!?\[([^\]]+)\]\([^)]+\)/g, '$1')
+		.replace(/`([^`]+)`/g, '$1')
+		.replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+|\d+[.)]\s+)/gm, '')
+		.replace(/(\*\*|__)(.*?)\1/g, '$2')
+		.replace(/(\*|_)(.*?)\1/g, '$2')
+		.replace(/~~(.*?)~~/g, '$1')
+		.replace(/[\*_~#>`]/g, '')
+		.replace(/\s+/g, ' ')
+		.trim();
+}

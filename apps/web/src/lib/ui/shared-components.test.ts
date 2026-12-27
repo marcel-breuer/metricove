@@ -19,6 +19,7 @@ const { default: MarkdownEditor } = await import('./MarkdownEditor.svelte');
 const { default: VehicleFormField } = await import('./VehicleFormField.svelte');
 const { default: RowActions } = await import('./RowActions.svelte');
 const { default: FilterChips } = await import('./FilterChips.svelte');
+const { default: TaskCheck } = await import('./TaskCheck.svelte');
 
 const text = (value: string) => createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
 
@@ -62,6 +63,13 @@ describe('shared UI components', () => {
 		expect(body).toContain('aria-pressed="true"');
 		expect(body).toContain('Meine');
 		expect(body).toContain('Heute');
+	});
+
+	it('names repeating task completion as this occurrence only', () => {
+		setUserPreferences({ language: 'de' });
+		const body = render(TaskCheck, { props: { title: 'Müll rausbringen', repeating: true, onclick: () => {} } }).body;
+		expect(body).toContain('aria-label="Diesen Durchlauf von Müll rausbringen erledigen"');
+		expect(body).toContain('size-11');
 	});
 
 	it('keeps action buttons as native buttons', () => {

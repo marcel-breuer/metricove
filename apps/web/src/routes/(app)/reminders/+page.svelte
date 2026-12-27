@@ -10,8 +10,12 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import Button from '#lib/ui/Button.svelte';
+	import IconActionRow from '#lib/ui/IconActionRow.svelte';
+	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
+	import { areaKeyForModule, type AreaKey } from '#lib/navigation';
+	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { csrfToken, type ApiResponse } from '#lib/auth';
@@ -110,6 +114,19 @@
 			error = action.action === 'snooze' ? 'The reminder could not be snoozed.' : (cause instanceof Error ? cause.message : 'The reminder could not be updated.');
 		} finally { updatingReminder = false; }
 	}
+
+	function reminderIcon(reminder: Reminder): string {
+		return reminder.source_module || 'reminders';
+	}
+
+	function reminderArea(reminder: Reminder): AreaKey {
+		return areaKeyForModule(reminder.source_module) ?? 'household';
+	}
+
+	function reminderSource(reminder: Reminder): string {
+		const labels: Record<string, string> = { vehicles: 'Vehicles', utilities: 'Utilities', pantry: 'Pantry', tasks: 'Tasks' };
+		return labels[reminder.source_module] ?? 'Reminders';
+	}
 </script>
 
 <svelte:head>
@@ -134,26 +151,28 @@
 		{:else if reminders.length === 0}
 			<EmptyState title={$t('No upcoming reminders. They appear here when enabled modules have an obligation or alert within your reminder window.')} class="mt-5" />
 		{:else}
-			<ul class="mt-5 divide-y divide-line">
+			<ul class="mt-5 divide-y divide-line border-y border-line">
 				{#each reminders as reminder (reminder.id)}
-					<li class="flex flex-wrap items-center justify-between gap-3 py-4 {reminder.is_read ? 'opacity-75' : ''}">
-						<div class="min-w-0"><p class="font-medium text-ink">{reminder.title}</p><p class="mt-1 text-sm text-ink-muted">{$t('Due')} · {formatDate(reminder.due_on)}</p><a href={reminder.href} class="mt-1 inline-flex text-sm font-medium text-accent-ink hover:text-accent-ink">{$t('Open record')} <span class="ml-1" aria-hidden="true">→</span></a></div>
-						<div class="flex flex-wrap gap-2">
-							{#if !reminder.is_read}<Button variant="secondary" size="small" type="button" disabled={updatingReminder} onclick={() => void updateReminder(reminder, { action: 'read' })} class="min-h-10 font-normal">{$t('Mark read')}</Button>{/if}
-							<DropdownMenu.Root>
-								<DropdownMenu.Trigger disabled={updatingReminder}>
-									{#snippet child({ props })}
-										<Button {...props} type="button" variant="secondary" size="small" class="min-h-10 font-normal">{$t('Snooze reminder')}</Button>
-									{/snippet}
-								</DropdownMenu.Trigger>
-								<DropdownMenu.Content variant="chrome" align="end" sideOffset={4}>
-									<DropdownMenu.Item onSelect={() => snoozeReminder(reminder, 'hour')}>{$t('In one hour')}</DropdownMenu.Item>
-									<DropdownMenu.Item onSelect={() => snoozeReminder(reminder, 'tomorrow')}>{$t('Snooze until tomorrow')}</DropdownMenu.Item>
-									<DropdownMenu.Item onSelect={() => snoozeReminder(reminder, 'week')}>{$t('Next week')}</DropdownMenu.Item>
-								</DropdownMenu.Content>
-							</DropdownMenu.Root>
-							<Button variant="secondary" size="small" type="button" disabled={updatingReminder} onclick={() => void updateReminder(reminder, { action: 'dismiss' })} class="min-h-10 font-normal">{$t('Dismiss')}</Button>
-						</div>
+					<li>
+						<IconActionRow area={reminderArea(reminder)} icon={reminderIcon(reminder)} title={reminder.title} meta={`${$t('Due')} · ${formatDate(reminder.due_on)} · ${$t(reminderSource(reminder))}`} muted={reminder.is_read}>
+							{#snippet children()}
+								<Button href={reminder.href} variant="secondary" size="small">{$t('Open record')}</Button>
+								<DropdownMenu.Root>
+									<DropdownMenu.Trigger disabled={updatingReminder}>
+										{#snippet child({ props })}<button {...props} type="button" class="grid size-11 place-items-center rounded-full text-ink-muted hover:bg-surface-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label={$t('Reminder actions for {title}', { title: reminder.title })}><MoreHorizontal aria-hidden="true" class="size-5" /></button>{/snippet}
+									</DropdownMenu.Trigger>
+									<DropdownMenu.Content variant="chrome" align="end" sideOffset={4}>
+										{#if !reminder.is_read}<DropdownMenu.Item onSelect={() => void updateReminder(reminder, { action: 'read' })}>{$t('Mark read')}</DropdownMenu.Item><DropdownMenu.Separator />{/if}
+										<DropdownMenu.Label>{$t('Snooze reminder')}</DropdownMenu.Label>
+										<DropdownMenu.Item onSelect={() => snoozeReminder(reminder, 'hour')}>{$t('In one hour')}</DropdownMenu.Item>
+										<DropdownMenu.Item onSelect={() => snoozeReminder(reminder, 'tomorrow')}>{$t('Snooze until tomorrow')}</DropdownMenu.Item>
+										<DropdownMenu.Item onSelect={() => snoozeReminder(reminder, 'week')}>{$t('Next week')}</DropdownMenu.Item>
+										<DropdownMenu.Separator />
+										<DropdownMenu.Item variant="destructive" onSelect={() => void updateReminder(reminder, { action: 'dismiss' })}>{$t('Dismiss')}</DropdownMenu.Item>
+									</DropdownMenu.Content>
+								</DropdownMenu.Root>
+							{/snippet}
+						</IconActionRow>
 					</li>
 				{/each}
 			</ul>
@@ -163,24 +182,25 @@
 	{#if !loading && snoozedReminders.length > 0}
 		<Card as="section" variant="surface" class="mt-8  p-5 sm:p-6" aria-labelledby="snoozed-heading">
 			<h2 id="snoozed-heading" class="text-xl font-semibold text-ink">{$t('Snoozed reminders')}</h2>
-			<ul class="mt-3 divide-y divide-line">
+			<ul class="mt-3 divide-y divide-line border-y border-line">
 				{#each snoozedReminders as reminder (reminder.id)}
-					<li class="py-3">
-						<p class="font-medium text-ink">{reminder.title}</p>
-						<p class="mt-1 text-sm text-ink-muted">{$t('Snoozed until {date}', { date: formatDateTime(reminder.snoozed_until) })}</p>
+					<li>
+						<IconActionRow area={reminderArea(reminder)} icon={reminderIcon(reminder)} title={reminder.title} meta={$t('Snoozed until {date}', { date: formatDateTime(reminder.snoozed_until) })} muted>
+							{#snippet children()}<Button href={reminder.href} variant="secondary" size="small">{$t('Open record')}</Button>{/snippet}
+						</IconActionRow>
 					</li>
 				{/each}
 			</ul>
 		</Card>
 	{/if}
 
-	<Card as="section" variant="surface" class="mt-8  p-5 sm:p-6" aria-labelledby="settings-heading">
-		<div><h2 id="settings-heading" class="text-xl font-semibold text-ink">{$t('Reminder settings')}</h2><p class="mt-1 text-sm text-ink-muted">{$t('Email is optional and uses the SMTP settings configured for this installation.')}</p></div>
-		<form class="mt-5 space-y-5" onsubmit={savePreferences}>
+	<Disclosure summary="Reminder settings" defaultOpen={false} class="mt-8">
+		<p class="pt-1 text-sm text-ink-muted">{$t('Email is optional and uses the SMTP settings configured for this installation.')}</p>
+		<form class="mt-4 space-y-5" onsubmit={savePreferences}>
 			<Label variant="field" class="flex items-start gap-3 text-sm text-ink-secondary"><Checkbox bind:checked={emailEnabled} class="mt-0.5 border-line-strong bg-page data-checked:border-accent data-checked:bg-accent data-checked:text-on-accent" /><span><span class="font-medium">{$t('Send reminder emails')}</span><span class="mt-1 block text-ink-muted">{$t('Email details are sent only while you retain permission to view the source record.')}</span></span></Label>
 			<Label variant="field" for="reminder-lead-days" class="block max-w-sm gap-0 text-sm font-medium text-ink-secondary">{$t('Days in advance')}<Input id="reminder-lead-days" variant="soft" bind:value={leadDays} type="number" min="0" max="30" required class="mt-2 min-h-11 rounded-xl border-line-strong bg-page px-3 text-sm text-ink focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /><span class="mt-1 block text-xs text-ink-subtle">{$t('Choose between 0 and 30 days. Utility threshold alerts are created when a new reading exceeds the meter threshold.')}</span></Label>
 				<fieldset><legend class="text-sm font-medium text-ink-secondary">{$t('Reminder sources')}</legend><div class="mt-3 grid gap-3 sm:grid-cols-2">{#each Object.keys(defaultSources) as source (source)}<Label variant="field" class="flex items-center gap-3 rounded-xl border border-line bg-page px-3 py-3 text-sm text-ink-secondary"><Checkbox bind:checked={sources[source]} class="border-line-strong bg-page data-checked:border-accent data-checked:bg-accent data-checked:text-on-accent" />{$t(source === 'vehicles' ? 'Vehicle insurance and service' : source === 'utilities' ? 'Utility threshold alerts' : source === 'pantry' ? 'Pantry best-before dates' : 'Task checklist reminders')}</Label>{/each}</div></fieldset>
 			<Button size="medium" variant="primary" type="submit" disabled={saving} class="disabled:opacity-50">{$t(saving ? 'Saving…' : ACTION_LABELS.save)}</Button>
 		</form>
-	</Card>
+	</Disclosure>
 </section>
