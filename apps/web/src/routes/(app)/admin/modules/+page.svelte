@@ -2,16 +2,15 @@
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
-	import { Alert } from '#lib/components/ui/alert/index.js';
-	import { Card } from '#lib/components/ui/card/index.js';
 	import { t } from '#lib/i18n';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 	import Button from '#lib/ui/Button.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
-	import Panel from '#lib/ui/Panel.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
+	import SettingsGroup from '#lib/ui/SettingsGroup.svelte';
+	import SettingsRow from '#lib/ui/SettingsRow.svelte';
 	import { getContext } from 'svelte';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import { groupModulesByNavigationArea } from '#lib/navigation';
@@ -43,6 +42,7 @@
 
 	let modules = $state<ModuleEntry[]>([]);
 	const moduleGroups = $derived(groupModulesByNavigationArea(modules));
+	const allOptionalEnabled = $derived(modules.filter((module) => !module.always_enabled).every((module) => module.enabled));
 	let loading = $state(true);
 	let busyKey = $state('');
 	let message = $state('');
@@ -211,9 +211,6 @@
 
 <section class="mx-auto w-full max-w-screen-xl">
 	<div class="mx-auto max-w-5xl">
-		<h2 class="text-xl font-semibold">{$t('Modules')}</h2>
-		<p class="mt-1 text-sm text-ink-muted">{$t('Optional modules start disabled. Enabling one gives every active member all four module capabilities; you can narrow access per member afterward. Disabling a module preserves its data.')}</p>
-
 		{#if message}
 			<Notice class="mt-8" tone="success" message={$t(message)} />
 		{/if}
@@ -221,81 +218,75 @@
 			<Notice class="mt-8" tone="error" message={$t(error)} />
 		{/if}
 
-		<section class="mt-10" aria-labelledby="module-list-heading">
-			<div class="flex flex-wrap items-end justify-between gap-3">
-				<div>
-					<h3 id="module-list-heading" class="text-xl font-semibold">{$t("Available modules")}</h3>
-					<p class="mt-1 text-sm text-ink-muted">{$t('{count} optional module(s) enabled', { count: modules.filter((module) => module.enabled && !module.always_enabled).length })}</p>
-				</div>
-				<div class="flex flex-wrap gap-2">
-					<Button variant="secondary" size="small" disabled={loading || busyKey !== '' || modules.every((module) => module.always_enabled || module.enabled)} onclick={() => void toggleAllModules()}>{$t('Enable all modules')}</Button>
-					<Button variant="secondary" size="small" disabled={busyKey !== ''} onclick={() => void loadModules()}>{$t("Refresh")}</Button>
-				</div>
+		<div class="mt-8 flex flex-wrap items-center justify-between gap-3">
+			<p class="text-sm text-ink-muted">{#if !loading && !loadError}{$t('{count} optional module(s) enabled', { count: modules.filter((module) => module.enabled && !module.always_enabled).length })}{/if}</p>
+			<div class="flex flex-wrap items-center gap-1">
+				<Button variant="ghost" size="small" disabled={loading || busyKey !== '' || allOptionalEnabled} onclick={() => void toggleAllModules()}>{$t('Enable all')}</Button>
+				<Button variant="ghost" size="small" disabled={busyKey !== ''} onclick={() => void loadModules()}>{$t('Refresh')}</Button>
 			</div>
+		</div>
+		<p class="mt-2 max-w-3xl text-sm leading-5 text-ink-muted">{$t('Enabling grants all capabilities to every active member. Disabling keeps the module data.')}</p>
 
-			{#if loading}
-				<Skeleton variant="list" label={$t("Loading modules…")} class="mt-6" />
-			{:else if loadError}
-				<ErrorState message={loadError} retry={() => void loadModules()} class="mt-6" />
-			{:else if modules.length === 0}
-				<EmptyState variant="compact" title={$t('No modules are registered.')} class="mt-6" />
-			{:else}
+		{#if loading}
+			<Skeleton variant="list" label={$t('Loading modules…')} class="mt-6" />
+		{:else if loadError}
+			<ErrorState message={loadError} retry={() => void loadModules()} class="mt-6" />
+		{:else if modules.length === 0}
+			<EmptyState variant="compact" title={$t('No modules are registered.')} class="mt-6" />
+		{:else}
+			<div class="mt-8 space-y-7">
 				{#each moduleGroups as group (group.id)}
-				<section class="mt-6" aria-labelledby={`module-group-${group.id}-heading`}>
-					<h4 id={`module-group-${group.id}-heading`} class="text-sm font-semibold text-ink-secondary">{$t(group.label)}</h4>
-					<Panel padding="none" class="mt-3 overflow-hidden">
-					<ul class="divide-y divide-line px-4 sm:px-6">
-					{#each group.modules as module (module.key)}
-							<li class="grid gap-4 py-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-8">
-								<div class="flex min-w-0 items-start gap-3">
-									<IconTile area={areaKeyForModule(module.key) ?? 'data'} icon={module.key} size="sm" class="mt-0.5" />
-									<div class="min-w-0">
-									<div class="flex flex-wrap items-center gap-3">
-										<h3 class="text-base font-semibold text-ink">{$t(module.label)}</h3>
-									</div>
-									<p class="mt-1.5 text-sm leading-6 text-ink-muted">{$t(module.description)}</p>
-								{#if requiredModuleLabels(module).length > 0}
-									<p class="mt-2 text-xs text-ink-subtle">{$t("Requires:")} {requiredModuleLabels(module).join(', ')}</p>
-								{/if}
-								{#if module.missing_dependencies.length > 0}
-									<p class="mt-2 text-xs text-warning">{$t("Enable first:")} {module.missing_dependencies.map((key) => modules.find((entry) => entry.key === key)?.label ?? key).join(', ')}</p>
-								{/if}
-								{#if module.active_dependents.length > 0}
-									<p class="mt-2 text-xs text-warning">{$t("Used by enabled modules:")} {module.active_dependents.map((key) => modules.find((entry) => entry.key === key)?.label ?? key).join(', ')}</p>
-								{/if}
-									</div>
-								</div>
-
-								<div class="flex items-center justify-between gap-3 sm:justify-end">
+					<SettingsGroup id={'module-group-' + group.id} title={$t(group.label)}>
+						{#each group.modules as module (module.key)}
+							<SettingsRow
+								id={'module-' + module.key + '-label'}
+								label={$t(module.label)}
+								description={$t(module.description)}
+							>
+								{#snippet leading()}
+									<IconTile area={areaKeyForModule(module.key) ?? 'data'} icon={module.key} size="sm" />
+								{/snippet}
+								{#snippet details()}
+									{#if requiredModuleLabels(module).length > 0}
+										<p>{$t('Requires:')} {requiredModuleLabels(module).map((label) => $t(label)).join(', ')}</p>
+									{/if}
+									{#if module.missing_dependencies.length > 0}
+										<p class="text-warning">{$t('Enable first:')} {module.missing_dependencies.map((key) => $t(modules.find((entry) => entry.key === key)?.label ?? key)).join(', ')}</p>
+									{/if}
+									{#if module.active_dependents.length > 0}
+										<p class="text-warning">{$t('Used by enabled modules:')} {module.active_dependents.map((key) => $t(modules.find((entry) => entry.key === key)?.label ?? key)).join(', ')}</p>
+									{/if}
+								{/snippet}
 								{#if module.always_enabled}
-									<span class="text-sm font-medium text-accent-ink">{$t("Always on")}</span>
+									<span class="text-sm font-medium text-ink-muted">{$t('Always on')}</span>
 								{:else}
 									<Switch
-									checked={module.enabled}
-									label={$t("{module} module", { module: $t(module.label) })}
-									disabled={busyKey !== '' || (module.enabled ? !module.can_disable : !module.can_enable)}
-									pending={busyKey === module.key}
-									onchange={() => void setEnabled(module)}
-								/>
+										checked={module.enabled}
+										label={$t('{module} module', { module: $t(module.label) })}
+										disabled={busyKey !== '' || (module.enabled ? !module.can_disable : !module.can_enable)}
+										pending={busyKey === module.key}
+										onchange={() => void setEnabled(module)}
+									/>
 								{/if}
-							</div>
-							</li>
-					{/each}
-				</ul>
-					</Panel>
-				</section>
+							</SettingsRow>
+						{/each}
+					</SettingsGroup>
 				{/each}
-			{/if}
-		</section>
-		<section class="mt-10" aria-labelledby="danger-zone-heading">
-			<h3 id="danger-zone-heading" class="text-lg font-semibold text-danger">{$t('Danger zone')}</h3>
-			<Panel padding="medium" class="mt-3 border-danger/30">
-				<p class="text-sm leading-6 text-ink-muted">{$t('Disable all optional modules. Existing data and member rights will be kept.')}</p>
-				{@const allEnabled = modules.filter((module) => !module.always_enabled).every((module) => module.enabled)}
-				<Button class="mt-4" variant="danger" size="small" disabled={busyKey !== '' || !allEnabled} onclick={() => void toggleAllModules()}>{$t(busyKey === 'all' ? 'Updating modules…' : 'Disable all modules')}</Button>
-			</Panel>
-		</section>
-
+			</div>
+			<SettingsGroup
+				id="module-danger-zone"
+				title={$t('Danger zone')}
+				description={$t('Existing data and member rights will be kept when you disable optional modules.')}
+				tone="danger"
+				class="mt-8"
+			>
+				<SettingsRow label={$t('Disable all optional modules')} controlFullWidth>
+					<Button variant="danger" size="small" disabled={busyKey !== '' || !allOptionalEnabled} onclick={() => void toggleAllModules()}>
+						{$t(busyKey === 'all' ? 'Updating modules…' : 'Disable all modules')}
+					</Button>
+				</SettingsRow>
+			</SettingsGroup>
+		{/if}
 	</div>
 </section>
 {#if pendingDisable}<ConfirmModal bind:open={disableOpen} title={$t('Disable module?')} message={$t('Disable {module}? Existing data and member rights will be kept.', { module: $t(pendingDisable.label) })} confirmLabel={$t('Disable')} onConfirm={() => void setEnabled(pendingDisable!, true)} />{/if}

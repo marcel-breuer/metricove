@@ -8,7 +8,6 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
-	import { Label } from '#lib/components/ui/label/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import Badge from '#lib/ui/Badge.svelte';
 	import { goto } from '$app/navigation';
@@ -28,15 +27,15 @@
 	import { formatMeasurement, formatNumber } from '#lib/number-format';
 	import { unitLabel } from '#lib/measurement-units';
 	import Button from '#lib/ui/Button.svelte';
-	import IconChoiceGroup from '#lib/ui/IconChoiceGroup.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
-	import TextField from '#lib/ui/TextField.svelte';
 	import ThemePicker from '#lib/ui/ThemePicker.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import McpPermissionTable from '#lib/ui/McpPermissionTable.svelte';
 	import McpTokenDialog from '#lib/ui/McpTokenDialog.svelte';
+	import SettingsGroup from '#lib/ui/SettingsGroup.svelte';
+	import SettingsRow from '#lib/ui/SettingsRow.svelte';
 	import Disclosure from '#lib/ui/Disclosure.svelte';
 	import { approvalFieldLabels } from '#lib/approvals';
 	import { currencyDisplay, defaultCurrency, formatDate, formatDateTime, numberLocale, setUserPreferences, t, uiLanguage } from '#lib/i18n';
@@ -152,10 +151,6 @@
 		if (profileTab === 'exports') void loadExports();
 	});
 
-	const languageOptions = [
-		{ value: 'en', label: 'English', icon: 'language', marker: 'EN' },
-		{ value: 'de', label: 'German', icon: 'language', marker: 'DE' }
-	] as const;
 	const moduleScopeLabels: Record<string, string> = {
 		tracking: 'Tracking', utilities: 'Utilities', vehicles: 'Vehicles', finance: 'Finance', recipes: 'Recipes',
 		core: 'Core', profile: 'Profile', reminders: 'Reminders', meal_planning: 'Meal Planning', pantry: 'Pantry', shopping: 'Shopping', analytics: 'Analytics', tasks: 'Tasks', import: 'Import', notes: 'Notes', receipts: 'Receipts'
@@ -508,88 +503,114 @@
 		{:else if user}
 		{#if profileTab === 'account'}
 			<Tabs.Content value="account" tabindex={0}>
-			<Panel padding="large" class="mt-5 sm:p-8">
-				<h2 class="text-xl font-semibold">{$t('Account')}</h2>
-				<form class="mt-6 space-y-5" onsubmit={saveProfile}>
-					<div class="grid gap-5 sm:grid-cols-2"><TextField id="name" name="name" label={$t('Your name')} autocomplete="name" bind:value={name} required maxlength={255} /><TextField id="email" name="email" label={$t('Email address')} type="email" autocomplete="email" bind:value={email} required maxlength={255} /></div>
-					{#if user.is_admin}<p class="text-sm text-ink-muted">{$t('Manage household preferences in')} <a href="/admin/settings" class="font-medium text-accent-ink underline underline-offset-4">{$t('Household settings')}</a>.</p>{/if}
-					{#if message}<Notice tone="success" message={$t(message)} />{/if}{#if error}<Notice tone="error" message={$t(error)} />{/if}
-					<Button size="medium" variant="primary" type="submit" disabled={busy}>{busy ? $t('Saving…') : $t(ACTION_LABELS.save)}</Button>
-				</form>
-				<section class="mt-8 border-t border-line pt-6">
-					<h3 class="text-lg font-semibold">{$t('Notification preferences')}</h3>
-					<p class="mt-1 text-sm text-ink-muted">{$t('Choose how each notification source reaches you.')}</p>
-					{#if notificationLoading}
-						<Skeleton variant="list" count={2} label={$t('Loading notification preferences…')} class="mt-4" />
-					{:else if notificationLoadError}
-						<ErrorState message={$t('Notification preferences could not be loaded.')} retry={() => void loadNotificationPreferences()} class="mt-4" />
-					{:else}
-					<div class="mt-4 grid gap-3 sm:grid-cols-2">
-						{#each NOTIFICATION_SOURCES as source (source)}
-							<Label variant="field" class="text-sm">
-								{$t(notificationSourceLabels[source])}
-								<NativeSelect.Root bind:value={notificationPreferences[source]} class="mt-1">
-									{#each NOTIFICATION_CHANNELS as channel (channel)}
-										<NativeSelect.Option value={channel}>{$t(notificationChannelLabels[channel])}</NativeSelect.Option>
-									{/each}
-								</NativeSelect.Root>
-							</Label>
-						{/each}
-					</div>
-					{#if notificationMessage}
-						<Notice tone={notificationFailed ? 'error' : 'success'} class="mt-3" message={$t(notificationMessage)} />
-					{/if}
-					<Button class="mt-4" variant="secondary" size="small" onclick={() => void savePreferences()} disabled={notificationBusy}>{$t('Save notification preferences')}</Button>
-					{/if}
-				</section>
-			</Panel>
+				<div class="mt-6 space-y-8">
+					<form onsubmit={saveProfile}>
+						<SettingsGroup id="profile-account" title={$t('Account details')}>
+							<SettingsRow id="profile-name-label" label={$t('Your name')} controlFullWidth>
+								<Input id="name" name="name" autocomplete="name" bind:value={name} required maxlength={255} aria-labelledby="profile-name-label" />
+							</SettingsRow>
+							<SettingsRow id="profile-email-label" label={$t('Email address')} controlFullWidth>
+								<Input id="email" name="email" type="email" autocomplete="email" bind:value={email} required maxlength={255} aria-labelledby="profile-email-label" />
+							</SettingsRow>
+							{#if user.is_admin}
+								<SettingsRow label={$t('Household settings')} description={$t('Manage shared preferences for everyone in this household.')}>
+									<a href="/admin/settings" class="inline-flex min-h-11 items-center text-sm font-medium text-accent-ink underline underline-offset-4">{$t('Open household settings')}</a>
+								</SettingsRow>
+							{/if}
+							{#if message}<Notice tone="success" message={$t(message)} class="m-4" />{/if}
+							{#if error}<Notice tone="error" message={$t(error)} class="m-4" />{/if}
+							<SettingsRow label={$t('Save profile changes')}>
+								<Button size="medium" variant="primary" type="submit" disabled={busy}>{busy ? $t('Saving…') : $t(ACTION_LABELS.save)}</Button>
+							</SettingsRow>
+						</SettingsGroup>
+					</form>
+
+					<SettingsGroup id="notification-preferences" title={$t('Notification preferences')} description={$t('Choose how each notification source reaches you.')}>
+						{#if notificationLoading}
+							<Skeleton variant="list" count={2} label={$t('Loading notification preferences…')} class="m-4" />
+						{:else if notificationLoadError}
+							<ErrorState message={$t('Notification preferences could not be loaded.')} retry={() => void loadNotificationPreferences()} class="m-4" />
+						{:else}
+							{#each NOTIFICATION_SOURCES as source (source)}
+								<SettingsRow id={'notification-' + source} label={$t(notificationSourceLabels[source])} controlFullWidth>
+									<NativeSelect.Root bind:value={notificationPreferences[source]} aria-label={$t(notificationSourceLabels[source])}>
+										{#each NOTIFICATION_CHANNELS as channel (channel)}
+											<NativeSelect.Option value={channel}>{$t(notificationChannelLabels[channel])}</NativeSelect.Option>
+										{/each}
+									</NativeSelect.Root>
+								</SettingsRow>
+							{/each}
+							{#if notificationMessage}<Notice tone={notificationFailed ? 'error' : 'success'} class="m-4" message={$t(notificationMessage)} />{/if}
+							<SettingsRow label={$t('Save notification preferences')}>
+								<Button variant="secondary" size="small" onclick={() => void savePreferences()} disabled={notificationBusy}>{$t('Save notification preferences')}</Button>
+							</SettingsRow>
+						{/if}
+					</SettingsGroup>
+				</div>
 			</Tabs.Content>
 		{:else if profileTab === 'region'}
 			<Tabs.Content value="region" tabindex={0}>
-			<Panel padding="large" class="mt-5 sm:p-8">
-				<h2 class="text-xl font-semibold">{$t('Appearance & region')}</h2>
-				<form class="mt-6 space-y-5" onsubmit={saveProfile}>
-					<div class="grid gap-5 sm:grid-cols-2"><IconChoiceGroup id="language" label={$t('Language')} value={$uiLanguage} options={languageOptions} onchange={(value) => changeLanguage(value as 'en' | 'de')} /><ThemePicker /></div>
-					<div class="grid gap-5 sm:grid-cols-3">
-						<div class="grid gap-2"><label class="text-sm font-[550] text-ink-secondary" for="number-locale">{$t('Number and date format')}</label><NativeSelect.Root variant="soft" id="number-locale" class="w-full" bind:value={$numberLocale}><NativeSelect.Option value="de-DE">{$t('German (Germany)')} · 1.234,56</NativeSelect.Option><NativeSelect.Option value="en-US">{$t('English (United States)')} · 1,234.56</NativeSelect.Option><NativeSelect.Option value="en-GB">{$t('English (United Kingdom)')} · 1,234.56</NativeSelect.Option></NativeSelect.Root></div>
-						<div class="grid gap-2"><label class="text-sm font-[550] text-ink-secondary" for="default-currency">{$t('Currency')}</label><NativeSelect.Root variant="soft" id="default-currency" class="w-full" bind:value={$defaultCurrency}><NativeSelect.Option value="EUR">EUR</NativeSelect.Option><NativeSelect.Option value="USD">USD</NativeSelect.Option><NativeSelect.Option value="GBP">GBP</NativeSelect.Option><NativeSelect.Option value="CHF">CHF</NativeSelect.Option></NativeSelect.Root></div>
-						<div class="grid gap-2"><label class="text-sm font-[550] text-ink-secondary" for="currency-display">{$t('Currency display')}</label><NativeSelect.Root variant="soft" id="currency-display" class="w-full" bind:value={$currencyDisplay}><NativeSelect.Option value="code">{$t('Currency code (EUR)')}</NativeSelect.Option><NativeSelect.Option value="symbol">{$t('Currency symbol (€)')}</NativeSelect.Option></NativeSelect.Root></div>
-					</div>
-					<div class="flex items-start gap-3 text-sm text-ink-secondary">
-						<Checkbox id="monthly-digest" bind:checked={monthlyDigestEnabled} class="mt-1" />
-						<label for="monthly-digest">
-							<span class="block font-medium text-ink">{$t('Monthly analytics email')}</span>
-							<span class="block">{$t('Send me a monthly summary of records visible to my account.')}</span>
-						</label>
-					</div>
-					{#if message}<Notice tone="success" message={$t(message)} />{/if}{#if error}<Notice tone="error" message={$t(error)} />{/if}
-					<Button size="medium" variant="primary" type="submit" disabled={busy}>{busy ? $t('Saving…') : $t(ACTION_LABELS.save)}</Button>
-				</form>
-			</Panel>
+				<div class="mt-6 space-y-8">
+					<form onsubmit={saveProfile}>
+						<SettingsGroup id="profile-appearance" title={$t('Appearance')}>
+							<SettingsRow id="language-label" label={$t('Language')} controlFullWidth>
+								<NativeSelect.Root id="language" bind:value={$uiLanguage} onchange={() => changeLanguage($uiLanguage as 'en' | 'de')} aria-labelledby="language-label">
+									<NativeSelect.Option value="en">{$t('English')}</NativeSelect.Option>
+									<NativeSelect.Option value="de">{$t('German')}</NativeSelect.Option>
+								</NativeSelect.Root>
+							</SettingsRow>
+							<div class="px-4 py-4 sm:px-5"><ThemePicker /></div>
+						</SettingsGroup>
+						<SettingsGroup id="profile-region" title={$t('Regional format')} class="mt-8">
+							<SettingsRow id="number-locale-label" label={$t('Number and date format')} controlFullWidth>
+								<NativeSelect.Root variant="soft" id="number-locale" bind:value={$numberLocale} aria-labelledby="number-locale-label">
+									<NativeSelect.Option value="de-DE">{$t('German (Germany)')} · 1.234,56</NativeSelect.Option>
+									<NativeSelect.Option value="en-US">{$t('English (United States)')} · 1,234.56</NativeSelect.Option>
+									<NativeSelect.Option value="en-GB">{$t('English (United Kingdom)')} · 1,234.56</NativeSelect.Option>
+								</NativeSelect.Root>
+							</SettingsRow>
+							<SettingsRow id="default-currency-label" label={$t('Currency')} controlFullWidth>
+								<NativeSelect.Root variant="soft" id="default-currency" bind:value={$defaultCurrency} aria-labelledby="default-currency-label">
+									<NativeSelect.Option value="EUR">EUR</NativeSelect.Option><NativeSelect.Option value="USD">USD</NativeSelect.Option><NativeSelect.Option value="GBP">GBP</NativeSelect.Option><NativeSelect.Option value="CHF">CHF</NativeSelect.Option>
+								</NativeSelect.Root>
+							</SettingsRow>
+							<SettingsRow id="currency-display-label" label={$t('Currency display')} controlFullWidth>
+								<NativeSelect.Root variant="soft" id="currency-display" bind:value={$currencyDisplay} aria-labelledby="currency-display-label">
+									<NativeSelect.Option value="code">{$t('Currency code (EUR)')}</NativeSelect.Option><NativeSelect.Option value="symbol">{$t('Currency symbol (€)')}</NativeSelect.Option>
+								</NativeSelect.Root>
+							</SettingsRow>
+							<SettingsRow id="monthly-digest-label" label={$t('Monthly analytics email')} description={$t('Send me a monthly summary of records visible to my account.')}>
+								<Checkbox id="monthly-digest" bind:checked={monthlyDigestEnabled} aria-labelledby="monthly-digest-label" />
+							</SettingsRow>
+							{#if message}<Notice tone="success" message={$t(message)} class="m-4" />{/if}
+							{#if error}<Notice tone="error" message={$t(error)} class="m-4" />{/if}
+							<SettingsRow label={$t('Save regional settings')}>
+								<Button size="medium" variant="primary" type="submit" disabled={busy}>{busy ? $t('Saving…') : $t(ACTION_LABELS.save)}</Button>
+							</SettingsRow>
+						</SettingsGroup>
+					</form>
+				</div>
 			</Tabs.Content>
 		{:else if profileTab === 'security'}
 			<Tabs.Content value="security" tabindex={0}>
-			<Panel padding="large" class="mt-5 sm:p-8">
-				<h2 class="text-xl font-semibold">{$t('Change password')}</h2>
-				<p class="mt-2 text-sm leading-6 text-ink-muted">{$t('Confirm your current password and choose a new password with at least 12 characters.')}</p>
-				{#if passwordMessage}<Notice class="mt-5" tone="success" message={passwordMessage} />{/if}
-				{#if passwordError}<Notice class="mt-5" tone="error" message={passwordError} />{/if}
-				<form class="mt-6 space-y-5" onsubmit={changePassword} aria-busy={passwordBusy}>
-					<div>
-						<label for="current-password" class="mb-2 block text-sm font-medium text-ink-secondary">{$t('Current password')}</label>
-						<Input variant="soft" id="current-password" name="current_password" type="password" autocomplete="current-password" bind:value={currentPassword} required class="rounded-xl border-line-strong bg-page px-3 py-3 text-ink focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20" />
-					</div>
-					<div>
-						<label for="new-password" class="mb-2 block text-sm font-medium text-ink-secondary">{$t('New password')}</label>
-						<Input variant="soft" id="new-password" name="password" type="password" autocomplete="new-password" bind:value={newPassword} required minlength={12} class="rounded-xl border-line-strong bg-page px-3 py-3 text-ink focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20" />
-					</div>
-					<div>
-						<label for="confirm-password" class="mb-2 block text-sm font-medium text-ink-secondary">{$t('Confirm new password')}</label>
-						<Input variant="soft" id="confirm-password" name="password_confirmation" type="password" autocomplete="new-password" bind:value={passwordConfirmation} required minlength={12} class="rounded-xl border-line-strong bg-page px-3 py-3 text-ink focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20" />
-					</div>
-					<Button type="submit" disabled={passwordBusy}>{passwordBusy ? $t('Changing…') : $t('Change password')}</Button>
-				</form>
-			</Panel>
+				<SettingsGroup id="profile-security" title={$t('Change password')} description={$t('Confirm your current password and choose a new password with at least 12 characters.')} class="mt-6">
+					{#if passwordMessage}<Notice tone="success" message={passwordMessage} class="m-4" />{/if}
+					{#if passwordError}<Notice tone="error" message={passwordError} class="m-4" />{/if}
+					<form onsubmit={changePassword} aria-busy={passwordBusy}>
+						<SettingsRow id="current-password-label" label={$t('Current password')} controlFullWidth>
+							<Input variant="soft" id="current-password" name="current_password" type="password" autocomplete="current-password" bind:value={currentPassword} required aria-labelledby="current-password-label" />
+						</SettingsRow>
+						<SettingsRow id="new-password-label" label={$t('New password')} controlFullWidth>
+							<Input variant="soft" id="new-password" name="password" type="password" autocomplete="new-password" bind:value={newPassword} required minlength={12} aria-labelledby="new-password-label" />
+						</SettingsRow>
+						<SettingsRow id="confirm-password-label" label={$t('Confirm new password')} controlFullWidth>
+							<Input variant="soft" id="confirm-password" name="password_confirmation" type="password" autocomplete="new-password" bind:value={passwordConfirmation} required minlength={12} aria-labelledby="confirm-password-label" />
+						</SettingsRow>
+						<SettingsRow label={$t('Update password')}>
+							<Button type="submit" disabled={passwordBusy}>{passwordBusy ? $t('Changing…') : $t('Change password')}</Button>
+						</SettingsRow>
+					</form>
+				</SettingsGroup>
 			</Tabs.Content>
 		{:else if profileTab === 'integrations'}
 			<Tabs.Content value="integrations" tabindex={0}>
@@ -599,64 +620,132 @@
 			<ErrorState message={mcpLoadError} retry={() => void loadMcpAccess()} class="my-8" />
 		{/if}
 		{#if mcpReady}
-		<div class="mt-6 mb-12 space-y-6">
-			{#if mcpActions.length > 0}<Card variant="surface" class="p-6 sm:p-8">
-				<h2 class="text-2xl font-semibold">{$t('Pending MCP actions')}</h2>
-				<p class="mt-3 text-sm leading-6 text-ink-secondary">{$t('A connected MCP client cannot approve its own writes. Review each change here before the client can save it.')}</p>
-				<div class="mt-6 space-y-4">{#each mcpActions as action (action.id)}<Card as="article" variant="inset" class="p-4"><div class="flex items-start justify-between gap-3"><h3 class="font-semibold text-ink">{action.meter ?? $t(action.action)}</h3><Badge>{$t(action.state === 'pending' ? 'Pending' : 'Approved')}</Badge></div>{#if action.meter}<dl class="mt-4 grid grid-cols-2 gap-3 text-sm"><div><dt class="text-ink-subtle">{$t('Date')}</dt><dd class="mt-1 text-ink-secondary">{formatDate(action.reading_date ?? '')}</dd></div><div><dt class="text-ink-subtle">{$t('Reading')}</dt><dd class="mt-1 text-ink-secondary">{formatMeasurement(action.value ?? '', action.unit ?? '')} {unitLabel(action.unit ?? '', $uiLanguage)}</dd></div>{#if action.note}<div class="col-span-2"><dt class="text-ink-subtle">{$t('Note')}</dt><dd class="mt-1 whitespace-pre-wrap text-ink-secondary">{action.note}</dd></div>{/if}</dl>{:else}<dl class="mt-4 space-y-2 text-sm">{#each Object.entries(action.details ?? {}) as [key, value]}<div class="grid grid-cols-[minmax(0,8rem)_1fr] gap-3"><dt class="break-words text-ink-subtle">{approvalFieldLabel(key)}</dt><dd class="break-words text-ink-secondary">{typeof value === 'string' ? value : JSON.stringify(value)}</dd></div>{/each}</dl>{/if}<dl class="mt-4 grid grid-cols-2 gap-3 text-sm"><div class="col-span-2"><dt class="text-ink-subtle">{$t('Requested by')}</dt><dd class="mt-1 text-ink-secondary">{action.token_name}</dd></div><div class="col-span-2"><dt class="text-ink-subtle">{$t('Expires')}</dt><dd class="mt-1 text-ink-secondary">{formatDateTime(action.expires_at)}</dd></div></dl>
-					{#if action.state === 'pending'}
-						<div class="mt-5 flex flex-wrap gap-3"><Button type="button" onclick={() => decideMcpAction(action.id, 'approve')}>{$t('Approve')}</Button><Button type="button" variant="secondary" onclick={() => decideMcpAction(action.id, 'reject')}>{$t('Reject')}</Button></div>
-					{:else}
-						<p class="mt-4 text-sm text-positive">{$t('Approved. The connected MCP client can complete this action until it expires.')}</p>
-						<Button type="button" variant="secondary" class="mt-3" onclick={() => decideMcpAction(action.id, 'reject')}>{$t('Cancel approval')}</Button>
+			<div class="mt-6 mb-12 space-y-6">
+				{#if mcpActions.length > 0}
+					<SettingsGroup id="pending-mcp-actions" title={$t('Pending MCP actions')} description={$t('A connected MCP client cannot approve its own writes. Review each change here before the client can save it.')}>
+						{#each mcpActions as action (action.id)}
+							<SettingsRow
+								label={action.meter ?? $t(action.action)}
+								description={$t('Requested by') + ' ' + action.token_name + ' · ' + $t('Expires') + ' ' + formatDateTime(action.expires_at)}
+								controlFullWidth
+							>
+								{#snippet details()}
+									{#if action.meter}
+										<p>{$t('Date')}: {formatDate(action.reading_date ?? '')}</p>
+										<p>{$t('Reading')}: {formatMeasurement(action.value ?? '', action.unit ?? '')} {unitLabel(action.unit ?? '', $uiLanguage)}</p>
+										{#if action.note}<p>{$t('Note')}: {action.note}</p>{/if}
+									{:else}
+										{#each Object.entries(action.details ?? {}) as [key, value]}
+											<p>{approvalFieldLabel(key)}: {typeof value === 'string' ? value : JSON.stringify(value)}</p>
+										{/each}
+									{/if}
+								{/snippet}
+								<div class="flex flex-wrap items-center gap-2 sm:justify-end">
+									<Badge>{$t(action.state === 'pending' ? 'Pending' : 'Approved')}</Badge>
+									{#if action.state === 'pending'}
+										<Button type="button" onclick={() => decideMcpAction(action.id, 'approve')}>{$t('Approve')}</Button>
+										<Button type="button" variant="secondary" onclick={() => decideMcpAction(action.id, 'reject')}>{$t('Reject')}</Button>
+									{:else}
+										<span class="text-sm text-ink-muted">{$t('Approved. The connected MCP client can complete this action until it expires.')}</span>
+										<Button type="button" variant="secondary" onclick={() => decideMcpAction(action.id, 'reject')}>{$t('Cancel approval')}</Button>
+									{/if}
+								</div>
+							</SettingsRow>
+						{/each}
+					</SettingsGroup>
+				{/if}
+				<SettingsGroup
+					id="mcp-access-tokens"
+					title={$t('MCP access tokens')}
+					description={$t('Connect an MCP client with this endpoint and a token. A token is shown once and can be revoked here.')}
+				>
+					<SettingsRow label={$t('MCP documentation')} description={$t('See how to connect a client and review the exact commands.')}>
+						<a href="/mcp-docs" class="inline-flex min-h-11 items-center text-sm font-medium text-accent-ink underline underline-offset-4">{$t('Open documentation')}</a>
+					</SettingsRow>
+					{#if mcpEndpoint}
+						<SettingsRow label={$t('Connection endpoint')} description={$t('Use this address when you configure the client.')} controlFullWidth>
+							<div class="flex flex-wrap items-center gap-2 sm:justify-end">
+								<code class="min-w-0 flex-1 break-all rounded-lg bg-page px-3 py-2 font-mono text-xs text-ink">{mcpEndpoint}</code>
+								<Button type="button" size="small" variant="secondary" onclick={() => void copyMcpValue(mcpEndpoint)}>{$t('Copy endpoint')}</Button>
+							</div>
+						</SettingsRow>
 					{/if}
-				</Card>{/each}</div>
-			</Card>{/if}
-			<Card variant="surface" class="p-6 sm:p-8">
-				<h2 class="text-2xl font-semibold">{$t('MCP access tokens')}</h2><p class="mt-3 max-w-3xl text-sm leading-6 text-ink-secondary">{$t('Connect an MCP client with this endpoint and a token. A token is shown once and can be revoked here.')}</p><a href="/mcp-docs" class="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-accent-ink underline decoration-accent-ink/40 underline-offset-4">{$t('MCP documentation')}</a>
-				{#if mcpEndpoint}<div class="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-page px-3 py-2"><code class="min-w-0 flex-1 basis-full sm:basis-0 break-all font-mono text-xs text-accent-ink">{mcpEndpoint}</code><Button type="button" size="small" variant="secondary" onclick={() => void copyMcpValue(mcpEndpoint)}>{$t('Copy endpoint')}</Button></div>{/if}
-				{#if newSecret}<Alert variant="warning" role="none" class="mt-4 p-4"><p class="text-sm font-semibold">{$t('Copy this token now. It will not be shown again.')}</p><div class="mt-3 flex flex-wrap items-center gap-3"><code class="min-w-0 flex-1 basis-full sm:basis-0 break-all rounded-lg bg-page p-3 text-xs text-ink">{newSecret}</code><Button type="button" size="small" variant="secondary" onclick={() => void copyMcpValue(newSecret)}>{$t('Copy token')}</Button></div></Alert>{/if}
-				{#if copyMessage}<p role="status" aria-live="polite" class="mt-3 text-sm text-ink-muted">{$t(copyMessage)}</p>{/if}{#if mcpMessage}<Notice tone="success" message={mcpMessage} class="mt-3" />{/if}{#if mcpError}<Notice tone="error" message={mcpError} class="mt-3" />{/if}
-				<div class="mt-4 flex flex-wrap items-center justify-between gap-3"><h3 class="text-base font-semibold">{$t('Your tokens')}</h3><Button type="button" onclick={() => { mcpError = ''; mcpCreateOpen = true; }} disabled={allowedScopes.length === 0}>{$t('Create token')}</Button></div>
-				{#if mcpTokens.length === 0}<EmptyState title={$t('No tokens created yet.')} class="mt-4" />{/if}
-				<div class="mt-3 space-y-3">{#each mcpTokens.filter((token) => !token.revoked_at && (!token.expires_at || new Date(token.expires_at).getTime() > Date.now())) as token (token.id)}{@render tokenCard(token, true)}{/each}</div>
-				{@const inactiveTokens = mcpTokens.filter((token) => token.revoked_at || token.expires_at && new Date(token.expires_at).getTime() <= Date.now())}
-				{#if inactiveTokens.length > 0}<Disclosure summary={$t('Inactive tokens ({count})', { count: inactiveTokens.length })} defaultOpen={false} openFrom="(min-width: 9999px)" class="mt-4">{#each inactiveTokens as token (token.id)}{@render tokenCard(token, false)}{/each}</Disclosure>{/if}
-			</Card>
-			<Card variant="surface" class="p-6 sm:p-8"><h2 class="text-2xl font-semibold">{$t('Module access and approvals')}</h2><p class="mt-3 text-sm leading-6 text-ink-secondary">{$t('These settings apply to every token without its own rules. Your own module access still applies.')}</p><McpPermissionTable permissions={modulePermissions} savedPermissions={savedModulePermissions} busy={mcpBusy} message={permissionMessage} error={permissionError} onChange={updateModulePermissions} onSave={saveMcpPermissions} onDiscard={() => { modulePermissions = $state.snapshot(savedModulePermissions); permissionMessage = ''; permissionError = ''; }} /></Card>
+					{#if newSecret}
+						<Alert variant="warning" role="none" class="m-4 p-4">
+							<p class="text-sm font-semibold">{$t('Copy this token now. It will not be shown again.')}</p>
+							<div class="mt-3 flex flex-wrap items-center gap-3">
+								<code class="min-w-0 flex-1 basis-full break-all rounded-lg bg-page p-3 text-xs text-ink">{newSecret}</code>
+								<Button type="button" size="small" variant="secondary" onclick={() => void copyMcpValue(newSecret)}>{$t('Copy token')}</Button>
+							</div>
+						</Alert>
+					{/if}
+					{#if copyMessage}<p role="status" aria-live="polite" class="m-4 text-sm text-ink-muted">{$t(copyMessage)}</p>{/if}
+					{#if mcpMessage}<Notice tone="success" message={mcpMessage} class="m-4" />{/if}
+					{#if mcpError}<Notice tone="error" message={mcpError} class="m-4" />{/if}
+					<SettingsRow label={$t('Your tokens')} description={$t('Each token has its own access and expiry.')}>
+						<Button type="button" onclick={() => { mcpError = ''; mcpCreateOpen = true; }} disabled={allowedScopes.length === 0}>{$t('Create token')}</Button>
+					</SettingsRow>
+					{#if mcpTokens.length === 0}<EmptyState title={$t('No tokens created yet.')} class="m-4" />{/if}
+					{#each mcpTokens.filter((token) => !token.revoked_at && (!token.expires_at || new Date(token.expires_at).getTime() > Date.now())) as token (token.id)}
+						{@render tokenCard(token, true)}
+					{/each}
+					{@const inactiveTokens = mcpTokens.filter((token) => token.revoked_at || token.expires_at && new Date(token.expires_at).getTime() <= Date.now())}
+					{#if inactiveTokens.length > 0}
+						<Disclosure summary={$t('Inactive tokens ({count})', { count: inactiveTokens.length })} defaultOpen={false} openFrom="(min-width: 9999px)" class="px-4 py-3 sm:px-5">
+							{#each inactiveTokens as token (token.id)}{@render tokenCard(token, false)}{/each}
+						</Disclosure>
+					{/if}
+				</SettingsGroup>
+				<SettingsGroup id="mcp-permissions" title={$t('Module access and approvals')} description={$t('These settings apply to every token without its own rules. Your own module access still applies.')} class="mt-6">
+					<div class="px-4 py-4 sm:px-5"><McpPermissionTable permissions={modulePermissions} savedPermissions={savedModulePermissions} busy={mcpBusy} message={permissionMessage} error={permissionError} onChange={updateModulePermissions} onSave={saveMcpPermissions} onDiscard={() => { modulePermissions = $state.snapshot(savedModulePermissions); permissionMessage = ''; permissionError = ''; }} /></div>
+				</SettingsGroup>
 			{#if tokenToRevoke}<ConfirmModal bind:open={mcpRevokeOpen} title={$t('Revoke MCP token?')} message={$t('Revoke the token {name}?', { name: tokenToRevoke.name })} confirmLabel={$t('Revoke')} busy={mcpBusy} onConfirm={async () => { if (await revokeMcpToken(tokenToRevoke!.id)) { mcpRevokeOpen = false; tokenToRevoke = null; } }} />{/if}
 			<McpTokenDialog bind:open={mcpCreateOpen} allowedScopes={allowedScopes} savedPermissions={savedModulePermissions} busy={mcpBusy} onCreate={createMcpToken} />
 		</div>
 		{#snippet tokenCard(token: McpToken, active: boolean)}
 			{@const summary = tokenScopeSummary(token.scopes)}
-			<Card variant="inset" class="p-4"><div class="flex flex-wrap items-start justify-between gap-3"><div class="min-w-0"><p class="font-medium text-ink">{token.name}</p><p class="mt-1 text-sm text-ink-secondary">{$t('Modules: {count}', { count: summary.modules })} · {summary.capabilities.map((cap) => $t(cap)).join(', ') || $t('No permissions')}</p><p class="mt-1 text-xs text-ink-muted">{token.expires_at ? `${$t('Expires')} ${formatDate(token.expires_at)}` : $t('Never expires')} · {token.last_used_at ? `${$t('Last used')} ${formatDate(token.last_used_at)}` : $t('Never used')}</p>{#if active && tokenRequiresApprovalForAllWrites(token)}<p class="mt-2 text-xs text-ink-muted">{$t('Changes need approval')}</p>{/if}</div>{#if active}<Button type="button" variant="secondary" onclick={() => { tokenToRevoke = token; mcpRevokeOpen = true; }}>{$t('Revoke')}</Button>{/if}</div><Disclosure summary="Show permissions" defaultOpen={false} openFrom="(min-width: 9999px)" class="mt-3"><ul class="space-y-1 pt-2 text-sm text-ink-secondary">{#each summary.rows as row}<li>{$t(row.module)}: {row.capabilities.map((cap) => $t(cap)).join(', ')}</li>{/each}</ul></Disclosure></Card>
+			<SettingsRow
+				label={token.name}
+				description={$t('Modules: {count}', { count: summary.modules }) + ' · ' + (summary.capabilities.map((cap) => $t(cap)).join(', ') || $t('No permissions'))}
+				controlFullWidth
+			>
+				{#snippet details()}
+					<p>{token.expires_at ? `${$t('Expires')} ${formatDate(token.expires_at)}` : $t('Never expires')} · {token.last_used_at ? `${$t('Last used')} ${formatDate(token.last_used_at)}` : $t('Never used')}</p>
+					{#if active && tokenRequiresApprovalForAllWrites(token)}<p>{$t('Changes need approval')}</p>{/if}
+					<Disclosure summary={$t('Show permissions')} defaultOpen={false} openFrom="(min-width: 9999px)" class="mt-2">
+						<ul class="space-y-1 pt-2 text-sm text-ink-secondary">{#each summary.rows as row}<li>{$t(row.module)}: {row.capabilities.map((cap) => $t(cap)).join(', ')}</li>{/each}</ul>
+					</Disclosure>
+				{/snippet}
+				{#if active}<Button type="button" variant="secondary" onclick={() => { tokenToRevoke = token; mcpRevokeOpen = true; }}>{$t('Revoke')}</Button>{/if}
+			</SettingsRow>
 		{/snippet}
 		{/if}
-		<section class="mb-12">
-			<Card variant="surface" class="p-6 sm:p-8">
-				<h2 class="text-xl font-semibold">{$t('Activity')}</h2>
-				<p class="mt-2 text-sm text-ink-secondary">{$t('MCP tool activity contains metadata only. Arguments and field values are never stored.')}</p>
-				<div class="mt-5 grid gap-3 sm:grid-cols-3">
-					<NativeSelect.Root variant="soft" bind:value={activityToken} onchange={() => void loadActivity(1)} aria-label={$t('Token')}>
+		<SettingsGroup id="mcp-activity" title={$t('Activity')} description={$t('MCP tool activity contains metadata only. Arguments and field values are never stored.')} class="mt-6 mb-12">
+			<SettingsRow id="activity-token-label" label={$t('Token')} controlFullWidth>
+				<NativeSelect.Root variant="soft" bind:value={activityToken} onchange={() => void loadActivity(1)} aria-labelledby="activity-token-label">
 						<NativeSelect.Option value={undefined}>{$t('All tokens')}</NativeSelect.Option>
 						{#each mcpTokens as token}<NativeSelect.Option value={token.id}>{token.name}</NativeSelect.Option>{/each}
 					</NativeSelect.Root>
-					<NativeSelect.Root variant="soft" bind:value={activityModule} onchange={() => void loadActivity(1)} aria-label={$t('Module')}>
+			</SettingsRow>
+			<SettingsRow id="activity-module-label" label={$t('Module')} controlFullWidth>
+				<NativeSelect.Root variant="soft" bind:value={activityModule} onchange={() => void loadActivity(1)} aria-labelledby="activity-module-label">
 						<NativeSelect.Option value="">{$t('All modules')}</NativeSelect.Option>
 						{#each mcpModules as module}<NativeSelect.Option value={module}>{$t(moduleScopeLabels[module] ?? module)}</NativeSelect.Option>{/each}
 					</NativeSelect.Root>
-					<NativeSelect.Root variant="soft" bind:value={activityType} onchange={() => void loadActivity(1)} aria-label={$t('Type')}>
+			</SettingsRow>
+			<SettingsRow id="activity-type-label" label={$t('Type')} controlFullWidth>
+				<NativeSelect.Root variant="soft" bind:value={activityType} onchange={() => void loadActivity(1)} aria-labelledby="activity-type-label">
 						<NativeSelect.Option value="">{$t('All types')}</NativeSelect.Option><NativeSelect.Option value="read">{$t('Read')}</NativeSelect.Option><NativeSelect.Option value="write">{$t('Write')}</NativeSelect.Option>
 					</NativeSelect.Root>
-				</div>
-				{#if activityLoading}
-					<Skeleton variant="list" label={$t('Loading activity…')} class="mt-5" />
-				{:else if activityError}
-					<ErrorState message={activityError} retry={() => void loadActivity(activityPage)} class="mt-5" />
-				{:else if activity && activity.data.length === 0}
-					<EmptyState title={$t('No MCP activity yet.')} class="mt-5" />
-				{:else if activity}
-					<div class="mt-5 overflow-x-auto">
+			</SettingsRow>
+			{#if activityLoading}
+				<Skeleton variant="list" label={$t('Loading activity…')} class="m-4" />
+			{:else if activityError}
+				<ErrorState message={activityError} retry={() => void loadActivity(activityPage)} class="m-4" />
+			{:else if activity && activity.data.length === 0}
+				<EmptyState title={$t('No MCP activity yet.')} class="m-4" />
+			{:else if activity}
+				<div class="m-4 overflow-x-auto rounded-xl border border-line">
 						<table class="w-full min-w-[42rem] text-left text-sm">
 							<thead>
 								<tr class="border-b border-line text-ink-muted">
@@ -681,43 +770,37 @@
 								{/each}
 							</tbody>
 						</table>
-					</div>
-					<div class="mt-4 flex items-center justify-between">
+				</div>
+				<div class="m-4 flex items-center justify-between gap-3">
 						<span class="text-sm text-ink-muted">{$t('Page {page} of {pages}', { page: activity.current_page, pages: activity.last_page })}</span>
 						<div class="flex gap-2">
 							<Button variant="secondary" size="small" disabled={activityPage <= 1} onclick={() => void loadActivity(activityPage - 1)}>{$t('Previous')}</Button>
 							<Button variant="secondary" size="small" disabled={activityPage >= activity.last_page} onclick={() => void loadActivity(activityPage + 1)}>{$t('Next')}</Button>
 						</div>
-					</div>
-				{/if}
-			</Card>
-		</section>
+				</div>
+			{/if}
+		</SettingsGroup>
 			</Tabs.Content>
 		{:else if profileTab === 'exports'}
 			<Tabs.Content value="exports" tabindex={0}>
-			<Panel padding="large" class="mt-5 sm:p-8">
-				<h2 class="text-xl font-semibold">{$t('Data export')}</h2>
-				<p class="mt-2 text-sm leading-6 text-ink-secondary">{$t('Export the records you can view. Private records stay private, including for administrators.')}</p>
+			<SettingsGroup id="profile-export" title={$t('Data export')} description={$t('Export the records you can view. Private records stay private, including for administrators.')} class="mt-6">
 				{#if exportsLoading}
-					<Skeleton variant="list" label={$t('Loading export datasets…')} class="mt-5" />
+					<Skeleton variant="list" label={$t('Loading export datasets…')} class="m-4" />
 				{:else if exportError}
-					<ErrorState message={exportError} retry={() => void loadExports()} class="mt-5" />
+					<ErrorState message={exportError} retry={() => void loadExports()} class="m-4" />
 				{:else if exportDatasets.length === 0}
-					<EmptyState variant="compact" title={$t('No exportable datasets are available for your account.')} class="mt-5" />
+					<EmptyState variant="compact" title={$t('No exportable datasets are available for your account.')} class="m-4" />
 				{/if}
-				<div class="mt-5 divide-y divide-line">
-					{#each exportDatasets as dataset}
-						<div class="flex flex-wrap items-center justify-between gap-3 py-4">
-							<div><h3 class="font-medium text-ink">{$t(dataset.label)}</h3><p class="mt-1 text-xs text-ink-muted">{$t(moduleScopeLabels[dataset.module] ?? dataset.module)}</p></div>
-							<div class="flex gap-2">
-								{#each ['csv', 'json'] as format}
-									<Button href={exportDownloadUrl(dataset.id, format as ExportFormat)} variant="secondary" size="small">{$t('Download {format}', { format: format.toUpperCase() })}</Button>
-								{/each}
-							</div>
+				{#each exportDatasets as dataset}
+					<SettingsRow label={$t(dataset.label)} description={$t(moduleScopeLabels[dataset.module] ?? dataset.module)} controlFullWidth>
+						<div class="flex flex-wrap gap-2 sm:justify-end">
+							{#each ['csv', 'json'] as format}
+								<Button href={exportDownloadUrl(dataset.id, format as ExportFormat)} variant="secondary" size="small">{$t('Download {format}', { format: format.toUpperCase() })}</Button>
+							{/each}
 						</div>
-					{/each}
-				</div>
-			</Panel>
+					</SettingsRow>
+				{/each}
+			</SettingsGroup>
 			</Tabs.Content>
 		{/if}
 		{:else}

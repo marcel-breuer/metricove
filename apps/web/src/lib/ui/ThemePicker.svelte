@@ -28,14 +28,14 @@
 		type="multiple"
 		bind:value={() => [theme.preference], setSelection}
 		rovingFocus={false}
-		spacing={1.5}
+		spacing={1}
 		variant="theme-choice"
-		class="grid w-full grid-cols-3 gap-1.5"
+		class="grid w-full grid-cols-3 gap-1 rounded-xl bg-surface-subtle p-1"
 	>
 		{#each options as option (option.value)}
 			<ToggleGroup.Item
 				value={option.value}
-				class="h-auto min-h-13 min-w-0 gap-[0.45rem] px-2.5 py-2 max-[360px]:gap-[0.3rem] max-[360px]:px-[0.35rem] max-[360px]:text-[0.6875rem]"
+				class="h-auto min-h-11 min-w-0 gap-[0.45rem] px-2.5 py-2 max-[360px]:gap-[0.3rem] max-[360px]:px-[0.35rem] max-[360px]:text-[0.6875rem]"
 				aria-label={$t(option.accessibleLabel)}
 			>
 				{#if option.value === 'system'}<Monitor aria-hidden="true" class="size-[1.125rem]" strokeWidth={1.7} />

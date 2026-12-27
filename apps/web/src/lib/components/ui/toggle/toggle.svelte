@@ -7,7 +7,7 @@
 			variant: {
 				default: "bg-transparent",
 				outline: "border-input hover:bg-muted border bg-transparent shadow-xs",
-				"theme-choice": "cursor-pointer rounded-xl border border-transparent bg-surface-subtle text-xs leading-[1.1] font-semibold text-ink-secondary transition-none hover:bg-line/50 hover:text-ink focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent-ink aria-pressed:bg-accent aria-pressed:text-on-accent data-[state=on]:bg-accent data-[state=on]:text-on-accent data-[state=on]:hover:bg-accent data-[state=on]:focus-visible:border-transparent",
+				"theme-choice": "cursor-pointer rounded-lg border border-transparent bg-transparent text-xs leading-[1.1] font-semibold text-ink-secondary shadow-none transition-[background-color,box-shadow,color] hover:bg-surface hover:text-ink focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-accent-ink aria-pressed:border-line aria-pressed:bg-surface aria-pressed:text-ink aria-pressed:shadow-sm data-[state=on]:border-line data-[state=on]:bg-surface data-[state=on]:text-ink data-[state=on]:shadow-sm data-[state=on]:hover:bg-surface data-[state=on]:focus-visible:border-line",
 			},
 			size: {
 				default: "h-9 min-w-9 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",

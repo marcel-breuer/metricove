@@ -5,7 +5,6 @@
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
-	import { Label } from '#lib/components/ui/label/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { numberLocale, t, uiLanguage } from '#lib/i18n';
@@ -18,7 +17,8 @@
 	import { getContext } from 'svelte';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import { canonicalMeasurementUnit, unitLabel } from '#lib/measurement-units';
-	import Panel from '#lib/ui/Panel.svelte';
+	import SettingsGroup from '#lib/ui/SettingsGroup.svelte';
+	import SettingsRow from '#lib/ui/SettingsRow.svelte';
 	import { saveMcpActivityRetention } from '#lib/mcp-activity';
 
 	type Provider = 'disabled' | 'openai-compatible' | 'claude' | 'gemini' | 'openrouter';
@@ -215,102 +215,97 @@
 	<div class="mx-auto max-w-5xl">
 		<h2 class="text-xl font-semibold">{$t('General')}</h2>
 		<p class="mt-1 text-sm text-ink-muted">{$t('Configure household-wide preferences and access.')}</p>
-		{#if message}<Notice class="mt-8" tone="success" message={$t(message)} />{/if}
-		{#if error}<Notice class="mt-8" tone="error" message={$t(error)} />{/if}
-		<section class="mt-8" aria-labelledby="measurement-units-heading">
-			<h3 id="measurement-units-heading" class="text-lg font-semibold">{$t('Measurement units')}</h3>
-			<p class="mt-1 text-sm text-ink-muted">{$t('Units offered for ingredients in recipes, shopping lists and pantry for everyone in the household.')}</p>
-			<Panel padding="large" class="mt-4 space-y-4">
-				<ul class="flex flex-wrap gap-2">{#each units as unit (unit)}<li><Badge class="inline-flex min-h-9 items-center gap-2 rounded-lg border-line-strong bg-page px-3 text-sm text-ink">{unitLabel(unit, $uiLanguage)}{#if measurementUnits?.in_use_counts[unit]}<span class="text-xs text-ink-muted" aria-label={$t('In use by {count} recipe ingredients', { count: measurementUnits.in_use_counts[unit] })}>{formatNumber(measurementUnits.in_use_counts[unit], { locale: $numberLocale })}</span>{/if}<Button variant="ghost" size="small" type="button" aria-label={$t('Remove measurement unit {unit}', { unit: unitLabel(unit, $uiLanguage) })} onclick={() => units = units.filter((entry) => entry !== unit)} disabled={units.length <= 1 || (measurementUnits?.in_use_counts[unit] ?? 0) > 0} class="h-auto min-h-0 px-0 py-0 text-ink-muted hover:text-danger">×</Button></Badge></li>{/each}</ul>
-				<div class="flex flex-col gap-2 sm:flex-row"><label class="sr-only" for="new-measurement-unit">{$t('Add a measurement unit')}</label><Input variant="soft" id="new-measurement-unit" bind:value={newUnit} maxlength={40} disabled={units.length >= 80} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addUnit(); } }} class="min-h-11 min-w-0 flex-1" /><Button type="button" variant="secondary" disabled={!newUnit.trim() || units.length >= 80} onclick={addUnit}>{$t('Add')}</Button></div>
-				{#if unitsMessage}<Notice tone="success" message={$t(unitsMessage)} />{/if}{#if unitsError}<Notice tone="error" message={localizedUnitsError(unitsError)} />{/if}
-				<div class="flex flex-wrap justify-between gap-2"><Button variant="ghost" type="button" disabled={loading || !measurementUnits || unitsBusy || measurementUnits.is_default} onclick={() => void saveUnits(true)}>{$t('Reset to defaults')}</Button><Button type="button" disabled={loading || unitsBusy || units.length < 1} onclick={() => void saveUnits()}>{unitsBusy ? $t('Saving…') : $t('Save')}</Button></div>
-			</Panel>
-		</section>
-		<section class="mt-8" aria-labelledby="assistant-heading">
-			<h3 id="assistant-heading" class="text-lg font-semibold">{$t('Assistant')}</h3>
-		<Panel padding="large" class="mt-8 sm:p-8">
+		{#if message}<Notice class="mt-6" tone="success" message={$t(message)} />{/if}
+		{#if error}<Notice class="mt-6" tone="error" message={$t(error)} />{/if}
+		<div class="mt-7 space-y-8">
+		<SettingsGroup id="measurement-units-heading" title={$t('Measurement units')} description={$t('Units offered for ingredients in recipes, shopping lists and pantry for everyone in the household.')}>
+			<SettingsRow label={$t('Available units')} description={$t('Units in use cannot be removed until their records no longer depend on them.')} controlFullWidth>
+				<div class="space-y-4">
+					<ul class="flex flex-wrap gap-2">{#each units as unit (unit)}<li><Badge class="inline-flex min-h-9 items-center gap-2 rounded-lg border-line-strong bg-page px-3 text-sm text-ink">{unitLabel(unit, $uiLanguage)}{#if measurementUnits?.in_use_counts[unit]}<span class="text-xs text-ink-muted" aria-label={$t('In use by {count} recipe ingredients', { count: measurementUnits.in_use_counts[unit] })}>{formatNumber(measurementUnits.in_use_counts[unit], { locale: $numberLocale })}</span>{/if}<Button variant="ghost" size="small" type="button" aria-label={$t('Remove measurement unit {unit}', { unit: unitLabel(unit, $uiLanguage) })} onclick={() => units = units.filter((entry) => entry !== unit)} disabled={units.length <= 1 || (measurementUnits?.in_use_counts[unit] ?? 0) > 0} class="h-auto min-h-0 px-0 py-0 text-ink-muted hover:text-danger">×</Button></Badge></li>{/each}</ul>
+					<div class="flex min-w-0 flex-col gap-2 sm:flex-row"><label class="sr-only" for="new-measurement-unit">{$t('Add a measurement unit')}</label><Input variant="soft" id="new-measurement-unit" bind:value={newUnit} maxlength={40} disabled={units.length >= 80} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addUnit(); } }} class="min-h-11 min-w-0 flex-1" /><Button type="button" variant="secondary" disabled={!newUnit.trim() || units.length >= 80} onclick={addUnit}>{$t('Add')}</Button></div>
+				</div>
+			</SettingsRow>
+			{#if unitsMessage}<Notice tone="success" message={$t(unitsMessage)} class="m-4" />{/if}{#if unitsError}<Notice tone="error" message={localizedUnitsError(unitsError)} class="m-4" />{/if}
+			<SettingsRow label={$t('Save measurement units')} controlFullWidth>
+				<div class="flex flex-wrap gap-2"><Button variant="ghost" type="button" disabled={loading || !measurementUnits || unitsBusy || measurementUnits.is_default} onclick={() => void saveUnits(true)}>{$t('Reset to defaults')}</Button><Button type="button" disabled={loading || unitsBusy || units.length < 1} onclick={() => void saveUnits()}>{unitsBusy ? $t('Saving…') : $t('Save')}</Button></div>
+			</SettingsRow>
+		</SettingsGroup>
+
+		<SettingsGroup id="assistant-heading" title={$t('Assistant')} description={$t('Choose the provider and model available to members of this household.')}>
 			{#if loading}
-				<Skeleton variant="list" label={$t("Loading settings…")} />
+				<Skeleton variant="list" label={$t("Loading settings…")} class="m-4" />
 			{:else if loadError}
-				<ErrorState message={loadError} retry={() => void loadSettings()} />
+				<ErrorState message={loadError} retry={() => void loadSettings()} class="m-4" />
 			{:else if settings}
-				<form class="space-y-6" onsubmit={saveSettings} aria-busy={busy}>
-					<div>
-						<Label variant="field" for="ai-provider" class="block text-sm font-medium text-ink-secondary">{$t("AI provider")}</Label>
-						<NativeSelect.Root id="ai-provider" variant="soft" bind:value={provider} class="mt-2 w-full">
+				<form onsubmit={saveSettings} aria-busy={busy}>
+					<SettingsRow id="ai-provider-label" label={$t('AI provider')} controlFullWidth>
+						<NativeSelect.Root id="ai-provider" variant="soft" bind:value={provider} class="w-full" aria-labelledby="ai-provider-label">
 							<NativeSelect.Option value="disabled">{$t("Disabled")}</NativeSelect.Option>
 							<NativeSelect.Option value="openai-compatible">{$t("OpenAI-compatible")}</NativeSelect.Option>
 							<NativeSelect.Option value="claude">{$t("Claude")}</NativeSelect.Option>
 							<NativeSelect.Option value="gemini">{$t("Gemini")}</NativeSelect.Option>
 							<NativeSelect.Option value="openrouter">{$t("OpenRouter")}</NativeSelect.Option>
 						</NativeSelect.Root>
-					</div>
+					</SettingsRow>
 					{#if provider === 'openai-compatible'}
-					<div>
-						<Label variant="field" for="ai-base-url" class="block text-sm font-medium text-ink-secondary">{$t("Provider base URL")}</Label>
-						<Input id="ai-base-url" type="url" variant="soft" bind:value={baseUrl} maxlength={2048} placeholder={$t("https://provider.example/v1")} required class="mt-2" />
-					</div>
+						<SettingsRow id="ai-base-url-label" label={$t('Provider base URL')} controlFullWidth>
+							<Input id="ai-base-url" type="url" variant="soft" bind:value={baseUrl} maxlength={2048} placeholder={$t("https://provider.example/v1")} required aria-labelledby="ai-base-url-label" />
+						</SettingsRow>
 					{/if}
-					<div>
-						<Label variant="field" for="ai-model" class="block text-sm font-medium text-ink-secondary">{$t("Model")}</Label>
-						<Input id="ai-model" variant="soft" bind:value={model} maxlength={120} placeholder={provider === 'openrouter' ? 'provider/model' : provider === 'gemini' ? 'gemini-2.5-flash' : provider === 'claude' ? 'claude-sonnet-4-5' : ''} disabled={!providerEnabled} required={providerEnabled} class="mt-2" />
-					</div>
-					<div>
-						<Label variant="field" for="ai-api-key" class="block text-sm font-medium text-ink-secondary">{$t("API key")} <span class="font-normal text-ink-subtle">({$t(providerRequiresKey ? 'required' : 'optional for compatible endpoints')})</span></Label>
-						<Input id="ai-api-key" type="password" variant="soft" autocomplete="new-password" bind:value={apiKey} maxlength={4096} placeholder={settings.api_key_configured && provider === settings.provider ? $t('Key stored; leave blank to keep it') : $t('Enter a key for the selected provider')} required={providerRequiresKey && (!settings.api_key_configured || provider !== settings.provider)} disabled={!providerEnabled} class="mt-2" />
-						{#if settings.api_key_configured}
-							<Label variant="field" class="mt-3 inline-flex items-center gap-2 text-sm text-ink-secondary"><Checkbox bind:checked={clearApiKey} disabled={busy || providerEnabled} />{$t("Remove stored API key (disable the provider first)")}</Label>
-						{/if}
-					</div>
+					<SettingsRow id="ai-model-label" label={$t('Model')} description={$t('Enter the model identifier supported by the selected provider.')} controlFullWidth>
+						<Input id="ai-model" variant="soft" bind:value={model} maxlength={120} placeholder={provider === 'openrouter' ? 'provider/model' : provider === 'gemini' ? 'gemini-2.5-flash' : provider === 'claude' ? 'claude-sonnet-4-5' : ''} disabled={!providerEnabled} required={providerEnabled} aria-labelledby="ai-model-label" />
+					</SettingsRow>
+					<SettingsRow id="ai-api-key-label" label={$t('API key')} description={$t(providerRequiresKey ? 'required' : 'optional for compatible endpoints')} controlFullWidth>
+						<div class="space-y-3">
+							<Input id="ai-api-key" type="password" variant="soft" autocomplete="new-password" bind:value={apiKey} maxlength={4096} placeholder={settings.api_key_configured && provider === settings.provider ? $t('Key stored; leave blank to keep it') : $t('Enter a key for the selected provider')} required={providerRequiresKey && (!settings.api_key_configured || provider !== settings.provider)} disabled={!providerEnabled} aria-labelledby="ai-api-key-label" />
+							{#if settings.api_key_configured}<label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink-secondary"><Checkbox bind:checked={clearApiKey} disabled={busy || providerEnabled} />{$t('Remove stored API key (disable the provider first)')}</label>{/if}
+						</div>
+					</SettingsRow>
 					{#if usesManagedEndpoint}
-						<p class="text-sm leading-6 text-ink-muted">{$t("Metricove uses the official")} {provider === 'claude' ? 'Claude' : provider === 'gemini' ? 'Gemini' : 'OpenRouter'} {$t("endpoint. Each request sends your question and authorized tool data to this provider after you confirm.")}</p>
+						<SettingsRow label={$t('Provider data sharing')} description={$t('Metricove uses the official')}>
+							<p class="max-w-xs text-sm leading-5 text-ink-muted">{provider === 'claude' ? 'Claude' : provider === 'gemini' ? 'Gemini' : 'OpenRouter'} {$t("endpoint. Each request sends your question and authorized tool data to this provider after you confirm.")}</p>
+						</SettingsRow>
 					{/if}
 					{#if provider === 'openai-compatible'}
-						<Panel padding="medium" class="bg-page">
-							<Label variant="field" class="inline-flex items-start gap-3 text-sm text-ink-secondary"><Checkbox bind:checked={externalProvider} class="mt-0.5" /><span><span class="block font-medium">{$t("External provider")}</span><span class="mt-1 block leading-6 text-ink-muted">{$t("External providers must use HTTPS. Every request requires the member to confirm sending the question and requested data.")}</span></span></Label>
-						</Panel>
+						<SettingsRow label={$t('External provider')} description={$t('External providers must use HTTPS. Every request requires the member to confirm sending the question and requested data.')}>
+							<Checkbox bind:checked={externalProvider} aria-label={$t('External provider')} class="size-5" />
+						</SettingsRow>
 					{/if}
-					<div class="flex flex-wrap gap-3"><Button size="medium" variant="primary" type="submit" disabled={busy}>{$t(busy ? 'Saving…' : ACTION_LABELS.save)}</Button><Button type="button" variant="secondary" disabled={busy} onclick={() => void loadSettings()}>{$t("Reload")}</Button></div>
+					<SettingsRow label={$t('Save assistant settings')} controlFullWidth>
+						<div class="flex flex-wrap gap-2"><Button size="medium" variant="primary" type="submit" disabled={busy}>{$t(busy ? 'Saving…' : ACTION_LABELS.save)}</Button><Button type="button" variant="secondary" disabled={busy} onclick={() => void loadSettings()}>{$t("Reload")}</Button></div>
+					</SettingsRow>
 				</form>
 			{/if}
-		</Panel>
-		</section>
-		<Panel padding="large" class="mt-8 sm:p-8">
-			<h2 class="text-xl font-semibold">{$t('MCP activity retention')}</h2>
-			<p class="mt-2 text-sm text-ink-secondary">{$t('Retention period in days')}</p>
-			<div class="mt-4 flex max-w-md items-end gap-3">
-				<Input id="mcp-retention" type="number" min="7" max="365" variant="soft" bind:value={activityRetention} />
-				<Button type="button" disabled={retentionBusy} onclick={saveRetention}>{$t('Save retention period')}</Button>
-			</div>
-			{#if retentionMessage}<p class="mt-3 text-sm text-ink-muted" role="status">{$t(retentionMessage)}</p>{/if}
-		</Panel>
-		<Panel padding="large" class="mt-8 sm:p-8">
-			<div class="mb-6">
-				<h2 class="text-xl font-semibold text-ink">{$t('Network access')}</h2>
-				<p class="mt-2 max-w-3xl text-sm leading-6 text-ink-muted">{$t('Leave the list empty to allow access from any IP address. When entries are saved, only matching addresses and networks can use the platform API, including sign-in and MCP.')}</p>
-			</div>
-			{#if networkMessage}<Notice class="mb-6" tone="success" message={$t(networkMessage)} />{/if}
-			{#if networkError}<Notice class="mb-6" tone="error" message={$t(networkError)} />{/if}
+		</SettingsGroup>
+
+		<SettingsGroup id="mcp-retention-heading" title={$t('MCP activity retention')} description={$t('Choose how long MCP activity metadata stays available.')}>
+			<SettingsRow id="mcp-retention-label" label={$t('Retention period in days')} description={$t('Choose how long MCP activity metadata stays available.')} controlFullWidth>
+				<Input id="mcp-retention" type="number" min="7" max="365" variant="soft" bind:value={activityRetention} aria-labelledby="mcp-retention-label" />
+			</SettingsRow>
+			{#if retentionMessage}<Notice class="m-4" tone={retentionMessage.endsWith('saved.') ? 'success' : 'error'} message={$t(retentionMessage)} role="status" />{/if}
+			<SettingsRow label={$t('Save retention period')} controlFullWidth><Button type="button" disabled={retentionBusy} onclick={saveRetention}>{$t('Save retention period')}</Button></SettingsRow>
+		</SettingsGroup>
+
+		<SettingsGroup id="network-access-heading" title={$t('Network access')} description={$t('Leave the list empty to allow access from any IP address. When entries are saved, only matching addresses and networks can use the platform API, including sign-in and MCP.')}>
+			{#if networkMessage}<Notice class="m-4" tone="success" message={$t(networkMessage)} />{/if}
+			{#if networkError}<Notice class="m-4" tone="error" message={$t(networkError)} />{/if}
 			{#if networkAccess}
-				<form class="space-y-5" onsubmit={saveNetworkAccess} aria-busy={networkBusy}>
-					<div>
-						<p class="text-sm font-medium text-ink-secondary">{$t('Observed client IP')}</p>
+				<form onsubmit={saveNetworkAccess} aria-busy={networkBusy}>
+					<SettingsRow label={$t('Observed client IP')} description={$t('This is the address the server sees for your current connection.')}>
 						{#if networkAccess.client_ip}
-							<code class="mt-2 inline-flex rounded-lg border border-line-strong bg-page px-3 py-2 font-mono text-sm text-accent-ink">{networkAccess.client_ip}</code>
+							<code class="inline-flex rounded-lg border border-line-strong bg-page px-3 py-2 font-mono text-sm text-ink">{networkAccess.client_ip}</code>
 						{:else}
-							<p class="mt-2 text-sm text-warning">{$t('The client IP could not be determined. Check the trusted proxy configuration before enabling this restriction.')}</p>
+							<p class="max-w-xs text-sm text-warning">{$t('The client IP could not be determined. Check the trusted proxy configuration before enabling this restriction.')}</p>
 						{/if}
-					</div>
-					<div>
-						<Label variant="field" for="allowed-ip-ranges" class="block text-sm font-medium text-ink-secondary">{$t('Allowed IP addresses and networks')}</Label>
-						<Textarea id="allowed-ip-ranges" variant="soft" bind:value={allowedIpRanges} rows={6} maxlength={8192} spellcheck="false" autocomplete="off" placeholder={'192.0.2.25\n192.0.2.0/24\n2001:db8::/32'} class="mt-2 font-mono" />
-						<p class="mt-2 text-sm leading-6 text-ink-muted">{$t('Enter one IPv4 or IPv6 address or CIDR network per line. Commas are also accepted. Up to 100 entries are supported.')}</p>
-					</div>
-					<Alert variant="warning" role="none" class="border-warning/20 bg-warning/5 p-4 leading-6">{$t('Include the observed address above or a network containing it. Otherwise, connect from an allowed network before managing these settings again.')}</Alert>
-					<div class="flex flex-wrap gap-3"><Button size="medium" variant="secondary" type="submit" disabled={networkBusy}>{$t(networkBusy ? 'Saving…' : ACTION_LABELS.save)}</Button></div>
+					</SettingsRow>
+					<SettingsRow id="allowed-ip-ranges-label" label={$t('Allowed IP addresses and networks')} description={$t('Enter one IPv4 or IPv6 address or CIDR network per line. Commas are also accepted. Up to 100 entries are supported.')} controlFullWidth>
+						<Textarea id="allowed-ip-ranges" variant="soft" bind:value={allowedIpRanges} rows={6} maxlength={8192} spellcheck="false" autocomplete="off" placeholder={'192.0.2.25\n192.0.2.0/24\n2001:db8::/32'} class="font-mono" aria-labelledby="allowed-ip-ranges-label" />
+					</SettingsRow>
+					<Alert variant="warning" role="none" class="m-4 border-warning/20 bg-warning/5 p-4 leading-6">{$t('Include the observed address above or a network containing it. Otherwise, connect from an allowed network before managing these settings again.')}</Alert>
+					<SettingsRow label={$t('Save network access settings')} controlFullWidth><Button size="medium" variant="secondary" type="submit" disabled={networkBusy}>{$t(networkBusy ? 'Saving…' : ACTION_LABELS.save)}</Button></SettingsRow>
 				</form>
 			{/if}
-		</Panel>
+		</SettingsGroup>
+		</div>
 	</div>
 </section>
