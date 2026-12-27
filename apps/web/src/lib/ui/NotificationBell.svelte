@@ -1,14 +1,17 @@
 <script lang="ts">
 	import Bell from '@lucide/svelte/icons/bell';
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { t, uiLanguage } from '#lib/i18n';
+	import { formatDateTime, t } from '#lib/i18n';
 	import { areaKeyForModule, type AreaKey } from '#lib/navigation';
-	import { fetchNotifications, markAllNotificationsRead, markNotificationRead, unreadCount, type NotificationItem } from '#lib/notifications';
+	import { fetchNotifications, markAllNotificationsRead, markNotificationRead, refreshUnreadCount, unreadCount, type NotificationItem } from '#lib/notifications';
 	import * as Popover from '#lib/components/ui/popover/index.js';
 	import EmptyState from './EmptyState.svelte';
 	import ErrorState from './ErrorState.svelte';
 	import IconTile from './IconTile.svelte';
 	import Skeleton from './Skeleton.svelte';
+
+	const REFRESH_INTERVAL_MS = 60_000;
 
 	let open = $state(false);
 	let items = $state<NotificationItem[]>([]);
@@ -37,6 +40,20 @@
 		return () => { requestId++; };
 	});
 
+	function refreshWhenVisible(): void {
+		if (document.visibilityState === 'visible') void refreshUnreadCount();
+	}
+
+	onMount(() => {
+		void refreshUnreadCount();
+		const timer = window.setInterval(refreshWhenVisible, REFRESH_INTERVAL_MS);
+		document.addEventListener('visibilitychange', refreshWhenVisible);
+		return () => {
+			window.clearInterval(timer);
+			document.removeEventListener('visibilitychange', refreshWhenVisible);
+		};
+	});
+
 	function areaFor(item: NotificationItem): AreaKey {
 		if (item.module) return areaKeyForModule(item.module) ?? 'today';
 		return item.source === 'mcp_approval' ? 'data' : 'today';
@@ -54,12 +71,6 @@
 		if (item.module === 'tasks' && item.subject_id) return `/modules/tasks?task=${item.subject_id}`;
 		if (item.module && item.subject_id) return `/modules/${item.module}/${item.subject_id}`;
 		return '/';
-	}
-
-	function formatTime(value: string): string {
-		const date = new Date(value);
-		if (Number.isNaN(date.getTime())) return '';
-		return new Intl.DateTimeFormat($uiLanguage === 'de' ? 'de-DE' : 'en-US', { hour: 'numeric', minute: '2-digit' }).format(date);
 	}
 
 	async function openNotification(item: NotificationItem): Promise<void> {
@@ -125,7 +136,7 @@
 							<IconTile area={areaFor(item)} icon={iconFor(item)} size="sm" />
 							<span class="min-w-0 flex-1">
 									<span class="block truncate text-sm {item.read_at ? 'text-ink-secondary' : 'font-semibold text-ink'}">{$t(item.title_key, item.title_params)}{#if item.source === 'automation' && item.title_params.title} · {item.title_params.title}{/if}</span>
-								<time class="mt-1 block text-xs text-ink-muted" datetime={item.created_at}>{formatTime(item.created_at)}</time>
+								<time class="mt-1 block text-xs text-ink-muted" datetime={item.created_at}>{formatDateTime(item.created_at)}</time>
 							</span>
 							{#if !item.read_at}<span class="size-2 shrink-0 rounded-full bg-accent" aria-label={$t('unread')}></span>{/if}
 						</button>

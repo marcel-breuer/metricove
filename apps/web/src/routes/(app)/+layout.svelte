@@ -434,8 +434,8 @@
 {#snippet navLinks(links: NavigationLink[], large = false)}
 	<div class="space-y-0.5">
 		{#each links as link (link.href)}
-			<a href={link.href} aria-current={isActive(link.href) ? 'page' : undefined} class="app-nav-link flex min-h-9 min-w-0 items-center gap-2.5 rounded-lg px-2 text-sm font-medium transition-colors {large ? 'min-h-12 rounded-xl px-3' : ''} {isActive(link.href) ? 'bg-surface-inset text-ink' : 'text-ink-secondary hover:bg-surface-subtle hover:text-ink'}">
-				<IconTile area={areaForLink(link)} icon={link.icon} size={large ? 'md' : 'sm'} />
+			<a href={link.href} aria-current={isActive(link.href) ? 'page' : undefined} class="app-nav-link flex min-h-9 min-w-0 items-center gap-2.5 rounded-lg px-2 text-sm font-medium transition-colors {large ? 'min-h-12 rounded-xl px-3' : ''} {isActive(link.href) ? 'bg-surface-subtle font-semibold text-ink' : 'text-ink-secondary hover:bg-surface-subtle hover:text-ink'}">
+				<IconTile area={areaForLink(link)} icon={link.icon} size="sm" class={large ? '' : 'size-7 rounded-lg'} />
 				<span class="min-w-0 truncate">{$t(link.label)}</span>
 			</a>
 		{/each}
@@ -445,10 +445,10 @@
 {#snippet navigation(label: string, large = false)}
 	<nav aria-label={$t(label)} class="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
 		{#each mainNavigationGroups as group (group.id)}
-				<div role="group" aria-labelledby={`navigation-${group.id}`}>
-					<span id={`navigation-${group.id}`} class="mb-1 block px-2 text-xs font-medium leading-4 text-ink-muted">{$t(group.label)}</span>
+			<div role="group" aria-labelledby={`navigation-${group.id}`}>
+				<span id={`navigation-${group.id}`} class="mb-1 block px-2 text-xs font-medium leading-4 text-ink-muted">{$t(group.label)}</span>
 				{@render navLinks(group.links, large)}
-				</div>
+			</div>
 		{/each}
 	</nav>
 {/snippet}
@@ -513,11 +513,11 @@
 					<span class="min-w-0 flex-1 truncate">{$t('Search pages, records and actions')}</span>
 					<kbd aria-hidden="true" class="hidden shrink-0 rounded-md border border-line px-1.5 py-0.5 text-[0.6875rem] text-ink-muted md:inline">⌘ K / Ctrl K</kbd>
 				</button>
-			<button type="button" onclick={openCommandPalette} aria-label={$t('Search')} aria-keyshortcuts="Meta+K Control+K" class="grid size-11 shrink-0 place-items-center rounded-xl text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink lg:hidden">
+				<div class="min-w-0 flex-1 lg:min-w-4"></div>
+				<button type="button" onclick={openCommandPalette} aria-label={$t('Search')} aria-keyshortcuts="Meta+K Control+K" class="grid size-11 shrink-0 place-items-center rounded-xl text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink lg:hidden">
 					<Search aria-hidden="true" class="size-5" strokeWidth={1.7} />
 				</button>
-			<div class="hidden min-w-4 flex-1 lg:block"></div>
-			{#if !loading && quickCreateGroups.length > 0}
+						{#if !loading && quickCreateGroups.length > 0}
 				<button type="button" onclick={openQuickCreate} aria-keyshortcuts="N" class="hidden min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent transition-[filter] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink lg:inline-flex">
 					<Plus aria-hidden="true" class="size-4" strokeWidth={2} /><span>{$t('New')}</span>
 				</button>
@@ -539,14 +539,14 @@
 							{@render navLinks(group.links, true)}
 							{#if group.id === 'footer'}
 								<a href="/settings/automations" aria-current={isActive('/settings/automations') ? 'page' : undefined} class="app-nav-link flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink">
-									<IconTile area="household" icon="settings" size="md" /><span>{$t('Automations')}</span>
+									<IconTile area="household" icon="settings" size="sm" /><span>{$t('Automations')}</span>
 								</a>
 								<a href="/profile?tab=region" class="app-nav-link flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink">
-									<IconTile area="today" size="md"><Sun aria-hidden="true" class="size-5" strokeWidth={1.7} /></IconTile><span>{$t('Appearance & region')}</span>
+									<IconTile area="today" size="sm"><Sun aria-hidden="true" class="size-4" strokeWidth={1.7} /></IconTile><span>{$t('Appearance & region')}</span>
 								</a>
 								{#if signOutError}<Notice tone="error" message={signOutError} class="my-2" />{/if}
 								<button type="button" onclick={() => void signOut()} class="app-nav-link flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink">
-									<IconTile area="today" size="md"><LogOut aria-hidden="true" class="size-5" strokeWidth={1.7} /></IconTile><span>{$t('Sign out')}</span>
+									<IconTile area="today" size="sm"><LogOut aria-hidden="true" class="size-4" strokeWidth={1.7} /></IconTile><span>{$t('Sign out')}</span>
 								</button>
 							{/if}
 						</section>
@@ -556,7 +556,7 @@
 		</Sheet.Root>
 
 		<Dialog.Root bind:open={createMenuOpen}>
-			<Dialog.Content variant="surface" onCloseAutoFocus={(event) => returnOverlayFocus(event, createOpener)} class="w-[min(42rem,calc(100vw-2rem))] gap-4 border border-line bg-surface text-ink shadow-xl sm:max-w-[42rem]">
+			<Dialog.Content variant="surface" onCloseAutoFocus={(event) => returnOverlayFocus(event, createOpener)} class="w-[min(42rem,calc(100vw-2rem))] gap-4 border border-line bg-surface p-5 text-ink shadow-xl sm:max-w-[42rem] sm:p-6">
 				<Dialog.Title class="pr-10 text-xl font-semibold">{$t('New')}</Dialog.Title>
 				<div class="no-scrollbar max-h-[min(70dvh,34rem)] space-y-4 overflow-y-auto">
 					{#each quickCreateGroups as group (group.id)}
@@ -603,7 +603,7 @@
 				onCloseAutoFocus={(event) => returnOverlayFocus(event, searchOpener)}
 				title={$t('Search your household')}
 				description={$t('Find pages, actions and records you can access.')}
-				class="w-[min(56rem,calc(100vw-1rem))] border border-line bg-surface text-ink shadow-xl sm:max-w-[56rem]"
+				class="w-[min(42rem,calc(100vw-1rem))] border border-line bg-surface text-ink shadow-xl sm:max-w-[42rem]"
 			>
 				<Command.Input bind:value={searchQuery} oninput={(event) => updateSearch(event.currentTarget.value)} aria-label={$t('Search pages, records and actions')} placeholder={$t('Search pages, records and actions')} class="h-12 px-3 text-base" />
 				<div class="min-h-0 max-h-[min(62dvh,36rem)] overflow-y-auto p-2">
@@ -630,7 +630,7 @@
 							{#each navigationGroups as group (group.id)}
 								{#each group.links as link (link.href)}
 									<Command.Item value={$t(link.label)} onSelect={() => openSearchResult(link.href)} class="min-h-12 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
-										<IconTile area={group.id === 'footer' ? 'today' : group.id as AreaKey} icon={link.icon} size="sm" /><span class="min-w-0 flex-1 truncate">{$t(link.label)}</span><span class="text-xs text-ink-muted">{$t(group.label)}</span>
+										<IconTile area={group.id === 'footer' ? 'today' : group.id as AreaKey} icon={link.icon} size="sm" /><span class="min-w-0 flex-1 truncate">{$t(link.label)}</span><span class="text-xs text-ink-muted max-[359px]:hidden">{$t(group.label)}</span>
 									</Command.Item>
 								{/each}
 							{/each}
@@ -659,7 +659,7 @@
 								{#each quickCreateGroups as group (group.id)}
 									{#each group.actions as action (action.id)}
 										<Command.Item value={$t(action.label)} onSelect={() => openSearchResult(quickCreateHref(action, pathname))} class="min-h-12 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
-											<IconTile area={group.id as AreaKey} icon={action.icon} size="sm" /><span class="min-w-0 flex-1 truncate">{$t(action.label)}</span><span class="text-xs text-ink-muted">{$t(group.label)}</span>
+											<IconTile area={group.id as AreaKey} icon={action.icon} size="sm" /><span class="min-w-0 flex-1 truncate">{$t(action.label)}</span><span class="text-xs text-ink-muted max-[359px]:hidden">{$t(group.label)}</span>
 										</Command.Item>
 									{/each}
 								{/each}
@@ -671,11 +671,11 @@
 							</Command.Group>
 						{/if}
 					</Command.List>
-					<div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-3 py-2 text-xs text-ink-muted">
-						<span><kbd class="rounded border border-line px-1">↑</kbd> <kbd class="rounded border border-line px-1">↓</kbd> {$t('Navigate')}</span>
-						<span><kbd class="rounded border border-line px-1">↵</kbd> {$t('Open result')}</span>
-						<span><kbd class="rounded border border-line px-1">Esc</kbd> {$t('Close palette')}</span>
-					</div>
+				</div>
+				<div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-3 py-2 text-xs text-ink-muted">
+					<span><kbd class="rounded border border-line px-1">↑</kbd> <kbd class="rounded border border-line px-1">↓</kbd> {$t('Navigate')}</span>
+					<span><kbd class="rounded border border-line px-1">↵</kbd> {$t('Open result')}</span>
+					<span><kbd class="rounded border border-line px-1">Esc</kbd> {$t('Close palette')}</span>
 				</div>
 			</Command.Dialog>
 			{#if loading}
