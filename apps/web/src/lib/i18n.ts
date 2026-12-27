@@ -190,7 +190,14 @@ const german: Record<string, string> = {
 	'Pantry': 'Vorrat', 'Track food stock, storage, quantities and best-before dates.': 'Verwalte Lebensmittelvorräte, Lagerorte, Mengen und Mindesthaltbarkeitsdaten.',
 	'Food · Stock': 'Lebensmittel · Vorrat', 'Keep quantities and best-before dates together. Each stock change is recorded with its own unit and history.': 'Behalte Mengen und Mindesthaltbarkeitsdaten im Blick. Jede Bestandsänderung wird mit Einheit und Verlauf erfasst.',
 	'Add pantry item': 'Vorratsartikel hinzufügen', 'Pantry access is not enabled for your account.': 'Der Vorratszugriff ist für dein Konto nicht aktiviert.',
-	'Pantry summary': 'Vorratsübersicht', 'Stock lines': 'Vorratspositionen', 'Past best-before': 'Mindesthaltbarkeit überschritten',
+	'Pantry summary': 'Vorratsübersicht', 'Stock lines': 'Artikel', 'Past best-before': 'Abgelaufen',
+	'Decrease {item} by {amount}': '{item} um {amount} verringern', 'Increase {item} by {amount}': '{item} um {amount} erhöhen', 'Actions for {item}': 'Aktionen für {item}',
+	'Not used': 'Nicht verwendet', 'Best before {date}': 'Mindestens haltbar bis {date}', 'Best before today': 'Heute ablaufend', 'No best-before date': 'Kein Mindesthaltbarkeitsdatum',
+	'Quick add item': 'Artikel direkt hinzufügen', 'Milk, 2 l': 'Milch, 2 l',
+	'Add with details': 'Mit Details hinzufügen', 'Take over planned ingredients': 'Geplante Zutaten übernehmen',
+	'Week controls': 'Wochensteuerung', 'More meal planning actions': 'Weitere Planungsaktionen',
+	'Drag a meal to another day or choose Move in its menu.': 'Ziehe eine Mahlzeit auf einen anderen Tag oder wähle „Verschieben“ in ihrem Menü.',
+	'Ingredient amounts scale with the serving count.': 'Die Zutatenmengen passen sich der Portionszahl an.',
 	'Edit pantry item': 'Vorratsartikel bearbeiten', 'Add to pantry': 'Zum Vorrat hinzufügen', 'New stock line': 'Neue Vorratsposition',
 	'Storage location': 'Lagerort', 'Fridge, pantry shelf': 'Kühlschrank, Vorratsregal', 'Your stock': 'Dein Vorrat',
 	'Filter pantry items by best-before date': 'Vorratsartikel nach Mindesthaltbarkeitsdatum filtern', 'Loading pantry…': 'Vorrat wird geladen…',
@@ -277,7 +284,7 @@ const german: Record<string, string> = {
 	'Searching': 'Suche läuft', 'No results found': 'Keine Ergebnisse gefunden', 'Search is unavailable. Try again.': 'Die Suche ist nicht verfügbar. Versuche es erneut.',
 	'Ask assistant': 'Assistent fragen', 'Records': 'Einträge', 'Open form': 'Formular öffnen', 'Not sure what to add. Open the form to fill in the details.': 'Nicht eindeutig. Öffne das Formular, um die Angaben zu ergänzen.', 'The quick add could not be saved.': 'Das schnelle Hinzufügen konnte nicht gespeichert werden.', 'No shopping list is available for adding items.': 'Keine Einkaufsliste zum Hinzufügen von Artikeln verfügbar.', 'This quick add opens the form.': 'Dieses schnelle Hinzufügen öffnet das Formular.', 'Filter results by module': 'Ergebnisse nach Modul filtern', 'Recently opened': 'Zuletzt geöffnet',
 	'Skip to content': 'Zum Inhalt springen', 'Try again': 'Erneut versuchen',
-	'Core': 'Kern', 'Finance': 'Finanzen', 'Recipes': 'Rezepte', 'Meal Planning': 'Essensplanung', 'Meal planning': 'Essensplanung', 'Tasks': 'Aufgaben',
+	'Core': 'Kern', 'Finance': 'Finanzen', 'Recipes': 'Rezepte', 'Meal Planning': 'Essensplan', 'Meal planning': 'Essensplan', 'Tasks': 'Aufgaben',
 	'Shopping': 'Einkauf', 'Utilities': 'Versorger', 'Vehicles': 'Fahrzeuge', 'Analytics': 'Analysen',
 	'Reminders': 'Erinnerungen', 'Household': 'Haushalt', 'Upcoming': 'Demnächst', 'unread reminders': 'ungelesene Erinnerungen',
 	'Loading reminders…': 'Erinnerungen werden geladen…', 'No upcoming reminders. They appear here when enabled modules have an obligation or alert within your reminder window.': 'Keine anstehenden Erinnerungen. Sie erscheinen hier, wenn aktivierte Module innerhalb deines Erinnerungszeitraums einen Termin oder Hinweis haben.',
@@ -591,7 +598,7 @@ const routeGerman: Record<string, string> = {
 	'Add item · {list}': 'Artikel hinzufügen · {list}',
 	'Add field': 'Feld hinzufügen', 'Add first item': 'Ersten Eintrag hinzufügen', 'Add numeric, text, date or yes/no fields.': 'Füge Zahlen-, Text-, Datums- oder Ja/Nein-Felder hinzu.', 'Add to the fleet': 'Zur Fahrzeugliste hinzufügen',
 	'Add what you need, check it off at the store and put it back if plans change. Shopping works on its own.': 'Sammle benötigte Dinge, hake sie im Laden ab und setze sie bei Planänderungen zurück. Einkaufen funktioniert unabhängig von anderen Modulen.', 'After previewing': 'Nach der Vorschau', 'AI provider': 'KI-Anbieter', 'Alert threshold': 'Alarmgrenzwert', 'Alerts': 'Warnungen', 'Inbox': 'Postfach',
-	'All categories': 'Alle Kategorien', 'All items': 'Alle Artikel', 'All meters': 'Alle Zähler', 'All my questions': 'Alle meine Fragen',
+	'All categories': 'Alle Kategorien', 'All meters': 'Alle Zähler', 'All my questions': 'Alle meine Fragen',
 	'All suggestions are selected. Review the quantities and uncheck anything you do not want to add.': 'Alle Vorschläge sind ausgewählt. Prüfe die Mengen und wähle ab, was du nicht übernehmen möchtest.',
 	'All vehicles': 'Alle Fahrzeuge', 'Always on': 'Immer aktiviert', 'Amount': 'Betrag',
 	'An active household administrator can enable modules and grant member capabilities.': 'Eine aktive Haushaltsadministration kann Module aktivieren und Mitgliedern Berechtigungen erteilen.',
@@ -742,7 +749,7 @@ Object.assign(routeGerman, {
 	'Add ingredients to shopping list': 'Zutaten zur Einkaufsliste hinzufügen',
 	'Review and select ingredients in Shopping before adding them.': 'Prüfe und wähle die Zutaten im Bereich Einkauf aus, bevor du sie hinzufügst.',
 	'Weekly meal plan by day and meal': 'Wochenplan nach Tag und Mahlzeit',
-	'meals': 'Mahlzeiten',
+	'meal': 'Mahlzeit', 'meals': 'Mahlzeiten',
 	'Matching ingredients are combined across recipes. Changes are copied to this shopping list only and do not change meal plans or recipes.': 'Gleiche Zutaten aus Rezepten werden zusammengefasst. Änderungen werden nur in diese Einkaufsliste übernommen und ändern weder Essenspläne noch Rezepte.',
 	'{selected} of {total} selected': '{selected} von {total} ausgewählt',
 	'Select at least one ingredient to add.': 'Wähle mindestens eine Zutat zum Hinzufügen aus.',
@@ -951,7 +958,6 @@ Object.assign(routeGerman, {
 	'Expiring soon': 'Bald ablaufend',
 	'This list is ready for its first item.': 'Diese Liste wartet auf den ersten Artikel.',
 	'Everything is checked off.': 'Alles ist abgehakt.',
-	'No items match this view.': 'Keine Artikel passen zu dieser Ansicht.',
 	'Plan meal': 'Mahlzeit planen',
 	'Restore {item} to the list': '{item} wieder zur Liste hinzufügen',
 	'Check off {item}': '{item} abhaken',
@@ -1633,6 +1639,10 @@ export function formatDate(value: string | number | Date, options?: Intl.DateTim
 	const date = value instanceof Date ? value : new Date(isDateOnly ? `${value}T00:00:00.000Z` : value);
 	const dateOptions = isDateOnly ? { ...options, timeZone: 'UTC' } : options;
 	return new Intl.DateTimeFormat(preferredDateLocale, dateOptions).format(date);
+}
+
+export function formatDateRange(start: Date, end: Date, options: Intl.DateTimeFormatOptions): string {
+	return new Intl.DateTimeFormat(preferredDateLocale, options).formatRange(start, end);
 }
 
 export function formatDateTime(value: string | number | Date): string {

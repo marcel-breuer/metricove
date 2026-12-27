@@ -67,3 +67,11 @@ export function scaleRecipeShoppingQuantity(
 		? { ...result, unit: toUnit, supported: true }
 		: unchanged;
 }
+
+/** Rounds for reading while cooking. Saved amounts and shopping lists use scaleRecipeShoppingQuantity. */
+export function scaleDisplayQuantity(quantity: string, fromServings: number | null, toServings: number): string {
+	const amount = Number(quantity);
+	if (!fromServings || !Number.isInteger(toServings) || toServings < 1 || toServings > 1000 || !Number.isFinite(amount) || toServings === fromServings) return quantity;
+	const scaled = (amount * toServings) / fromServings;
+	return String(Number(scaled.toFixed(scaled < 10 ? 2 : 0)) || scaled);
+}

@@ -3,8 +3,10 @@
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
-	import RowActions from '#lib/ui/RowActions.svelte';
 	import IngredientCombobox from '#lib/ui/IngredientCombobox.svelte';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+	import { quickStockDelta } from './stock-step';
+	import { Ellipsis, Minus, Plus } from '@lucide/svelte';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
@@ -248,28 +250,45 @@
 		message = '';
 	}
 
-	async function saveAdjustment(event: SubmitEvent): Promise<void> {
-		event.preventDefault();
-		if (!adjustmentItem) return;
+	async function recordAdjustment(item: PantryItem, amount: string, note: string | null): Promise<boolean> {
 		error = '';
 		message = '';
 		saving = true;
 		try {
-			await api(`/api/pantry/${adjustmentItem.id}/adjustments`, 'POST', {
-				expected_version: adjustmentItem.version,
-				quantity_delta: canonicalizeDecimalInput(adjustment, $numberLocale),
-				note: adjustmentNote || null
+			await api(`/api/pantry/${item.id}/adjustments`, 'POST', {
+				expected_version: item.version,
+				quantity_delta: amount,
+				note
 			});
 			message = 'Stock adjustment recorded.';
-			adjustmentItem = null;
-			adjustmentOpen = false;
 			await loadItems();
 			if (historyItemId !== null) await loadHistory(historyItemId);
+			return true;
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'The stock adjustment could not be saved.';
 			if (error.includes('changed since it was loaded')) await loadItems();
+			return false;
 		} finally {
 			saving = false;
+		}
+	}
+
+	async function quickAdjust(item: PantryItem, direction: 1 | -1): Promise<void> {
+		if (direction < 0 && Number(item.quantity) <= 0) return;
+		await recordAdjustment(item, quickStockDelta(item.quantity, item.unit, direction), null);
+	}
+
+	function stepLabel(item: PantryItem, direction: 1 | -1): string {
+		const amount = quickStockDelta(item.quantity, item.unit, direction).replace('-', '');
+		return $t(direction > 0 ? 'Increase {item} by {amount}' : 'Decrease {item} by {amount}', { item: item.name, amount: `${formatMeasurement(amount, item.unit)} ${displayUnit(item.unit)}` });
+	}
+
+	async function saveAdjustment(event: SubmitEvent): Promise<void> {
+		event.preventDefault();
+		if (!adjustmentItem) return;
+		if (await recordAdjustment(adjustmentItem, canonicalizeDecimalInput(adjustment, $numberLocale), adjustmentNote || null)) {
+			adjustmentItem = null;
+			adjustmentOpen = false;
 		}
 	}
 
@@ -324,11 +343,10 @@
 	}
 
 	function expiryLabel(status: PantryExpiryStatus, date: string | null): string {
-		if (!date || status === 'none') return 'No best-before date';
-		if (status === 'expired') return `Expired · ${formatDate(date)}`;
-		if (status === 'today') return `Best before today · ${formatDate(date)}`;
-		if (status === 'soon') return `Best before ${formatDate(date)}`;
-		return `Best before ${formatDate(date)}`;
+		if (!date || status === 'none') return $t('No best-before date');
+		if (status === 'expired') return `${$t('Expired')} · ${formatDate(date)}`;
+		if (status === 'today') return `${$t('Best before today')} · ${formatDate(date)}`;
+		return $t('Best before {date}', { date: formatDate(date) });
 	}
 
 	function expiryTone(status: PantryExpiryStatus): string {
@@ -486,26 +504,38 @@
 					{#each items as item (item.id)}
 						<Card as="article" variant="surface" class="overflow-hidden ">
 							<div use:swipeActions={{ delete: item.can_edit ? () => { itemToDelete = item; deleteOpen = true; } : undefined }} class="p-5">
-								<div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-									<div class="min-w-0">
+								<div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+									<div class="min-w-32 flex-1">
 										<div class="flex flex-wrap items-center gap-2">
 											<h3 class="truncate text-lg font-semibold text-ink">{item.name}</h3>
 											<Badge class="px-2.5 py-1 text-[11px] font-medium {item.visibility === 'household' ? 'border-accent-ink/20 bg-accent/10 text-accent-ink' : 'border-line bg-surface/[0.04] text-ink-muted'} leading-[1.5] whitespace-normal">{$t(item.visibility === 'household' ? 'Household' : 'Private')}</Badge>
 													{#if isPantryLowStock(item.quantity, item.min_quantity)}<Badge class="border-warning/25 bg-warning/10 px-2.5 py-1 text-[11px] font-medium leading-[1.5] text-warning">{$t('Low stock')}</Badge>{/if}
 										</div>
 										<p class="mt-2 text-2xl font-semibold tracking-tight text-positive">{formatMeasurement(item.quantity, item.unit)} <span class="text-base font-medium text-positive/70">{displayUnit(item.unit)}</span></p>
-										<div class="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-ink-muted">
+										<div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-muted">
 											{#if item.location}<span>{$t("Stored in")} {item.location}</span>{/if}
 											<Badge class="px-2 py-1 {expiryTone(item.expiry_status)} font-normal leading-4 whitespace-normal">{expiryLabel(item.expiry_status, item.best_before_on)}</Badge>
 										</div>
 									</div>
-									<div class="flex flex-wrap gap-2 sm:justify-end">
-										{#if canViewShoppingLists && isPantryLowStock(item.quantity, item.min_quantity)}<Button variant="ghost" type="button" disabled={loadingShoppingLists} onclick={() => void openShoppingSuggestion(item)} class="rounded-lg border border-accent-ink/25 px-3 py-2 text-xs font-semibold text-accent-ink hover:bg-accent/10">{$t('Add to shopping list')}</Button>{:else if canAddShoppingItems}<Button variant="ghost" type="button" onclick={() => void goto('/modules/shopping?new=item', { state: { pantryShoppingDraft: { name: item.name, ingredientId: item.ingredient_id ?? null, quantity: Number(item.quantity) > 0 ? item.quantity : '', unit: item.unit } } })} class="rounded-lg border border-accent-ink/25 px-3 py-2 text-xs font-semibold text-accent-ink hover:bg-accent/10">{$t('Add to shopping list')}</Button>{/if}
+									<div class="flex items-center gap-2 sm:justify-end">
 										{#if item.can_edit}
-										<Button variant="ghost" type="button" onclick={() => openAdjustment(item)} class="rounded-lg border border-positive/20 px-3 py-2 text-xs font-semibold text-positive hover:bg-positive/10">{$t("Adjust stock")}</Button>
-						<RowActions onEdit={() => openEdit(item)} onDelete={() => { itemToDelete = item; deleteOpen = true; }} />
+										<Button variant="ghost" type="button" disabled={saving || Number(item.quantity) <= 0} aria-label={stepLabel(item, -1)} title={stepLabel(item, -1)} onclick={() => void quickAdjust(item, -1)} class="size-11 min-w-11 rounded-full border border-line-strong bg-page p-0 text-ink-secondary hover:border-accent-ink/40 hover:text-accent-ink disabled:opacity-40"><Minus aria-hidden="true" class="size-4" /></Button>
+											<Button variant="ghost" type="button" disabled={saving} aria-label={stepLabel(item, 1)} title={stepLabel(item, 1)} onclick={() => void quickAdjust(item, 1)} class="size-11 min-w-11 rounded-full border border-line-strong bg-page p-0 text-ink-secondary hover:border-accent-ink/40 hover:text-accent-ink disabled:opacity-40"><Plus aria-hidden="true" class="size-4" /></Button>
 										{/if}
-										<Button size="small" variant="secondary" type="button" aria-expanded={historyItemId === item.id} onclick={() => void toggleHistory(item)}>{$t(historyItemId === item.id ? 'Hide history' : 'History')}</Button>
+										<DropdownMenu.Root>
+											<DropdownMenu.Trigger class="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-page text-ink-secondary hover:bg-surface-subtle focus-visible:ring-2 focus-visible:ring-accent-ink/40 focus-visible:outline-none" aria-label={$t('Actions for {item}', { item: item.name })}>
+												<Ellipsis aria-hidden="true" class="size-4" />
+											</DropdownMenu.Trigger>
+											<DropdownMenu.Content variant="chrome" align="end" sideOffset={4}>
+												{#if canViewShoppingLists && isPantryLowStock(item.quantity, item.min_quantity)}<DropdownMenu.Item onSelect={() => void openShoppingSuggestion(item)}>{$t('Add to shopping list')}</DropdownMenu.Item>{:else if canAddShoppingItems}<DropdownMenu.Item onSelect={() => void goto('/modules/shopping?new=item', { state: { pantryShoppingDraft: { name: item.name, ingredientId: item.ingredient_id ?? null, quantity: Number(item.quantity) > 0 ? item.quantity : '', unit: item.unit } } })}>{$t('Add to shopping list')}</DropdownMenu.Item>{/if}
+												{#if item.can_edit}
+													<DropdownMenu.Item onSelect={() => openAdjustment(item)}>{$t('Adjust stock')}</DropdownMenu.Item>
+													<DropdownMenu.Item onSelect={() => openEdit(item)}>{$t(ACTION_LABELS.edit)}</DropdownMenu.Item>
+												{/if}
+												<DropdownMenu.Item onSelect={() => void toggleHistory(item)}>{$t(historyItemId === item.id ? 'Hide history' : 'History')}</DropdownMenu.Item>
+												{#if item.can_edit}<DropdownMenu.Separator /><DropdownMenu.Item variant="destructive" onSelect={() => { itemToDelete = item; deleteOpen = true; }}>{$t(ACTION_LABELS.delete)}</DropdownMenu.Item>{/if}
+											</DropdownMenu.Content>
+										</DropdownMenu.Root>
 									</div>
 								</div>
 				{#if adjustmentItem?.id === item.id}
