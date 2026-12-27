@@ -225,17 +225,17 @@
 					<div class="flex min-w-0 flex-col gap-2 sm:flex-row"><label class="sr-only" for="new-measurement-unit">{$t('Add a measurement unit')}</label><Input variant="soft" id="new-measurement-unit" bind:value={newUnit} maxlength={40} disabled={units.length >= 80} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addUnit(); } }} class="min-h-11 min-w-0 flex-1" /><Button type="button" variant="secondary" disabled={!newUnit.trim() || units.length >= 80} onclick={addUnit}>{$t('Add')}</Button></div>
 				</div>
 			</SettingsRow>
-			{#if unitsMessage}<Notice tone="success" message={$t(unitsMessage)} class="m-4" />{/if}{#if unitsError}<Notice tone="error" message={localizedUnitsError(unitsError)} class="m-4" />{/if}
-			<SettingsRow label={$t('Save measurement units')} controlFullWidth>
-				<div class="flex flex-wrap gap-2"><Button variant="ghost" type="button" disabled={loading || !measurementUnits || unitsBusy || measurementUnits.is_default} onclick={() => void saveUnits(true)}>{$t('Reset to defaults')}</Button><Button type="button" disabled={loading || unitsBusy || units.length < 1} onclick={() => void saveUnits()}>{unitsBusy ? $t('Saving…') : $t('Save')}</Button></div>
-			</SettingsRow>
+			{#if unitsMessage}<Notice class="m-4 w-auto" tone="success" message={$t(unitsMessage)} />{/if}{#if unitsError}<Notice class="m-4 w-auto" tone="error" message={localizedUnitsError(unitsError)} />{/if}
+			<div class="flex flex-wrap justify-end gap-2 px-4 py-4 sm:px-5">
+				<Button variant="ghost" type="button" disabled={loading || !measurementUnits || unitsBusy || measurementUnits.is_default} onclick={() => void saveUnits(true)}>{$t('Reset to defaults')}</Button><Button type="button" disabled={loading || unitsBusy || units.length < 1} onclick={() => void saveUnits()}>{unitsBusy ? $t('Saving…') : $t('Save')}</Button>
+			</div>
 		</SettingsGroup>
 
 		<SettingsGroup id="assistant-heading" title={$t('Assistant')} description={$t('Choose the provider and model available to members of this household.')}>
 			{#if loading}
 				<Skeleton variant="list" label={$t("Loading settings…")} class="m-4" />
 			{:else if loadError}
-				<ErrorState message={loadError} retry={() => void loadSettings()} class="m-4" />
+				<ErrorState class="m-4 w-auto" message={loadError} retry={() => void loadSettings()} />
 			{:else if settings}
 				<form onsubmit={saveSettings} aria-busy={busy}>
 					<SettingsRow id="ai-provider-label" label={$t('AI provider')} controlFullWidth>
@@ -271,9 +271,9 @@
 							<Checkbox bind:checked={externalProvider} aria-label={$t('External provider')} class="size-5" />
 						</SettingsRow>
 					{/if}
-					<SettingsRow label={$t('Save assistant settings')} controlFullWidth>
-						<div class="flex flex-wrap gap-2"><Button size="medium" variant="primary" type="submit" disabled={busy}>{$t(busy ? 'Saving…' : ACTION_LABELS.save)}</Button><Button type="button" variant="secondary" disabled={busy} onclick={() => void loadSettings()}>{$t("Reload")}</Button></div>
-					</SettingsRow>
+					<div class="flex flex-wrap justify-end gap-2 px-4 py-4 sm:px-5">
+						<Button size="medium" variant="primary" type="submit" disabled={busy}>{$t(busy ? 'Saving…' : ACTION_LABELS.save)}</Button><Button type="button" variant="secondary" disabled={busy} onclick={() => void loadSettings()}>{$t("Reload")}</Button>
+					</div>
 				</form>
 			{/if}
 		</SettingsGroup>
@@ -282,13 +282,13 @@
 			<SettingsRow id="mcp-retention-label" label={$t('Retention period in days')} description={$t('Choose how long MCP activity metadata stays available.')} controlFullWidth>
 				<Input id="mcp-retention" type="number" min="7" max="365" variant="soft" bind:value={activityRetention} aria-labelledby="mcp-retention-label" />
 			</SettingsRow>
-			{#if retentionMessage}<Notice class="m-4" tone={retentionMessage.endsWith('saved.') ? 'success' : 'error'} message={$t(retentionMessage)} role="status" />{/if}
-			<SettingsRow label={$t('Save retention period')} controlFullWidth><Button type="button" disabled={retentionBusy} onclick={saveRetention}>{$t('Save retention period')}</Button></SettingsRow>
+			{#if retentionMessage}<Notice class="m-4 w-auto" tone={retentionMessage.endsWith('saved.') ? 'success' : 'error'} message={$t(retentionMessage)} role="status" />{/if}
+			<div class="flex flex-wrap justify-end gap-2 px-4 py-4 sm:px-5"><Button type="button" disabled={retentionBusy} onclick={saveRetention}>{$t('Save retention period')}</Button></div>
 		</SettingsGroup>
 
 		<SettingsGroup id="network-access-heading" title={$t('Network access')} description={$t('Leave the list empty to allow access from any IP address. When entries are saved, only matching addresses and networks can use the platform API, including sign-in and MCP.')}>
-			{#if networkMessage}<Notice class="m-4" tone="success" message={$t(networkMessage)} />{/if}
-			{#if networkError}<Notice class="m-4" tone="error" message={$t(networkError)} />{/if}
+			{#if networkMessage}<Notice class="m-4 w-auto" tone="success" message={$t(networkMessage)} />{/if}
+			{#if networkError}<Notice class="m-4 w-auto" tone="error" message={$t(networkError)} />{/if}
 			{#if networkAccess}
 				<form onsubmit={saveNetworkAccess} aria-busy={networkBusy}>
 					<SettingsRow label={$t('Observed client IP')} description={$t('This is the address the server sees for your current connection.')}>
@@ -301,8 +301,8 @@
 					<SettingsRow id="allowed-ip-ranges-label" label={$t('Allowed IP addresses and networks')} description={$t('Enter one IPv4 or IPv6 address or CIDR network per line. Commas are also accepted. Up to 100 entries are supported.')} controlFullWidth>
 						<Textarea id="allowed-ip-ranges" variant="soft" bind:value={allowedIpRanges} rows={6} maxlength={8192} spellcheck="false" autocomplete="off" placeholder={'192.0.2.25\n192.0.2.0/24\n2001:db8::/32'} class="font-mono" aria-labelledby="allowed-ip-ranges-label" />
 					</SettingsRow>
-					<Alert variant="warning" role="none" class="m-4 border-warning/20 bg-warning/5 p-4 leading-6">{$t('Include the observed address above or a network containing it. Otherwise, connect from an allowed network before managing these settings again.')}</Alert>
-					<SettingsRow label={$t('Save network access settings')} controlFullWidth><Button size="medium" variant="secondary" type="submit" disabled={networkBusy}>{$t(networkBusy ? 'Saving…' : ACTION_LABELS.save)}</Button></SettingsRow>
+					<Alert variant="warning" role="none" class="mx-4 mb-4 w-auto border-warning/20 bg-warning/5 p-4 leading-6">{$t('Include the observed address above or a network containing it. Otherwise, connect from an allowed network before managing these settings again.')}</Alert>
+					<div class="flex flex-wrap justify-end gap-2 px-4 py-4 sm:px-5"><Button size="medium" variant="secondary" type="submit" disabled={networkBusy}>{$t(networkBusy ? 'Saving…' : ACTION_LABELS.save)}</Button></div>
 				</form>
 			{/if}
 		</SettingsGroup>

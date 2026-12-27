@@ -157,24 +157,24 @@
 			{#if loading}
 				<Skeleton variant="list" label={$t('Loading module rights…')} class="m-4" />
 			{:else if loadError}
-				<ErrorState message={loadError} retry={() => void loadPermissions()} class="m-4" />
+				<ErrorState class="m-4 w-auto" message={loadError} retry={() => void loadPermissions()} />
 			{:else if modules.length === 0}
-				<EmptyState variant="compact" title={$t('No optional modules are registered.')} class="m-4" />
+				<EmptyState class="m-4 w-auto" variant="compact" title={$t('No optional modules are registered.')} />
 			{:else}
 				<div class="overflow-x-auto">
 					<table class="w-full min-w-[42rem] table-fixed text-sm max-sm:hidden">
 						<thead>
 							<tr class="border-b border-line text-left text-ink-muted">
-								<th class="w-[36%] px-5 py-3 font-medium">{$t('Module')}</th>
+								<th scope="col" class="w-[36%] px-5 py-3 font-medium">{$t('Module')}</th>
 								{#each capabilities as capability}
-									<th class="px-2 py-3 text-center font-medium">{$t(capability.label)}</th>
+									<th scope="col" class="px-2 py-3 text-center font-medium">{$t(capability.label)}</th>
 								{/each}
 							</tr>
 						</thead>
 						<tbody class="divide-y divide-line">
 							{#each modules as module (module.key)}
 								<tr>
-									<td class="px-5 py-4">
+									<th scope="row" class="px-5 py-4 text-left font-normal">
 										<div class="flex min-w-0 items-start gap-3">
 											<IconTile area={areaKeyForModule(module.key) ?? 'data'} icon={module.key} size="sm" />
 											<div class="min-w-0">
@@ -183,7 +183,7 @@
 												{#if !module.enabled}<p class="mt-1 text-xs text-ink-muted">{$t('Rights stay stored while disabled. Enabling the module resets all active members to full capabilities.')}</p>{/if}
 											</div>
 										</div>
-									</td>
+									</th>
 									{#each capabilities as capability (capability.key)}
 										<td class="px-2 py-4 text-center">
 											<Checkbox
@@ -198,13 +198,13 @@
 							{/each}
 						</tbody>
 					</table>
-					<div class="divide-y divide-line sm:hidden">
+					<ul class="divide-y divide-line sm:hidden">
 						{#each modules as module (module.key)}
-							<div class="px-4 py-4">
+							<li class="px-4 py-4">
 								<div class="flex items-start gap-3">
 									<IconTile area={areaKeyForModule(module.key) ?? 'data'} icon={module.key} size="sm" />
 									<div class="min-w-0">
-										<p class="text-sm font-medium text-ink">{$t(module.label)}</p>
+										<h3 class="text-sm font-medium text-ink">{$t(module.label)}</h3>
 										<p class="mt-1 text-xs leading-5 text-ink-muted">{$t(module.description)}</p>
 										{#if !module.enabled}<p class="mt-1 text-xs text-ink-muted">{$t('Rights stay stored while disabled. Enabling the module resets all active members to full capabilities.')}</p>{/if}
 									</div>
@@ -223,9 +223,9 @@
 										</Label>
 									{/each}
 								</fieldset>
-							</div>
+							</li>
 						{/each}
-					</div>
+					</ul>
 				</div>
 			{/if}
 		</SettingsGroup>

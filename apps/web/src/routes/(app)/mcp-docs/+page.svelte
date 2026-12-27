@@ -14,7 +14,7 @@
 	<PageHeading title={$t('MCP integrations')} description={$t('Connect an MCP-compatible client to the tools your account is currently allowed to use.')} />
 
 	<SettingsGroup id="mcp-connection" title={$t('Connection')} description={$t('Create a token in Profile → Integrations. It is shown only once.')}>
-		<SettingsRow label={$t('Transport')} description={$t('The connection carries MCP requests over HTTP without keeping server-side session state.')}>
+		<SettingsRow label={$t('Transport')} description={$t('The connection carries MCP requests over HTTP without keeping server-side session state.')} controlFullWidth>
 			<span class="font-mono text-sm text-ink">{$t('Streamable HTTP · stateless')}</span>
 		</SettingsRow>
 		<SettingsRow label={$t('Endpoint')} controlFullWidth>

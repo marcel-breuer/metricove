@@ -229,9 +229,9 @@
 			{#if loading}
 				<Skeleton variant="list" label={$t('Loading members…')} class="m-4" />
 			{:else if loadError}
-				<ErrorState message={loadError} retry={() => void loadMembers()} class="m-4" />
+				<ErrorState class="m-4 w-auto" message={loadError} retry={() => void loadMembers()} />
 			{:else if members.length === 0}
-				<EmptyState variant="compact" title={$t('There are no household members to show.')} class="m-4" />
+				<EmptyState class="m-4 w-auto" variant="compact" title={$t('There are no household members to show.')} />
 			{:else}
 				{#each members as member (member.id)}
 					<SettingsRow id={'member-' + member.id + '-name'} label={member.name + $t(member.id === me?.id ? ' · You' : '')} description={member.email} controlFullWidth>
@@ -272,7 +272,7 @@
 			{#if loading}
 				<Skeleton variant="list" label={$t('Loading access history…')} class="m-4" />
 			{:else if !loadError && events.length === 0}
-				<EmptyState variant="compact" title={$t('No member changes have been recorded.')} class="m-4" />
+				<EmptyState class="m-4 w-auto" variant="compact" title={$t('No member changes have been recorded.')} />
 			{:else if !loadError}
 				{#each events as event (event.id)}
 					<SettingsRow label={$t(eventLabel(event.action))} description={eventSummary(event) + ' · ' + (event.actor_user_id === null ? $t('System recovery') : $t('Administrator #{id}', { id: event.actor_user_id }))}>

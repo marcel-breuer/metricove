@@ -202,9 +202,9 @@
 			{#if loading}
 				<Skeleton variant="list" label={$t('Loading invitations…')} class="m-4" />
 			{:else if loadError}
-				<ErrorState message={loadError} retry={() => void loadInvitations()} class="m-4" />
+				<ErrorState class="m-4 w-auto" message={loadError} retry={() => void loadInvitations()} />
 			{:else if invitations.length === 0}
-				<EmptyState variant="compact" title={$t('There are no pending invitations.')} class="m-4" />
+				<EmptyState class="m-4 w-auto" variant="compact" title={$t('There are no pending invitations.')} />
 			{:else}
 				{#each invitations as invitation (invitation.id)}
 					<SettingsRow

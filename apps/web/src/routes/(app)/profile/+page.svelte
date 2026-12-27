@@ -513,15 +513,15 @@
 								<Input id="email" name="email" type="email" autocomplete="email" bind:value={email} required maxlength={255} aria-labelledby="profile-email-label" />
 							</SettingsRow>
 							{#if user.is_admin}
-								<SettingsRow label={$t('Household settings')} description={$t('Manage shared preferences for everyone in this household.')}>
+								<SettingsRow label={$t('Household settings')} description={$t('Manage shared preferences for everyone in this household.')} controlFullWidth>
 									<a href="/admin/settings" class="inline-flex min-h-11 items-center text-sm font-medium text-accent-ink underline underline-offset-4">{$t('Open household settings')}</a>
 								</SettingsRow>
 							{/if}
-							{#if message}<Notice tone="success" message={$t(message)} class="m-4" />{/if}
-							{#if error}<Notice tone="error" message={$t(error)} class="m-4" />{/if}
-							<SettingsRow label={$t('Save profile changes')}>
+							{#if message}<Notice class="m-4 w-auto" tone="success" message={$t(message)} />{/if}
+							{#if error}<Notice class="m-4 w-auto" tone="error" message={$t(error)} />{/if}
+							<div class="flex flex-wrap justify-end gap-2 px-4 py-4 sm:px-5">
 								<Button size="medium" variant="primary" type="submit" disabled={busy}>{busy ? $t('Saving…') : $t(ACTION_LABELS.save)}</Button>
-							</SettingsRow>
+							</div>
 						</SettingsGroup>
 					</form>
 
@@ -529,7 +529,7 @@
 						{#if notificationLoading}
 							<Skeleton variant="list" count={2} label={$t('Loading notification preferences…')} class="m-4" />
 						{:else if notificationLoadError}
-							<ErrorState message={$t('Notification preferences could not be loaded.')} retry={() => void loadNotificationPreferences()} class="m-4" />
+							<ErrorState class="m-4 w-auto" message={$t('Notification preferences could not be loaded.')} retry={() => void loadNotificationPreferences()} />
 						{:else}
 							{#each NOTIFICATION_SOURCES as source (source)}
 								<SettingsRow id={'notification-' + source} label={$t(notificationSourceLabels[source])} controlFullWidth>
@@ -540,10 +540,10 @@
 									</NativeSelect.Root>
 								</SettingsRow>
 							{/each}
-							{#if notificationMessage}<Notice tone={notificationFailed ? 'error' : 'success'} class="m-4" message={$t(notificationMessage)} />{/if}
-							<SettingsRow label={$t('Save notification preferences')}>
-								<Button variant="secondary" size="small" onclick={() => void savePreferences()} disabled={notificationBusy}>{$t('Save notification preferences')}</Button>
-							</SettingsRow>
+							{#if notificationMessage}<Notice class="m-4 w-auto" tone={notificationFailed ? 'error' : 'success'} message={$t(notificationMessage)} />{/if}
+							<div class="flex flex-wrap justify-end gap-2 px-4 py-4 sm:px-5">
+								<Button variant="secondary" size="medium" onclick={() => void savePreferences()} disabled={notificationBusy}>{$t('Save notification preferences')}</Button>
+							</div>
 						{/if}
 					</SettingsGroup>
 				</div>
@@ -582,11 +582,11 @@
 							<SettingsRow id="monthly-digest-label" label={$t('Monthly analytics email')} description={$t('Send me a monthly summary of records visible to my account.')}>
 								<Checkbox id="monthly-digest" bind:checked={monthlyDigestEnabled} aria-labelledby="monthly-digest-label" />
 							</SettingsRow>
-							{#if message}<Notice tone="success" message={$t(message)} class="m-4" />{/if}
-							{#if error}<Notice tone="error" message={$t(error)} class="m-4" />{/if}
-							<SettingsRow label={$t('Save regional settings')}>
+							{#if message}<Notice class="m-4 w-auto" tone="success" message={$t(message)} />{/if}
+							{#if error}<Notice class="m-4 w-auto" tone="error" message={$t(error)} />{/if}
+							<div class="flex flex-wrap justify-end gap-2 px-4 py-4 sm:px-5">
 								<Button size="medium" variant="primary" type="submit" disabled={busy}>{busy ? $t('Saving…') : $t(ACTION_LABELS.save)}</Button>
-							</SettingsRow>
+							</div>
 						</SettingsGroup>
 					</form>
 				</div>
@@ -594,8 +594,8 @@
 		{:else if profileTab === 'security'}
 			<Tabs.Content value="security" tabindex={0}>
 				<SettingsGroup id="profile-security" title={$t('Change password')} description={$t('Confirm your current password and choose a new password with at least 12 characters.')} class="mt-6">
-					{#if passwordMessage}<Notice tone="success" message={passwordMessage} class="m-4" />{/if}
-					{#if passwordError}<Notice tone="error" message={passwordError} class="m-4" />{/if}
+					{#if passwordMessage}<Notice class="m-4 w-auto" tone="success" message={passwordMessage} />{/if}
+					{#if passwordError}<Notice class="m-4 w-auto" tone="error" message={passwordError} />{/if}
 					<form onsubmit={changePassword} aria-busy={passwordBusy}>
 						<SettingsRow id="current-password-label" label={$t('Current password')} controlFullWidth>
 							<Input variant="soft" id="current-password" name="current_password" type="password" autocomplete="current-password" bind:value={currentPassword} required aria-labelledby="current-password-label" />
@@ -606,9 +606,9 @@
 						<SettingsRow id="confirm-password-label" label={$t('Confirm new password')} controlFullWidth>
 							<Input variant="soft" id="confirm-password" name="password_confirmation" type="password" autocomplete="new-password" bind:value={passwordConfirmation} required minlength={12} aria-labelledby="confirm-password-label" />
 						</SettingsRow>
-						<SettingsRow label={$t('Update password')}>
+						<div class="flex flex-wrap justify-end gap-2 px-4 py-4 sm:px-5">
 							<Button type="submit" disabled={passwordBusy}>{passwordBusy ? $t('Changing…') : $t('Change password')}</Button>
-						</SettingsRow>
+						</div>
 					</form>
 				</SettingsGroup>
 			</Tabs.Content>
@@ -663,15 +663,15 @@
 						<a href="/mcp-docs" class="inline-flex min-h-11 items-center text-sm font-medium text-accent-ink underline underline-offset-4">{$t('Open documentation')}</a>
 					</SettingsRow>
 					{#if mcpEndpoint}
-						<SettingsRow label={$t('Connection endpoint')} description={$t('Use this address when you configure the client.')} controlFullWidth>
-							<div class="flex flex-wrap items-center gap-2 sm:justify-end">
+						<SettingsRow label={$t('Connection endpoint')} description={$t('Use this address when you configure the client.')} controlBelow>
+							<div class="flex flex-wrap items-center gap-2">
 								<code class="min-w-0 flex-1 break-all rounded-lg bg-page px-3 py-2 font-mono text-xs text-ink">{mcpEndpoint}</code>
 								<Button type="button" size="small" variant="secondary" onclick={() => void copyMcpValue(mcpEndpoint)}>{$t('Copy endpoint')}</Button>
 							</div>
 						</SettingsRow>
 					{/if}
 					{#if newSecret}
-						<Alert variant="warning" role="none" class="m-4 p-4">
+						<Alert variant="warning" role="none" class="m-4 w-auto p-4">
 							<p class="text-sm font-semibold">{$t('Copy this token now. It will not be shown again.')}</p>
 							<div class="mt-3 flex flex-wrap items-center gap-3">
 								<code class="min-w-0 flex-1 basis-full break-all rounded-lg bg-page p-3 text-xs text-ink">{newSecret}</code>
@@ -680,12 +680,12 @@
 						</Alert>
 					{/if}
 					{#if copyMessage}<p role="status" aria-live="polite" class="m-4 text-sm text-ink-muted">{$t(copyMessage)}</p>{/if}
-					{#if mcpMessage}<Notice tone="success" message={mcpMessage} class="m-4" />{/if}
-					{#if mcpError}<Notice tone="error" message={mcpError} class="m-4" />{/if}
+					{#if mcpMessage}<Notice class="m-4 w-auto" tone="success" message={mcpMessage} />{/if}
+					{#if mcpError}<Notice class="m-4 w-auto" tone="error" message={mcpError} />{/if}
 					<SettingsRow label={$t('Your tokens')} description={$t('Each token has its own access and expiry.')}>
 						<Button type="button" onclick={() => { mcpError = ''; mcpCreateOpen = true; }} disabled={allowedScopes.length === 0}>{$t('Create token')}</Button>
 					</SettingsRow>
-					{#if mcpTokens.length === 0}<EmptyState title={$t('No tokens created yet.')} class="m-4" />{/if}
+					{#if mcpTokens.length === 0}<EmptyState class="m-4 w-auto" title={$t('No tokens created yet.')} />{/if}
 					{#each mcpTokens.filter((token) => !token.revoked_at && (!token.expires_at || new Date(token.expires_at).getTime() > Date.now())) as token (token.id)}
 						{@render tokenCard(token, true)}
 					{/each}
@@ -741,9 +741,9 @@
 			{#if activityLoading}
 				<Skeleton variant="list" label={$t('Loading activity…')} class="m-4" />
 			{:else if activityError}
-				<ErrorState message={activityError} retry={() => void loadActivity(activityPage)} class="m-4" />
+				<ErrorState class="m-4 w-auto" message={activityError} retry={() => void loadActivity(activityPage)} />
 			{:else if activity && activity.data.length === 0}
-				<EmptyState title={$t('No MCP activity yet.')} class="m-4" />
+				<EmptyState class="m-4 w-auto" title={$t('No MCP activity yet.')} />
 			{:else if activity}
 				<div class="m-4 overflow-x-auto rounded-xl border border-line">
 						<table class="w-full min-w-[42rem] text-left text-sm">
@@ -787,15 +787,15 @@
 				{#if exportsLoading}
 					<Skeleton variant="list" label={$t('Loading export datasets…')} class="m-4" />
 				{:else if exportError}
-					<ErrorState message={exportError} retry={() => void loadExports()} class="m-4" />
+					<ErrorState class="m-4 w-auto" message={exportError} retry={() => void loadExports()} />
 				{:else if exportDatasets.length === 0}
-					<EmptyState variant="compact" title={$t('No exportable datasets are available for your account.')} class="m-4" />
+					<EmptyState class="m-4 w-auto" variant="compact" title={$t('No exportable datasets are available for your account.')} />
 				{/if}
 				{#each exportDatasets as dataset}
-					<SettingsRow label={$t(dataset.label)} description={$t(moduleScopeLabels[dataset.module] ?? dataset.module)} controlFullWidth>
+					<SettingsRow label={$t(dataset.label)} description={$t(moduleScopeLabels[dataset.module] ?? dataset.module)}>
 						<div class="flex flex-wrap gap-2 sm:justify-end">
 							{#each ['csv', 'json'] as format}
-								<Button href={exportDownloadUrl(dataset.id, format as ExportFormat)} variant="secondary" size="small">{$t('Download {format}', { format: format.toUpperCase() })}</Button>
+								<Button href={exportDownloadUrl(dataset.id, format as ExportFormat)} variant="secondary" size="small" aria-label={$t('Download {format}', { format: format.toUpperCase() })}>{format.toUpperCase()}</Button>
 							{/each}
 						</div>
 					</SettingsRow>
