@@ -16,6 +16,8 @@ Add the repository-scoped fine-grained GitHub token as the repository Actions se
 
 If a publish run is interrupted after some images were pushed, it can be rerun for the same release. Existing images are accepted only when both platform manifests carry the same release version and source commit; missing images are then built and published. A tag tied to any other commit fails closed and must not be overwritten.
 
+New GHCR packages are private by default. Make each package public in its GitHub package settings if installations should pull without registry credentials.
+
 ## Upgrade and rollback
 
 Before an upgrade, back up the PostgreSQL database and the `app_storage` volume. Keep the current `APP_IMAGE_TAG` so it can be restored if needed.
