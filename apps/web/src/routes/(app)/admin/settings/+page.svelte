@@ -225,7 +225,8 @@
 					<div class="flex min-w-0 flex-col gap-2 sm:flex-row"><label class="sr-only" for="new-measurement-unit">{$t('Add a measurement unit')}</label><Input variant="soft" id="new-measurement-unit" bind:value={newUnit} maxlength={40} disabled={units.length >= 80} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addUnit(); } }} class="min-h-11 min-w-0 flex-1" /><Button type="button" variant="secondary" disabled={!newUnit.trim() || units.length >= 80} onclick={addUnit}>{$t('Add')}</Button></div>
 				</div>
 			</SettingsRow>
-			{#if unitsMessage}<Notice class="m-4 w-auto" tone="success" message={$t(unitsMessage)} />{/if}{#if unitsError}<Notice class="m-4 w-auto" tone="error" message={localizedUnitsError(unitsError)} />{/if}
+			{#if unitsMessage}<Notice class="m-4 w-auto" tone="success" message={$t(unitsMessage)} />{/if}
+			{#if unitsError}<Notice class="m-4 w-auto" tone="error" message={localizedUnitsError(unitsError)} />{/if}
 			<div class="flex flex-wrap justify-end gap-2 px-4 py-4 sm:px-5">
 				<Button variant="ghost" type="button" disabled={loading || !measurementUnits || unitsBusy || measurementUnits.is_default} onclick={() => void saveUnits(true)}>{$t('Reset to defaults')}</Button><Button type="button" disabled={loading || unitsBusy || units.length < 1} onclick={() => void saveUnits()}>{unitsBusy ? $t('Saving…') : $t('Save')}</Button>
 			</div>
