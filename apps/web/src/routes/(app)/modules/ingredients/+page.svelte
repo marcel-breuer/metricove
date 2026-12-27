@@ -16,7 +16,7 @@
 	import Modal from '#lib/ui/Modal.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
-	import { t } from '#lib/i18n';
+	import { t, uiLanguage } from '#lib/i18n';
 	import { formatNumber } from '#lib/number-format';
 	import type { CatalogIngredient } from '#lib/ingredients';
 
@@ -259,8 +259,16 @@
 	<meta name="description" content={$t('Manage shared ingredient names used by recipes, shopping and pantry.')} />
 </svelte:head>
 
+{#snippet ingredientActions(ingredient: CatalogIngredient)}
+	<div class="flex flex-wrap items-center gap-1.5 sm:justify-end">
+		{#if canEdit}<Button size="small" variant="secondary" type="button" onclick={() => openEdit(ingredient)}>{$t(ACTION_LABELS.edit)}</Button>{/if}
+		{#if canManage}<Button size="small" variant="ghost" type="button" onclick={() => void openMerge(ingredient)}>{$t(ACTION_LABELS.merge)}</Button>{/if}
+		{#if canEdit}<Button size="small" variant="danger" type="button" disabled={usageTotal(ingredient) !== 0} title={$t(usageTotal(ingredient) === null ? 'Usage counts must be visible before deletion.' : usageTotal(ingredient)! > 0 ? 'Ingredients with references cannot be deleted.' : 'Delete ingredient')} onclick={() => { deleting = ingredient; confirmDeleteOpen = true; }}>{$t(ACTION_LABELS.delete)}</Button>{/if}
+	</div>
+{/snippet}
+
 <div class="mx-auto max-w-5xl space-y-6">
-	<PageHeading area="Kitchen" title="Ingredient catalog" description="Manage shared ingredient names used by recipes, shopping and pantry." />
+	<PageHeading area="Kitchen" title={$uiLanguage === 'de' ? $t('Ingredient catalog page title') : $t('Ingredient catalog')} translateTitle={false} description="Manage shared ingredient names used by recipes, shopping and pantry." />
 	{#if message}<Notice tone="success" message={message} />{/if}
 	{#if error}<Notice tone="error" message={error} />{/if}
 	{#if !shell.loading && !canView}
@@ -304,9 +312,32 @@
 			{:else if ingredients.length === 0}
 				<EmptyState title={$t('No ingredients found.')} class="m-6" />
 			{:else}
-				<ul class="divide-y divide-line" aria-label={$t('Ingredient catalog')}>
+				<div class="hidden overflow-x-auto md:block">
+					<table class="w-full table-fixed text-left text-sm">
+						<caption class="sr-only">{$t('Ingredient catalog')}</caption>
+						<thead class="border-b border-line bg-surface/[0.03] text-xs font-medium text-ink-muted">
+							<tr><th scope="col" class="w-[27%] px-4 py-3">{$t('Ingredient name')}</th><th scope="col" class="px-4 py-3">{$t('Usage')}</th><th scope="col" class="w-[34%] px-4 py-3 text-right">{$t('Actions')}</th></tr>
+						</thead>
+						<tbody class="divide-y divide-line">
+							{#each ingredients as ingredient (ingredient.id)}
+								<tr class="align-top">
+									<td class="px-4 py-3">
+										<p class="break-words font-semibold text-ink">{ingredient.name}</p>
+										{#if ingredient.category}<p class="mt-0.5 text-xs text-ink-muted">{ingredient.category}</p>{/if}
+									</td>
+									<td class="px-4 py-3 text-xs text-ink-subtle">
+										<p>{#if usageText(ingredient)}{usageText(ingredient)}{:else}{$t('No visible references')}{/if}</p>
+										{#if canEdit && usageTotal(ingredient) !== 0}<p class="mt-1">{$t(usageTotal(ingredient) === null ? 'Usage counts must be visible before deletion.' : 'Ingredients with references cannot be deleted.')}</p>{/if}
+									</td>
+									<td class="px-4 py-2">{@render ingredientActions(ingredient)}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+				<ul class="divide-y divide-line md:hidden" aria-label={$t('Ingredient catalog')}>
 					{#each ingredients as ingredient (ingredient.id)}
-						<li class="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,1.3fr)_auto] sm:items-center sm:px-5">
+						<li class="space-y-3 px-4 py-4">
 							<div class="min-w-0">
 								<p class="break-words text-sm font-semibold text-ink">{ingredient.name}</p>
 								{#if ingredient.category}<p class="mt-1 text-xs text-ink-muted">{ingredient.category}</p>{/if}
@@ -314,12 +345,8 @@
 							<div class="text-xs text-ink-subtle">
 								{#if usageText(ingredient)}{usageText(ingredient)}{:else}{$t('No visible references')}{/if}
 							</div>
-							<div class="flex flex-wrap items-center gap-2 sm:justify-end">
-								{#if canEdit}<Button size="small" variant="secondary" type="button" onclick={() => openEdit(ingredient)}>{$t(ACTION_LABELS.edit)}</Button>{/if}
-								{#if canManage}<Button size="small" variant="ghost" type="button" onclick={() => void openMerge(ingredient)}>{$t(ACTION_LABELS.merge)}</Button>{/if}
-								{#if canEdit}<Button size="small" variant="danger" type="button" disabled={usageTotal(ingredient) !== 0} title={$t(usageTotal(ingredient) === null ? 'Usage counts must be visible before deletion.' : usageTotal(ingredient)! > 0 ? 'Ingredients with references cannot be deleted.' : 'Delete ingredient')} onclick={() => { deleting = ingredient; confirmDeleteOpen = true; }}>{$t(ACTION_LABELS.delete)}</Button>{/if}
-							</div>
-							{#if canEdit && usageTotal(ingredient) !== 0}<p class="text-xs text-ink-subtle sm:col-start-2">{$t(usageTotal(ingredient) === null ? 'Usage counts must be visible before deletion.' : 'Ingredients with references cannot be deleted.')}</p>{/if}
+							{@render ingredientActions(ingredient)}
+							{#if canEdit && usageTotal(ingredient) !== 0}<p class="text-xs text-ink-subtle">{$t(usageTotal(ingredient) === null ? 'Usage counts must be visible before deletion.' : 'Ingredients with references cannot be deleted.')}</p>{/if}
 						</li>
 					{/each}
 				</ul>

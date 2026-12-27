@@ -19,6 +19,7 @@
 	import { goto } from '$app/navigation';
 	import { t, uiLanguage } from '#lib/i18n';
 import { formatNumber } from '#lib/number-format';
+	import { CookingPot } from '@lucide/svelte';
 	import { getContext } from 'svelte';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import { clearQuickCreateFromUrl } from '#lib/navigation';
@@ -223,29 +224,33 @@ import { formatNumber } from '#lib/number-format';
 			<ul class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
 				{#each visibleRecipes as recipe (recipe.id)}
 					<Card as="li" variant="surface" class="flex min-w-0 flex-col overflow-hidden">
-						{#if recipe.photo_url}{#if recipe.photo_is_pdf}<a href={recipe.photo_url} target="_blank" rel="noreferrer" class="flex aspect-[16/9] items-center gap-3 border-b border-line bg-surface-subtle px-5 text-sm font-medium text-ink-secondary hover:text-accent-ink">{$t('Open recipe PDF')}<Badge class="rounded border-line-strong px-2 py-1 text-xs text-ink-muted">PDF</Badge></a>{:else}<img src={recipe.photo_url} alt={$t('Photo of {title}', { title: recipe.title })} loading="lazy" class="aspect-[16/9] w-full border-b border-line object-cover" />{/if}{/if}
-						<div class="flex flex-1 flex-col gap-3 p-5">
-							<div class="flex items-start justify-between gap-3">
-								<div class="min-w-0">
-									<p class="text-xs text-ink-muted">{recipe.category ?? $t('Uncategorized')} · {$t(recipe.visibility === 'household' ? 'Household' : 'Private')}</p>
-									<h3 class="mt-1 text-lg font-semibold leading-snug text-ink">
-										<a href="/modules/recipes/{recipe.id}" class="rounded transition-colors hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">{recipe.title}</a>
-									</h3>
+						<a href="/modules/recipes/{recipe.id}" class="group flex flex-1 flex-col rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-accent-ink">
+							{#if recipe.photo_url && !recipe.photo_is_pdf}
+								<img src={recipe.photo_url} alt={$t('Photo of {title}', { title: recipe.title })} loading="lazy" class="aspect-[16/9] w-full border-b border-line object-cover" />
+							{:else}
+								<div class="grid aspect-[16/9] place-items-center border-b border-line bg-surface-inset" aria-hidden="true">
+									<div class="grid size-16 place-items-center rounded-2xl bg-area-kitchen-tint text-area-kitchen">
+										<CookingPot class="size-8" />
+									</div>
 								</div>
-								{@render favoriteButton(recipe)}
+							{/if}
+							<div class="flex flex-1 flex-col gap-2.5 p-5">
+								<h3 class="break-words text-lg font-semibold leading-snug text-ink group-hover:text-accent-ink">{recipe.title}</h3>
+								<p class="text-xs text-ink-muted">{recipe.category ?? $t('Uncategorized')} · {$t(recipe.visibility === 'household' ? 'Household' : 'Private')}</p>
+								<p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums text-ink-secondary">
+									{#if recipe.preparation_minutes}<span>{$t('{count} min', { count: recipe.preparation_minutes })}</span>{/if}
+									{#if recipe.servings}<span>{$t(recipe.servings === 1 ? '{count} person' : '{count} people', { count: recipe.servings })}</span>{:else}<span class="text-warning">{$t('People count missing')}</span>{/if}
+									<span>{$t(recipe.ingredients.length === 1 ? '{count} ingredient' : '{count} ingredients', { count: recipe.ingredients.length })}</span>
+									{#if recipe.needs_review}<Badge tone="warning">{$t('Needs review')}</Badge>{/if}
+								</p>
+								<p class="line-clamp-2 text-sm leading-6 text-ink-muted">
+									{recipe.ingredients.length > 0 ? recipe.ingredients.map((item) => item.name).join(', ') : $t('No ingredients recorded.')}
+								</p>
 							</div>
-							<p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums text-ink-muted">
-								{#if recipe.servings}<span>{$t(recipe.servings === 1 ? '{count} person' : '{count} people', { count: recipe.servings })}</span>{:else}<span class="text-warning">{$t('People count missing')}</span>{/if}
-								{#if recipe.preparation_minutes}<span>{$t('{count} min', { count: recipe.preparation_minutes })}</span>{/if}
-								<span>{$t(recipe.ingredients.length === 1 ? '{count} ingredient' : '{count} ingredients', { count: recipe.ingredients.length })}</span>
-								{#if recipe.needs_review}<Badge tone="warning">{$t('Needs review')}</Badge>{/if}
-							</p>
-							<p class="line-clamp-2 text-sm leading-6 text-ink-secondary">
-								{recipe.ingredients.length > 0 ? recipe.ingredients.map((item) => item.name).join(', ') : $t('No ingredients recorded.')}
-							</p>
-							<div class="mt-auto flex flex-wrap items-center gap-2 border-t border-line pt-3">
-								<Button href="/modules/recipes/{recipe.id}" variant="secondary" size="small">{$t('Show recipe')}</Button>
-							</div>
+						</a>
+						<div class="flex min-h-14 items-center justify-between gap-3 border-t border-line px-4">
+							{#if recipe.photo_url && recipe.photo_is_pdf}<a href={recipe.photo_url} target="_blank" rel="noreferrer" class="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-xs font-medium text-ink-muted hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">{$t('Open recipe PDF')}<Badge class="rounded border-line-strong px-2 py-1 text-[10px]">PDF</Badge></a>{:else}<span aria-hidden="true"></span>{/if}
+							{@render favoriteButton(recipe)}
 						</div>
 					</Card>
 				{/each}

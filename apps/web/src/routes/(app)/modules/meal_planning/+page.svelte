@@ -4,13 +4,12 @@
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
-	import { Ellipsis } from '@lucide/svelte';
+	import { CalendarDays, Ellipsis, Plus } from '@lucide/svelte';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Alert } from '#lib/components/ui/alert/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import Badge from '#lib/ui/Badge.svelte';
-	import { segmented, segmentedButton } from '#lib/ui/styles';
 	import Notice from '#lib/ui/Notice.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
@@ -38,6 +37,7 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 	const canAdd = $derived(canCreate || canManageShared);
 	const canAddShoppingItems = $derived(shoppingAccess?.capabilities.create ?? false);
 	const canViewRecipes = $derived(recipeAccess?.capabilities.view ?? false);
+	const defaultMealVisibility: MealPlanVisibility = 'household';
 	const cookingIngredientsClass = 'mt-3 divide-y divide-line text-sm';
 	const mealTypes: { key: MealType; label: string }[] = [
 		{ key: 'breakfast', label: 'Breakfast' },
@@ -412,15 +412,17 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 	{@const slot = slotFor(day, type)}
 	<section
 		aria-label={$t(mealTypes.find((entry) => entry.key === type)?.label ?? type)}
-		class="min-w-0 rounded-lg border border-transparent bg-page/35 p-2 {canDropSlot(day, type) ? 'border-dashed border-accent-ink/60 bg-accent-ink/5' : ''}"
+		class="min-w-0 rounded-xl border border-transparent bg-page/35 p-2 {canDropSlot(day, type) ? 'border-dashed border-accent-ink/60 bg-accent-ink/5' : ''}"
 		draggable={slot?.can_edit === true && movingSlotId !== slot?.id}
 		ondragstart={(event) => slot && startSlotDrag(event, slot)}
 		ondragend={endSlotDrag}
 		ondragover={(event) => allowSlotDrop(event, day, type)}
 		ondrop={(event) => void dropSlot(event, day, type)}
 	>
-		<div class="flex min-w-0 items-start justify-between gap-1">
-			{#if slot?.can_edit}
+		{#if slot}
+			<div class="flex min-w-0 items-start gap-1">
+				<p class="min-w-0 flex-1 break-words text-sm font-medium leading-5 text-ink">{slot.dish_label}</p>
+				{#if slot.can_edit}
 				<DropdownMenu.Root>
 					<DropdownMenu.Trigger
 						class="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-hover hover:text-ink focus-visible:ring-2 focus-visible:ring-accent-ink/40 focus-visible:outline-none"
@@ -437,15 +439,15 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 						</DropdownMenu.Item>
 					</DropdownMenu.Content>
 				</DropdownMenu.Root>
-			{/if}
-			{#if slot?.visibility === 'household'}<Badge class="border-0 p-0 text-[0.65rem] font-normal leading-normal whitespace-normal text-accent-ink">{$t('Household')}</Badge>{/if}
-		</div>
-		{#if slot}
-			<p class="mt-1 min-w-0 break-words text-sm font-medium leading-5 text-ink">{slot.dish_label}</p>
-			<p class="mt-1 min-w-0 break-words text-xs text-ink-subtle">{$t(slot.servings === 1 ? '{count} person' : '{count} people', { count: slot.servings })}{#if slot.notes}<span> · {slot.notes}</span>{/if}</p>
+				{/if}
+			</div>
+			<div class="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+				<p class="min-w-0 break-words text-xs text-ink-subtle">{$t(slot.servings === 1 ? '{count} person' : '{count} people', { count: slot.servings })}{#if slot.notes}<span> · {slot.notes}</span>{/if}</p>
+				{#if slot.visibility !== defaultMealVisibility}<Badge class="px-2 py-0.5 text-[0.65rem] font-normal leading-4">{$t(slot.visibility === 'household' ? 'Household' : 'Private')}</Badge>{/if}
+			</div>
 			{#if slot.cooked_at}<Badge class="mt-2">{$t('Cooked')}</Badge>{/if}
 		{:else if canAdd}
-			<Button variant="ghost" type="button" onclick={() => openNewSlot(day, type)} class="mt-1 min-h-8 w-full min-w-0 justify-start gap-1 rounded-md px-1 text-xs font-medium text-ink-muted hover:bg-hover hover:text-accent-ink"><span aria-hidden="true">+</span>{$t(ACTION_LABELS.add)}</Button>
+			<Button variant="ghost" type="button" onclick={() => openNewSlot(day, type)} class="min-h-11 w-full min-w-0 justify-start gap-2 rounded-lg border border-dashed border-line-strong bg-surface/[0.02] px-2 text-sm font-medium text-accent-ink transition-colors hover:border-accent-ink/50 hover:bg-accent/5 focus-visible:ring-2 focus-visible:ring-accent-ink/40"><span aria-hidden="true" class="text-lg leading-none">+</span>{$t(ACTION_LABELS.add)}</Button>
 		{:else}
 			<EmptyState variant="compact" title={$t('Not planned')} class="mt-1" />
 		{/if}
@@ -453,16 +455,36 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 {/snippet}
 
 <div class="mx-auto max-w-[90rem] space-y-8">
-	<PageHeading area="Kitchen" title="Meal planning" description="Plan breakfast, lunch and dinner with a saved recipe or a simple dish name. Your plan works on its own.">
+	<PageHeading area="Kitchen" title="Meal planning">
 		{#snippet actions()}
-			<div class="{segmented}" role="group" aria-label={$t("Week")}>
-				<Button variant="ghost" type="button" onclick={() => changeWeek(-1)} aria-label={$t("Previous week")} class={segmentedButton}><span aria-hidden="true">‹</span></Button>
-				<div class="min-w-0 flex-1 px-2 text-center text-sm font-medium text-ink tabular-nums" aria-live="polite">{formatDay(weekStart, { month: 'short', day: 'numeric' })} – {formatDay(addDays(weekStart, 6), { month: 'short', day: 'numeric', year: 'numeric' })}</div>
-				<Button variant="ghost" type="button" onclick={() => changeWeek(1)} aria-label={$t("Next week")} class={segmentedButton}><span aria-hidden="true">›</span></Button>
+			<div class="flex w-full min-w-0 items-center gap-1 overflow-x-auto" role="group" aria-label={$t('Week controls')}>
+				<div class="flex h-9 shrink-0 items-center rounded-full border border-line bg-page">
+					<Button variant="ghost" type="button" onclick={() => changeWeek(-1)} aria-label={$t('Previous week')} class="size-9 min-w-9 rounded-full p-0 text-lg">‹</Button>
+					<div class="min-w-0 px-1 text-center text-[11px] font-medium tabular-nums text-ink" aria-live="polite">
+						<span class="inline min-[380px]:hidden">{formatDay(weekStart, { month: 'numeric', day: 'numeric' })}–{formatDay(addDays(weekStart, 6), { day: 'numeric' })}</span>
+						<span class="hidden min-[380px]:inline">{formatDay(weekStart, { month: 'short', day: 'numeric' })}–{formatDay(addDays(weekStart, 6), { day: 'numeric' })}</span>
+					</div>
+					<Button variant="ghost" type="button" onclick={() => changeWeek(1)} aria-label={$t('Next week')} class="size-9 min-w-9 rounded-full p-0 text-lg">›</Button>
+				</div>
+				<Button variant="secondary" size="small" disabled={isCurrentWeek} aria-label={$t('This week')} onclick={() => (weekStart = mondayOf(new Date()))} class="min-h-11 min-w-11 shrink-0 gap-1.5 px-2 text-xs">
+					<CalendarDays aria-hidden="true" class="size-4" /><span class="hidden min-[480px]:inline">{$t('This week')}</span>
+				</Button>
+				{#if canCreate}
+					<DropdownMenu.Root>
+						<DropdownMenu.Trigger class="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-page text-ink-secondary hover:bg-surface-subtle focus-visible:ring-2 focus-visible:ring-accent-ink/40 focus-visible:outline-none" aria-label={$t('More meal planning actions')}>
+							<Ellipsis aria-hidden="true" class="size-4" />
+						</DropdownMenu.Trigger>
+						<DropdownMenu.Content variant="chrome" align="end" sideOffset={4}>
+							<DropdownMenu.Item disabled={!isCurrentWeek || copyingWeek} onSelect={() => (copyPreviousWeekOpen = true)}>{$t('Copy previous week')}</DropdownMenu.Item>
+						</DropdownMenu.Content>
+					</DropdownMenu.Root>
+				{/if}
+				{#if canAddShoppingItems}
+						<Button variant="primary" onclick={() => void goto(`/modules/shopping?week_start=${weekStart}#meal-suggestions-title`)} aria-label={$t('Add ingredients to shopping list')} class="min-h-11 shrink-0 gap-1.5 px-2.5 text-xs">
+						<Plus aria-hidden="true" class="size-4" /><span class="hidden min-[380px]:inline md:hidden">{$t($uiLanguage === 'de' ? 'Ingredients' : 'Add')}</span><span class="hidden md:inline">{$t('Add ingredients')}</span>
+					</Button>
+				{/if}
 			</div>
-			<Button variant="secondary" disabled={isCurrentWeek} onclick={() => (weekStart = mondayOf(new Date()))}>{$t("This week")}</Button>
-			{#if canCreate && isCurrentWeek}<Button variant="secondary" onclick={() => (copyPreviousWeekOpen = true)} disabled={copyingWeek}>{$t("Copy previous week")}</Button>{/if}
-			{#if canAddShoppingItems}<Button variant="primary" onclick={() => void goto(`/modules/shopping?week_start=${weekStart}#meal-suggestions-title`)}>{$t('Add ingredients to shopping list')}</Button>{/if}
 		{/snippet}
 	</PageHeading>
 
@@ -532,8 +554,7 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 		<Card variant="surface" class="p-7 text-sm leading-6 text-ink-muted">{$t("Meal Planning is enabled, but your account does not have read-only permission. Ask a household administrator to grant it.")}</Card>
 	{:else}
 		{#if week?.slots.length === 0}<EmptyState variant="compact" title={$t('No meals are planned for this week.')} />{/if}
-		<p class="text-xs text-ink-muted">{$t('Drag an editable meal to an empty slot, or use Move to choose its day and meal.')}</p>
-		{#if canAddShoppingItems}<p class="text-xs text-ink-subtle">{$t('Review and select ingredients in Shopping before adding them.')}</p>{/if}
+		{#if canCreate && week?.slots.length}<p class="text-xs text-ink-muted">{$t('Drag or use Move to reschedule a meal. Shopping changes only after review. Recipe links follow your access.')}</p>{/if}
 		<div class="hidden overflow-x-auto md:block">
 			<table class="w-full table-fixed border-separate border-spacing-1 text-left">
 				<caption class="sr-only">{$t('Weekly meal plan by day and meal')}</caption>
@@ -560,17 +581,17 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 				</tbody>
 			</table>
 		</div>
-		<div class="space-y-2 md:hidden">
+		<div class="space-y-3 md:hidden">
 			{#each days as day (day)}
-				<details open={day === localDateKey(new Date())} class="rounded-xl border border-line bg-page/35 open:bg-page/60">
-					<summary class="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 focus-visible:ring-2 focus-visible:ring-accent-ink/40 focus-visible:outline-none">
-						<span class="flex min-w-0 items-center gap-2">
+				<section class="rounded-xl border border-line {day === localDateKey(new Date()) ? 'bg-accent-ink/5' : 'bg-page/35'}">
+					<header class="flex min-h-12 items-center justify-between gap-3 border-b border-line px-4 py-3">
+						<h3 class="flex min-w-0 items-center gap-2 text-sm font-semibold text-ink">
 							{#if day === localDateKey(new Date())}<span class="size-2 shrink-0 rounded-full bg-accent-ink" aria-hidden="true"></span>{/if}
-							<span class="text-sm font-medium text-ink">{formatDay(day, { weekday: 'long', month: 'short', day: 'numeric' })}</span>
-						</span>
-						<span class="text-xs text-ink-subtle">{formatNumber(slotsFor(day).length)} {$t('meals')}</span>
-					</summary>
-					<div class="space-y-2 px-2 pb-2">
+							{formatDay(day, { weekday: 'long', month: 'short', day: 'numeric' })}
+						</h3>
+						<span class="shrink-0 text-xs tabular-nums text-ink-subtle">{formatNumber(slotsFor(day).length)} {$t('meals')}</span>
+					</header>
+					<div class="space-y-2 p-2">
 						{#each mealTypes as entry (entry.key)}
 							<div class="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-2">
 								<h3 class="pt-3 text-xs font-medium text-ink-subtle">{$t(entry.label)}</h3>
@@ -578,14 +599,10 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 							</div>
 						{/each}
 					</div>
-				</details>
+				</section>
 			{/each}
 		</div>
 	{/if}
-
-	<Card as="footer" variant="surface" class="px-5 py-4 text-xs leading-5 text-ink-subtle">
-		{$t("Meal plans do not change shopping lists. Recipe links appear only when you can view both Meal Planning and that recipe.")}
-	</Card>
 	{#if slotToRemove}<ConfirmModal bind:open={removeOpen} title={$t('Remove meal from the plan?')} message={$t('This removes the meal from your plan. The linked recipe stays unchanged.')} confirmLabel={$t(ACTION_LABELS.remove)} busy={removingSlot} onConfirm={() => void removeSlot(slotToRemove!)} />{/if}
 	{#if copyPreviousWeekOpen}<ConfirmModal bind:open={copyPreviousWeekOpen} title={$t('Copy previous week?')} message={$t('Copy visible meals from last week into empty slots this week? Existing meals will stay unchanged. Copied meals will be saved to your private plan.')} confirmLabel={$t('Copy previous week')} busy={copyingWeek} onConfirm={() => void copyPreviousWeek()} />{/if}
 	{#if cookingSlot}<Modal bind:open={cookOpen} title={$t('Mark as cooked')} description={cookingSlot.dish_label}>

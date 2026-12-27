@@ -14,7 +14,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import { showUndo } from '#lib/undo';
-	import { groupShoppingItems, shoppingGroupEdges, shouldCollapseCheckedItems, swipeActions } from '#lib/list-interactions';
+	import { groupShoppingItems, shoppingGroupEdges, swipeActions } from '#lib/list-interactions';
 	import Badge from '#lib/ui/Badge.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
 	import { t, uiLanguage, visibilityLabel } from '#lib/i18n';
@@ -30,10 +30,10 @@
 	import { canonicalizeDecimalInput, formatMeasurement, formatNumber, formatQuantityInput } from '#lib/number-format';
 	import { formatDate as formatLocaleDate, numberLocale } from '#lib/i18n';
 	import { tick, untrack } from 'svelte';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import UsersRound from '@lucide/svelte/icons/users-round';
 	import { groupedMeasurementUnitOptions, measurementPairError, unitLabel } from '#lib/measurement-units';
 	import { recipeShoppingUnitOptions, scaleRecipeShoppingQuantity } from '#lib/recipe-shopping-quantity';
+	import { parseShoppingQuickEntry } from './quick-entry';
+	import { selectShoppingList } from './list-selection';
 	import type {
 		MealSuggestionPreview,
 		MealSuggestionsResponse,
@@ -71,6 +71,7 @@
 	let listName = $state('');
 	let visibility = $state<'private' | 'household'>('private');
 	let quickName = $state('');
+	let quickEntry = $state('');
 	let quickIngredientId = $state<number | null>(null);
 	let quickQuantity = $state('');
 	let quickUnit = $state('');
@@ -89,6 +90,7 @@
 	let removeModalOpen = $state(false);
 	let listModalOpen = $state(false);
 	let addItemModalOpen = $state(false);
+	let mealSuggestionsOpen = $state(false);
 	let renameModalOpen = $state(false);
 	let editItemModalOpen = $state(false);
 	let editName = $state('');
@@ -137,17 +139,24 @@
 	});
 
 	$effect(() => {
+		if (page.url.hash !== '#meal-suggestions-title' || !activeList?.can_add_items || listLoading) return;
+		mealSuggestionsOpen = true;
+		void goto(page.url.pathname + page.url.search, { replaceState: true });
+	});
+
+	$effect(() => {
 		if (!listModalOpen && pendingQuickAddItem) pendingQuickAddItem = false;
 	});
 
 	const openItems = $derived(items.filter((item) => !item.is_checked));
 	const checkedItems = $derived(items.filter((item) => item.is_checked));
 	const groupEdges = $derived(shoppingGroupEdges(items));
-	const visibleGroups = $derived.by(() => {
-		const collapseChecked = filter === 'all' && shouldCollapseCheckedItems(shoppingMode, checkedExpanded);
-		const visible = items.filter((item) => filter === 'all' ? !collapseChecked || !item.is_checked : item.is_checked === (filter === 'checked'));
-		return groupShoppingItems(visible, shoppingMode || sortMode === 'name', $uiLanguage);
-	});
+	const visibleGroups = $derived.by(() => groupShoppingItems(
+		filter === 'checked' ? checkedItems : openItems,
+		shoppingMode || sortMode === 'name',
+		$uiLanguage
+	));
+	const checkedGroups = $derived.by(() => groupShoppingItems(checkedItems, shoppingMode || sortMode === 'name', $uiLanguage));
 
 	$effect(() => {
 		if (!shoppingMode) {
@@ -224,7 +233,8 @@
 		const saved = await readSnapshot<ShoppingList[]>(shell.currentUser.id, 'shopping:lists');
 		if (!saved) return false;
 		lists = saved;
-		const next = lists.find((list) => list.id === preferredId) ?? lists[0] ?? null;
+		const requestedId = Number(page.url.searchParams.get('list'));
+		const next = selectShoppingList(lists, requestedId > 0 ? requestedId : null, preferredId);
 		activeListId = next?.id ?? null;
 		return next ? showSavedList(next.id) : true;
 	}
@@ -260,7 +270,8 @@
 			lists = result.lists ?? [];
 			if (shell.currentUser) await saveSnapshot(shell.currentUser.id, 'shopping:lists', lists);
 			const previousId = activeListId;
-			const next = lists.find((list) => list.id === preferredId) ?? lists[0] ?? null;
+			const requestedId = Number(page.url.searchParams.get('list'));
+			const next = selectShoppingList(lists, requestedId > 0 ? requestedId : null, preferredId);
 			activeListId = next?.id ?? null;
 			if (next?.id !== previousId) {
 				historyOpen = false;
@@ -336,11 +347,26 @@
 		}
 	}
 
-	async function addItem(event: SubmitEvent): Promise<void> {
+	async function addQuickItem(event: SubmitEvent): Promise<void> {
+		const parsed = parseShoppingQuickEntry(quickEntry, $uiLanguage);
+		if (!parsed) {
+			event.preventDefault();
+			return;
+		}
+		quickName = parsed.name;
+		quickIngredientId = null;
+		quickQuantity = parsed.quantity;
+		quickUnit = parsed.unit;
+		quickCategory = '';
+		quickPairSubmitted = false;
+		if (await addItem(event, false)) quickEntry = '';
+	}
+
+	async function addItem(event: SubmitEvent, focusAfterSave = true): Promise<boolean> {
 		event.preventDefault();
-		if (!activeListId) return;
+		if (!activeListId) return false;
 		quickPairSubmitted = true;
-		if (measurementPairError(quickQuantity, quickUnit)) return;
+		if (measurementPairError(quickQuantity, quickUnit)) return false;
 		error = '';
 		message = '';
 		saving = true;
@@ -360,10 +386,14 @@
 			quickPairSubmitted = false;
 			message = 'Item added to the list.';
 			await refresh();
-			await tick();
-			quickNameInput?.focus();
+			if (focusAfterSave) {
+				await tick();
+				quickNameInput?.focus();
+			}
+			return true;
 		} catch (cause) {
 			error = cause instanceof Error ? cause.message : 'The item could not be added.';
+			return false;
 		} finally {
 			saving = false;
 		}
@@ -651,6 +681,7 @@
 		historyOpen = false;
 		activity = [];
 		message = '';
+		mealSuggestionsOpen = false;
 		invalidateMealPreview();
 		void loadList(id);
 	}
@@ -663,6 +694,11 @@
 		quickCategory = '';
 		quickPairSubmitted = false;
 		addItemModalOpen = true;
+	}
+
+	function openQuickDetails(): void {
+		const parsed = parseShoppingQuickEntry(quickEntry, $uiLanguage);
+		openAddItem(parsed ? { name: parsed.name, ingredientId: null, quantity: parsed.quantity, unit: parsed.unit } : undefined);
 	}
 
 	function toggleSuggestionSelection(checked: boolean | 'indeterminate'): void {
@@ -701,12 +737,6 @@
 
 	function displayUnit(unit: string): string { return unitLabel(unit, $uiLanguage); }
 
-	function listSummary(list: ShoppingList): string {
-		return list.item_count === 0
-			? $t('No items yet')
-			: $t('{open} open of {total} items', { open: list.open_item_count, total: list.item_count });
-	}
-
 	function mondayDate(): string {
 		const date = new Date();
 		const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -726,18 +756,69 @@
 	<meta name="description" content={$t("Keep shared shopping lists organized, current and easy to restore.")} />
 </svelte:head>
 
-<div class="mx-auto max-w-7xl space-y-8">
-	<PageHeading area="Kitchen" title="Shopping" description="Add what you need, check it off at the store and put it back if plans change. Shopping works on its own.">
-		{#snippet actions()}
-			{#if activeList}
-				<Badge>{formatNumber(openItems.length)} {$t("to buy")}</Badge>
-				<Badge>{formatNumber(checkedItems.length)} {$t("checked")}</Badge>
-			{/if}
-			{#if canCreateList}
-				<Button size="medium" variant="primary" type="button" onclick={() => (listModalOpen = true)}>{$t('Create a list')}</Button>
-			{/if}
-		{/snippet}
-	</PageHeading>
+{#snippet shoppingItemRow(item: ShoppingItem)}
+	<li use:swipeActions={{ complete: item.can_edit ? () => void setChecked(item, !item.is_checked) : undefined, delete: item.can_edit ? () => { itemToRemove = item; removeModalOpen = true; } : undefined }} class="flex min-h-20 min-w-0 flex-wrap items-center gap-3 px-3 py-3 sm:gap-4 sm:px-5">
+		<Checkbox checked={item.is_checked} disabled={!item.can_edit} aria-label={$t(item.is_checked ? 'Restore {item} to the list' : 'Check off {item}', { item: item.name })} onCheckedChange={(checked) => void setChecked(item, checked === true)} class="size-11 shrink-0 rounded-full border-line-strong bg-page text-accent-ink focus:ring-2 focus:ring-accent-ink/40 disabled:opacity-50" />
+		<div class="min-w-0 flex-1 basis-32">
+			<p class="break-words {shoppingMode ? 'text-lg' : 'text-base'} font-medium leading-6 {item.is_checked ? 'text-ink-subtle line-through' : 'text-ink'}">{item.name}</p>
+			{#if item.is_checked && item.checked_at}<p class="mt-1 text-xs text-ink-subtle">{$t('Checked')} · {formatDate(item.checked_at)}</p>{/if}
+			{#if item.pantry_received}<p class="mt-1 text-xs text-ink-subtle">{$t('Added to your private pantry')}</p>{/if}
+		</div>
+		<span class="ml-auto min-w-16 shrink-0 text-right text-sm font-medium tabular-nums text-ink-secondary">
+			{#if item.quantity}{formatMeasurement(item.quantity, item.unit)} {displayUnit(item.unit ?? '')}{:else}<span class="text-xs font-normal text-ink-subtle">{$t('Quantity not set')}</span>{/if}
+		</span>
+		{#if item.can_edit}
+			<div class="ml-14 flex w-full flex-wrap items-center gap-1 sm:ml-0 sm:w-auto sm:justify-end">
+				{#if item.is_checked}
+					<Button variant="ghost" type="button" onclick={() => void setChecked(item, false)} class="min-h-10 rounded-lg border border-accent-ink/30 px-3 text-xs font-medium text-accent-ink hover:bg-accent/10">{$t('Put back')}</Button>
+					{#if canAddToPantry && !item.pantry_received}<Button size="small" variant="secondary" type="button" onclick={() => askToAddToPantry([item])} class="min-h-10">{$t('Add to pantry')}</Button>{/if}
+				{:else}
+					<Button size="small" variant="secondary" type="button" disabled={shoppingMode || sortMode !== 'manual' || groupEdges.first.has(item.id)} onclick={() => void moveItem(item, 'up')} aria-label={$t('Move {item} up', { item: item.name })} class="min-h-10 w-10 disabled:opacity-30">↑</Button>
+					<Button size="small" variant="secondary" type="button" disabled={shoppingMode || sortMode !== 'manual' || groupEdges.last.has(item.id)} onclick={() => void moveItem(item, 'down')} aria-label={$t('Move {item} down', { item: item.name })} class="min-h-10 w-10 disabled:opacity-30">↓</Button>
+				{/if}
+				<RowActions onEdit={() => startEdit(item)} onRemove={() => { itemToRemove = item; removeModalOpen = true; }} />
+			</div>
+		{/if}
+	</li>
+	{#if editingItemId === item.id}
+		<li>
+			<Modal bind:open={editItemModalOpen} title={$t('Edit shopping item')} description={item.name}>
+				<form onsubmit={(event) => saveItem(event, item)} class="grid gap-3 sm:grid-cols-2">
+					<label class="text-xs font-medium text-ink-muted">{$t('Item name')}
+						<IngredientCombobox bind:value={editName} bind:ingredientId={editIngredientId} label={$t('Item name')} maxlength={180} required class="mt-1" />
+					</label>
+					<label class="text-xs font-medium text-ink-muted">{$t('Quantity')}
+						<Input variant="soft" bind:value={editQuantity} type="text" inputmode="decimal" maxlength={15} aria-invalid={editPairError === 'quantity'} aria-describedby={editPairError === 'quantity' ? 'shopping-edit-quantity-error' : undefined} class="mt-1 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink max-sm:text-base" />
+						{#if editPairError === 'quantity'}<span id="shopping-edit-quantity-error" class="mt-1 block text-xs text-danger">{$t('Enter both a quantity and its unit, or leave both empty.')}</span>{/if}
+					</label>
+					<label class="text-xs font-medium text-ink-muted">{$t('Unit')}
+						<NativeSelect.Root variant="soft" bind:value={editUnit} aria-invalid={editPairError === 'unit'} aria-describedby={editPairError === 'unit' ? 'shopping-edit-unit-error' : undefined} class="mt-1">
+							<NativeSelect.Option value="">{$t('No unit')}</NativeSelect.Option>
+							{@const unitGroups = groupedMeasurementUnitOptions(editUnit, unitOptions, $uiLanguage)}
+							{#each unitGroups.common as option (option)}<NativeSelect.Option value={option}>{unitLabel(option, $uiLanguage)}</NativeSelect.Option>{/each}
+							{#if unitGroups.other.length > 0}<NativeSelect.OptGroup label={$t('Other units')}>{#each unitGroups.other as option (option)}<NativeSelect.Option value={option}>{unitLabel(option, $uiLanguage)}</NativeSelect.Option>{/each}</NativeSelect.OptGroup>{/if}
+						</NativeSelect.Root>
+						{#if editPairError === 'unit'}<span id="shopping-edit-unit-error" class="mt-1 block text-xs text-danger">{$t('Enter both a quantity and its unit, or leave both empty.')}</span>{/if}
+					</label>
+					<ItemCategoryField bind:value={editCategory} categories={activeList?.categories ?? []} label={$t('Shopping category (optional)')} />
+					<Button size="medium" variant="primary" type="submit" disabled={saving} class="self-end">{$t(ACTION_LABELS.save)}</Button>
+					<Button size="medium" variant="ghost" type="button" onclick={() => { editingItemId = null; editItemModalOpen = false; }} class="self-end">{$t(ACTION_LABELS.cancel)}</Button>
+				</form>
+			</Modal>
+		</li>
+	{/if}
+{/snippet}
+
+<div class="mx-auto max-w-7xl space-y-6">
+	{#if !activeList}
+		<PageHeading area="Kitchen" title="Shopping" description="Add what you need, check it off at the store and put it back if plans change. Shopping works on its own.">
+			{#snippet actions()}
+				{#if canCreateList}
+					<Button size="medium" variant="primary" type="button" onclick={() => (listModalOpen = true)}>{$t('Create a list')}</Button>
+				{/if}
+			{/snippet}
+		</PageHeading>
+	{/if}
 
 	{#if message}<Notice tone="success" message={message} />{/if}
 	{#if error}<Notice tone="error" message={error} />{/if}
@@ -759,30 +840,35 @@
 				description={canCreateList ? 'No lists yet. Create one to start collecting what you need.' : 'Ask a household administrator to create a shared list or give you permission to create one.'}
 			/>
 		{:else}
-		<div class="grid gap-5 lg:grid-cols-[minmax(0,min(17rem,30%))_minmax(0,1fr)]">
-			<aside class="space-y-4">
-				<Card as="section" variant="surface" class="overflow-hidden p-0" aria-labelledby="shopping-list-heading">
-					<div class="flex items-center justify-between gap-3 px-4 py-3">
-						<h2 id="shopping-list-heading" class="text-sm font-semibold text-ink">{$t("Your lists")}</h2>
-						{#if lists.length >= 80}<span class="shrink-0 text-xs tabular-nums text-ink-subtle">{$t('{count} of 100', { count: lists.length })}</span>{/if}
+		<div class="space-y-4">
+			<div class="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+				<label for="shopping-list-switcher" class="sr-only">{$t('Shopping lists')}</label>
+				<NativeSelect.Root id="shopping-list-switcher" variant="soft" value={activeListId === null ? '' : String(activeListId)} onchange={(event) => { const id = Number(event.currentTarget.value); if (id > 0) chooseList(id); }} class="w-full sm:hidden [&>select]:min-h-11">
+					{#each lists as list (list.id)}<NativeSelect.Option value={String(list.id)}>{list.name} · {formatNumber(list.open_item_count)} {$t('to buy')}</NativeSelect.Option>{/each}
+				</NativeSelect.Root>
+				<nav class="hidden min-w-0 flex-wrap items-center gap-2 sm:flex" aria-label={$t('Shopping lists')}>
+					{#each lists as list (list.id)}
+						<Button variant="ghost" type="button" onclick={() => chooseList(list.id)} aria-current={activeListId === list.id ? 'page' : undefined} class="min-h-10 max-w-full rounded-full border px-3 text-sm {activeListId === list.id ? 'border-accent-ink/30 bg-accent/10 text-ink' : 'border-line bg-surface/[0.03] text-ink hover:bg-surface-subtle'}">
+							<span class="max-w-40 truncate">{list.name}</span>
+							<span class="shrink-0 text-xs tabular-nums text-ink-muted">{formatNumber(list.open_item_count)}</span>
+						</Button>
+					{/each}
+				</nav>
+				{#if lists.length >= 80}<span class="shrink-0 text-xs tabular-nums text-ink-subtle">{$t('{count} of 100', { count: lists.length })}</span>{/if}
+			</div>
+			{#if activeList}
+				<header class="flex min-w-0 flex-wrap items-center justify-between gap-2">
+					<div class="flex min-w-0 flex-wrap items-center gap-2">
+						<h1 class="w-full text-sm font-semibold text-ink">{$t('Shopping')}</h1>
+						<h2 class="page-title min-w-0">{activeList.name}</h2>
+						<Badge>{formatNumber(openItems.length)} {$t('to buy')}</Badge>
+						<Badge tone={activeList.visibility === 'household' ? 'accent' : 'neutral'}>{$t(visibilityLabel(activeList.visibility))}</Badge>
 					</div>
-					<nav aria-label={$t("Shopping lists")}>
-						{#each lists as list (list.id)}
-							<Button variant="ghost" type="button" onclick={() => chooseList(list.id)} aria-current={activeListId === list.id ? 'page' : undefined} class="group flex w-full min-w-0 flex-col items-stretch rounded-none border-0 border-t border-line px-3 py-3 text-left text-ink transition-colors focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-ink hover:bg-surface-subtle {activeListId === list.id ? 'bg-surface-subtle' : ''}">
-								<span class="flex min-w-0 items-center gap-2">
-									<span class="min-w-0 flex-1 truncate text-sm font-medium text-ink">{list.name}</span>
-									<ChevronRight aria-hidden="true" class="size-4 shrink-0 text-ink-subtle" />
-								</span>
-								<span class="mt-1 flex min-w-0 flex-nowrap items-center gap-1.5 text-[0.625rem] leading-4 text-ink-subtle">
-									{#if list.visibility === 'household'}<span class="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-surface px-1.5 py-0.5 font-medium text-ink-muted"><UsersRound aria-hidden="true" class="size-3" />{$t("Shared")}</span>{/if}
-									<span class="min-w-0 truncate">{listSummary(list)}</span>
-								</span>
-							</Button>
-						{/each}
-					</nav>
-				</Card>
-
-			</aside>
+					{#if canCreateList}
+						<Button size="medium" variant="secondary" type="button" onclick={() => (listModalOpen = true)}>{$t('Create a list')}</Button>
+					{/if}
+				</header>
+			{/if}
 
 			{#if listLoading}
 				<Skeleton variant="list" label={$t('Loading items…')} />
@@ -793,7 +879,16 @@
 			{:else}
 				<section class="min-w-0 space-y-4">
 					{#if activeList.can_add_items}
-					<Button size="small" variant="secondary" type="button" onclick={() => openAddItem()}>{$t(ACTION_LABELS.add)}</Button>
+						<form onsubmit={addQuickItem} class="flex min-w-0 items-center gap-2" aria-label={$t('Quick add')}>
+							<label for="shopping-quick-entry" class="sr-only">{$t('Quick add item')}</label>
+							<Input id="shopping-quick-entry" variant="soft" bind:value={quickEntry} type="text" autocomplete="off" placeholder={$t('Milk, 2 l')} aria-invalid={quickPairError !== null} aria-describedby={quickPairError ? 'shopping-quick-entry-error' : undefined} class="min-h-12 min-w-0 flex-1 rounded-xl border border-line-strong bg-page px-4 text-base text-ink placeholder:text-ink-subtle" />
+							<Button size="medium" variant="primary" type="submit" disabled={saving} class="min-h-12 shrink-0 px-4">{$t(saving ? 'Adding…' : ACTION_LABELS.add)}</Button>
+						</form>
+						{#if quickPairError}<p id="shopping-quick-entry-error" role="alert" class="text-xs text-danger">{$t('Enter both a quantity and its unit, or leave both empty.')}</p>{/if}
+						<div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+							<Button size="small" variant="ghost" type="button" onclick={openQuickDetails} class="min-h-10 px-0 text-xs font-medium text-ink-muted hover:text-ink">{$t('Add with details')}</Button>
+							<Button size="small" variant="ghost" type="button" onclick={() => (mealSuggestionsOpen = true)} class="min-h-10 px-0 text-xs font-medium text-ink-muted hover:text-accent-ink">{$t('Take over planned ingredients')}</Button>
+						</div>
 						<Modal bind:open={addItemModalOpen} title={$t('Add item · {list}', { list: activeList.name })}>
 						<form onsubmit={addItem} class="grid gap-3 sm:grid-cols-2 sm:items-end">
 							<label class="min-w-0 text-xs font-medium text-ink-muted">{$t("Item")}
@@ -820,12 +915,8 @@
 					{/if}
 
 					{#if activeList.can_add_items}
-						<Card as="section" variant="surface" class="p-4 sm:p-5" aria-labelledby="meal-suggestions-title">
-							<div>
-								<p class="text-xs font-semibold text-accent-ink">{$t("From the weekly plan")}</p>
-								<h2 id="meal-suggestions-title" class="mt-1 text-lg font-semibold text-ink">{$t("Add ingredients from the weekly plan")}</h2>
-								<p class="mt-2 text-sm leading-6 text-ink-muted">{$t("Matching ingredients are combined across recipes. Changes are copied to this shopping list only and do not change meal plans or recipes.")}</p>
-							</div>
+						<Modal bind:open={mealSuggestionsOpen} title={$t('Add ingredients from the weekly plan')} description={$t('Matching ingredients are combined across recipes. Changes are copied to this shopping list only and do not change meal plans or recipes.')}>
+							<div id="meal-suggestions-title" class="space-y-4">
 							<form onsubmit={previewMealSuggestions} class="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
 								<label class="block text-xs font-medium text-ink-muted">{$t("Week starting Monday")}
 									<Input variant="soft" bind:value={suggestionWeekStart} onchange={invalidateMealPreview} type="date" required class="mt-1.5 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
@@ -869,18 +960,12 @@
 									{/if}
 								</div>
 							{/if}
-						</Card>
+							</div>
+						</Modal>
 					{/if}
 
 					<Card variant="surface">
-						<header class="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-							<div class="min-w-0">
-								<div class="flex flex-wrap items-center gap-2">
-									<h2 class="truncate text-xl font-semibold text-ink">{activeList.name}</h2>
-									<Badge tone={activeList.visibility === 'household' ? 'accent' : 'neutral'}>{$t(visibilityLabel(activeList.visibility))}</Badge>
-								</div>
-							<p class="mt-1 text-xs text-ink-subtle">{listSummary(activeList)}</p>
-							</div>
+						<header class="flex flex-col gap-3 border-b border-line p-4 sm:px-5">
 							<div class="flex flex-wrap items-center gap-2">
 								<label class="sr-only" for="shopping-filter">{$t("Show items")}</label>
 								<NativeSelect.Root variant="soft" id="shopping-filter" bind:value={filter} class="w-fit [&>select]:min-h-10 [&>select]:w-auto [&>select]:px-3 [&>select]:py-1 [&>select]:text-xs max-sm:[&>select]:text-base">
@@ -904,73 +989,41 @@
 						</header>
 						{#if activeList.can_edit}<Modal bind:open={renameModalOpen} title={$t('Rename shopping list')}><form onsubmit={renameList} class="space-y-4"><label class="block text-sm font-medium text-ink-secondary" for="shopping-list-name">{$t('List name')}<Input variant="soft" id="shopping-list-name" bind:value={activeList.name} maxlength={160} required class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink max-sm:text-base" /></label><Button variant="ghost" type="submit" disabled={saving} class="min-h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-on-accent">{$t('Rename')}</Button></form></Modal>{/if}
 
-						{#if visibleGroups.length || (shoppingMode && checkedItems.length > 0 && filter === 'all')}
+						{#if visibleGroups.length > 0 || (filter !== 'checked' && checkedGroups.length > 0)}
 							<div class="divide-y divide-line">
 								{#each visibleGroups as group (group.category)}
 									{@const heading = group.category ?? $t('Uncategorized')}
 									<section aria-label={heading}>
 										<h3 class="bg-surface/50 px-4 py-2 text-sm font-semibold text-ink-secondary sm:px-5">{heading}</h3>
 										<ul aria-label={heading} class="divide-y divide-line">
-											{#each group.items as item (item.id)}
-									<li use:swipeActions={{ complete: item.can_edit ? () => void setChecked(item, !item.is_checked) : undefined, delete: item.can_edit ? () => { itemToRemove = item; removeModalOpen = true; } : undefined }} class="flex min-h-14 min-w-0 flex-wrap items-start gap-3 px-4 py-4 sm:items-center sm:px-5 {shoppingMode ? 'text-lg' : ''}">
-										<Checkbox checked={item.is_checked} disabled={!item.can_edit} aria-label={$t(item.is_checked ? 'Restore {item} to the list' : 'Check off {item}', { item: item.name })} onCheckedChange={(checked) => void setChecked(item, checked === true)} class="mt-1 size-5 shrink-0 rounded border-line-strong bg-page text-accent-ink focus:ring-2 focus:ring-accent-ink/40 disabled:opacity-50 sm:mt-0" />
-										<div class="min-w-0 flex-1 basis-32">
-											<p class="break-words {shoppingMode ? 'text-lg' : 'text-sm'} font-medium {item.is_checked ? 'text-ink-subtle line-through' : 'text-ink'}">{item.name}</p>
-							<p class="mt-1 text-xs text-ink-subtle">{#if item.quantity}{formatMeasurement(item.quantity, item.unit)} {displayUnit(item.unit ?? '')}{:else}{$t("Quantity not set")}{/if}{#if item.is_checked && item.checked_at}<span> {$t("· Checked")} {formatDate(item.checked_at)}</span>{/if}{#if item.pantry_received}<span> · {$t('Added to your private pantry')}</span>{/if}</p>
-										</div>
-										{#if item.can_edit}
-											<div class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
-												{#if item.is_checked}
-													<Button variant="ghost" type="button" onclick={() => void setChecked(item, false)} class="min-h-10 rounded-lg border border-accent-ink/30 px-2.5 text-xs font-medium text-accent-ink hover:bg-accent/10">{$t("Put back")}</Button>
-													{#if canAddToPantry && !item.pantry_received}<Button size="small" variant="secondary" type="button" onclick={() => askToAddToPantry([item])} class="min-h-10">{$t('Add to pantry')}</Button>{/if}
-												{:else}
-												<Button size="small" variant="secondary" type="button" disabled={shoppingMode || sortMode !== 'manual' || groupEdges.first.has(item.id)} onclick={() => void moveItem(item, 'up')} aria-label={$t('Move {item} up', { item: item.name })} class="min-h-10 w-10 disabled:opacity-30">↑</Button>
-												<Button size="small" variant="secondary" type="button" disabled={shoppingMode || sortMode !== 'manual' || groupEdges.last.has(item.id)} onclick={() => void moveItem(item, 'down')} aria-label={$t('Move {item} down', { item: item.name })} class="min-h-10 w-10 disabled:opacity-30">↓</Button>
-												{/if}
-											<RowActions onEdit={() => startEdit(item)} onRemove={() => { itemToRemove = item; removeModalOpen = true; }} />
-											</div>
-										{/if}
-									</li>
-									{#if editingItemId === item.id}
-										<li>
-											<Modal bind:open={editItemModalOpen} title={$t('Edit shopping item')} description={item.name}>
-											<form onsubmit={(event) => saveItem(event, item)} class="grid gap-3 sm:grid-cols-2">
-												<label class="text-xs font-medium text-ink-muted">{$t("Item name")}
-								<IngredientCombobox bind:value={editName} bind:ingredientId={editIngredientId} label={$t('Item name')} maxlength={180} required class="mt-1" />
-												</label>
-												<label class="text-xs font-medium text-ink-muted">{$t("Quantity")}
-													<Input variant="soft" bind:value={editQuantity} type="text" inputmode="decimal" maxlength={15} aria-invalid={editPairError === 'quantity'} aria-describedby={editPairError === 'quantity' ? 'shopping-edit-quantity-error' : undefined} class="mt-1 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink max-sm:text-base" />
-													{#if editPairError === 'quantity'}<span id="shopping-edit-quantity-error" class="mt-1 block text-xs text-danger">{$t('Enter both a quantity and its unit, or leave both empty.')}</span>{/if}
-												</label>
-												<label class="text-xs font-medium text-ink-muted">{$t("Unit")}
-													<NativeSelect.Root variant="soft" bind:value={editUnit} aria-invalid={editPairError === 'unit'} aria-describedby={editPairError === 'unit' ? 'shopping-edit-unit-error' : undefined} class="mt-1">
-														<NativeSelect.Option value="">{$t('No unit')}</NativeSelect.Option>
-														{@const unitGroups = groupedMeasurementUnitOptions(editUnit, unitOptions, $uiLanguage)}
-														{#each unitGroups.common as option (option)}<NativeSelect.Option value={option}>{unitLabel(option, $uiLanguage)}</NativeSelect.Option>{/each}
-														{#if unitGroups.other.length > 0}<NativeSelect.OptGroup label={$t('Other units')}>{#each unitGroups.other as option (option)}<NativeSelect.Option value={option}>{unitLabel(option, $uiLanguage)}</NativeSelect.Option>{/each}</NativeSelect.OptGroup>{/if}
-													</NativeSelect.Root>
-													{#if editPairError === 'unit'}<span id="shopping-edit-unit-error" class="mt-1 block text-xs text-danger">{$t('Enter both a quantity and its unit, or leave both empty.')}</span>{/if}
-												</label>
-												<ItemCategoryField bind:value={editCategory} categories={activeList.categories ?? []} label={$t('Shopping category (optional)')} />
-												<Button size="medium" variant="primary" type="submit" disabled={saving} class="self-end">{$t(ACTION_LABELS.save)}</Button>
-											<Button size="medium" variant="ghost" type="button" onclick={() => { editingItemId = null; editItemModalOpen = false; }} class="self-end">{$t(ACTION_LABELS.cancel)}</Button>
-											</form>
-										</Modal>
-										</li>
-									{/if}
-											{/each}
+											{#each group.items as item (item.id)}{@render shoppingItemRow(item)}{/each}
 										</ul>
 									</section>
 								{/each}
-								{#if shoppingMode && checkedItems.length > 0 && filter === 'all'}
-									<Button variant="ghost" type="button" aria-expanded={checkedExpanded} onclick={() => (checkedExpanded = !checkedExpanded)} class="min-h-11 w-full justify-start px-5 text-sm font-medium">{$t(checkedExpanded ? 'Hide checked items' : '{count} checked items', { count: checkedItems.length })}</Button>
+								{#if filter !== 'checked' && checkedGroups.length > 0}
+									<section aria-labelledby="checked-shopping-items-heading">
+										<Button id="checked-shopping-items-heading" variant="ghost" type="button" aria-expanded={checkedExpanded} onclick={() => (checkedExpanded = !checkedExpanded)} class="min-h-12 w-full justify-between px-4 text-left text-sm font-medium text-ink-secondary hover:bg-surface sm:px-5">
+											<span>{$t(checkedExpanded ? 'Hide checked items' : '{count} checked items', { count: checkedItems.length })}</span><span aria-hidden="true">{checkedExpanded ? '−' : '+'}</span>
+										</Button>
+										{#if checkedExpanded}
+											{#each checkedGroups as group (group.category)}
+												{@const heading = group.category ?? $t('Uncategorized')}
+												<section aria-label={heading}>
+													<h3 class="bg-surface/50 px-4 py-2 text-sm font-semibold text-ink-secondary sm:px-5">{heading}</h3>
+													<ul aria-label={heading} class="divide-y divide-line">
+														{#each group.items as item (item.id)}{@render shoppingItemRow(item)}{/each}
+													</ul>
+												</section>
+											{/each}
+										{/if}
+									</section>
 								{/if}
 							</div>
 						{:else}
 							<EmptyState
 								variant="compact"
 								class="p-5"
-								title={items.length === 0 ? 'This list is ready for its first item.' : filter === 'open' ? 'Everything is checked off.' : 'No items match this view.'}
+								title={items.length === 0 ? 'This list is ready for its first item.' : filter === 'open' ? 'Everything is checked off.' : filter === 'checked' ? 'No checked items yet.' : 'No items match this view.'}
 								description={filter === 'checked' && checkedItems.length ? 'Checked items can be put back on the list at any time.' : 'Use Quick add above to keep the list current.'}
 							/>
 						{/if}
@@ -1004,8 +1057,8 @@
 {#if pantryTransferItems.length}<ConfirmModal bind:open={pantryTransferOpen} title={$t('Add checked items to pantry?')} message={$t('Copy {count} checked shopping item(s) to your private pantry?', { count: pantryTransferItems.length })} confirmLabel={$t('Add to pantry')} onConfirm={() => void addCheckedItemsToPantry()} />{/if}
 {#if pendingRecipeDraft}<Modal bind:open={recipeReviewOpen} title={$t('Review recipe ingredients')} description={pendingRecipeDraft.servings ? $t('Recipe quantities for {recipe} start from {count} servings.', { recipe: pendingRecipeDraft.recipeTitle, count: pendingRecipeDraft.servings }) : $t('Recipe serving count is missing. Set it before adding ingredients.')}><div class="space-y-3"><label class="block text-sm font-medium text-ink-secondary" for="recipe-shopping-servings">{$t('Servings for shopping list')}<Input id="recipe-shopping-servings" type="number" min="1" max="1000" step="1" bind:value={recipeTargetServings} class="mt-1.5 min-h-11 w-full" /></label>{#if !validRecipeTargetServings}<p class="text-sm text-warning" role="alert">{$t('Enter servings from 1 to 1000.')}</p>{/if}<ul class="max-h-64 divide-y divide-line overflow-y-auto rounded-xl border border-line px-3">{#each pendingRecipeDraft.items as item, index}<li class="space-y-2 py-3 text-sm text-ink-secondary"><div class="flex flex-wrap items-baseline justify-between gap-2"><span>{item.name}</span>{#if item.quantity}<span class="text-ink-muted">{formatMeasurement(recipeShoppingPreview[index].quantity)} {displayUnit(recipeShoppingPreview[index].unit)}</span>{/if}</div>{#if item.quantity}{#if recipeShoppingUnitOptions(item.unit, shell.measurementUnits).length > 1}<div class="flex flex-wrap items-center gap-2"><label class="text-xs text-ink-muted" for="recipe-shopping-unit-{index}">{$t('Convert to')}</label><NativeSelect.Root id="recipe-shopping-unit-{index}" variant="soft" value={recipeTargetUnits[index] ?? item.unit} onchange={(event) => (recipeTargetUnits = { ...recipeTargetUnits, [index]: event.currentTarget.value })} class="w-fit">{#each recipeShoppingUnitOptions(item.unit, shell.measurementUnits) as unit}<NativeSelect.Option value={unit}>{unitLabel(unit, $uiLanguage)}</NativeSelect.Option>{/each}</NativeSelect.Root></div>{/if}{#if recipeShoppingPreview[index].rounded}<p class="text-xs text-warning">{$t('Rounded to shopping-list precision.')}</p>{/if}{#if !recipeShoppingPreview[index].supported}<p class="text-xs text-warning" role="alert">{$t('This amount cannot be scaled safely. Edit the recipe quantity or unit.')}</p>{/if}{/if}</li>{/each}</ul><div class="flex justify-end gap-2"><Button variant="ghost" type="button" onclick={() => { recipeReviewOpen = false; pendingRecipeDraft = undefined; recipeTargetServings = ''; recipeTargetUnits = {}; }} class="min-h-10 rounded-lg border border-line-strong px-3">{$t('Cancel')}</Button><Button variant="primary" type="button" disabled={saving || !recipeSourceServingsAvailable || !validRecipeTargetServings || recipeShoppingPreview.some((item) => item.quantity && !item.supported)} onclick={() => void addRecipeItemsToShopping()} class="min-h-10 rounded-lg px-4">{$t('Add ingredients')}</Button></div></div></Modal>{/if}
 {#if itemToRemove}<ConfirmModal bind:open={removeModalOpen} title={$t('Remove shopping item?')} message={$t('You can undo this removal.')} confirmLabel={$t(ACTION_LABELS.remove)} onConfirm={() => void removeItem(itemToRemove!)} />{/if}
-				</section>
-			{/if}
+			</section>
+		{/if}
 		</div>
 		{/if}
 		{#if canCreateList}

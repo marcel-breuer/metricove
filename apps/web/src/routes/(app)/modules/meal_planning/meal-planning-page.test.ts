@@ -20,7 +20,8 @@ test('shopping stays optional and ingredient import remains in its authorized re
 	expect(mealPlanning).toContain("shell.modules.find((module) => module.key === 'meal_planning')");
 	expect(mealPlanning).toContain("shell.modules.find((module) => module.key === 'shopping')");
 	expect(mealPlanning).toContain("shoppingAccess?.capabilities.create ?? false");
-	expect(mealPlanning).toContain('{#if canAddShoppingItems}<Button');
+	expect(mealPlanning).toContain("goto(`/modules/shopping?week_start=${weekStart}#meal-suggestions-title`)");
+	expect(mealPlanning).toContain('<div class="space-y-3 md:hidden">');
 	expect(mealPlanning).not.toContain("'/api/shopping/");
 	expect(shopping).toContain("if (!activeListId || !suggestionPreview || selectedSuggestionIds.length === 0) return;");
 	expect(shopping).toContain("'/api/shopping/lists/' + activeListId + '/meal-suggestions/import'");
