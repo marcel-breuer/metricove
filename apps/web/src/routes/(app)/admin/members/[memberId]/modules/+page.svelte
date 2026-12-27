@@ -3,7 +3,6 @@
 	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { Alert } from '#lib/components/ui/alert/index.js';
-	import { Card } from '#lib/components/ui/card/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import Badge from '#lib/ui/Badge.svelte';
@@ -15,6 +14,10 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
+	import IconTile from '#lib/ui/IconTile.svelte';
+	import SettingsGroup from '#lib/ui/SettingsGroup.svelte';
+	import SettingsRow from '#lib/ui/SettingsRow.svelte';
+	import { areaKeyForModule } from '#lib/navigation';
 	import { getContext } from 'svelte';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 
@@ -132,8 +135,8 @@
 
 <section class="mx-auto w-full max-w-screen-xl">
 	<div class="mx-auto max-w-5xl">
-		<h2 class="text-xl font-semibold">{$t('Module rights')}</h2>
-		<p class="mt-1 max-w-2xl text-sm text-ink-muted">{member ? $t('Choose the capabilities available to {name}.', { name: member.name }) : $t('Choose the capabilities available to this household member.')}{' '}{$t('Administrators need explicit module rights too; administrator status does not grant access to private records.')}</p>
+		<h2 class="text-xl font-semibold">{$t('Module rights')}{member ? ' · ' + member.name : ''}</h2>
+		<p class="mt-1 max-w-2xl text-sm leading-5 text-ink-muted">{$t('Administrators need explicit module rights too; administrator status does not grant access to private records.')}</p>
 
 		{#if message}
 			<Notice class="mt-8" tone="success" message={$t(message)} />
@@ -142,63 +145,90 @@
 			<Notice class="mt-8" tone="error" message={$t(error)} />
 		{/if}
 
-		<section class="mt-10" aria-labelledby="module-rights-heading">
-			<div class="flex flex-wrap items-end justify-between gap-3">
-				<div>
-					<h2 id="module-rights-heading" class="text-xl font-semibold">{$t("Optional module capabilities")}</h2>
-					<p class="mt-1 text-sm text-ink-muted">{$t("Optional modules begin disabled. Enabling one grants every capability to all active members; you can adjust individual rights here.")}</p>
-				</div>
-				<Button variant="secondary" size="small" disabled={busyKey !== ''} onclick={() => void loadPermissions()}>{$t("Refresh")}</Button>
-			</div>
-
+		<div class="mt-6 flex justify-end">
+			<Button variant="ghost" size="small" disabled={busyKey !== ''} onclick={() => void loadPermissions()}>{$t('Refresh')}</Button>
+		</div>
+		<SettingsGroup
+			id="module-permissions"
+			title={$t('Optional module capabilities')}
+			description={$t('Optional modules begin disabled. Enabling one grants every capability to all active members; you can adjust individual rights here.')}
+			class="mt-2"
+		>
 			{#if loading}
-				<Skeleton variant="list" label={$t("Loading module rights…")} class="mt-6" />
+				<Skeleton variant="list" label={$t('Loading module rights…')} class="m-4" />
 			{:else if loadError}
-				<ErrorState message={loadError} retry={() => void loadPermissions()} class="mt-6" />
+				<ErrorState class="m-4 w-auto" message={loadError} retry={() => void loadPermissions()} />
 			{:else if modules.length === 0}
-				<EmptyState variant="compact" title={$t('No optional modules are registered.')} class="mt-6" />
+				<EmptyState class="m-4 w-auto" variant="compact" title={$t('No optional modules are registered.')} />
 			{:else}
-				<ul class="mt-5 grid gap-4 md:grid-cols-2">
-					{#each modules as module (module.key)}
-						<li>
-							<Panel class="h-full sm:p-6">
-							<div class="flex flex-wrap items-start justify-between gap-3">
-								<div>
-									<h3 class="text-lg font-semibold">{$t(module.label)}</h3>
-									<p class="mt-2 text-sm leading-6 text-ink-secondary">{$t(module.description)}</p>
-								</div>
-								<Badge class="px-2.5 py-1 font-medium {module.enabled ? 'border-positive/30 bg-positive/10 text-positive' : 'border-line-strong bg-page text-ink-secondary'} leading-4 whitespace-normal">{$t(module.enabled ? 'Enabled' : 'Disabled')}</Badge>
-							</div>
-							{#if !module.enabled}
-								<p class="mt-3 text-xs text-ink-subtle">{$t("Rights stay stored while disabled. Enabling the module resets all active members to full capabilities.")}</p>
-							{/if}
-							<fieldset class="mt-5 grid gap-3 border-t border-line pt-4 sm:grid-cols-2">
-										<legend class="sr-only">{$t('{module} capabilities', { module: module.label })}</legend>
-								{#each capabilities as capability (capability.key)}
-										<Label variant="field" class="flex min-w-0 items-start gap-3 rounded-xl border border-line px-3 py-3">
-										<Checkbox
-											checked={module.capabilities[capability.key]}
-											disabled={busyKey !== ''}
-											aria-label={$t('{capability} permission for {module}', { capability: $t(capability.label), module: $t(module.label) })}
-											onCheckedChange={(checked) => {
-												void updateCapability(module, capability.key, checked === true);
-											}}
-											class="mt-0.5 shrink-0"
-										/>
-										<span class="min-w-0">
-											<span class="block text-sm font-medium text-ink">{$t(capability.label)}</span>
-											<span class="mt-1 block text-xs leading-5 text-ink-muted">{$t(capability.description)}</span>
-										</span>
-										</Label>
+				<div class="overflow-x-auto">
+					<table class="w-full min-w-[42rem] table-fixed text-sm max-sm:hidden">
+						<thead>
+							<tr class="border-b border-line text-left text-ink-muted">
+								<th scope="col" class="w-[36%] px-5 py-3 font-medium">{$t('Module')}</th>
+								{#each capabilities as capability}
+									<th scope="col" class="px-2 py-3 text-center font-medium">{$t(capability.label)}</th>
 								{/each}
-							</fieldset>
-							</Panel>
-						</li>
-					{/each}
-				</ul>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-line">
+							{#each modules as module (module.key)}
+								<tr>
+									<th scope="row" class="px-5 py-4 text-left font-normal">
+										<div class="flex min-w-0 items-start gap-3">
+											<IconTile area={areaKeyForModule(module.key) ?? 'data'} icon={module.key} size="sm" />
+											<div class="min-w-0">
+												<p class="font-medium text-ink">{$t(module.label)}</p>
+												<p class="mt-1 text-xs leading-5 text-ink-muted">{$t(module.description)}</p>
+												{#if !module.enabled}<p class="mt-1 text-xs text-ink-muted">{$t('Rights stay stored while disabled. Enabling the module resets all active members to full capabilities.')}</p>{/if}
+											</div>
+										</div>
+									</th>
+									{#each capabilities as capability (capability.key)}
+										<td class="px-2 py-4 text-center">
+											<Checkbox
+												checked={module.capabilities[capability.key]}
+												disabled={busyKey !== ''}
+												aria-label={$t('{capability} permission for {module}', { capability: $t(capability.label), module: $t(module.label) })}
+												onCheckedChange={(checked) => void updateCapability(module, capability.key, checked === true)}
+											/>
+										</td>
+									{/each}
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+					<ul class="divide-y divide-line sm:hidden">
+						{#each modules as module (module.key)}
+							<li class="px-4 py-4">
+								<div class="flex items-start gap-3">
+									<IconTile area={areaKeyForModule(module.key) ?? 'data'} icon={module.key} size="sm" />
+									<div class="min-w-0">
+										<h3 class="text-sm font-medium text-ink">{$t(module.label)}</h3>
+										<p class="mt-1 text-xs leading-5 text-ink-muted">{$t(module.description)}</p>
+										{#if !module.enabled}<p class="mt-1 text-xs text-ink-muted">{$t('Rights stay stored while disabled. Enabling the module resets all active members to full capabilities.')}</p>{/if}
+									</div>
+								</div>
+								<fieldset class="mt-3 grid grid-cols-2 gap-x-3 border-t border-line pt-2">
+									<legend class="sr-only">{$t('{module} capabilities', { module: $t(module.label) })}</legend>
+									{#each capabilities as capability (capability.key)}
+										<Label variant="field" class="flex min-w-0 items-center gap-2 py-1 text-sm text-ink-secondary">
+											<Checkbox
+												checked={module.capabilities[capability.key]}
+												disabled={busyKey !== ''}
+												aria-label={$t('{capability} permission for {module}', { capability: $t(capability.label), module: $t(module.label) })}
+												onCheckedChange={(checked) => void updateCapability(module, capability.key, checked === true)}
+											/>
+											<span>{$t(capability.label)}</span>
+										</Label>
+									{/each}
+								</fieldset>
+							</li>
+						{/each}
+					</ul>
+				</div>
 			{/if}
-		</section>
-
-		<footer class="mt-8 border-t border-line pt-5 text-sm text-ink-subtle"><a href="/admin/members" class="hover:text-ink-secondary">{$t("Return to household members")}</a></footer>
+		</SettingsGroup>
+		<footer class="mt-8 text-sm"><a href="/admin/members" class="text-accent-ink underline underline-offset-4">{$t('Return to household members')}</a></footer>
 	</div>
 </section>

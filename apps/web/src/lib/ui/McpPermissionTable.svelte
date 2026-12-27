@@ -28,13 +28,14 @@
 </script>
 
 <form class="mt-5" onsubmit={onSave}>
+	<p class="mb-3 text-sm text-ink-muted">{$t('Choose what each token can read, change, or approve. Empty boxes keep that capability unavailable.')}</p>
 	<div class="mb-3 grid grid-cols-2 gap-2 sm:hidden">
 		{#each columns as column}
 			{@const state = permissionColumnState(permissions, column.id)}
 			<label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-line px-3 text-xs text-ink-secondary"><Checkbox checked={state.checked} indeterminate={state.indeterminate} disabled={state.applicable === 0} aria-label={$t('Toggle all {column}', { column: $t(column.label) })} onCheckedChange={() => toggleAll(column.id)} class="size-5" />{$t('All')}: {$t(column.label)}</label>
 		{/each}
 	</div>
-	<div class="overflow-hidden rounded-xl border border-line">
+	<div class="hidden overflow-hidden rounded-xl border border-line sm:block">
 		<Table.Root class="w-full text-sm max-sm:block" role="table">
 			<Table.Header class="max-sm:hidden">
 				<Table.Row class="border-line">
@@ -45,21 +46,38 @@
 					{/each}
 				</Table.Row>
 			</Table.Header>
-			<Table.Body class="max-sm:block">
+			<Table.Body>
 				{#each MCP_MODULES as module (module)}
 					{@const permission = permissions[module]}
-					<Table.Row class="border-line max-sm:mb-2 max-sm:block max-sm:rounded-lg max-sm:border max-sm:border-line max-sm:p-3">
-						<Table.Cell class="font-medium text-ink max-sm:block max-sm:p-0 max-sm:pb-2">{$t(MCP_MODULE_LABELS[module])}</Table.Cell>
+					<Table.Row class="border-line">
+						<Table.Cell class="font-medium text-ink">{$t(MCP_MODULE_LABELS[module])}</Table.Cell>
 						{#each columns as column}
 							{@const state = cellState(permission, column.id)}
-							<Table.Cell class="p-0 text-center max-sm:inline-flex max-sm:w-1/2 max-sm:min-w-0 max-sm:align-top max-sm:py-1 max-sm:text-left">
-								<label class="flex min-h-11 w-full min-w-0 cursor-pointer items-center justify-center gap-2 rounded-md px-2 text-sm text-ink-secondary hover:bg-surface-subtle focus-within:ring-2 focus-within:ring-ring max-sm:justify-start"><Checkbox checked={state === true} indeterminate={state === 'indeterminate'} disabled={!columnApplies(permission, column.id)} aria-label={`${$t(MCP_MODULE_LABELS[module])}: ${$t(column.label)}`} onCheckedChange={(value) => toggle(module, column.id, value === true)} class="size-5" /><span class="min-w-0 flex-1 whitespace-normal leading-tight sm:sr-only">{$t(column.label)}</span></label>
+							<Table.Cell class="p-0 text-center">
+								<label class="flex min-h-11 w-full min-w-0 cursor-pointer items-center justify-center gap-2 rounded-md px-2 text-sm text-ink-secondary hover:bg-surface-subtle focus-within:ring-2 focus-within:ring-ring"><Checkbox checked={state === true} indeterminate={state === 'indeterminate'} disabled={!columnApplies(permission, column.id)} aria-label={`${$t(MCP_MODULE_LABELS[module])}: ${$t(column.label)}`} onCheckedChange={(value) => toggle(module, column.id, value === true)} class="size-5" /><span class="sr-only">{$t(column.label)}</span></label>
 							</Table.Cell>
 						{/each}
 					</Table.Row>
 				{/each}
 			</Table.Body>
 		</Table.Root>
+	</div>
+	<div class="space-y-3 sm:hidden">
+		{#each MCP_MODULES as module (module)}
+			{@const permission = permissions[module]}
+			<div class="rounded-xl border border-line bg-page p-3">
+				<h3 class="font-medium text-ink">{$t(MCP_MODULE_LABELS[module])}</h3>
+				<div class="mt-2 grid grid-cols-2 gap-1">
+					{#each columns as column}
+						{@const state = cellState(permission, column.id)}
+						<label class="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm text-ink-secondary hover:bg-surface-subtle focus-within:ring-2 focus-within:ring-ring">
+							<Checkbox checked={state === true} indeterminate={state === 'indeterminate'} disabled={!columnApplies(permission, column.id)} aria-label={`${$t(MCP_MODULE_LABELS[module])}: ${$t(column.label)}`} onCheckedChange={(value) => toggle(module, column.id, value === true)} class="size-5" />
+							<span class="min-w-0 leading-tight">{$t(column.label)}</span>
+						</label>
+					{/each}
+				</div>
+			</div>
+		{/each}
 	</div>
 	<div class="mt-4 flex flex-wrap items-center gap-3">
 		<Button type="submit" disabled={busy || !dirty}>{busy ? $t('Saving…') : $t('Save permissions')}</Button>

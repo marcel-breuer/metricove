@@ -3,14 +3,17 @@
 	import ErrorState from '#lib/ui/ErrorState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
-	import { Card } from '#lib/components/ui/card/index.js';
-	import { Alert } from '#lib/components/ui/alert/index.js';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+	import { Ellipsis } from '@lucide/svelte';
 	import Badge from '#lib/ui/Badge.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import SettingsGroup from '#lib/ui/SettingsGroup.svelte';
+	import SettingsRow from '#lib/ui/SettingsRow.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import { t } from '#lib/i18n';
 	import { formatDateTime } from '#lib/i18n';
 	import { formatNumber } from '#lib/number-format';
+	import { MCP_MODULE_LABELS } from '#lib/mcp-permissions';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { csrfToken, firstError, type ApiResponse, type AuthUser } from '#lib/auth';
@@ -190,20 +193,22 @@
 	}
 
 	function eventSummary(event: AuditEvent): string {
-		if (event.action === 'member.removed') return `Member #${event.subject_user_id}`;
-		if (event.action === 'admin.recovered') return `Member #${event.subject_user_id} was restored as an active administrator.`;
+		const subject = $t('Member #{id}', { id: event.subject_user_id });
+		if (event.action === 'member.removed') return subject;
+		if (event.action === 'admin.recovered') return $t('Member #{id} was restored as an active administrator.', { id: event.subject_user_id });
 		if (event.action === 'member.module_permissions_changed') {
-			return `Member #${event.subject_user_id} · ${event.details?.module_key ?? 'Module'} capabilities updated`;
+			const moduleName = event.details?.module_key ?? 'Module';
+			return `${subject} · ${$t(MCP_MODULE_LABELS[moduleName] ?? moduleName)} ${$t('capabilities updated')}`;
 		}
 
 		const before = event.details?.before;
 		const after = event.details?.after;
-		if (!before || !after) return `Member #${event.subject_user_id}`;
+		if (!before || !after) return subject;
 
 		const changes: string[] = [];
-		if (before.is_admin !== after.is_admin) changes.push(after.is_admin ? 'administrator' : 'member');
-		if (before.is_active !== after.is_active) changes.push(after.is_active ? 'active' : 'suspended');
-		return `Member #${event.subject_user_id} · ${changes.join(', ')}`;
+		if (before.is_admin !== after.is_admin) changes.push($t(after.is_admin ? 'Administrator' : 'Member'));
+		if (before.is_active !== after.is_active) changes.push($t(after.is_active ? 'Active' : 'Suspended'));
+		return `${subject} · ${changes.join(', ')}`;
 	}
 </script>
 
@@ -214,81 +219,67 @@
 
 <section class="mx-auto w-full max-w-screen-xl">
 	<div class="mx-auto max-w-5xl">
-		<h2 class="text-xl font-semibold">{$t('Members')}</h2>
-		<p class="mt-1 text-sm text-ink-muted">{$t('Grant administrator access, suspend accounts or remove members. At least one active administrator must remain.')}</p>
+		{#if message}<Notice tone="success" message={message} class="mt-8" />{/if}
+		{#if error}<Notice tone="error" message={error} class="mt-8" />{/if}
 
-		{#if message}
-			<Notice tone="success" message={message} class="mt-8" />
-		{/if}
-		{#if error}
-			<Notice tone="error" message={error} class="mt-8" />
-		{/if}
-
-		<Card as="section" variant="surface" class="mt-10  p-5 sm:p-8" aria-labelledby="members-heading">
-			<div class="flex flex-wrap items-center justify-between gap-3">
-				<div>
-					<h2 id="members-heading" class="text-xl font-semibold">{$t("Household members")}</h2>
-					<p class="mt-1 text-sm text-ink-muted">{formatNumber(activeAdminCount)} {$t(activeAdminCount === 1 ? "active administrator" : "active administrators")}</p>
-				</div>
-				<Button variant="secondary" size="small" type="button" disabled={busy} onclick={() => void loadMembers()}>{$t("Refresh")}</Button>
-			</div>
-
+		<div class="mt-8 flex justify-end">
+			<Button variant="ghost" size="small" type="button" disabled={busy} onclick={() => void loadMembers()}>{$t('Refresh')}</Button>
+		</div>
+		<SettingsGroup id="household-members" title={$t('Household members')} description={$t('At least one active administrator must remain.')} class="mt-2">
 			{#if loading}
-				<Skeleton variant="list" label={$t("Loading members…")} class="mt-6" />
+				<Skeleton variant="list" label={$t('Loading members…')} class="m-4" />
 			{:else if loadError}
-				<ErrorState message={loadError} retry={() => void loadMembers()} class="mt-6" />
+				<ErrorState class="m-4 w-auto" message={loadError} retry={() => void loadMembers()} />
 			{:else if members.length === 0}
-				<EmptyState variant="compact" title={$t('There are no household members to show.')} class="mt-6" />
+				<EmptyState class="m-4 w-auto" variant="compact" title={$t('There are no household members to show.')} />
 			{:else}
-				<ul class="mt-5 divide-y divide-line">
-					{#each members as member (member.id)}
-						<li class="flex flex-col gap-5 py-5 lg:flex-row lg:items-center lg:justify-between">
-							<div class="min-w-0">
-								<p class="break-words text-base font-semibold text-ink">{member.name}{$t(member.id === me?.id ? ' · You' : '')}</p>
-								<p class="mt-1 break-all text-sm text-ink-muted">{member.email}</p>
-								<div class="mt-3 flex flex-wrap gap-2">
-									<Badge class="px-2.5 py-1 font-medium {member.is_admin ? 'border-accent-ink/30 bg-accent/10 text-accent-ink' : 'border-line-strong text-ink-secondary'} leading-4 whitespace-normal">{$t(member.is_admin ? 'Administrator' : 'Member')}</Badge>
-									<Badge class="px-2.5 py-1 font-medium {member.is_active ? 'border-positive/30 bg-positive/10 text-positive' : 'border-warning/30 bg-warning/10 text-warning'} leading-4 whitespace-normal">{$t(member.is_active ? 'Active' : 'Suspended')}</Badge>
-								</div>
-							</div>
-							<div class="flex flex-wrap gap-2 lg:justify-end">
-				<Button href={`/admin/members/${member.id}/modules`} variant="secondary" size="small" class="border-accent-ink/30 bg-transparent text-accent-ink hover:border-accent-ink hover:bg-transparent">{$t("Module rights")}</Button>
-				<Button variant="secondary" size="small" type="button" disabled={busy} onclick={() => void updateMember(member, { is_admin: !member.is_admin })}>{$t(member.is_admin ? 'Demote' : 'Promote')}</Button>
-				<Button variant="secondary" size="small" type="button" disabled={busy} onclick={() => void updateMember(member, { is_active: !member.is_active })}>{$t(member.is_active ? 'Suspend' : 'Reactivate')}</Button>
-				<Button variant="ghost" size="small" type="button" disabled={busy} onclick={() => { memberToRemove = member; removeModalOpen = true; }}>
-					{$t(ACTION_LABELS.remove)}
-				</Button>
-							</div>
-						</li>
-					{/each}
-				</ul>
+				{#each members as member (member.id)}
+					<SettingsRow id={'member-' + member.id + '-name'} label={member.name + $t(member.id === me?.id ? ' · You' : '')} description={member.email} controlFullWidth>
+						{#snippet leading()}
+							<span class="grid size-10 shrink-0 place-items-center rounded-full bg-surface-subtle text-sm font-medium text-ink-secondary" aria-hidden="true">
+								{member.name.trim().split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toLocaleUpperCase()}
+							</span>
+						{/snippet}
+						<div class="flex flex-wrap items-center gap-2 sm:justify-end">
+							<Badge class="px-2.5 py-1 font-medium {member.is_admin ? 'border-accent-ink/30 bg-accent/10 text-accent-ink' : 'border-line-strong text-ink-secondary'} leading-4 whitespace-normal">{$t(member.is_admin ? 'Administrator' : 'Member')}</Badge>
+							<Badge class="px-2.5 py-1 font-medium {member.is_active ? 'border-positive/30 bg-positive/10 text-positive' : 'border-warning/30 bg-warning/10 text-warning'} leading-4 whitespace-normal">{$t(member.is_active ? 'Active' : 'Suspended')}</Badge>
+							<DropdownMenu.Root>
+								<DropdownMenu.Trigger disabled={busy}>
+									{#snippet child({ props })}
+										<Button {...props} type="button" variant="secondary" size="small" aria-label={$t('Actions for {member}', { member: member.name })}>
+											<Ellipsis class="size-4" aria-hidden="true" />
+										</Button>
+									{/snippet}
+								</DropdownMenu.Trigger>
+								<DropdownMenu.Content variant="chrome" align="end" sideOffset={4}>
+									<DropdownMenu.Item onSelect={() => void updateMember(member, { is_admin: !member.is_admin })}>{$t(member.is_admin ? 'Demote' : 'Promote')}</DropdownMenu.Item>
+									<DropdownMenu.Item onSelect={() => void updateMember(member, { is_active: !member.is_active })}>{$t(member.is_active ? 'Suspend' : 'Reactivate')}</DropdownMenu.Item>
+									<DropdownMenu.Item>
+										{#snippet child({ props })}<a {...props} href={'/admin/members/' + member.id + '/modules'}>{$t('Module rights')}</a>{/snippet}
+									</DropdownMenu.Item>
+									<DropdownMenu.Separator />
+									<DropdownMenu.Item variant="destructive" onSelect={() => { memberToRemove = member; removeModalOpen = true; }}>{$t(ACTION_LABELS.remove)}</DropdownMenu.Item>
+								</DropdownMenu.Content>
+							</DropdownMenu.Root>
+						</div>
+					</SettingsRow>
+				{/each}
 			{/if}
-	</Card>
-	{#if memberToRemove}<ConfirmModal bind:open={removeModalOpen} title={$t('Remove household member?')} message={$t('Remove {name} from this household? This cannot be undone.', { name: memberToRemove.name })} busy={busy} confirmLabel={$t(ACTION_LABELS.remove)} onConfirm={() => void removeMember(memberToRemove!)} />{/if}
+		</SettingsGroup>
+		{#if memberToRemove}<ConfirmModal bind:open={removeModalOpen} title={$t('Remove household member?')} message={$t('Remove {name} from this household? This cannot be undone.', { name: memberToRemove.name })} confirmLabel={$t(ACTION_LABELS.remove)} busy={busy} onConfirm={() => void removeMember(memberToRemove!)} />{/if}
 
-		<Card as="section" variant="surface" class="mt-8  p-5 sm:p-8" aria-labelledby="audit-heading">
-			<div>
-				<h2 id="audit-heading" class="text-xl font-semibold">{$t("Recent access history")}</h2>
-				<p class="mt-1 text-sm text-ink-muted">{$t("The latest 100 role and account status changes.")}</p>
-			</div>
+		<SettingsGroup id="member-access-history" title={$t('Recent access history')} description={$t('The latest 100 role and account status changes.')} class="mt-8">
 			{#if loading}
-				<Skeleton variant="list" label={$t("Loading access history…")} class="mt-5" />
+				<Skeleton variant="list" label={$t('Loading access history…')} class="m-4" />
 			{:else if !loadError && events.length === 0}
-				<EmptyState variant="compact" title={$t('No member changes have been recorded.')} class="mt-5" />
+				<EmptyState class="m-4 w-auto" variant="compact" title={$t('No member changes have been recorded.')} />
 			{:else if !loadError}
-				<ol class="mt-5 divide-y divide-line">
-					{#each events as event (event.id)}
-						<li class="flex flex-col gap-1 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-							<div class="min-w-0">
-								<p class="text-sm font-medium text-ink">{eventLabel(event.action)}</p>
-								<p class="mt-1 text-sm text-ink-muted">{eventSummary(event)} · {event.actor_user_id === null ? 'System recovery' : `Administrator #${event.actor_user_id}`}</p>
-							</div>
-							<time datetime={event.created_at} class="shrink-0 text-xs text-ink-subtle">{formatDateTime(event.created_at)}</time>
-						</li>
-					{/each}
-				</ol>
+				{#each events as event (event.id)}
+					<SettingsRow label={$t(eventLabel(event.action))} description={eventSummary(event) + ' · ' + (event.actor_user_id === null ? $t('System recovery') : $t('Administrator #{id}', { id: event.actor_user_id }))}>
+						<time datetime={event.created_at} class="whitespace-nowrap text-xs text-ink-muted">{formatDateTime(event.created_at)}</time>
+					</SettingsRow>
+				{/each}
 			{/if}
-		</Card>
-
+		</SettingsGroup>
 	</div>
 </section>

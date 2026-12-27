@@ -151,7 +151,7 @@ describe('interface translations', () => {
 		const findings: string[] = [];
 		const allowlist = new Set([
 			// Locale-neutral examples and provider identifiers are data, not translated copy.
-			'V60', '1234', 'https://example.com/recipe', 'provider/model', 'gemini-2.5-flash', 'claude-sonnet-4-5'
+			'V60', '1234', 'tools/list', 'tools/call', 'https://example.com/recipe', 'provider/model', 'gemini-2.5-flash', 'claude-sonnet-4-5'
 		]);
 		for (const file of files.filter((path) => path.endsWith('.svelte'))) {
 			const source = await readFile(file, 'utf8');

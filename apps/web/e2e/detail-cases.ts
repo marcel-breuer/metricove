@@ -47,7 +47,7 @@ export const detailCases: DetailCase[] = [
 		path: '/admin/members/1/modules',
 		title: 'Settings',
 		async verify(main) {
-			await expect(main.getByRole('listitem').getByRole('heading', { name: 'Recipes' })).toBeVisible();
+			await expect(main.getByRole('rowheader', { name: 'Recipes' })).toBeVisible();
 			await expect(main.getByRole('checkbox', { name: 'View permission for Recipes' })).toBeChecked();
 		}
 	}

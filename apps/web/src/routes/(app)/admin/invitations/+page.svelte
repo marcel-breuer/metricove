@@ -6,8 +6,6 @@
 	import Button from '#lib/ui/Button.svelte';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
-	import { Card } from '#lib/components/ui/card/index.js';
-	import { Alert } from '#lib/components/ui/alert/index.js';
 	import Notice from '#lib/ui/Notice.svelte';
 	import { t } from '#lib/i18n';
 	import { formatDateTime } from '#lib/i18n';
@@ -16,6 +14,8 @@
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 	import Modal from '#lib/ui/Modal.svelte';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
+	import SettingsGroup from '#lib/ui/SettingsGroup.svelte';
+	import SettingsRow from '#lib/ui/SettingsRow.svelte';
 
 	type Invitation = {
 		id: number;
@@ -174,64 +174,52 @@
 
 <section class="mx-auto w-full max-w-screen-xl">
 	<div class="mx-auto max-w-5xl">
-		<section class="grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-start lg:gap-16">
-			<div class="max-w-xl">
-				<h2 class="text-xl font-semibold">{$t('Invitations')}</h2>
-				<p class="mt-1 text-sm text-ink-muted">{$t('Send an invitation using only their email address. They will choose their own name and password.')}</p>
-			</div>
+		{#if message}<Notice tone="success" message={message} class="mt-8" />{/if}
+		{#if error}<Notice tone="error" message={error} class="mt-8" />{/if}
 
-			<div class="space-y-6">
-				<Card as="section" variant="surface" class="p-6 sm:p-8" aria-labelledby="invite-heading">
-					<h2 id="invite-heading" class="text-xl font-semibold">{$t("Send an invitation")}</h2>
-					<Button size="medium" variant="primary" type="button" onclick={() => (createOpen = true)} class="mt-5">{$t(ACTION_LABELS.create)}</Button>
-					{#if message}<Notice tone="success" message={message} class="mt-4" />{/if}
-					{#if error}<Notice tone="error" message={error} class="mt-4" />{/if}
-				</Card>
-				<Modal bind:open={createOpen} title={$t("Send an invitation")} description={$t("Send an invitation using only their email address. They will choose their own name and password.")}>
-					<form class="space-y-5" onsubmit={createInvitation}>
-						<div>
-							<Label variant="field" for="email" class="mb-2 block text-sm font-medium text-ink-secondary">{$t("Recipient email")}</Label>
-							<Input variant="soft" id="email" name="email" type="email" autocomplete="email" bind:value={email} required maxlength={255} />
+		<SettingsGroup id="new-invitation" title={$t('Invite a member')} description={$t('Send an invitation using only their email address. They will choose their own name and password.')} class="mt-8">
+			<SettingsRow label={$t('Send an invitation')} description={$t('The invitation link works once and expires according to household settings.')}>
+				<Button size="medium" variant="primary" type="button" onclick={() => (createOpen = true)}>{$t(ACTION_LABELS.create)}</Button>
+			</SettingsRow>
+		</SettingsGroup>
+		<Modal bind:open={createOpen} title={$t('Send an invitation')} description={$t('Send an invitation using only their email address. They will choose their own name and password.')}>
+			<form class="space-y-5" onsubmit={createInvitation}>
+				<div>
+					<Label variant="field" for="email" class="mb-2 block text-sm font-medium text-ink-secondary">{$t('Recipient email')}</Label>
+					<Input variant="soft" id="email" name="email" type="email" autocomplete="email" bind:value={email} required maxlength={255} />
+				</div>
+				{#if error}<Notice tone="error" message={error} />{/if}
+				<Button size="medium" variant="primary" type="submit" disabled={busy} fullWidth class="disabled:cursor-wait disabled:opacity-60">
+					{$t(busy ? 'Sending…' : ACTION_LABELS.create)}
+				</Button>
+			</form>
+		</Modal>
+
+		<div class="mt-8 flex justify-end">
+			<Button type="button" onclick={() => void loadInvitations()} variant="ghost" size="small" disabled={busy}>{$t('Refresh')}</Button>
+		</div>
+		<SettingsGroup id="pending-invitations" title={$t('Pending invitations')} description={$t('Each invitation shows its expiry date and works once.')} class="mt-2">
+			{#if loading}
+				<Skeleton variant="list" label={$t('Loading invitations…')} class="m-4" />
+			{:else if loadError}
+				<ErrorState class="m-4 w-auto" message={loadError} retry={() => void loadInvitations()} />
+			{:else if invitations.length === 0}
+				<EmptyState class="m-4 w-auto" variant="compact" title={$t('There are no pending invitations.')} />
+			{:else}
+				{#each invitations as invitation (invitation.id)}
+					<SettingsRow
+						label={invitation.email}
+						description={$t(invitation.is_expired ? 'Expired' : 'Expires') + ' ' + formatDateTime(invitation.expires_at)}
+						controlFullWidth
+					>
+						<div class="flex flex-wrap gap-2 sm:justify-end">
+							<Button type="button" disabled={busy} onclick={() => void updateInvitation(invitation, 'resend')} aria-label={$t('Resend invitation to {email}', { email: invitation.email })} variant="secondary" size="small">{$t('Resend')}</Button>
+							<Button type="button" disabled={busy} onclick={() => { invitationToRevoke = invitation; revokeOpen = true; }} aria-label={$t('Revoke invitation to {email}', { email: invitation.email })} variant="danger" size="small">{$t('Revoke')}</Button>
 						</div>
-						{#if error}<Notice tone="error" message={error} />{/if}
-						<Button size="medium" variant="primary" type="submit" disabled={busy} fullWidth class="disabled:cursor-wait disabled:opacity-60">
-							{$t(busy ? 'Sending…' : ACTION_LABELS.create)}
-						</Button>
-					</form>
-				</Modal>
-
-				<Card as="section" variant="surface" class="p-6 sm:p-8" aria-labelledby="pending-heading">
-					<div class="flex flex-wrap items-center justify-between gap-3">
-						<h2 id="pending-heading" class="text-xl font-semibold">{$t("Pending invitations")}</h2>
-						<Button type="button" onclick={() => void loadInvitations()} variant="secondary" size="small">{$t("Refresh")}</Button>
-					</div>
-					{#if loading}
-						<Skeleton variant="list" label={$t("Loading invitations…")} class="mt-5" />
-					{:else if loadError}
-						<ErrorState message={loadError} retry={() => void loadInvitations()} class="mt-5" />
-					{:else if invitations.length === 0}
-						<EmptyState variant="compact" title={$t('There are no pending invitations.')} class="mt-5" />
-					{:else}
-						<ul class="mt-5 divide-y divide-line">
-							{#each invitations as invitation (invitation.id)}
-								<li class="flex flex-col gap-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-									<div class="min-w-0">
-										<p class="break-all text-sm font-medium text-ink">{invitation.email}</p>
-									<p class="mt-1 text-xs text-ink-muted">{$t(invitation.is_expired ? 'Expired' : 'Expires')} {formatDateTime(invitation.expires_at)}</p>
-									</div>
-									<div class="flex shrink-0 gap-2">
-									<Button type="button" disabled={busy} onclick={() => void updateInvitation(invitation, 'resend')} aria-label={$t('Resend invitation to {email}', { email: invitation.email })} variant="secondary" size="small">{$t("Resend")}</Button>
-									<Button type="button" disabled={busy} onclick={() => { invitationToRevoke = invitation; revokeOpen = true; }} aria-label={$t('Revoke invitation to {email}', { email: invitation.email })} variant="danger" size="small">{$t("Revoke")}</Button>
-									</div>
-								</li>
-							{/each}
-						</ul>
-					{/if}
-				</Card>
-				{#if invitationToRevoke}<ConfirmModal bind:open={revokeOpen} title={$t('Revoke invitation?')} message={$t('Revoke the invitation sent to {email}?', { email: invitationToRevoke.email })} confirmLabel={$t('Revoke')} busy={busy} onConfirm={() => void updateInvitation(invitationToRevoke!, 'revoke')} />{/if}
-			</div>
-		</section>
-
-		<footer class="border-t border-line pt-5 text-sm text-ink-subtle">{$t("Each invitation shows its expiry date and works once.")}</footer>
+					</SettingsRow>
+				{/each}
+			{/if}
+		</SettingsGroup>
+		{#if invitationToRevoke}<ConfirmModal bind:open={revokeOpen} title={$t('Revoke invitation?')} message={$t('Revoke the invitation sent to {email}?', { email: invitationToRevoke.email })} confirmLabel={$t('Revoke')} busy={busy} onConfirm={() => void updateInvitation(invitationToRevoke!, 'revoke')} />{/if}
 	</div>
 </section>
