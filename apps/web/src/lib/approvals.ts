@@ -40,6 +40,10 @@ export type ApprovalAction = {
 	token_name: string;
 	expires_at: string;
 	meter?: string;
+	reading_date?: string;
+	value?: string | number;
+	unit?: string;
+	note?: string | null;
 };
 export type BulkStatus = 'approved' | 'rejected' | 'not_found' | 'disabled' | 'unavailable' | 'forbidden' | 'invalid';
 export type BulkResult = { id: string; status: BulkStatus };

@@ -4,9 +4,10 @@
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import { ACTION_LABELS } from '#lib/action-labels';
 	import RowActions from '#lib/ui/RowActions.svelte';
-	import { Alert } from '#lib/components/ui/alert/index.js';
+	import TaskCheck from '#lib/ui/TaskCheck.svelte';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
-	import Badge from '#lib/ui/Badge.svelte';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
@@ -19,7 +20,7 @@
 	import { getContext } from 'svelte';
 	import { get } from 'svelte/store';
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
-	import { formatDateTime, t } from '#lib/i18n';
+	import { formatDate, formatDateTime, t } from '#lib/i18n';
 	import { formatNumber } from '#lib/number-format';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import { clearQuickCreateFromUrl } from '#lib/navigation';
@@ -80,6 +81,7 @@
 	let historyOpen = $state<number | null>(null);
 	let histories = $state<Record<number, TaskCompletion[]>>({});
 	let checklistOpenId = $state<number | null>(null);
+	let descriptionOpenId = $state<number | null>(null);
 	let checklistTitle = $state('');
 	let checklistDueInput = $state('');
 	let checklistLead = $state('0');
@@ -441,6 +443,19 @@
 			? translate('Repeats {frequency}', { frequency: frequencyLabel })
 			: translate('Repeats every {interval} {frequency}', { interval: formatNumber(task.recurrence_interval), frequency: frequencyLabel });
 	}
+
+	function taskMetadataLabel(task: HouseholdTask): string {
+		const translate = get(t);
+		return [
+			task.due_at ? `${translate(isOverdue(task) ? 'Overdue' : 'Due')} ${formatDateTime(task.due_at)}` : translate('No due date'),
+			task.assignee?.name,
+			task.recurrence_frequency ? describeRecurrence(task) : undefined
+		].filter(Boolean).join(' · ');
+	}
+
+	function isOverdue(task: HouseholdTask): boolean {
+		return !task.is_completed && task.due_at !== null && new Date(task.due_at).getTime() < Date.now();
+	}
 </script>
 
 <svelte:head>
@@ -523,13 +538,10 @@
 		{/if}
 
 		<Panel>
-			<div class="flex flex-wrap items-end justify-between gap-4">
-				<div><p class="text-[0.8125rem] font-semibold tracking-[0.01em] text-accent-ink">{$t('Your tasks')}</p><h2 class="mt-2 text-xl font-semibold text-ink">{$t('Keep the household moving.')}</h2></div>
-			</div>
-			{#if !loading && tasks.length > 0}
-				<div class="mt-4 grid gap-2">
-					<FilterChips label={$t('Task views')} options={presetOptions} value={activePreset ?? ''} onSelect={selectPreset} />
-					<Disclosure summary="Filter and sort" defaultOpen={false} class="w-full">
+			{#if !loading}
+				<div class="mt-1 flex min-w-0 items-center gap-3">
+					<FilterChips label={$t('Task views')} options={presetOptions} value={activePreset ?? ''} onSelect={selectPreset} compact class="min-w-0 flex-1" />
+					<Disclosure summary="Filter and sort" defaultOpen={false} compact class="w-auto shrink-0">
 				<div class="grid w-full gap-3 sm:grid-cols-2 xl:grid-cols-5">
 					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Status')}<NativeSelect.Root variant="soft" bind:value={taskFilters.status} onchange={updateFilters}><option value="open">{$t('Open')}</option><option value="completed">{$t('Completed')}</option><option value="all">{$t('All')}</option></NativeSelect.Root></Label>
 					<Label variant="field" class="gap-1 text-xs text-ink-muted">{$t('Priority')}<NativeSelect.Root variant="soft" bind:value={taskFilters.priority} onchange={updateFilters}><option value="all">{$t('All priorities')}</option><option value="high">{$t('High')}</option><option value="medium">{$t('Medium')}</option><option value="low">{$t('Low')}</option></NativeSelect.Root></Label>
@@ -556,31 +568,51 @@
 			{:else}
 				<ul class="mt-5 divide-y divide-line border-y border-line">
 					{#each tasks as task (task.id)}
-						<li id="task-{task.id}" class="py-4 sm:py-5">
-							<div use:swipeActions={{ complete: task.can_complete ? () => void completeTask(task) : undefined, delete: task.can_edit ? () => { deleteTarget = task; deleteOpen = true; } : undefined }} class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+						<li id="task-{task.id}" class="py-2.5">
+							<div use:swipeActions={{ complete: task.can_complete && !task.is_completed ? () => void completeTask(task) : undefined, delete: task.can_edit ? () => { deleteTarget = task; deleteOpen = true; } : undefined }} class="flex min-w-0 items-start gap-2 sm:items-center sm:gap-3">
+								<TaskCheck title={task.title} completed={task.is_completed} repeating={Boolean(task.recurrence_frequency)} disabled={!task.can_complete} onclick={() => void completeTask(task)} />
 								<div class="min-w-0 flex-1">
-									<div class="flex flex-wrap items-center gap-2"><h3 class="text-base font-semibold text-ink">{task.title}</h3><Badge class="px-2.5 py-1 font-medium {task.priority === 'high' ? 'bg-danger/10 text-danger' : task.priority === 'medium' ? 'bg-warning/10 text-warning' : 'bg-surface-subtle text-ink-secondary'} border-0 leading-4 whitespace-normal">{$t(task.priority[0].toUpperCase() + task.priority.slice(1))}</Badge><Badge class="border-line-strong px-2.5 py-1 text-ink-secondary font-normal leading-4 whitespace-normal">{$t(task.visibility === 'private' ? 'Private' : 'Shared')}</Badge>{#if task.is_completed}<Badge class="bg-positive/10 px-2.5 py-1 text-positive border-0 font-normal leading-4 whitespace-normal">{$t('Completed')}</Badge>{/if}</div>
-									{#if task.description}<Markdown class="mt-2 text-sm leading-6 text-ink-secondary" value={task.description} />{/if}
-									<div class="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-ink-muted">
-						{#if task.due_at}<span>{$t('Due')} {formatDateTime(task.due_at)}</span>{:else}<span>{$t('No due date')}</span>{/if}
-										{#if task.assignee}<span>{$t('Assigned to')} {task.assignee.name}</span>{:else}<span>{$t('Unassigned')}</span>{/if}
-										{#if task.recurrence_frequency}<span>{describeRecurrence(task)}</span>{/if}
+									<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+										<h3 class="min-w-0 truncate text-sm font-semibold text-ink {task.is_completed ? 'text-ink-muted line-through' : ''}" title={task.title}>{task.title}</h3>
+										{#if task.priority !== 'medium'}<span class="text-xs font-medium {task.priority === 'high' ? 'text-danger' : 'text-ink-secondary'}">{$t(task.priority[0].toUpperCase() + task.priority.slice(1))}</span>{/if}
+										{#if task.visibility === 'private'}<span class="text-xs text-ink-muted">{$t('Private')}</span>{/if}
+										{#if task.is_completed}<span class="text-xs text-positive">{$t('Completed')}</span>{/if}
 									</div>
+									<p class="mt-1 min-w-0 truncate whitespace-nowrap text-xs text-ink-muted max-[360px]:text-[10px]" title={taskMetadataLabel(task)}>
+										<span class={isOverdue(task) ? 'font-medium text-danger' : ''}>{#if task.due_at}{#if isOverdue(task)}{$t('Overdue')}{:else}{$t('Due')}{/if}{' · '}<span class="sm:hidden" aria-hidden="true">{formatDate(task.due_at, { month: 'numeric', day: 'numeric' })}</span><span class="sr-only sm:hidden">{formatDateTime(task.due_at)}</span><span class="hidden sm:inline">{formatDateTime(task.due_at)}</span>{:else}{$t('No due date')}{/if}</span>
+										{#if task.assignee}<span aria-hidden="true"> · </span><span>{task.assignee.name}</span>{/if}
+										{#if task.recurrence_frequency}<span aria-hidden="true"> · </span><span class="hidden sm:inline">{describeRecurrence(task)}</span><span class="sm:hidden">{#if task.recurrence_interval === 1}{$t(task.recurrence_frequency[0].toUpperCase() + task.recurrence_frequency.slice(1))}{:else}{$t('Every')} {formatNumber(task.recurrence_interval)} {$t(task.recurrence_frequency[0].toUpperCase() + task.recurrence_frequency.slice(1))}{/if}</span>{/if}
+									</p>
+									{#if task.checklist_items.length > 0}
+										{@const completedCount = task.checklist_items.filter((item) => item.is_completed).length}
+										<button type="button" class="mt-1 inline-flex min-h-11 items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-expanded={checklistOpenId === task.id} aria-label={$t('Checklist for {title}: {done} of {total}', { title: task.title, done: formatNumber(completedCount), total: formatNumber(task.checklist_items.length) })} onclick={() => (checklistOpenId = checklistOpenId === task.id ? null : task.id)}>
+											<span aria-hidden="true">{$t('Checklist')}</span><span aria-hidden="true">{formatNumber(completedCount)} {$t('of')} {formatNumber(task.checklist_items.length)}</span>
+										</button>
+									{/if}
 								</div>
-								<div class="flex max-w-full flex-wrap gap-2 sm:max-w-[50%] sm:justify-end">
-									{#if task.can_complete}<Button size="small" onclick={() => void completeTask(task)}>{$t(task.recurrence_frequency ? 'Complete occurrence' : 'Complete')}</Button>{/if}
-									{#if task.can_edit}<RowActions onEdit={() => editTask(task)} onDelete={() => { deleteTarget = task; deleteOpen = true; }} />{/if}
-									<Button variant="ghost" size="small" onclick={() => void toggleHistory(task)}>{$t(historyOpen === task.id ? 'Hide history' : 'History')}</Button>
+								<div class="flex shrink-0 items-center">
+									<DropdownMenu.Root>
+										<DropdownMenu.Trigger>
+											{#snippet child({ props })}
+												<button {...props} type="button" class="grid size-11 place-items-center rounded-full text-ink-muted hover:bg-surface-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label={$t('Task actions for {title}', { title: task.title })}>
+													<MoreHorizontal aria-hidden="true" class="size-5" />
+												</button>
+											{/snippet}
+										</DropdownMenu.Trigger>
+										<DropdownMenu.Content variant="chrome" align="end" sideOffset={4}>
+											{#if task.can_edit}<DropdownMenu.Item onSelect={() => editTask(task)}>{$t(ACTION_LABELS.edit)}</DropdownMenu.Item>{/if}
+											{#if task.description}<DropdownMenu.Item onSelect={() => (descriptionOpenId = descriptionOpenId === task.id ? null : task.id)}>{$t(descriptionOpenId === task.id ? 'Hide details' : 'Details')}</DropdownMenu.Item>{/if}
+											<DropdownMenu.Item onSelect={() => void toggleHistory(task)}>{$t(historyOpen === task.id ? 'Hide history' : 'History')}</DropdownMenu.Item>
+											{#if task.can_edit_checklist && !task.is_completed}<DropdownMenu.Item onSelect={() => { checklistTitle = ''; checklistOpenId = task.id; }}>{$t('Add checklist item')}</DropdownMenu.Item>{/if}
+											{#if task.can_edit}<DropdownMenu.Separator /><DropdownMenu.Item variant="destructive" onSelect={() => { deleteTarget = task; deleteOpen = true; }}>{$t(ACTION_LABELS.delete)}</DropdownMenu.Item>{/if}
+										</DropdownMenu.Content>
+									</DropdownMenu.Root>
 								</div>
 							</div>
-							<div class="mt-4 border-t border-line pt-3">
-								<div class="flex flex-wrap items-center justify-between gap-2">
-									<p class="text-sm font-medium text-ink-secondary">{$t('Checklist')} <span class="text-xs text-ink-muted">{formatNumber(task.checklist_items.filter((item) => item.is_completed).length)}/{formatNumber(task.checklist_items.length)}</span></p>
-									<Button variant="ghost" size="small" aria-expanded={checklistOpenId === task.id} onclick={() => (checklistOpenId = checklistOpenId === task.id ? null : task.id)}>{$t(checklistOpenId === task.id ? 'Hide checklist' : 'Show checklist')}</Button>
-								</div>
-								{#if checklistOpenId === task.id}
-									{#if task.checklist_items.length === 0}<EmptyState variant="compact" title={$t('No checklist items yet.')} class="mt-2" />{/if}
-									<ol class="mt-3 divide-y divide-line border-y border-line">
+							{#if descriptionOpenId === task.id && task.description}<Markdown class="ml-14 mt-2 max-w-3xl text-sm leading-6 text-ink-secondary" value={task.description} />{/if}
+							{#if checklistOpenId === task.id}
+								{#if task.checklist_items.length === 0}<EmptyState variant="compact" title={$t('No checklist items yet.')} class="mt-2" />{/if}
+								<ol class="mt-3 divide-y divide-line border-y border-line">
 										{#each task.checklist_items as item, index (item.id)}
 											<li id="task-{task.id}-checklist-item-{item.id}" class="py-3">
 												{#if editingChecklistItemId === item.id}
@@ -610,8 +642,7 @@
 											<div class="sm:col-span-2"><Button size="medium" variant="primary" type="submit">{$t(ACTION_LABELS.add)}</Button></div>
 										</form>
 									{/if}
-								{/if}
-							</div>
+							{/if}
 							{#if historyOpen === task.id}
 								<div class="mt-4 border-t border-line pt-4"><p class="text-xs font-semibold text-ink-muted">{$t('Completion history')}</p>
 									{#if historyLoading[task.id]}<Skeleton variant="line" label={$t('Loading completion history…')} class="mt-2" />

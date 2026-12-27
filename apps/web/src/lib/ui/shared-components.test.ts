@@ -19,6 +19,7 @@ const { default: MarkdownEditor } = await import('./MarkdownEditor.svelte');
 const { default: VehicleFormField } = await import('./VehicleFormField.svelte');
 const { default: RowActions } = await import('./RowActions.svelte');
 const { default: FilterChips } = await import('./FilterChips.svelte');
+const { default: TaskCheck } = await import('./TaskCheck.svelte');
 
 const text = (value: string) => createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
 
@@ -64,6 +65,13 @@ describe('shared UI components', () => {
 		expect(body).toContain('Heute');
 	});
 
+	it('names repeating task completion as this occurrence only', () => {
+		setUserPreferences({ language: 'de' });
+		const body = render(TaskCheck, { props: { title: 'Müll rausbringen', repeating: true, onclick: () => {} } }).body;
+		expect(body).toContain('aria-label="Diesen Durchlauf von Müll rausbringen erledigen"');
+		expect(body).toContain('size-11');
+	});
+
 	it('keeps action buttons as native buttons', () => {
 		const { body } = render(Button, { props: { type: 'submit', children: text('Save') } });
 		expect(body).toContain('<button');
@@ -80,7 +88,9 @@ describe('shared UI components', () => {
 	it('translates empty state and disclosure copy', () => {
 		setUserPreferences({ language: 'de' });
 		expect(render(EmptyState, { props: { title: 'Nothing in the pantry yet' } }).body).toContain('Dein Vorrat ist noch leer');
-		expect(render(Disclosure, { props: { summary: 'Filter and sort', children: text('x') } }).body).toContain('Filtern und sortieren');
+		const disclosure = render(Disclosure, { props: { summary: 'Filter and sort', children: text('x') } }).body;
+		expect(disclosure).toContain('Filtern und sortieren');
+		expect(render(Disclosure, { props: { summary: 'Filter and sort', compact: true, children: text('x') } }).body).toContain('px-2 py-1 text-xs');
 	});
 
 	it('renders shared loading and retry states with localized accessible labels', () => {
