@@ -2,17 +2,18 @@
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import ErrorState from '#lib/ui/ErrorState.svelte';
-import { recentSearchRecords, rememberSearchRecord } from '#lib/search';
-type HouseholdSearchResult = { type: string; title: string; url: string };
+	import { recentSearchRecords, rememberSearchRecord } from '#lib/search';
+	type HouseholdSearchResult = { type: string; title: string; url: string };
 
 	import { iconButton } from '#lib/ui/styles';
 	import { page } from '$app/state';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { onDestroy, onMount, setContext } from 'svelte';
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
-	import Menu from '@lucide/svelte/icons/menu';
+	import Search from '@lucide/svelte/icons/search';
+	import LogOut from '@lucide/svelte/icons/log-out';
+	import Sun from '@lucide/svelte/icons/sun';
 	import X from '@lucide/svelte/icons/x';
-	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Plus from '@lucide/svelte/icons/plus';
 	import type { LayoutProps } from './$types';
 	import { csrfToken, type ApiResponse, type AuthUser } from '#lib/auth';
@@ -32,17 +33,16 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 	} from '#lib/offline';
 	import * as Command from '#lib/components/ui/command/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
-	import * as Collapsible from '#lib/components/ui/collapsible/index.js';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as Sheet from '#lib/components/ui/sheet/index.js';
 	import Button from '#lib/ui/Button.svelte';
 	import MobileTabBar from '#lib/ui/MobileTabBar.svelte';
-	import QuickAddButton from '#lib/ui/QuickAddButton.svelte';
 	import QuickAddPreview from '#lib/ui/QuickAddPreview.svelte';
 	import NotificationBell from '#lib/ui/NotificationBell.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import UndoToast from '#lib/ui/UndoToast.svelte';
-	import ModuleIcon from '#lib/ui/ModuleIcon.svelte';
 	import BrandMark from '#lib/ui/BrandMark.svelte';
+	import IconTile from '#lib/ui/IconTile.svelte';
 	import { numberLocale, setUserPreferences, t } from '#lib/i18n';
 	import { formatNumber } from '#lib/number-format';
 	import { MEASUREMENT_UNITS } from '#lib/measurement-units';
@@ -52,7 +52,17 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 		type AvailableModule
 	} from '#lib/app-shell';
 	import { quickAddModuleHref } from '#lib/quick-add-actions';
-	import { buildMobileTabLinks, buildNavigationGroups, buildQuickCreateGroups, isCommandShortcut, navigationAreaForModule, navigationOpenState, quickCreateHref, shouldOpenQuickCreate, type NavigationLink } from '#lib/navigation';
+	import {
+		areaKeyForModule,
+		buildMobileTabLinks,
+		buildNavigationGroups,
+		buildQuickCreateGroups,
+		isCommandShortcut,
+		quickCreateHref,
+		shouldOpenQuickCreate,
+		type AreaKey,
+		type NavigationLink
+	} from '#lib/navigation';
 
 	let { children }: LayoutProps = $props();
 
@@ -87,6 +97,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 	let searchOpen = $state(false);
 	let drawerOpener: HTMLElement | null = null;
 	let searchOpener: HTMLElement | null = null;
+	let createOpener: HTMLElement | null = null;
 	let searchQuery = $state('');
 	let commandValue = $state('');
 	let searchResults = $state<HouseholdSearchResult[]>([]);
@@ -97,7 +108,6 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
 	let searchRequest = 0;
 	let assistantAvailable = $state(false);
-	let navigationOpen = $state<Record<string, boolean>>({});
 	let createMenuOpen = $state(false);
 	const accountItemClass = 'min-h-11 cursor-pointer rounded-xl px-3 text-ink-secondary focus:bg-surface-subtle focus:text-ink';
 	const searchTypeLabels: Record<string, string> = { tasks: 'Tasks', notes: 'Notes', recipes: 'Recipes', vehicles: 'Vehicles', utilities: 'Utilities', tracking: 'Tracking', shopping: 'Shopping', pantry: 'Pantry' };
@@ -124,10 +134,6 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 	const mobileTabLinks = $derived(buildMobileTabLinks(modules));
 	const quickCreateGroups = $derived(buildQuickCreateGroups(modules, currentUser?.is_admin === true, pathname));
 	const mainNavigationGroups = $derived(navigationGroups.filter((group) => group.region === 'main'));
-	const footerNavigationLinks = $derived(navigationGroups.find((group) => group.region === 'footer')?.links ?? []);
-	const pageTitle = $derived(pathname.startsWith('/modules/')
-		? `${$t(navigationAreaForModule(pathname.split('/')[2] ?? ''))} · ${$t(titleForPath(pathname))}`
-		: $t(titleForPath(pathname)));
 
 	onMount(() => {
 		online = navigator.onLine;
@@ -158,30 +164,8 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 	});
 	afterNavigate(() => {
 		drawerOpen = false;
-		const activeGroup = mainNavigationGroups.find((group) => group.links.some((link) => isActive(link.href)));
-		if (activeGroup && currentUser) setNavigationOpen(activeGroup.id, true);
+		createMenuOpen = false;
 	});
-
-	function titleForPath(path: string): string {
-		if (path === '/') return 'Overview';
-		if (path === '/profile') return 'Profile';
-		if (path === '/reminders') return 'Reminders';
-		if (path === '/admin/members') return 'Members';
-		if (path.startsWith('/admin/members/')) return 'Module rights';
-		if (path === '/admin/modules') return 'Modules';
-		if (path === '/admin/settings') return 'General settings';
-		if (path === '/admin/invitations') return 'Invitations';
-		if (path === '/assistant') return 'Assistant';
-		if (path === '/mcp-docs') return 'MCP documentation';
-		if (path === '/modules/ingredients') return 'Ingredient catalog';
-		if (path === '/modules/tracking') return 'Tracking';
-		if (path.startsWith('/modules/tracking/')) return 'Tracker history';
-		if (path.startsWith('/modules/')) {
-			const moduleKey = path.split('/')[2];
-			return modules.find((module) => module.key === moduleKey)?.label ?? 'Module';
-		}
-		return 'Metricove';
-	}
 
 	function isActive(path: string): boolean {
 		if (path === '/') return pathname === '/';
@@ -190,48 +174,28 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 		return pathname === path || pathname.startsWith(`${path}/`);
 	}
 
+	function areaForLink(link: NavigationLink): AreaKey {
+		const moduleKey = link.moduleKey ?? link.anyModuleKeys?.[0];
+		return moduleKey ? areaKeyForModule(moduleKey) ?? 'today' : 'today';
+	}
+
 	function openMobileNavigation(event: MouseEvent): void {
 		drawerOpener = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
 		drawerOpen = true;
+	}
+
+	function openQuickCreate(event?: MouseEvent): void {
+		if (quickCreateGroups.length === 0) return;
+		const trigger = event?.currentTarget ?? document.activeElement;
+		createOpener = trigger instanceof HTMLElement && trigger !== document.body ? trigger : null;
+		searchOpen = false;
+		createMenuOpen = true;
 	}
 
 	function returnOverlayFocus(event: Event, opener: HTMLElement | null): void {
 		if (!opener?.isConnected || !opener.getClientRects().length) return;
 		event.preventDefault();
 		opener.focus({ preventScroll: true });
-	}
-
-	function navigationStorageKey(): string {
-		return `metricove.navigation.groups.${currentUser?.id ?? ''}`;
-	}
-
-	function restoreNavigationState(): void {
-		try {
-			navigationOpen = navigationOpenState(
-				window.localStorage.getItem(navigationStorageKey()),
-				mainNavigationGroups.map((group) => group.id)
-			);
-		} catch {
-			navigationOpen = navigationOpenState(null, mainNavigationGroups.map((group) => group.id));
-		}
-
-		const activeGroup = mainNavigationGroups.find((group) => group.links.some((link) => isActive(link.href)));
-		if (activeGroup) navigationOpen = { ...navigationOpen, [activeGroup.id]: true };
-		persistNavigationState();
-	}
-
-	function setNavigationOpen(groupId: string, open: boolean): void {
-		navigationOpen = { ...navigationOpen, [groupId]: open };
-		persistNavigationState();
-	}
-
-	function persistNavigationState(): void {
-		if (!currentUser) return;
-		try {
-			window.localStorage.setItem(navigationStorageKey(), JSON.stringify(navigationOpen));
-		} catch {
-			// Navigation remains usable when browser storage is unavailable.
-		}
 	}
 
 	/** Offline start: show the last shell this account saw on this device so queued work stays usable. */
@@ -245,7 +209,6 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 		modules = saved.modules;
 		setUserPreferences(saved.user);
 		online = false;
-		restoreNavigationState();
 		return true;
 	}
 
@@ -323,7 +286,6 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 			const result = (await modulesResponse.json()) as { available_modules?: AvailableModule[] };
 			modules = result.available_modules ?? [];
 			assistantAvailable = await assistantStatusRequest;
-			restoreNavigationState();
 			await saveSnapshot(session.user.id, 'shell', { user: session.user, units: measurementUnits, modules });
 		} catch (cause) {
 			if (isNetworkFailure(cause) && await restoreOfflineShell()) return;
@@ -379,6 +341,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 		const trigger = event?.currentTarget ?? document.activeElement;
 		searchOpener = trigger instanceof HTMLElement && trigger !== document.body ? trigger : null;
 		drawerOpen = false;
+		createMenuOpen = false;
 		searchModule = '';
 		searchOpen = true;
 		void recentSearchRecords().then((results) => { recentResults = results; }).catch(() => { recentResults = []; });
@@ -417,7 +380,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 		const isEditing = target instanceof HTMLElement && Boolean(target.closest('input, textarea, select, [contenteditable], [role="textbox"]'));
 		if (shouldOpenQuickCreate(event, isEditing, createMenuOpen, quickCreateGroups.length > 0)) {
 			event.preventDefault();
-			createMenuOpen = true;
+			openQuickCreate();
 			return;
 		}
 		if (isCommandShortcut(event)) {
@@ -468,59 +431,62 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 	</a>
 {/snippet}
 
-{#snippet navLinks(links: NavigationLink[])}
-	<div class="space-y-1">
+{#snippet navLinks(links: NavigationLink[], large = false)}
+	<div class="space-y-0.5">
 		{#each links as link (link.href)}
-			<a href={link.href} aria-current={isActive(link.href) ? 'page' : undefined} class="relative flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors {isActive(link.href) ? 'bg-accent-ink/10 text-accent-ink before:absolute before:left-0 before:h-[1.6rem] before:w-[3px] before:rounded-r-full before:bg-accent' : 'text-ink-secondary hover:bg-surface-subtle hover:text-ink'}">
-				<ModuleIcon name={link.icon} />
+			<a href={link.href} aria-current={isActive(link.href) ? 'page' : undefined} class="app-nav-link flex min-h-9 min-w-0 items-center gap-2.5 rounded-lg px-2 text-sm font-medium transition-colors {large ? 'min-h-12 rounded-xl px-3' : ''} {isActive(link.href) ? 'bg-surface-inset text-ink' : 'text-ink-secondary hover:bg-surface-subtle hover:text-ink'}">
+				<IconTile area={areaForLink(link)} icon={link.icon} size={large ? 'md' : 'sm'} />
 				<span class="min-w-0 truncate">{$t(link.label)}</span>
 			</a>
 		{/each}
 	</div>
 {/snippet}
 
-{#snippet navigation(label: string)}
-	<nav aria-label={$t(label)} class="no-scrollbar min-h-0 flex-1 space-y-6 overflow-y-auto">
+{#snippet navigation(label: string, large = false)}
+	<nav aria-label={$t(label)} class="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
 		{#each mainNavigationGroups as group (group.id)}
-			<Collapsible.Root open={navigationOpen[group.id] ?? false} onOpenChange={(open) => setNavigationOpen(group.id, open)}>
-				<Collapsible.Trigger class="group flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-xs font-semibold text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
-					<span>{$t(group.label)}</span>
-					<ChevronDown class="size-4 shrink-0 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
-				</Collapsible.Trigger>
-				<Collapsible.Content>
-					<div class="mt-1">{@render navLinks(group.links)}</div>
-				</Collapsible.Content>
-			</Collapsible.Root>
+				<div role="group" aria-labelledby={`navigation-${group.id}`}>
+					<span id={`navigation-${group.id}`} class="mb-1 block px-2 text-xs font-medium leading-4 text-ink-muted">{$t(group.label)}</span>
+				{@render navLinks(group.links, large)}
+				</div>
 		{/each}
-		{#if footerNavigationLinks.length > 0}
-			<div class="border-t border-line pt-4">{@render navLinks(footerNavigationLinks)}</div>
-		{/if}
 	</nav>
 {/snippet}
 
-{#snippet account(inDrawer = false)}
-	<div class="mt-6 border-t border-line pt-4">
-		{#if inDrawer && signOutError}
-			<Notice tone="error" message={signOutError} class="mb-3" />
-		{/if}
+{#snippet account()}
+	<div class="shrink-0 border-t border-line pt-3">
+		{#if signOutError}<Notice tone="error" message={signOutError} class="mb-3" />{/if}
 		<DropdownMenu.Root>
-			<DropdownMenu.Trigger class="flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
+			<DropdownMenu.Trigger class="flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-xl px-2 text-left transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
 				<span class="grid size-9 shrink-0 place-items-center rounded-full bg-surface-subtle text-sm font-semibold text-accent-ink" aria-hidden="true">{currentUser?.name.slice(0, 1).toUpperCase() ?? '…'}</span>
 				<span class="min-w-0 flex-1"><span class="block truncate text-sm font-medium text-ink">{currentUser?.name ?? $t('Loading account')}</span><span class="mt-0.5 block text-xs text-ink-muted">{$t('Profile & account')}</span></span>
 				<ChevronUp class="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
 			</DropdownMenu.Trigger>
-			<DropdownMenu.Content variant="chrome" side="top" sideOffset={8} loop portalProps={{ disabled: inDrawer }}>
+			<DropdownMenu.Content variant="chrome" side="top" sideOffset={8} loop>
 				<DropdownMenu.Group>
 					<DropdownMenu.Item class={accountItemClass}>
 						{#snippet child({ props })}
-							<a {...props} href="/profile" aria-current={isActive('/profile') ? 'page' : undefined}>{$t('Profile & account')}</a>
+							<a {...props} href="/profile" aria-current={isActive('/profile') ? 'page' : undefined}>{$t('Profile')}</a>
 						{/snippet}
 					</DropdownMenu.Item>
+					{#if currentUser?.is_admin}
+						<DropdownMenu.Item class={accountItemClass}>
+							{#snippet child({ props })}
+								<a {...props} href="/admin/settings" aria-current={isActive('/admin/settings') ? 'page' : undefined}>{$t('Settings')}</a>
+							{/snippet}
+						</DropdownMenu.Item>
+					{/if}
 					<DropdownMenu.Item class={accountItemClass}>
 						{#snippet child({ props })}
 							<a {...props} href="/settings/automations" aria-current={isActive('/settings/automations') ? 'page' : undefined}>{$t('Automations')}</a>
 						{/snippet}
 					</DropdownMenu.Item>
+					<DropdownMenu.Item class={accountItemClass}>
+						{#snippet child({ props })}
+							<a {...props} href="/profile?tab=region">{$t('Appearance & region')}</a>
+						{/snippet}
+					</DropdownMenu.Item>
+					<DropdownMenu.Separator class="my-1" />
 					<DropdownMenu.Item class={accountItemClass} onSelect={() => void signOut()}>{$t('Sign out')}</DropdownMenu.Item>
 				</DropdownMenu.Group>
 			</DropdownMenu.Content>
@@ -530,85 +496,87 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 
 <div class="app-shell bg-page min-h-screen text-ink lg:flex">
 	<a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-40 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-lg focus:bg-accent focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-accent">{$t('Skip to content')}</a>
-	<aside class="surface-chrome sticky top-0 hidden h-screen w-64 shrink-0 border-r px-4 py-6 lg:flex lg:flex-col">
-		<div class="mb-8">{@render brand()}</div>
+	<aside class="surface-chrome sticky top-0 hidden h-screen w-[15.5rem] shrink-0 border-r px-3 py-4 lg:flex lg:flex-col">
+		<div class="mb-4 shrink-0">{@render brand()}</div>
 		{@render navigation('Main navigation')}
 		{@render account()}
 	</aside>
 
 	<div class="min-w-0 flex-1">
 		<header bind:this={headerElement} class="{headerTall ? 'relative' : 'sticky top-0'} z-20 border-b surface-chrome px-4 sm:px-7 lg:px-10">
-			<div class="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-3 py-2 sm:py-3">
-				<div class="flex min-w-0 flex-1 items-center gap-3 sm:flex-[0_1_auto]">
-					<Sheet.Root bind:open={drawerOpen}>
-					<Sheet.Trigger aria-label={$t('Open navigation')} class="{iconButton} lg:hidden" onclick={(event) => {
-						drawerOpener = event.currentTarget;
-					}}>
-							<Menu aria-hidden="true" class="size-5" strokeWidth={1.7} />
-						</Sheet.Trigger>
-					<Sheet.Content variant="chrome" side="left" showCloseButton={false} onCloseAutoFocus={(event) => returnOverlayFocus(event, drawerOpener)} class="gap-0 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] data-[side=left]:w-[min(20rem,88vw)] motion-safe:animate-drawer-in">
-							<Sheet.Title class="sr-only">{$t('Main navigation')}</Sheet.Title>
-							<div class="mb-6 flex items-center justify-between">
-								{@render brand()}
-								<Sheet.Close aria-label={$t('Close navigation')} class={iconButton}>
-									<X aria-hidden="true" class="size-5" strokeWidth={1.7} />
-								</Sheet.Close>
-							</div>
-							{@render navigation('Mobile main navigation')}
-							{@render account(true)}
-						</Sheet.Content>
-					</Sheet.Root>
-					<div class="flex min-w-0 items-center gap-3">
-						<span class="grid size-9 shrink-0 place-items-center rounded-xl bg-accent text-on-accent lg:hidden"><BrandMark class="size-6" /></span>
-						<div class="min-w-0">
-							<p class="text-base font-semibold tracking-tight text-ink [overflow-wrap:anywhere]">{pageTitle}</p>
-							<p class="hidden text-xs text-ink-muted xl:block">{$t('Your household, in one private place')}</p>
-						</div>
-					</div>
-				<NotificationBell />
-				</div>
-				{#if !loading && quickCreateGroups.length > 0}
-					<DropdownMenu.Root bind:open={createMenuOpen}>
-						<DropdownMenu.Trigger aria-label={$t('New')} aria-keyshortcuts="N" class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent transition-[filter] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink max-sm:gap-0 max-sm:px-2">
-							<Plus aria-hidden="true" class="size-4" strokeWidth={2} />
-							<span class="max-sm:sr-only">{$t('New')}</span>
-						</DropdownMenu.Trigger>
-						<DropdownMenu.Content variant="chrome" align="end" sideOffset={8} class="max-h-[min(70dvh,32rem)] w-64 overflow-y-auto">
-							{#each quickCreateGroups as group (group.id)}
-								<DropdownMenu.Group>
-									<DropdownMenu.GroupHeading class="px-3 py-1.5 text-xs font-semibold text-ink-muted">{$t(group.label)}</DropdownMenu.GroupHeading>
-									{#each group.actions as action (action.id)}
-										<DropdownMenu.Item class={accountItemClass}>
-											{#snippet child({ props })}
-												<a {...props} href={quickCreateHref(action, pathname)} class="flex min-h-11 items-center gap-3">
-													<ModuleIcon name={action.icon} class="size-4" />
-													<span>{$t(action.label)}</span>
-												</a>
-											{/snippet}
-										</DropdownMenu.Item>
-									{/each}
-								</DropdownMenu.Group>
-							{/each}
-						</DropdownMenu.Content>
-					</DropdownMenu.Root>
-				{/if}
-				<button
-					type="button"
-					onclick={openCommandPalette}
-					aria-keyshortcuts="Meta+K Control+K"
-					class="hidden w-full min-w-0 items-center gap-2 rounded-xl border border-control-line bg-control py-1 pr-1 pl-3 focus-within:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink sm:mx-auto sm:w-auto sm:max-w-2xl sm:flex-[1_1_16rem] lg:flex"
-				>
-					<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-5 shrink-0 text-ink-muted">
-						<circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.7" />
-						<path d="m16 16 4.2 4.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
-					</svg>
-					<span class="min-h-9 min-w-0 flex-1 content-center text-left text-sm text-ink-subtle [overflow-wrap:anywhere]">{$t('Search pages, records and actions')}</span>
-					<kbd aria-hidden="true" class="hidden shrink-0 rounded border border-line px-1.5 py-0.5 text-[0.6875rem] text-ink-muted md:inline">⌘ K / Ctrl K</kbd>
+			<div class="flex min-h-14 items-center gap-2 py-2 sm:gap-3">
+				<a href="/" aria-label={$t('Metricove home')} class="grid size-9 shrink-0 place-items-center rounded-xl bg-accent text-on-accent lg:hidden">
+					<BrandMark class="size-6" />
+				</a>
+				<button type="button" onclick={openCommandPalette} aria-keyshortcuts="Meta+K Control+K" class="hidden min-h-11 w-full max-w-[34rem] min-w-0 flex-1 items-center gap-2 rounded-xl border border-control-line bg-control px-3 text-left text-sm text-ink-subtle transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink lg:flex">
+					<Search aria-hidden="true" class="size-5 shrink-0 text-ink-muted" strokeWidth={1.7} />
+					<span class="min-w-0 flex-1 truncate">{$t('Search pages, records and actions')}</span>
+					<kbd aria-hidden="true" class="hidden shrink-0 rounded-md border border-line px-1.5 py-0.5 text-[0.6875rem] text-ink-muted md:inline">⌘ K / Ctrl K</kbd>
 				</button>
+			<button type="button" onclick={openCommandPalette} aria-label={$t('Search')} aria-keyshortcuts="Meta+K Control+K" class="grid size-11 shrink-0 place-items-center rounded-xl text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink lg:hidden">
+					<Search aria-hidden="true" class="size-5" strokeWidth={1.7} />
+				</button>
+			<div class="hidden min-w-4 flex-1 lg:block"></div>
+			{#if !loading && quickCreateGroups.length > 0}
+				<button type="button" onclick={openQuickCreate} aria-keyshortcuts="N" class="hidden min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-on-accent transition-[filter] hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink lg:inline-flex">
+					<Plus aria-hidden="true" class="size-4" strokeWidth={2} /><span>{$t('New')}</span>
+				</button>
+			{/if}
+			<NotificationBell />
 			</div>
 		</header>
 
-		<main id="main-content" tabindex="-1" class="mx-auto w-full max-w-screen-2xl px-4 pt-6 pb-[calc(10rem+env(safe-area-inset-bottom))] sm:px-7 sm:pt-8 lg:px-10 lg:py-10">
+		<Sheet.Root bind:open={drawerOpen}>
+			<Sheet.Content variant="chrome" side="bottom" showCloseButton={false} onCloseAutoFocus={(event) => returnOverlayFocus(event, drawerOpener)} class="gap-0 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] data-[side=bottom]:max-h-[85dvh] data-[side=bottom]:rounded-t-[var(--radius-panel)]">
+				<div class="mb-3 flex items-center justify-between">
+					<Sheet.Title class="text-lg font-semibold text-ink">{$t('More')}</Sheet.Title>
+					<Sheet.Close aria-label={$t('Close menu')} class={iconButton}><X aria-hidden="true" class="size-5" strokeWidth={1.7} /></Sheet.Close>
+				</div>
+				<div class="no-scrollbar min-h-0 space-y-5 overflow-y-auto overscroll-contain">
+					{#each navigationGroups as group (group.id)}
+						<section aria-labelledby={`more-${group.id}`}>
+							<h2 id={`more-${group.id}`} class="mb-2 px-1 text-xs font-medium leading-4 text-ink-muted">{$t(group.label)}</h2>
+							{@render navLinks(group.links, true)}
+							{#if group.id === 'footer'}
+								<a href="/settings/automations" aria-current={isActive('/settings/automations') ? 'page' : undefined} class="app-nav-link flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink">
+									<IconTile area="household" icon="settings" size="md" /><span>{$t('Automations')}</span>
+								</a>
+								<a href="/profile?tab=region" class="app-nav-link flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink">
+									<IconTile area="today" size="md"><Sun aria-hidden="true" class="size-5" strokeWidth={1.7} /></IconTile><span>{$t('Appearance & region')}</span>
+								</a>
+								{#if signOutError}<Notice tone="error" message={signOutError} class="my-2" />{/if}
+								<button type="button" onclick={() => void signOut()} class="app-nav-link flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink">
+									<IconTile area="today" size="md"><LogOut aria-hidden="true" class="size-5" strokeWidth={1.7} /></IconTile><span>{$t('Sign out')}</span>
+								</button>
+							{/if}
+						</section>
+					{/each}
+				</div>
+			</Sheet.Content>
+		</Sheet.Root>
+
+		<Dialog.Root bind:open={createMenuOpen}>
+			<Dialog.Content variant="surface" onCloseAutoFocus={(event) => returnOverlayFocus(event, createOpener)} class="w-[min(42rem,calc(100vw-2rem))] gap-4 border border-line bg-surface text-ink shadow-xl sm:max-w-[42rem]">
+				<Dialog.Title class="pr-10 text-xl font-semibold">{$t('New')}</Dialog.Title>
+				<div class="no-scrollbar max-h-[min(70dvh,34rem)] space-y-4 overflow-y-auto">
+					{#each quickCreateGroups as group (group.id)}
+						<section aria-labelledby={`create-${group.id}`}>
+							<h2 id={`create-${group.id}`} class="mb-2 text-xs font-medium text-ink-muted">{$t(group.label)}</h2>
+							<div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+								{#each group.actions as action (action.id)}
+									<a href={quickCreateHref(action, pathname)} onclick={() => createMenuOpen = false} class="flex min-h-16 min-w-0 items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2 text-left text-sm font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
+										<IconTile area={group.id as AreaKey} icon={action.icon} size="md" />
+										<span class="min-w-0 truncate">{$t(action.label)}</span>
+									</a>
+								{/each}
+							</div>
+						</section>
+					{/each}
+				</div>
+			</Dialog.Content>
+		</Dialog.Root>
+
+		<main id="main-content" tabindex="-1" class="mx-auto w-full max-w-screen-2xl px-4 pt-6 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-7 sm:pt-8 lg:px-10 lg:py-10">
 			{#if !online}<p role="status" class="mb-4 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm">{$t('Offline')}</p>{/if}
 			{#if offlineConflicts.length}
 				<section role="alert" class="mb-4 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm">
@@ -629,17 +597,16 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 			{#if shellError}
 				<ErrorState message={shellError} retry={() => void loadShell()} retryLabel={$t("Try again")} class="mb-6" />
 			{/if}
-			{#if signOutError && !drawerOpen}<Notice tone="error" message={signOutError} class="mb-6" />{/if}
 			<Command.Dialog
 				bind:open={searchOpen}
 				bind:value={commandValue}
 				onCloseAutoFocus={(event) => returnOverlayFocus(event, searchOpener)}
 				title={$t('Search your household')}
 				description={$t('Find pages, actions and records you can access.')}
-				class="w-[min(42rem,calc(100vw-2rem))] border border-line bg-surface text-ink shadow-xl"
+				class="w-[min(56rem,calc(100vw-1rem))] border border-line bg-surface text-ink shadow-xl sm:max-w-[56rem]"
 			>
 				<Command.Input bind:value={searchQuery} oninput={(event) => updateSearch(event.currentTarget.value)} aria-label={$t('Search pages, records and actions')} placeholder={$t('Search pages, records and actions')} class="h-12 px-3 text-base" />
-				<div class="min-h-0 max-h-[min(60dvh,28rem)] overflow-y-auto p-2">
+				<div class="min-h-0 max-h-[min(62dvh,36rem)] overflow-y-auto p-2">
 					<QuickAddPreview
 						query={searchQuery}
 						{modules}
@@ -659,50 +626,56 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 					{#if searchError}<ErrorState class="mx-3 my-2" message={searchError} retry={() => updateSearch(searchQuery)} />{/if}
 					<Command.List aria-label={$t('Search results')}>
 						{#if !searchBusy && !searchError}<Command.Empty class="px-3 py-4"><EmptyState variant="compact" title={$t('No results found')} /></Command.Empty>{/if}
-						{#if searchQuery.trim().length < 2 && recentResults.length > 0}
-							<Command.Group heading={$t('Recently opened')}>
-								{#each recentResults as result (`recent-${result.type}-${result.url}`)}
-									<Command.Item value={`${$t(searchTypeLabels[result.type] ?? 'Records')} ${result.title}`} onSelect={() => openSearchResult(result.url)} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
-										<ModuleIcon name={result.type} class="size-4" /><span class="min-w-0 flex-1 truncate">{result.title}</span><span class="text-xs text-ink-muted">{$t(searchTypeLabels[result.type] ?? 'Records')}</span>
+						<Command.Group heading={$t('Pages')}>
+							{#each navigationGroups as group (group.id)}
+								{#each group.links as link (link.href)}
+									<Command.Item value={$t(link.label)} onSelect={() => openSearchResult(link.href)} class="min-h-12 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
+										<IconTile area={group.id === 'footer' ? 'today' : group.id as AreaKey} icon={link.icon} size="sm" /><span class="min-w-0 flex-1 truncate">{$t(link.label)}</span><span class="text-xs text-ink-muted">{$t(group.label)}</span>
 									</Command.Item>
 								{/each}
+							{/each}
+						</Command.Group>
+						{#if (searchQuery.trim().length < 2 && recentResults.length > 0) || visibleSearchGroups.length > 0}
+							<Command.Group heading={$t('Records')}>
+								{#if searchQuery.trim().length < 2}
+									{#each recentResults as result (`recent-${result.type}-${result.url}`)}
+										<Command.Item value={`${$t(searchTypeLabels[result.type] ?? 'Records')} ${result.title}`} onSelect={() => openSearchResult(result.url)} class="min-h-12 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
+											<IconTile area={areaKeyForModule(result.type) ?? 'today'} icon={result.type} size="sm" /><span class="min-w-0 flex-1 truncate">{result.title}</span><span class="text-xs text-ink-muted">{$t(searchTypeLabels[result.type] ?? 'Records')}</span>
+										</Command.Item>
+									{/each}
+								{:else}
+									{#each visibleSearchGroups as [module, results] (module)}
+										{#each results as result (`${result.type}-${result.title}-${result.url}`)}
+											<Command.Item value={`${$t(searchTypeLabels[result.type] ?? 'Records')} ${result.title}`} onSelect={() => openSearchResult(result.url)} class="min-h-12 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
+												<IconTile area={areaKeyForModule(result.type) ?? 'today'} icon={result.type} size="sm" /><span class="min-w-0 flex-1 truncate">{result.title}</span><span class="text-xs text-ink-muted">{$t(searchTypeLabels[module] ?? 'Records')}</span>
+											</Command.Item>
+										{/each}
+									{/each}
+								{/if}
 							</Command.Group>
 						{/if}
-						{#each navigationGroups as group (group.id)}
-							<Command.Group heading={$t(group.label)}>
-								{#each group.links as link (link.href)}
-									<Command.Item value={$t(link.label)} onSelect={() => openSearchResult(link.href)} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
-										<ModuleIcon name={link.icon} class="size-4" /><span>{$t(link.label)}</span>
-									</Command.Item>
+						{#if quickCreateGroups.length > 0 || assistantAvailable}
+							<Command.Group heading={$t('Actions')}>
+								{#each quickCreateGroups as group (group.id)}
+									{#each group.actions as action (action.id)}
+										<Command.Item value={$t(action.label)} onSelect={() => openSearchResult(quickCreateHref(action, pathname))} class="min-h-12 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
+											<IconTile area={group.id as AreaKey} icon={action.icon} size="sm" /><span class="min-w-0 flex-1 truncate">{$t(action.label)}</span><span class="text-xs text-ink-muted">{$t(group.label)}</span>
+										</Command.Item>
+									{/each}
 								{/each}
-							</Command.Group>
-						{/each}
-						{#each quickCreateGroups as group (group.id)}
-							<Command.Group heading={$t(group.label)}>
-								{#each group.actions as action (action.id)}
-									<Command.Item value={$t(action.label)} onSelect={() => openSearchResult(quickCreateHref(action, pathname))} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
-										<ModuleIcon name={action.icon} class="size-4" /><span>{$t(action.label)}</span><Command.Shortcut>{$t('New')}</Command.Shortcut>
+								{#if assistantAvailable && searchQuery.trim().length > 0}
+									<Command.Item value={`${$t('Ask assistant')} ${searchQuery}`} onSelect={askAssistant} class="min-h-12 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
+										<IconTile area="data" icon="assistant" size="sm" /><span class="min-w-0 flex-1">{$t('Ask assistant')}</span><Command.Shortcut>↵</Command.Shortcut>
 									</Command.Item>
-								{/each}
-							</Command.Group>
-						{/each}
-						{#each visibleSearchGroups as [module, results] (module)}
-							<Command.Group heading={`${$t(searchTypeLabels[module] ?? 'Records')} · ${formatNumber(results.length, { locale: $numberLocale })}`}>
-								{#each results as result (`${result.type}-${result.title}-${result.url}`)}
-									<Command.Item value={`${$t(searchTypeLabels[result.type] ?? 'Records')} ${result.title}`} onSelect={() => openSearchResult(result.url)} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
-										<ModuleIcon name={result.type} class="size-4" /><span class="min-w-0 flex-1 truncate">{result.title}</span><span class="text-xs text-ink-muted">{$t(searchTypeLabels[result.type] ?? 'Records')}</span>
-									</Command.Item>
-								{/each}
-							</Command.Group>
-						{/each}
-						{#if assistantAvailable && searchQuery.trim().length > 0}
-							<Command.Group heading={$t('Assistant')}>
-								<Command.Item value={`${$t('Ask assistant')} ${searchQuery}`} onSelect={askAssistant} class="min-h-11 text-ink-secondary data-selected:bg-surface-subtle data-selected:text-ink">
-									<ModuleIcon name="assistant" class="size-4" /><span>{$t('Ask assistant')}</span><Command.Shortcut>↵</Command.Shortcut>
-								</Command.Item>
+								{/if}
 							</Command.Group>
 						{/if}
 					</Command.List>
+					<div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-3 py-2 text-xs text-ink-muted">
+						<span><kbd class="rounded border border-line px-1">↑</kbd> <kbd class="rounded border border-line px-1">↓</kbd> {$t('Navigate')}</span>
+						<span><kbd class="rounded border border-line px-1">↵</kbd> {$t('Open result')}</span>
+						<span><kbd class="rounded border border-line px-1">Esc</kbd> {$t('Close palette')}</span>
+					</div>
 				</div>
 			</Command.Dialog>
 			{#if loading}
@@ -712,8 +685,7 @@ type HouseholdSearchResult = { type: string; title: string; url: string };
 				<UndoToast />
 			{/if}
 			{#if !loading && !shellError && currentUser}
-				<MobileTabBar links={mobileTabLinks} {isActive} onSearch={openCommandPalette} onMore={openMobileNavigation} />
-				<QuickAddButton onclick={openCommandPalette} />
+				<MobileTabBar links={mobileTabLinks} {isActive} canCreate={quickCreateGroups.length > 0} onCreate={openQuickCreate} onMore={openMobileNavigation} />
 			{/if}
 		</main>
 	</div>

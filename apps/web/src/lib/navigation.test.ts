@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import type { AvailableModule } from './app-shell';
 import { hasGermanTranslation } from './i18n';
-import { areaKeyForModule, buildMobileTabLinks, buildNavigationGroups, buildQuickCreateGroups, clearQuickCreateFromUrl, groupModulesByNavigationArea, isCommandShortcut, navigationAreaForModule, navigationIconForPath, navigationOpenState, navigationRegistry, quickCreateHref, quickCreateRegistry, shouldOpenQuickCreate } from './navigation';
+import { areaKeyForModule, buildMobileTabLinks, buildNavigationGroups, buildQuickCreateGroups, clearQuickCreateFromUrl, groupModulesByNavigationArea, isCommandShortcut, navigationAreaForModule, navigationIconForPath, navigationRegistry, quickCreateHref, quickCreateRegistry, shouldOpenQuickCreate } from './navigation';
 
 const available = (key: string, view = true): AvailableModule => ({
 	key,
@@ -17,6 +17,17 @@ describe('navigation registry', () => {
 		expect(buildMobileTabLinks([available('meal_planning'), available('recipes')]).map((link) => link.href))
 			.toEqual(['/', '/modules/meal_planning', '/modules/recipes']);
 		expect(buildMobileTabLinks([available('shopping', false), available('vehicles')]).map((link) => link.href))
+			.toEqual(['/', '/modules/vehicles']);
+	});
+
+	it('keeps Today plus at most two viewable modules for every enabled-module combination', () => {
+		const allModules = ['analytics', 'vehicles', 'recipes', 'tasks', 'shopping', 'meal_planning', 'pantry', 'utilities', 'receipts', 'tracking', 'notes'];
+		const links = buildMobileTabLinks(allModules.map((key) => available(key))).map((link) => link.href);
+
+		expect(links).toEqual(['/', '/modules/shopping', '/modules/tasks']);
+		expect(buildMobileTabLinks([available('shopping', false), available('tasks', true), available('recipes', true)]).map((link) => link.href))
+			.toEqual(['/', '/modules/tasks', '/modules/recipes']);
+		expect(buildMobileTabLinks([available('shopping', false), available('tasks', false), available('vehicles', true)]).map((link) => link.href))
 			.toEqual(['/', '/modules/vehicles']);
 	});
 
@@ -71,6 +82,16 @@ describe('navigation registry', () => {
 		expect(links.map((link) => link.href)).toContain('/assistant');
 		expect(links.map((link) => link.href)).toContain('/admin/settings');
 		expect(links.map((link) => link.href)).toContain('/profile');
+	});
+
+	it('keeps account routes available to members and admin settings available only to admins', () => {
+		const memberLinks = buildNavigationGroups([], false, false).flatMap((group) => group.links);
+		const adminLinks = buildNavigationGroups([], true, false).flatMap((group) => group.links);
+
+		expect(memberLinks.map((link) => link.href)).toContain('/profile');
+		expect(memberLinks.map((link) => link.href)).not.toContain('/admin/settings');
+		expect(adminLinks.map((link) => link.href)).toContain('/profile');
+		expect(adminLinks.map((link) => link.href)).toContain('/admin/settings');
 	});
 });
 
@@ -159,13 +180,5 @@ describe('quick create registry', () => {
 		expect(shouldOpenQuickCreate(key({ repeat: true }), false, false, true)).toBe(false);
 		expect(shouldOpenQuickCreate(key(), false, true, true)).toBe(false);
 		expect(shouldOpenQuickCreate(key(), false, false, false)).toBe(false);
-	});
-});
-
-describe('navigationOpenState', () => {
-	it('restores known boolean preferences and defaults missing or invalid values to collapsed', () => {
-		expect(navigationOpenState('{"today":true,"unknown":true}', ['today', 'kitchen']))
-			.toEqual({ today: true, kitchen: false });
-		expect(navigationOpenState('not-json', ['today'])).toEqual({ today: false });
 	});
 });

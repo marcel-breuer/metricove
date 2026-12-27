@@ -219,16 +219,3 @@ export function shouldOpenQuickCreate(
 ): boolean {
 	return event.key.toLowerCase() === 'n' && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && !event.repeat && !isEditing && !isOpen && hasActions;
 }
-
-export function navigationOpenState(serialized: string | null, groupIds: string[]): Record<string, boolean> {
-	const defaults = Object.fromEntries(groupIds.map((id) => [id, false]));
-	if (!serialized) return defaults;
-
-	try {
-		const stored: unknown = JSON.parse(serialized);
-		if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return defaults;
-		return Object.fromEntries(groupIds.map((id) => [id, typeof (stored as Record<string, unknown>)[id] === 'boolean' ? (stored as Record<string, boolean>)[id] : false]));
-	} catch {
-		return defaults;
-	}
-}
