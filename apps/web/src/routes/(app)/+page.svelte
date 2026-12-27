@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { getContext, onMount, tick } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import Activity from '@lucide/svelte/icons/activity';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import CarFront from '@lucide/svelte/icons/car-front';
@@ -270,9 +271,17 @@
 		}
 	}
 
+	const wideScreen = new MediaQuery('min-width: 64rem');
+	/** Separate stacks on wide screens, so a short card never leaves a hole beside a tall one. */
+	const widgetColumns = $derived.by(() => {
+		const large = visibleWidgets.filter((widget) => widget.size === 'large');
+		const small = visibleWidgets.filter((widget) => widget.size === 'small');
+		return wideScreen.current && large.length > 0 && small.length > 0 ? [large, small] : null;
+	});
+
 	function widgetClass(key: TodayWidgetKey, size: 'small' | 'large'): string {
 		const hasContent = widgetHasContent(key);
-		const span = size === 'large' && hasContent ? 'md:col-span-2 xl:col-span-2' : 'md:col-span-1';
+		const span = widgetColumns ? '' : size === 'large' && hasContent ? 'md:col-span-2 xl:col-span-2' : 'md:col-span-1';
 		return `min-w-0 ${hasContent ? 'p-4 sm:p-5' : 'p-3 sm:p-4'} ${span}`;
 	}
 
@@ -326,11 +335,250 @@
 	<meta name="description" content={$t('A short view of what needs attention across your household today.')} />
 </svelte:head>
 
+{#snippet widgetCard(widget: TodayLayoutEntry)}
+	{#if widget.key === 'due' && dashboard?.cards.due}
+		<Card as="section" variant="surface" class={widgetClass(widget.key, widget.size)} aria-labelledby="today-due-heading">
+			<header class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+				<h2 id="today-due-heading" class="text-lg font-semibold text-ink">{$t('Due')}</h2>
+			</header>
+			{#if dashboard.cards.due.tasks.length === 0 && dashboard?.cards.due.reminders.length === 0}
+				<a href="/modules/tasks" class="mt-1 inline-flex min-h-8 items-center gap-2 text-sm text-ink-muted transition-colors hover:text-accent-ink">
+					{$t('Nothing is due this week')}<ArrowRight aria-hidden="true" class="size-4 shrink-0" />
+				</a>
+			{:else}
+				<ul class="mt-3 divide-y divide-line">
+					{#each dashboard.cards.due.tasks as task (task.id)}
+						<li class="flex items-start gap-2 py-2 first:pt-0 last:pb-0 sm:gap-3">
+							{#if task.can_complete}
+								<TaskCheck
+									title={task.title}
+									disabled={savingTaskId === task.id}
+									onclick={() => void completeTask(task)}
+								/>
+							{:else}
+								<span aria-hidden="true" class="size-11 shrink-0"></span>
+							{/if}
+							<a href="/modules/tasks" class="min-w-0 flex-1 break-words rounded-md py-2 text-sm font-medium leading-5 text-ink hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
+								{task.title}
+								<span class="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs font-normal tabular-nums">
+									<span class={dueStateClass(task.due_state)}>{dueStateLabel(task.due_state)}</span>
+									{#if task.due_at}<time datetime={task.due_at} class="text-ink-muted">{formatDateTime(task.due_at)}</time>{/if}
+								</span>
+							</a>
+						</li>
+					{/each}
+					{#each dashboard.cards.due.reminders as reminder (reminder.id)}
+						<li class="border-t border-line py-2 first:border-0">
+							<a href={reminder.href} class="flex min-h-11 items-start gap-3 rounded-md py-2 text-sm text-ink hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
+								<span aria-hidden="true" class="mt-1.5 size-2 shrink-0 rounded-full {reminder.due_state === 'overdue' ? 'bg-danger' : reminder.due_state === 'today' ? 'bg-accent' : 'bg-line-strong'}"></span>
+								<span class="min-w-0 flex-1 break-words">{reminder.title}<span class="mt-1 block text-xs text-ink-muted"><span class={dueStateClass(reminder.due_state)}>{dueStateLabel(reminder.due_state)}</span> · <time datetime={reminder.due_on}>{formatDate(reminder.due_on)}</time></span></span>
+							</a>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</Card>
+	{:else if widget.key === 'meals' && dashboard?.cards.meals}
+		<Card as="section" variant="surface" class={widgetClass(widget.key, widget.size)} aria-labelledby="today-meals-heading">
+			<header class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+				<h2 id="today-meals-heading" class="text-lg font-semibold text-ink">{$t('Meals today')}</h2>
+				<Button href="/modules/meal_planning" size="small" variant="ghost">{$t('Meal plan')}</Button>
+			</header>
+			{#if dashboard.cards.meals.slots.length === 0}
+				<a href="/modules/meal_planning" class="mt-1 inline-flex min-h-8 items-center gap-2 text-sm text-ink-muted transition-colors hover:text-accent-ink">
+					{$t('No meals are planned today')}<ArrowRight aria-hidden="true" class="size-4 shrink-0" />
+				</a>
+			{:else}
+				<ul class="mt-3 divide-y divide-line">
+					{#each dashboard.cards.meals.slots as meal (meal.id)}
+						<li class="flex flex-wrap items-start gap-x-3 gap-y-1 py-3 first:pt-0 last:pb-0">
+							<span class="w-16 shrink-0 pt-0.5 text-xs text-ink-muted">{$t(meal.meal_type)}</span>
+							<a href="/modules/meal_planning" class="min-w-24 flex-1 break-words rounded-md text-sm font-medium leading-5 text-ink hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
+								{#if nextMealId === meal.id}<span class="mb-1 block text-xs font-medium text-accent-ink">{$t('Next meal')}</span>{/if}
+								{meal.dish_label}
+							</a>
+							{#if meal.can_edit}<span class="shrink-0 text-right text-xs tabular-nums text-ink-muted">{formatNumber(meal.servings, { locale: $numberLocale })} {$t('servings')}</span>{/if}
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</Card>
+	{:else if widget.key === 'shopping' && dashboard?.cards.shopping}
+		<Card as="section" variant="surface" class={widgetClass(widget.key, widget.size)} aria-labelledby="today-shopping-heading">
+			<header class="flex flex-wrap items-center justify-between gap-3">
+				<h2 id="today-shopping-heading" class="text-lg font-semibold text-ink">{$t('Shopping')}</h2>
+				{#if dashboard.cards.shopping.lists.length > 1}
+					<label class="sr-only" for="today-shopping-list">{$t('Active shopping list')}</label>
+					<NativeSelect.Root
+						id="today-shopping-list"
+						variant="soft"
+						bind:value={activeListId}
+						onchange={() => void loadDashboard(Number(activeListId))}
+						class="min-h-11 max-w-52 text-sm"
+					>
+						{#each dashboard.cards.shopping.lists as list (list.id)}<NativeSelect.Option value={String(list.id)}>{list.name}</NativeSelect.Option>{/each}
+					</NativeSelect.Root>
+				{:else if dashboard.cards.shopping.active_list}
+					<span class="min-w-0 break-words text-sm text-ink-muted">{dashboard.cards.shopping.active_list.name}</span>
+				{/if}
+			</header>
+			{#if dashboard.cards.shopping.active_list}
+				{#if shoppingCount > 0}
+					<div class="mt-3 flex items-baseline gap-2">
+						<span class="text-3xl font-semibold tabular-nums leading-none text-ink">{formatNumber(shoppingCount, { locale: $numberLocale })}</span>
+						<span class="text-sm text-ink-muted">{$t(shoppingCount === 1 ? 'open item' : 'open items')}</span>
+					</div>
+					<ul class="mt-3 divide-y divide-line">
+						{#each dashboard.cards.shopping.items.slice(0, 8) as item (item.id)}
+							<li class="flex min-h-12 items-center gap-2 py-1.5 sm:gap-3">
+								<label class="grid size-11 shrink-0 cursor-pointer place-items-center">
+									<Checkbox.Root
+										checked={false}
+										disabled={!item.can_edit || savingItemId === item.id}
+										onCheckedChange={(checked) => void checkItem(item, checked)}
+										aria-label={$t('Check off {item}', { item: item.name })}
+										class="size-5 shrink-0 border-line-strong bg-page text-accent-ink data-checked:border-accent data-checked:bg-accent data-checked:text-on-accent"
+									/>
+								</label>
+								<span class="min-w-0 flex-1 break-words text-sm text-ink">{item.name}</span>
+								{#if item.quantity && item.unit}<span class="shrink-0 text-right text-xs tabular-nums text-ink-muted">{formatMeasurement(item.quantity, item.unit)} {unitLabel(item.unit, $uiLanguage)}</span>{/if}
+							</li>
+						{/each}
+					</ul>
+				{:else}
+					<a href="/modules/shopping" class="mt-1 inline-flex min-h-8 items-center gap-2 text-sm text-ink-muted transition-colors hover:text-accent-ink">
+						{$t('Nothing to buy')}<ArrowRight aria-hidden="true" class="size-4 shrink-0" />
+					</a>
+				{/if}
+			{:else}
+				<a href="/modules/shopping" class="mt-1 inline-flex min-h-8 items-center gap-2 text-sm text-ink-muted transition-colors hover:text-accent-ink">
+					{$t('Create a shopping list')}<ArrowRight aria-hidden="true" class="size-4 shrink-0" />
+				</a>
+			{/if}
+		</Card>
+	{:else if widget.key === 'pantry' && dashboard?.cards.pantry}
+		<Card as="section" variant="surface" class={widgetClass(widget.key, widget.size)} aria-labelledby="today-pantry-heading">
+			<header class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+				<h2 id="today-pantry-heading" class="text-lg font-semibold text-ink">{$t('Expiring soon')}</h2>
+				<Button href="/modules/pantry" size="small" variant="ghost">{$t('Pantry')}</Button>
+			</header>
+			{#if dashboard.cards.pantry.items.length === 0}
+				<a href="/modules/pantry" class="mt-1 inline-flex min-h-8 items-center gap-2 text-sm text-ink-muted transition-colors hover:text-accent-ink">
+					{$t('No pantry items expire soon')}<ArrowRight aria-hidden="true" class="size-4 shrink-0" />
+				</a>
+			{:else}
+				<ul class="mt-3 divide-y divide-line">
+					{#each dashboard.cards.pantry.items.slice(0, 8) as item (item.id)}
+						<li class="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+							<span class="min-w-0 flex-1 break-words text-sm font-medium text-ink">{item.name}</span>
+							{#if item.best_before_on}
+								<time
+									datetime={item.best_before_on}
+									aria-label={$t('Expires on {date}', { date: formatDate(item.best_before_on) })}
+									class="shrink-0 text-xs tabular-nums text-ink-muted"
+								>{expiryText(item.best_before_on)}</time>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</Card>
+	{:else if widget.key === 'readings' && dashboard?.cards.readings}
+		<Card as="section" variant="surface" class={widgetClass(widget.key, widget.size)} aria-labelledby="today-readings-heading">
+			<header class="flex flex-wrap items-center justify-between gap-3">
+				<h2 id="today-readings-heading" class="text-lg font-semibold text-ink">{$t('Latest readings')}</h2>
+				<div class="flex flex-wrap gap-2">
+					{#if dashboard.cards.readings.can_add_utility}<Button href="/modules/utilities?new=reading" size="small" variant="secondary">{$t('Add meter reading')}</Button>{/if}
+					{#if dashboard.cards.readings.can_add_vehicle}<Button href="/modules/vehicles?new=odometer" size="small" variant="secondary">{$t('Add odometer reading')}</Button>{/if}
+				</div>
+			</header>
+			{#if (dashboard.cards.readings.utilities?.length ?? 0) + (dashboard.cards.readings.vehicles?.length ?? 0) === 0}
+				<a href={dashboard.cards.readings.can_add_utility ? '/modules/utilities' : '/modules/vehicles'} class="mt-1 inline-flex min-h-8 items-center gap-2 text-sm text-ink-muted transition-colors hover:text-accent-ink">
+					{$t('No readings have been recorded yet.')}<ArrowRight aria-hidden="true" class="size-4 shrink-0" />
+				</a>
+			{:else}
+				<ul class="mt-3 grid gap-x-4 sm:grid-cols-2">
+					{#each dashboard.cards.readings.utilities ?? [] as reading (reading.id)}
+						<li class="min-w-0 border-t border-line py-3 first:border-0 sm:border-0">
+							<a href={'/modules/utilities/' + reading.meter_id} class="group block min-w-0 rounded-lg p-2 transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
+								<div class="flex min-w-0 flex-wrap items-start gap-3">
+									<span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-xl {utilityTileClass(reading.meter_id)}">
+										{#if utilityType(reading.meter_id) === 'electricity'}<Zap class="size-5" />{:else if utilityType(reading.meter_id) === 'gas'}<Flame class="size-5" />{:else if utilityType(reading.meter_id) === 'water'}<Droplets class="size-5" />{:else}<Activity class="size-5" />{/if}
+									</span>
+									<div class="min-w-24 flex-1">
+										<span class="block break-words text-sm font-medium text-ink">{reading.meter_name}</span>
+										<span class="mt-1 block text-2xl font-semibold leading-tight tabular-nums text-ink">{formatMeasurement(reading.value, reading.unit)} <span class="text-sm font-normal text-ink-muted">{reading.unit}</span></span>
+										{#if (reading.trend?.length ?? 0) > 1}
+											<Sparkline values={trendValues(reading)} area={utilityArea(reading.meter_id)} label={$t('Trend for {name}', { name: reading.meter_name })} class="mt-2 h-7 max-w-40" />
+										{/if}
+										<time datetime={reading.reading_date} class="mt-1 block text-xs tabular-nums text-ink-muted">{formatDate(reading.reading_date)}</time>
+									</div>
+								</div>
+							</a>
+						</li>
+					{/each}
+					{#each dashboard.cards.readings.vehicles ?? [] as reading (reading.vehicle_id)}
+						<li class="min-w-0 border-t border-line py-3 first:border-0 sm:border-0">
+							<a href={'/modules/vehicles/' + reading.vehicle_id} class="group block min-w-0 rounded-lg p-2 transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
+								<div class="flex min-w-0 flex-wrap items-start gap-3">
+									<span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-xl bg-area-home-mobility-tint text-area-home-mobility">
+										<CarFront class="size-5" />
+									</span>
+									<div class="min-w-24 flex-1">
+										<span class="block break-words text-sm font-medium text-ink">{reading.vehicle_name}</span>
+										<span class="mt-1 block text-2xl font-semibold leading-tight tabular-nums text-ink">{formatMeasurement(reading.value, reading.unit)} <span class="text-sm font-normal text-ink-muted">{reading.unit}</span></span>
+										<time datetime={reading.reading_date} class="mt-1 block text-xs tabular-nums text-ink-muted">{formatDate(reading.reading_date)}</time>
+									</div>
+								</div>
+							</a>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</Card>
+	{:else if widget.key === 'analytics' && dashboard?.cards.analytics?.widgets.length}
+		<Card as="section" variant="surface" class={widgetClass(widget.key, widget.size)} aria-labelledby="today-analytics-heading">
+			<header class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+				<div class="min-w-0">
+					<h2 id="today-analytics-heading" class="text-lg font-semibold text-ink">{$t('Pinned analytics')}</h2>
+					<p class="mt-1 text-sm text-ink-muted">{$t('Charts you have saved to your private dashboard.')}</p>
+				</div>
+				<Button href="/modules/analytics" size="small" variant="ghost">{$t('Open Analytics')}</Button>
+			</header>
+			<div class="mt-3 grid gap-3 sm:grid-cols-2 {widget.size === 'large' && (dashboard.cards.analytics.widgets.length % 3 === 0) ? 'xl:grid-cols-3' : ''}">
+				{#each dashboard.cards.analytics.widgets.slice(0, 6) as analytic (analytic.id)}
+					<a href="/modules/analytics" class="min-w-0 rounded-xl border border-line bg-page p-3 transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
+						<span class="block break-words text-sm font-medium text-ink">{analytic.title}</span>
+						<span class="mt-1 block text-xs text-ink-muted">{$t(analyticsRanges.find((range) => range.value === analytic.range_key)?.label ?? 'Last 30 days')} · {$t(analytic.measure_key === 'change' ? 'Change between readings' : 'Recorded value')}</span>
+						{#if analytic.series.length === 0}
+							<EmptyState variant="compact" title={$t('No visible values')} class="mt-3" />
+						{:else}
+							<ul class="mt-3 divide-y divide-line">
+								{#each analytic.series.slice(0, 2) as series (series.label)}
+									<li class="min-w-0 py-2 first:pt-0 last:pb-0">
+										<div class="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+											{#if series.label !== series.unit}<span class="min-w-0 break-words text-xs text-ink-secondary">{series.label}</span>{/if}
+											<span class="shrink-0 text-sm font-medium tabular-nums text-ink">{formatMeasurement(series.total, series.unit)} {series.unit}</span>
+										</div>
+										{#if series.values.length > 1}
+											<Sparkline values={analyticsValues(series.values)} area="data" label={$t('Trend for {name}', { name: series.label })} class="mt-2 h-7 w-full" />
+										{/if}
+									</li>
+								{/each}
+							</ul>
+						{/if}
+					</a>
+				{/each}
+			</div>
+		</Card>
+	{/if}
+{/snippet}
+
 <section class="mx-auto max-w-screen-xl">
 	<header class="flex items-start justify-between gap-4">
 		<div class="min-w-0">
 			<h1 class="text-3xl font-semibold leading-tight text-ink sm:text-4xl">{greeting}</h1>
-			<time datetime={todayDate} class="mt-1 block text-sm text-ink-muted">{formatDate(todayDate)}</time>
+			<time datetime={todayDate} class="mt-1 block text-sm text-ink-muted">{formatDate(todayDate, { weekday: 'long', day: 'numeric', month: 'long' })}</time>
 			{#if dashboard}
 				<p class="mt-4 max-w-3xl text-base leading-7 text-ink-secondary">{attentionSummary}</p>
 			{:else if loading}
@@ -415,245 +663,18 @@
 		{#if visibleWidgets.length === 0 && layout.some((entry) => entry.hidden)}
 			<EmptyState variant="compact" title={$t('No widgets are visible.')} class="mt-6" />
 		{/if}
-		<div class="mt-6 grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
-			{#each visibleWidgets as widget (widget.key)}
-				{#if widget.key === 'due' && dashboard.cards.due}
-					<Card as="section" variant="surface" class={widgetClass(widget.key, widget.size)} aria-labelledby="today-due-heading">
-						<header class="flex items-center justify-between gap-3">
-							<h2 id="today-due-heading" class="text-lg font-semibold text-ink">{$t('Due')}</h2>
-						</header>
-						{#if dashboard.cards.due.tasks.length === 0 && dashboard.cards.due.reminders.length === 0}
-							<a href="/modules/tasks" class="mt-1 inline-flex min-h-8 items-center gap-2 text-sm text-ink-muted transition-colors hover:text-accent-ink">
-								{$t('Nothing is due this week')}<ArrowRight aria-hidden="true" class="size-4 shrink-0" />
-							</a>
-						{:else}
-							<ul class="mt-3 divide-y divide-line">
-								{#each dashboard.cards.due.tasks as task (task.id)}
-									<li class="flex items-start gap-2 py-2 first:pt-0 last:pb-0 sm:gap-3">
-										{#if task.can_complete}
-											<TaskCheck
-												title={task.title}
-												disabled={savingTaskId === task.id}
-												onclick={() => void completeTask(task)}
-											/>
-										{:else}
-											<span aria-hidden="true" class="size-11 shrink-0"></span>
-										{/if}
-										<a href="/modules/tasks" class="min-w-0 flex-1 break-words rounded-md py-2 text-sm font-medium leading-5 text-ink hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
-											{task.title}
-											<span class="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs font-normal tabular-nums">
-												<span class={dueStateClass(task.due_state)}>{dueStateLabel(task.due_state)}</span>
-												{#if task.due_at}<time datetime={task.due_at} class="text-ink-muted">{formatDateTime(task.due_at)}</time>{/if}
-											</span>
-										</a>
-									</li>
-								{/each}
-								{#each dashboard.cards.due.reminders as reminder (reminder.id)}
-									<li class="border-t border-line py-2 first:border-0">
-										<a href={reminder.href} class="flex min-h-11 items-start gap-3 rounded-md py-2 text-sm text-ink hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
-											<span aria-hidden="true" class="mt-1.5 size-2 shrink-0 rounded-full {reminder.due_state === 'overdue' ? 'bg-danger' : reminder.due_state === 'today' ? 'bg-accent' : 'bg-line-strong'}"></span>
-											<span class="min-w-0 flex-1 break-words">{reminder.title}<span class="mt-1 block text-xs text-ink-muted"><span class={dueStateClass(reminder.due_state)}>{dueStateLabel(reminder.due_state)}</span> · <time datetime={reminder.due_on}>{formatDate(reminder.due_on)}</time></span></span>
-										</a>
-									</li>
-								{/each}
-							</ul>
-						{/if}
-					</Card>
-				{:else if widget.key === 'meals' && dashboard.cards.meals}
-					<Card as="section" variant="surface" class={widgetClass(widget.key, widget.size)} aria-labelledby="today-meals-heading">
-						<header class="flex items-center justify-between gap-3">
-							<h2 id="today-meals-heading" class="text-lg font-semibold text-ink">{$t('Meals today')}</h2>
-							<Button href="/modules/meal_planning" size="small" variant="ghost">{$t('Meal plan')}</Button>
-						</header>
-						{#if dashboard.cards.meals.slots.length === 0}
-							<a href="/modules/meal_planning" class="mt-1 inline-flex min-h-8 items-center gap-2 text-sm text-ink-muted transition-colors hover:text-accent-ink">
-								{$t('No meals are planned today')}<ArrowRight aria-hidden="true" class="size-4 shrink-0" />
-							</a>
-						{:else}
-							<ul class="mt-3 divide-y divide-line">
-								{#each dashboard.cards.meals.slots as meal (meal.id)}
-									<li class="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-										<span class="w-16 shrink-0 pt-0.5 text-xs text-ink-muted">{$t(meal.meal_type)}</span>
-										<a href="/modules/meal_planning" class="min-w-0 flex-1 break-words rounded-md text-sm font-medium leading-5 text-ink hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
-											{#if nextMealId === meal.id}<span class="mb-1 block text-xs font-medium text-accent-ink">{$t('Next meal')}</span>{/if}
-											{meal.dish_label}
-										</a>
-										{#if meal.can_edit}<span class="shrink-0 text-right text-xs tabular-nums text-ink-muted">{formatNumber(meal.servings, { locale: $numberLocale })} {$t('servings')}</span>{/if}
-									</li>
-								{/each}
-							</ul>
-						{/if}
-					</Card>
-				{:else if widget.key === 'shopping' && dashboard.cards.shopping}
-					<Card as="section" variant="surface" class={widgetClass(widget.key, widget.size)} aria-labelledby="today-shopping-heading">
-						<header class="flex flex-wrap items-center justify-between gap-3">
-							<h2 id="today-shopping-heading" class="text-lg font-semibold text-ink">{$t('Shopping')}</h2>
-							{#if dashboard.cards.shopping.lists.length > 1}
-								<label class="sr-only" for="today-shopping-list">{$t('Active shopping list')}</label>
-								<NativeSelect.Root
-									id="today-shopping-list"
-									variant="soft"
-									bind:value={activeListId}
-									onchange={() => void loadDashboard(Number(activeListId))}
-									class="min-h-11 max-w-52 text-sm"
-								>
-									{#each dashboard.cards.shopping.lists as list (list.id)}<NativeSelect.Option value={String(list.id)}>{list.name}</NativeSelect.Option>{/each}
-								</NativeSelect.Root>
-							{:else if dashboard.cards.shopping.active_list}
-								<span class="min-w-0 break-words text-sm text-ink-muted">{dashboard.cards.shopping.active_list.name}</span>
-							{/if}
-						</header>
-						{#if dashboard.cards.shopping.active_list}
-							{#if shoppingCount > 0}
-								<div class="mt-3 flex items-baseline gap-2">
-									<span class="text-3xl font-semibold tabular-nums leading-none text-ink">{formatNumber(shoppingCount, { locale: $numberLocale })}</span>
-									<span class="text-sm text-ink-muted">{$t(shoppingCount === 1 ? 'open item' : 'open items')}</span>
-								</div>
-								<ul class="mt-3 divide-y divide-line">
-									{#each dashboard.cards.shopping.items.slice(0, 8) as item (item.id)}
-										<li class="flex min-h-12 items-center gap-2 py-1.5 sm:gap-3">
-											<label class="grid size-11 shrink-0 cursor-pointer place-items-center">
-												<Checkbox.Root
-													checked={false}
-													disabled={!item.can_edit || savingItemId === item.id}
-													onCheckedChange={(checked) => void checkItem(item, checked)}
-													aria-label={$t('Check off {item}', { item: item.name })}
-													class="size-5 shrink-0 border-line-strong bg-page text-accent-ink data-checked:border-accent data-checked:bg-accent data-checked:text-on-accent"
-												/>
-											</label>
-											<span class="min-w-0 flex-1 break-words text-sm text-ink">{item.name}</span>
-											{#if item.quantity && item.unit}<span class="shrink-0 text-right text-xs tabular-nums text-ink-muted">{formatMeasurement(item.quantity, item.unit)} {unitLabel(item.unit, $uiLanguage)}</span>{/if}
-										</li>
-									{/each}
-								</ul>
-							{:else}
-								<a href="/modules/shopping" class="mt-1 inline-flex min-h-8 items-center gap-2 text-sm text-ink-muted transition-colors hover:text-accent-ink">
-									{$t('Nothing to buy')}<ArrowRight aria-hidden="true" class="size-4 shrink-0" />
-								</a>
-							{/if}
-						{:else}
-							<a href="/modules/shopping" class="mt-1 inline-flex min-h-8 items-center gap-2 text-sm text-ink-muted transition-colors hover:text-accent-ink">
-								{$t('Create a shopping list')}<ArrowRight aria-hidden="true" class="size-4 shrink-0" />
-							</a>
-						{/if}
-					</Card>
-				{:else if widget.key === 'pantry' && dashboard.cards.pantry}
-					<Card as="section" variant="surface" class={widgetClass(widget.key, widget.size)} aria-labelledby="today-pantry-heading">
-						<header class="flex items-center justify-between gap-3">
-							<h2 id="today-pantry-heading" class="text-lg font-semibold text-ink">{$t('Expiring soon')}</h2>
-							<Button href="/modules/pantry" size="small" variant="ghost">{$t('Pantry')}</Button>
-						</header>
-						{#if dashboard.cards.pantry.items.length === 0}
-							<a href="/modules/pantry" class="mt-1 inline-flex min-h-8 items-center gap-2 text-sm text-ink-muted transition-colors hover:text-accent-ink">
-								{$t('No pantry items expire soon')}<ArrowRight aria-hidden="true" class="size-4 shrink-0" />
-							</a>
-						{:else}
-							<ul class="mt-3 divide-y divide-line">
-								{#each dashboard.cards.pantry.items.slice(0, 8) as item (item.id)}
-									<li class="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-										<span class="min-w-0 flex-1 break-words text-sm font-medium text-ink">{item.name}</span>
-										{#if item.best_before_on}
-											<time
-												datetime={item.best_before_on}
-												aria-label={$t('Expires on {date}', { date: formatDate(item.best_before_on) })}
-												class="shrink-0 text-xs tabular-nums text-ink-muted"
-											>{expiryText(item.best_before_on)}</time>
-										{/if}
-									</li>
-								{/each}
-							</ul>
-						{/if}
-					</Card>
-				{:else if widget.key === 'readings' && dashboard.cards.readings}
-					<Card as="section" variant="surface" class={widgetClass(widget.key, widget.size)} aria-labelledby="today-readings-heading">
-						<header class="flex flex-wrap items-center justify-between gap-3">
-							<h2 id="today-readings-heading" class="text-lg font-semibold text-ink">{$t('Latest readings')}</h2>
-							<div class="flex flex-wrap gap-2">
-								{#if dashboard.cards.readings.can_add_utility}<Button href="/modules/utilities?new=reading" size="small" variant="secondary">{$t('Add meter reading')}</Button>{/if}
-								{#if dashboard.cards.readings.can_add_vehicle}<Button href="/modules/vehicles?new=odometer" size="small" variant="secondary">{$t('Add odometer reading')}</Button>{/if}
-							</div>
-						</header>
-						{#if (dashboard.cards.readings.utilities?.length ?? 0) + (dashboard.cards.readings.vehicles?.length ?? 0) === 0}
-							<a href={dashboard.cards.readings.can_add_utility ? '/modules/utilities' : '/modules/vehicles'} class="mt-1 inline-flex min-h-8 items-center gap-2 text-sm text-ink-muted transition-colors hover:text-accent-ink">
-								{$t('No readings have been recorded yet.')}<ArrowRight aria-hidden="true" class="size-4 shrink-0" />
-							</a>
-						{:else}
-							<ul class="mt-3 grid gap-x-4 sm:grid-cols-2">
-								{#each dashboard.cards.readings.utilities ?? [] as reading (reading.id)}
-									<li class="min-w-0 border-t border-line py-3 first:border-0">
-										<a href={'/modules/utilities/' + reading.meter_id} class="group block min-w-0 rounded-lg p-2 transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
-											<div class="flex min-w-0 items-start gap-3">
-												<span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-xl {utilityTileClass(reading.meter_id)}">
-													{#if utilityType(reading.meter_id) === 'electricity'}<Zap class="size-5" />{:else if utilityType(reading.meter_id) === 'gas'}<Flame class="size-5" />{:else if utilityType(reading.meter_id) === 'water'}<Droplets class="size-5" />{:else}<Activity class="size-5" />{/if}
-												</span>
-												<div class="min-w-0 flex-1">
-													<span class="block break-words text-sm font-medium text-ink">{reading.meter_name}</span>
-													<span class="mt-1 block text-2xl font-semibold leading-tight tabular-nums text-ink">{formatMeasurement(reading.value, reading.unit)} <span class="text-sm font-normal text-ink-muted">{reading.unit}</span></span>
-													{#if (reading.trend?.length ?? 0) > 1}
-														<Sparkline values={trendValues(reading)} area={utilityArea(reading.meter_id)} label={$t('Trend for {name}', { name: reading.meter_name })} class="mt-2 h-7 max-w-40" />
-													{/if}
-													<time datetime={reading.reading_date} class="mt-1 block text-xs tabular-nums text-ink-muted">{formatDate(reading.reading_date)}</time>
-												</div>
-											</div>
-										</a>
-									</li>
-								{/each}
-								{#each dashboard.cards.readings.vehicles ?? [] as reading (reading.vehicle_id)}
-									<li class="min-w-0 border-t border-line py-3 first:border-0">
-										<a href={'/modules/vehicles/' + reading.vehicle_id} class="group block min-w-0 rounded-lg p-2 transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
-											<div class="flex min-w-0 items-start gap-3">
-												<span aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-xl bg-area-home-mobility-tint text-area-home-mobility">
-													<CarFront class="size-5" />
-												</span>
-												<div class="min-w-0 flex-1">
-													<span class="block break-words text-sm font-medium text-ink">{reading.vehicle_name}</span>
-													<span class="mt-1 block text-2xl font-semibold leading-tight tabular-nums text-ink">{formatMeasurement(reading.value, reading.unit)} <span class="text-sm font-normal text-ink-muted">{reading.unit}</span></span>
-													<time datetime={reading.reading_date} class="mt-1 block text-xs tabular-nums text-ink-muted">{formatDate(reading.reading_date)}</time>
-												</div>
-											</div>
-										</a>
-									</li>
-								{/each}
-							</ul>
-						{/if}
-					</Card>
-				{:else if widget.key === 'analytics' && dashboard.cards.analytics?.widgets.length}
-					<Card as="section" variant="surface" class={widgetClass(widget.key, widget.size)} aria-labelledby="today-analytics-heading">
-						<header class="flex items-center justify-between gap-3">
-							<div class="min-w-0">
-								<h2 id="today-analytics-heading" class="text-lg font-semibold text-ink">{$t('Pinned analytics')}</h2>
-								<p class="mt-1 text-sm text-ink-muted">{$t('Charts you have saved to your private dashboard.')}</p>
-							</div>
-							<Button href="/modules/analytics" size="small" variant="ghost">{$t('Open Analytics')}</Button>
-						</header>
-						<div class="mt-3 grid gap-3 sm:grid-cols-2 {widget.size === 'large' ? 'xl:grid-cols-3' : ''}">
-							{#each dashboard.cards.analytics.widgets.slice(0, 6) as analytic (analytic.id)}
-								<a href="/modules/analytics" class="min-w-0 rounded-xl border border-line bg-page p-3 transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">
-									<span class="block break-words text-sm font-medium text-ink">{analytic.title}</span>
-									<span class="mt-1 block text-xs text-ink-muted">{$t(analyticsRanges.find((range) => range.value === analytic.range_key)?.label ?? 'Last 30 days')} · {$t(analytic.measure_key === 'change' ? 'Change between readings' : 'Recorded value')}</span>
-									{#if analytic.series.length === 0}
-										<EmptyState variant="compact" title={$t('No visible values')} class="mt-3" />
-									{:else}
-										<ul class="mt-3 divide-y divide-line">
-											{#each analytic.series.slice(0, 2) as series (series.label)}
-												<li class="min-w-0 py-2 first:pt-0 last:pb-0">
-													<div class="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-														<span class="min-w-0 break-words text-xs text-ink-secondary">{series.label}</span>
-														<span class="shrink-0 text-sm font-medium tabular-nums text-ink">{formatMeasurement(series.total, series.unit)} {series.unit}</span>
-													</div>
-													{#if series.values.length > 1}
-														<Sparkline values={analyticsValues(series.values)} area="data" label={$t('Trend for {name}', { name: series.label })} class="mt-2 h-7 w-full" />
-													{/if}
-												</li>
-											{/each}
-										</ul>
-									{/if}
-								</a>
-							{/each}
-						</div>
-					</Card>
-				{/if}
-			{/each}
-		</div>
+		{#if widgetColumns}
+			<div class="mt-6 grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4">
+				{#each widgetColumns as column, index (index)}
+					<div class="grid min-w-0 gap-4">
+						{#each column as widget (widget.key)}{@render widgetCard(widget)}{/each}
+					</div>
+				{/each}
+			</div>
+		{:else}
+			<div class="mt-6 grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+				{#each visibleWidgets as widget (widget.key)}{@render widgetCard(widget)}{/each}
+			</div>
+		{/if}
 	{/if}
 </section>

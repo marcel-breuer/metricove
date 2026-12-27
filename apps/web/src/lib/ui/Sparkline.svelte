@@ -38,6 +38,7 @@
 		fill: none;
 		stroke: var(--chart-color);
 		stroke-width: 2;
+		vector-effect: non-scaling-stroke;
 		stroke-linecap: round;
 		stroke-linejoin: round;
 	}

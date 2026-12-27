@@ -109,7 +109,6 @@ const german: Record<string, string> = {
 	'Trend for {name}': 'Verlauf für {name}', 'Expires on {date}': 'Läuft am {date} ab', 'Utility meters could not be loaded.': 'Zähler konnten nicht geladen werden.',
 	'in {count} days': 'in {count} Tagen', 'Tomorrow': 'Morgen',
 	'Choose which cards appear and how they are arranged.': 'Wähle die angezeigten Karten und ihre Reihenfolge.',
-	'Mark {task} complete': 'Aufgabe {task} erledigen',
 	'First steps': 'Erste Schritte', 'Your household is ready for its first entries': 'Dein Haushalt ist bereit für die ersten Einträge.',
 	'Choose one place to begin. Your private records remain visible only to you.': 'Wähle einen Bereich für den Anfang. Deine privaten Einträge bleiben nur für dich sichtbar.',
 	'Ask an administrator to enable a household module and grant you access.': 'Bitte eine Administration, ein Haushaltsmodul zu aktivieren und dir Zugriff zu geben.',
