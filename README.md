@@ -11,6 +11,19 @@ Each installation serves one household and keeps its own database. You choose wh
 > [!NOTE]
 > Metricove is in active development before version 1.0. Back up your data before every upgrade.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
+  <img src="docs/images/overview-light.png" alt="Metricove overview page with due tasks, today's meals, a shopping list, and the latest water, gas, electricity, and odometer readings">
+</picture>
+
+## Screenshots
+
+| Utilities | Meal planning | Tasks |
+| --- | --- | --- |
+| [![Electricity meter page with the latest usage and a bar chart of consumption over twelve months](docs/images/utilities.png)](docs/images/utilities.png) | [![Weekly meal plan with breakfast, lunch, and dinner for each day](docs/images/meal-planning.png)](docs/images/meal-planning.png) | [![Household task list with due dates, priorities, assignees, and recurring chores](docs/images/tasks.png)](docs/images/tasks.png) |
+
+All screenshots show demo data.
+
 ## Modules
 
 | Module | Current capabilities |
