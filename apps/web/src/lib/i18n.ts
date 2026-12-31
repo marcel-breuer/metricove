@@ -1546,6 +1546,7 @@ Object.assign(routeGerman, {
 	'No forecast available.': 'Keine Prognose verfügbar.',
 	'Consumption between readings is spread evenly across the days.': 'Der Verbrauch zwischen zwei Messungen wird gleichmäßig auf die Tage verteilt.',
 	'Two readings are needed to show monthly consumption.': 'Für den Monatsverbrauch sind zwei Messungen erforderlich.',
+	'No monthly consumption is available for the last 12 months.': 'Für die letzten 12 Monate ist kein Monatsverbrauch verfügbar.',
 	'Monthly consumption history': 'Monatsverbrauch im Zeitverlauf',
 	'Measured': 'Gemessen', 'Forecast': 'Prognose',
 	'Consumption by calendar month.': 'Verbrauch nach Kalendermonat.',

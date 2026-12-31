@@ -431,7 +431,7 @@
 						<p class="mt-1 text-sm text-ink-secondary">{monthlySummary()}</p>
 					</div>
 				{:else}
-					<div id="monthly-consumption-heading" class="min-w-0 flex-1"><EmptyState title="Two readings are needed to show monthly consumption." variant="compact" /></div>
+					<div id="monthly-consumption-heading" class="min-w-0 flex-1"><EmptyState title={readings.length < 2 ? 'Two readings are needed to show monthly consumption.' : 'No monthly consumption is available for the last 12 months.'} variant="compact" /></div>
 				{/if}
 				{#if alertCount > 0}<p class="text-sm font-medium text-warning">{$t('{count} usage alerts', { count: formatNumber(alertCount) })}</p>{/if}
 			</div>
