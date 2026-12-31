@@ -42,12 +42,65 @@ export type UtilityReadingRevision = {
 	changed_at: string;
 };
 
+export type UtilityMonthlyConsumption = {
+	month: string;
+	consumption: string | null;
+	projected: string | null;
+	measured_days: number;
+	days_in_month: number;
+};
+
+export type UtilityMonthlySummary = {
+	months: UtilityMonthlyConsumption[];
+	average_daily: string | null;
+	average_monthly: string | null;
+};
+
+export type UtilityMonthlyOverview = {
+	month: UtilityMonthlyConsumption | null;
+	previousMonth: UtilityMonthlyConsumption | null;
+	value: string | null;
+	projected: boolean;
+	nextMonthForecast: UtilityMonthlyConsumption | null;
+};
+
+/** Selects the month shown in the meter overview and its adjacent comparisons. */
+export function utilityMonthlyOverview(months: readonly UtilityMonthlyConsumption[], currentMonth: string): UtilityMonthlyOverview {
+	const current = months.find((month) => month.month === currentMonth);
+	const month = current ?? [...months].reverse().find((item) => item.consumption !== null) ?? null;
+	const previousKey = month ? previousCalendarMonth(month.month) : null;
+	const nextKey = nextCalendarMonth(currentMonth);
+	const value = month?.projected ?? month?.consumption ?? null;
+	return {
+		month,
+		previousMonth: previousKey ? months.find((item) => item.month === previousKey) ?? null : null,
+		value,
+		projected: month?.projected !== null && month?.projected !== undefined,
+		nextMonthForecast: months.find((item) => item.month === nextKey && item.projected !== null) ?? null
+	};
+}
+
+function previousCalendarMonth(month: string): string | null {
+	const match = /^(\d{4})-(\d{2})$/.exec(month);
+	if (!match) return null;
+	const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 2, 1));
+	return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function nextCalendarMonth(month: string): string | null {
+	const match = /^(\d{4})-(\d{2})$/.exec(month);
+	if (!match) return null;
+	const date = new Date(Date.UTC(Number(match[1]), Number(match[2]), 1));
+	return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
 export type UtilitiesResponse = {
 	message?: string;
 	meter?: UtilityMeter;
 	meters?: UtilityMeter[];
 	readings?: UtilityReading[];
 	revisions?: UtilityReadingRevision[];
+	monthly?: UtilityMonthlySummary;
 	errors?: Record<string, string[]>;
 };
 

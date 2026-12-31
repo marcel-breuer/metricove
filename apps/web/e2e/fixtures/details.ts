@@ -113,10 +113,21 @@ export const detailResponses: Readonly<Record<string, object>> = {
 			alert_threshold: '100.000', ...dates
 		},
 		readings: [
-			meterReading,
-			{ ...meterReading, id: 2, reading_date: '2026-12-01', value: '1324.000',
-				consumption_since_previous: '84.000', days_since_previous: 30, note: 'Monthly reading.' }
-		]
+			{ ...meterReading, reading_date: '2026-08-01', value: '1200.000' },
+			{ ...meterReading, id: 2, reading_date: '2026-12-31', value: '1324.000',
+				consumption_since_previous: '124.000', days_since_previous: 152, note: 'Monthly reading.' }
+		],
+		monthly: {
+			months: [
+				{ month: '2026-08', consumption: '25.000000', projected: null, measured_days: 31, days_in_month: 31 },
+				{ month: '2026-09', consumption: '25.000000', projected: null, measured_days: 30, days_in_month: 30 },
+				{ month: '2026-10', consumption: '25.000000', projected: null, measured_days: 31, days_in_month: 31 },
+				{ month: '2026-11', consumption: '25.000000', projected: null, measured_days: 30, days_in_month: 30 },
+				{ month: '2026-12', consumption: '24.000000', projected: '24.800000', measured_days: 30, days_in_month: 31 },
+				{ month: '2027-01', consumption: null, projected: '25.600000', measured_days: 0, days_in_month: 31 }
+			],
+			average_daily: '0.819672', average_monthly: '25.600000'
+		}
 	} satisfies UtilitiesResponse,
 	'/api/utilities/meters/1/tariffs': {
 		tariffs: [{ id: 1, valid_from: '2026-10-01', unit_price: '0.3200', base_fee_monthly: '12.00',
