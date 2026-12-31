@@ -13,6 +13,7 @@
 	import Markdown from '#lib/ui/Markdown.svelte';
 	import MarkdownEditor from '#lib/ui/MarkdownEditor.svelte';
 	import PageHeading from '#lib/ui/PageHeading.svelte';
+	import RowActions from '#lib/ui/RowActions.svelte';
 	import RecordTabs from '#lib/ui/RecordTabs.svelte';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import BackLink from '#lib/ui/BackLink.svelte';
@@ -82,6 +83,9 @@
 	let tariffToDelete = $state<UtilityTariff | null>(null);
 	let tariffDeleteOpen = $state(false);
 	let deletingTariff = $state(false);
+	let readingToDelete = $state<UtilityReading | null>(null);
+	let readingDeleteOpen = $state(false);
+	let deletingReading = $state(false);
 	let revisionsByReading = $state<Record<number, UtilityReadingRevision[]>>({});
 	let revisionsLoading = $state<number | null>(null);
 	let revisionErrors = $state<Record<number, boolean>>({});
@@ -326,6 +330,22 @@
 		finally { correcting = false; }
 	}
 
+	async function deleteReading(): Promise<void> {
+		if (!readingToDelete) return;
+		deletingReading = true; error = ''; message = '';
+		try {
+			const token = csrfToken();
+			if (!token) { error = 'Reload this page and try again.'; return; }
+			const response = await fetch(`/api/utilities/readings/${readingToDelete.id}`, { method: 'DELETE', credentials: 'same-origin', headers: { Accept: 'application/json', 'X-XSRF-TOKEN': token } });
+			if (response.status === 401) { await goto('/login'); return; }
+			const result = (await response.json()) as ApiResponse;
+			if (!response.ok) { error = firstError(result) || result.message || 'The reading could not be deleted. Check your connection and try again.'; return; }
+			message = 'Reading deleted. Adjacent consumption has been recalculated.';
+			await loadMeter();
+		} catch { error = 'The reading could not be deleted. Check your connection and try again.'; }
+		finally { deletingReading = false; readingDeleteOpen = false; }
+	}
+
 	async function loadRevisions(readingId: number): Promise<void> {
 		if (revisionsByReading[readingId]) { revisionsByReading = { ...revisionsByReading, [readingId]: [] }; return; }
 		revisionsLoading = readingId;
@@ -468,7 +488,7 @@
 							{#if reading.note}<Markdown class="mt-3 text-sm leading-6 text-ink-secondary" value={reading.note} />{/if}
 							{#if reading.photo_url}<a href={reading.photo_url} target="_blank" rel="noreferrer" class="mt-3 inline-flex rounded-xl bg-surface-subtle p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink"><img src={reading.photo_url} alt={$t('Meter photo for {date}', { date: formatDate(reading.reading_date) })} loading="lazy" class="max-h-36 max-w-48 rounded-md object-cover" /></a>{/if}
 							<div class="mt-4 flex flex-wrap gap-3 border-t border-line pt-3">
-								{#if canEdit}<Button size="small" variant="secondary" type="button" onclick={() => beginCorrection(reading)}>{$t(ACTION_LABELS.edit)}</Button>{/if}
+								{#if reading.can_edit}<RowActions onEdit={() => beginCorrection(reading)} onDelete={() => { readingToDelete = reading; readingDeleteOpen = true; }} />{/if}
 								{#if reading.revision_count > 0}<Button variant="ghost" type="button" onclick={() => void loadRevisions(reading.id)} class="rounded-lg px-2 py-1 text-sm font-medium text-ink-secondary hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-ink">{$t(revisionsByReading[reading.id] ? (revisionsByReading[reading.id].length ? 'Hide correction history' : 'Correction history') : 'Correction history')}</Button>{/if}
 							</div>
 							{#if editingReadingId === reading.id}
@@ -502,6 +522,7 @@
 			</Card>
 		</Tabs.Content>
 		</RecordTabs>
+		{#if readingToDelete}<ConfirmModal bind:open={readingDeleteOpen} title={$t('Delete reading?')} message={$t('Delete this meter reading and its correction history? The neighboring consumption intervals will be recalculated.')} busy={deletingReading} onConfirm={() => void deleteReading()} />{/if}
 		{#if tariffToDelete}<ConfirmModal bind:open={tariffDeleteOpen} title={$t('Delete tariff?')} message={$t('Deleting this tariff changes historical cost calculations for the meter.')} busy={deletingTariff} onConfirm={() => void deleteTariff()} />{/if}
 	</section>
 {:else}
