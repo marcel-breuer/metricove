@@ -8,6 +8,21 @@ Metricove follows Semantic Versioning. Before 1.0.0, releases use `0.MINOR.PATCH
 
 * **import:** remove the Notion food import (the Notion section on `/modules/import`, `POST /api/import/notion/food/preview`, `POST /api/import/notion/food/import`, the `preview_import_notion_recipes` MCP tool and the `import:create` MCP token scope). Recipes and meal plans that were already imported from Notion are kept unchanged, including their `source_system`/`source_id` references and review flags, and stay editable in Recipes and Meal Planning. CSV, CAMT.053 and meter photo imports are unaffected.
 
+## [0.56.0](https://github.com/marcel-breuer/metricove/compare/metricove-v0.55.0...metricove-v0.56.0) (2026-12-31)
+
+
+### Features
+
+* **utilities:** add calendar month consumption and forecast ([2cae4ed](https://github.com/marcel-breuer/metricove/commit/2cae4ed31559ca18bd1368cc68459584c97fedcd))
+* **utilities:** show monthly consumption and forecast ([c5369d2](https://github.com/marcel-breuer/metricove/commit/c5369d28bf8eee65e5a9f275e08bc7202d93dd58))
+* **web:** show monthly utility consumption forecast ([3ea1b35](https://github.com/marcel-breuer/metricove/commit/3ea1b35fb93110e8627c737b468e3f07222fa6d6))
+
+
+### Bug Fixes
+
+* **web:** compare only fully covered months ([dcf2580](https://github.com/marcel-breuer/metricove/commit/dcf2580c3122d7e32144734e0979eecbc00982f0))
+* **web:** explain why monthly consumption is missing ([bf3b6cc](https://github.com/marcel-breuer/metricove/commit/bf3b6cc4591c5133973b19235361c218bcf22865))
+
 ## [0.55.0](https://github.com/marcel-breuer/metricove/compare/metricove-v0.54.4...metricove-v0.55.0) (2026-12-31)
 
 
