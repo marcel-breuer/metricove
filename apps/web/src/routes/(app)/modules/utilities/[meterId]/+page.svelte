@@ -123,6 +123,7 @@
 
 	async function openReadingModal(): Promise<void> {
 		await goto(recordTabUrl(page.url, 'readings'), { replaceState: true });
+		error = '';
 		readingModalOpen = true;
 	}
 
@@ -375,7 +376,7 @@
 			{/snippet}
 		</PageHeading>
 		{#if message}<Notice tone="success" message={message} class="mt-5" />{/if}
-		{#if error}<Notice tone="error" message={error} class="mt-5" />{/if}
+		{#if error && !readingModalOpen}<Notice tone="error" message={error} class="mt-5" />{/if}
 
 		{#if canManage}
 			<Modal bind:open={meterModalOpen} title={$t('Edit meter settings')}>
@@ -442,8 +443,9 @@
 			{#if canCreate}
 				<Modal bind:open={readingModalOpen} title={$t('Add reading')}>
 					<form class="mt-5 space-y-4" onsubmit={saveReading}>
+						{#if error}<Notice tone="error" message={error} />{/if}
 						<label class="block text-sm font-medium text-ink-secondary">{$t("Reading date")}<Input variant="soft" bind:value={readingDate} type="date" required class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink outline-none focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" /></label>
-						<label class="block text-sm font-medium text-ink-secondary">{$t("Cumulative value")} <span class="font-normal text-ink-subtle">({meter.unit})</span><Input variant="soft" bind:value={readingValue} type="number" min={0} step={1} required inputmode="numeric" class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder="1234" /></label>
+						<label class="block text-sm font-medium text-ink-secondary">{$t("Cumulative value")} <span class="font-normal text-ink-subtle">({meter.unit})</span><Input variant="soft" bind:value={() => readingValue, (value) => (readingValue = value == null ? '' : String(value))} type="number" min={0} step={1} required inputmode="numeric" class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder="1234" /></label>
 						<div class="block text-sm font-medium text-ink-secondary"><label for="markdown-field-3">{$t("Note")} <span class="font-normal text-ink-subtle">{$t("(optional)")}</span></label><MarkdownEditor id="markdown-field-3" bind:value={readingNote} maxlength={2000} rows={2} class="mt-2 w-full rounded-xl border border-line-strong bg-page px-3 py-2.5 text-sm leading-6 text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("Meter display or context")} /></div>
 						<label class="block text-sm font-medium text-ink-secondary">{$t("Meter photo")} <span class="font-normal text-ink-subtle">{$t("(optional, max 5 MB)")}</span><Input variant="file" type="file" accept="image/jpeg,image/png,image/webp" onchange={(event) => { readingPhoto = event.currentTarget.files?.[0] ?? null; }} class="mt-2" /></label>
 						<Button size="medium" variant="primary" type="submit" disabled={saving} class="w-full disabled:cursor-wait disabled:opacity-60">{$t(saving ? 'Saving…' : ACTION_LABELS.add)}</Button>
