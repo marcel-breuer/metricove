@@ -73,7 +73,8 @@ export function utilityMonthlyOverview(months: readonly UtilityMonthlyConsumptio
 	const value = month?.projected ?? month?.consumption ?? null;
 	return {
 		month,
-		previousMonth: previousKey ? months.find((item) => item.month === previousKey) ?? null : null,
+		// A month that was only partly measured would make the comparison misleading.
+		previousMonth: months.find((item) => item.month === previousKey && (item.projected !== null || item.measured_days === item.days_in_month)) ?? null,
 		value,
 		projected: month?.projected !== null && month?.projected !== undefined,
 		nextMonthForecast: months.find((item) => item.month === nextKey && item.projected !== null) ?? null

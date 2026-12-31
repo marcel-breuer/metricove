@@ -6,7 +6,7 @@ const month = (value: string, consumption: string | null, projected: string | nu
 	consumption,
 	projected,
 	measured_days: 30,
-	days_in_month: 31
+	days_in_month: 30
 });
 
 describe('utilityMonthlyOverview', () => {
@@ -48,5 +48,10 @@ describe('utilityMonthlyOverview', () => {
 	it('keeps the previous month empty when it is absent', () => {
 		const result = utilityMonthlyOverview([month('2026-12', '18.000000')], '2026-12');
 		expect(result.previousMonth).toBeNull();
+	});
+
+	it('does not compare with a partly measured month', () => {
+		const partial = { ...month('2026-11', '5.000000'), measured_days: 6 };
+		expect(utilityMonthlyOverview([partial, month('2026-12', '18.000000')], '2026-12').previousMonth).toBeNull();
 	});
 });
