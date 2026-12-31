@@ -125,6 +125,17 @@ class OpenApiContractTest extends TestCase
         $this->assertSame('#/components/schemas/TrackerLatestEntry', $schemas['TrackerDefinitionIndexItem']['properties']['latest_entry']['oneOf'][0]['$ref']);
     }
 
+    public function test_meter_detail_contract_includes_monthly_consumption_and_forecast(): void
+    {
+        $spec = $this->contract()->committed();
+        $detail = $spec['paths']['/api/utilities/meters/{id}']['get']['responses']['200']['content']['application/json']['schema'];
+
+        $this->assertSame(['meter', 'readings', 'monthly'], $detail['required']);
+        $this->assertSame('#/components/schemas/UtilityMonthlyConsumption', $detail['properties']['monthly']['$ref']);
+        $this->assertSame(['months', 'average_daily', 'average_monthly'], $spec['components']['schemas']['UtilityMonthlyConsumption']['required']);
+        $this->assertSame(['month', 'consumption', 'projected', 'measured_days', 'days_in_month'], $spec['components']['schemas']['UtilityMonthlyConsumptionMonth']['required']);
+    }
+
     public function test_household_search_contract_limits_query_and_returns_only_record_references(): void
     {
         $operation = $this->contract()->committed()['paths']['/api/search']['get'];

@@ -17,6 +17,7 @@ use App\Models\Vehicle;
 use App\Models\VehicleCost;
 use App\Services\Modules\ModuleAccessService;
 use App\Services\Modules\ModuleStateService;
+use App\Services\Utilities\CalendarConsumption;
 use App\Services\Vehicles\VehicleService;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -37,7 +38,7 @@ class AnalyticsService
     private const METRICS = [
         'utilities.consumption' => [
             'label' => 'Utility consumption',
-            'description' => 'Consumption between consecutive visible meter readings.',
+            'description' => 'Consumption spread across the days between consecutive visible meter readings.',
             'table_label' => 'Utility meter readings',
             'date_column' => 'reading_date',
             'measure_columns' => ['value', 'change'],
@@ -63,6 +64,7 @@ class AnalyticsService
         private readonly ModuleAccessService $access,
         private readonly ModuleStateService $states,
         private readonly VehicleService $vehicles,
+        private readonly CalendarConsumption $calendarConsumption,
     ) {}
 
     /** @return array<string, array{label: string, description: string, table_label: string, date_column: string, measure_columns: list<string>, group_columns: list<string>, source_module: string, source_label: string, scale: int}> */
@@ -433,15 +435,19 @@ class AnalyticsService
         $morphType = (new UtilityReading)->getMorphClass();
         $rows = DB::table('utility_readings')
             ->whereIn('utility_meter_id', $meters->keys())
-            ->where(function (QueryBuilder $query) use ($start, $end): void {
+            ->where(function (QueryBuilder $query) use ($start, $end, $measureKey): void {
                 $query->whereBetween('reading_date', [$start, $end])
                     ->orWhereRaw('utility_readings.reading_date = (SELECT MAX(prior.reading_date) FROM utility_readings AS prior WHERE prior.utility_meter_id = utility_readings.utility_meter_id AND prior.reading_date < ?)', [$start]);
+                if ($measureKey === 'change') {
+                    $query->orWhereRaw('utility_readings.reading_date = (SELECT MIN(next_reading.reading_date) FROM utility_readings AS next_reading WHERE next_reading.utility_meter_id = utility_readings.utility_meter_id AND next_reading.reading_date > ?)', [$end]);
+                }
             })
             ->select(['id', 'utility_meter_id', 'reading_date'])
             ->selectRaw('CASE WHEN utility_readings.is_private = ? OR utility_readings.owner_user_id = ? OR EXISTS (SELECT 1 FROM resource_user_permissions WHERE resource_user_permissions.resource_type = ? AND resource_user_permissions.resource_id = utility_readings.id AND resource_user_permissions.user_id = ? AND resource_user_permissions.capability = ?) THEN utility_readings.value ELSE NULL END AS visible_value', [false, $actor->id, $morphType, $actor->id, ModuleCapability::View->value])
             ->orderBy('utility_meter_id')->orderBy('reading_date')->orderBy('id')->get();
         $previous = [];
         $daily = [];
+        $intervals = [];
 
         foreach ($rows as $row) {
             if ($row->visible_value === null) {
@@ -453,13 +459,30 @@ class AnalyticsService
             $value = (string) $row->visible_value;
             $meterId = (int) $row->utility_meter_id;
 
-            if ($row->reading_date >= $start && ($measureKey === 'value' || isset($previous[$meterId]))) {
-                $amount = $measureKey === 'value' ? $value : BigDecimal::of($value)->minus($previous[$meterId])->toScale(6)->__toString();
+            if ($measureKey === 'change' && $row->reading_date >= $start && isset($previous[$meterId])) {
+                $intervals[] = [
+                    'label' => $groupKey === 'record'
+                        ? (string) $meters[$meterId]->getAttribute('name')
+                        : (string) $meters[$meterId]->getAttribute('unit'),
+                    'start_date' => $previous[$meterId]['date'],
+                    'end_date' => $row->reading_date,
+                    'consumption' => BigDecimal::of($value)->minus($previous[$meterId]['value'])->toScale(6)->__toString(),
+                ];
+            } elseif ($measureKey === 'value' && $row->reading_date >= $start && $row->reading_date <= $end) {
                 $label = $groupKey === 'record' ? (string) $meters[$meterId]->name : (string) $meters[$meterId]->unit;
-                $this->addDecimal($daily, $label, $row->reading_date, $amount, 6);
+                $this->addDecimal($daily, $label, $row->reading_date, $value, 6);
             }
 
-            $previous[$meterId] = $value;
+            $previous[$meterId] = ['value' => $value, 'date' => $row->reading_date];
+        }
+
+        if ($measureKey === 'change') {
+            foreach ($intervals as $interval) {
+                $spread = $this->calendarConsumption->spreadByDay([$interval], $start, CarbonImmutable::parse($end)->addDay()->toDateString());
+                foreach ($spread as $date => $amount) {
+                    $this->addDecimal($daily, $interval['label'], $date, $amount, 6);
+                }
+            }
         }
 
         return $daily;

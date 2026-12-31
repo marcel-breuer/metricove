@@ -178,6 +178,53 @@ components:
         consumption:
           type: string
           description: 'Exact decimal consumption in the meter unit.'
+    UtilityMonthlyConsumptionMonth:
+      type: object
+      required:
+        - month
+        - consumption
+        - projected
+        - measured_days
+        - days_in_month
+      properties:
+        month:
+          type: string
+          pattern: '^\d{4}-\d{2}$'
+        consumption:
+          type:
+            - string
+            - 'null'
+          description: 'Measured consumption, with six decimal places.'
+        projected:
+          type:
+            - string
+            - 'null'
+          description: 'Measured consumption plus forecast use for unmeasured days on or after the latest visible reading.'
+        measured_days:
+          type: integer
+        days_in_month:
+          type: integer
+    UtilityMonthlyConsumption:
+      type: object
+      required:
+        - months
+        - average_daily
+        - average_monthly
+      properties:
+        months:
+          type: array
+          items:
+            $ref: '#/components/schemas/UtilityMonthlyConsumptionMonth'
+        average_daily:
+          type:
+            - string
+            - 'null'
+          description: 'Measured use per measured day in the trailing 365-day window.'
+        average_monthly:
+          type:
+            - string
+            - 'null'
+          description: 'Average daily use multiplied by 365 and divided by 12.'
     UtilityLatestReading:
       type: object
       required:
@@ -3667,11 +3714,30 @@ paths:
     get:
       summary: 'Get utilities meters'
       operationId: getApiUtilitiesMetersId
-      description: ''
+      description: 'Returns the meter and its latest 200 visible readings. Hidden readings break consumption intervals. Monthly consumption spreads each interval over its calendar days and includes a forecast only when the latest visible reading is fresh.'
       parameters: {}
       responses:
         200:
           description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - meter
+                  - readings
+                  - monthly
+                properties:
+                  meter:
+                    type: object
+                    additionalProperties: true
+                  readings:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                  monthly:
+                    $ref: '#/components/schemas/UtilityMonthlyConsumption'
         401:
           $ref: '#/components/responses/Unauthenticated'
         403:

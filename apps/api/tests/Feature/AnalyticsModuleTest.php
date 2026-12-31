@@ -103,8 +103,8 @@ class AnalyticsModuleTest extends TestCase
         $utilities = collect($sections['utilities']['breakdown'])->keyBy('label');
         $distance = collect($sections['vehicles']['distance_breakdown'])->keyBy('label');
         $costs = collect($sections['vehicles']['cost_breakdown'])->keyBy('label');
-        $this->assertSame('2.000000', $utilities['kWh']['current']);
-        $this->assertSame('4.000000', $utilities['m³']['current']);
+        $this->assertSame('1.800000', $utilities['kWh']['current']);
+        $this->assertSame('3.600000', $utilities['m³']['current']);
         $this->assertSame('3.000', $distance['km']['current']);
         $this->assertSame('5.000', $distance['mi']['current']);
         $this->assertSame('25.00', $costs['EUR']['current']);
@@ -211,7 +211,27 @@ class AnalyticsModuleTest extends TestCase
         }
 
         $this->actingAs($admin, 'web')->getJson('/api/analytics/reports?year=2026&month=12')->assertOk()
-            ->assertJsonPath('sections.utilities.breakdown.0.percent_delta', 33.333333);
+            ->assertJsonPath('sections.utilities.breakdown.0.percent_delta', 9.090909);
+        CarbonImmutable::setTestNow();
+    }
+
+    public function test_utility_change_spreads_only_the_days_inside_the_analytics_report_range(): void
+    {
+        $admin = $this->member(true);
+        $this->enable($admin, ['analytics', 'utilities']);
+        $this->grant($admin, 'analytics', ['view' => true]);
+        $this->grant($admin, 'utilities', ['view' => true]);
+        CarbonImmutable::setTestNow('2027-01-15 12:00:00');
+        $meter = UtilityMeter::query()->create([
+            'owner_user_id' => null, 'created_by_user_id' => $admin->id, 'name' => 'Range meter',
+            'meter_type' => 'electricity', 'unit' => 'kWh', 'is_private' => false,
+        ]);
+        $this->utilityReading($meter, null, false, '100', '2026-11-30');
+        $this->utilityReading($meter, null, false, '132', '2027-01-01');
+
+        $response = $this->actingAs($admin, 'web')->getJson('/api/analytics/reports?year=2026&month=12')->assertOk();
+        $this->assertSame('31.000000', $response->json('sections.utilities.breakdown.0.current'));
+        $this->assertSame('1.000000', $response->json('sections.utilities.breakdown.0.previous'));
         CarbonImmutable::setTestNow();
     }
 

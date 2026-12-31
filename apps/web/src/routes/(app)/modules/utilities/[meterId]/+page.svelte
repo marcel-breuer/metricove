@@ -31,7 +31,7 @@
 	import { canonicalizeDecimalInput, formatCurrency, formatDecimalInput, formatMeasurement, formatNumber, formatQuantityInput, formatUnitPrice } from '#lib/number-format';
 	import { MoreHorizontal, Plus } from '@lucide/svelte';
 	import { recordTabUrl } from '#lib/ui/record-tabs';
-	import type { UtilityMeter, UtilityReading, UtilityReadingRevision, UtilitiesResponse } from '#lib/utilities';
+	import { utilityMonthlyOverview, type UtilityMeter, type UtilityMonthlySummary, type UtilityReading, type UtilityReadingRevision, type UtilitiesResponse } from '#lib/utilities';
 	import type { UtilityCostSummary, UtilityTariff } from '#lib/utility-tariffs';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
@@ -50,6 +50,7 @@
 
 	let meter = $state<UtilityMeter | null>(null);
 	let readings = $state<UtilityReading[]>([]);
+	let monthly = $state<UtilityMonthlySummary | undefined>();
 	let loading = $state(true);
 	let saving = $state(false);
 	let correcting = $state(false);
@@ -93,25 +94,33 @@
 	let readingModalOpen = $state(false);
 	let correctionModalOpen = $state(false);
 
-	const chartData = $derived(readings.slice(-12));
 	const alertCount = $derived(readings.filter((reading) => reading.alert).length);
-	const latestUsage = $derived([...readings].reverse().find((reading) => reading.consumption_since_previous !== null) ?? null);
-	const previousUsage = $derived([...readings].reverse().filter((reading) => reading.consumption_since_previous !== null)[1] ?? null);
-	const usageDelta = $derived(latestUsage && previousUsage
-		? Number(latestUsage.consumption_since_previous) - Number(previousUsage.consumption_since_previous)
+	const currentMonthKey = $derived.by(() => {
+		const now = new Date();
+		return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+	});
+	const monthlyOverview = $derived(utilityMonthlyOverview(monthly?.months ?? [], currentMonthKey));
+	const monthlyDelta = $derived(monthlyOverview.month && monthlyOverview.previousMonth
+		&& monthlyOverview.value !== null
+		&& (monthlyOverview.previousMonth.projected ?? monthlyOverview.previousMonth.consumption) !== null
+		? Number(monthlyOverview.value) - Number(monthlyOverview.previousMonth.projected ?? monthlyOverview.previousMonth.consumption)
 		: null);
 
 	function chartArea(meterType: string): ChartArea {
 		return meterType === 'electricity' || meterType === 'gas' || meterType === 'water' ? meterType : 'home-mobility';
 	}
 
-	function intervalSummary(): string {
-		if (usageDelta === null || !meter) return $t('No previous interval to compare.');
-		if (usageDelta === 0) return $t('Same as the previous interval.');
-		const measurement = `${formatMeasurement(Math.abs(usageDelta), undefined, $numberLocale)} ${meter.unit}`;
-		return usageDelta > 0
-			? $t('{measurement} more than the previous interval.', { measurement })
-			: $t('{measurement} less than the previous interval.', { measurement });
+	function monthLabel(month: string, options: Intl.DateTimeFormatOptions = { month: 'long', year: 'numeric' }): string {
+		return formatDate(`${month}-01`, { ...options, timeZone: 'UTC' });
+	}
+
+	function monthlySummary(): string {
+		if (monthlyDelta === null || !meter || !monthlyOverview.previousMonth) return $t('No previous month to compare.');
+		if (monthlyDelta === 0) return $t('Same as {month}.', { month: monthLabel(monthlyOverview.previousMonth.month) });
+		const measurement = `${formatMeasurement(Math.abs(monthlyDelta), undefined, $numberLocale)} ${meter.unit}`;
+		return monthlyDelta > 0
+			? $t('{measurement} more than {month}.', { measurement, month: monthLabel(monthlyOverview.previousMonth.month) })
+			: $t('{measurement} less than {month}.', { measurement, month: monthLabel(monthlyOverview.previousMonth.month) });
 	}
 
 	$effect(() => { if (!shell.loading) void loadMeter(); });
@@ -158,6 +167,7 @@
 			meter = result.meter;
 			meterModalOpen = false;
 			readings = result.readings ?? [];
+			monthly = result.monthly;
 			meterName = meter.name;
 			alertThreshold = meter.alert_threshold === null ? '' : formatQuantityInput(meter.alert_threshold, $numberLocale);
 			void loadTariffs(meter.id);
@@ -410,30 +420,44 @@
 
 		<RecordTabs tabs={meterTabs}>
 		<Tabs.Content value="overview" class="mt-8 space-y-8">
-		<Card as="section" variant="surface" class="min-w-0 p-5 sm:p-7" aria-labelledby="latest-interval-heading">
+		<Card as="section" variant="surface" class="min-w-0 p-5 sm:p-7" aria-labelledby="monthly-consumption-heading">
 			<div class="flex flex-wrap items-end justify-between gap-3">
-				<div>
-					<p class="text-sm font-medium text-ink-muted">{$t('Latest interval')}</p>
-					<h2 id="latest-interval-heading" class="mt-1 text-4xl font-semibold tabular-nums text-ink sm:text-5xl">{latestUsage ? formatMeasurement(latestUsage.consumption_since_previous, meter.unit) : '—'} <span class="text-lg font-medium text-ink-muted sm:text-xl">{meter.unit}</span></h2>
-					<p class="mt-2 text-sm text-ink-muted">{latestUsage ? formatDate(latestUsage.reading_date) : $t('No readings have been recorded yet.')}</p>
-					<p class="mt-1 text-sm text-ink-secondary">{intervalSummary()}</p>
-				</div>
+				{#if monthlyOverview.month && monthlyOverview.value !== null}
+					<div class="min-w-0">
+						<p class="text-sm font-medium text-ink-muted">{$t('Monthly consumption')}</p>
+						<h2 id="monthly-consumption-heading" class="mt-1 text-4xl font-semibold tabular-nums text-ink sm:text-5xl">{formatMeasurement(monthlyOverview.value, undefined, $numberLocale)} <span class="text-lg font-medium text-ink-muted sm:text-xl">{meter.unit}</span></h2>
+						<p class="mt-2 text-sm text-ink-muted">{monthLabel(monthlyOverview.month.month)}</p>
+						{#if monthlyOverview.projected}<p class="mt-1 text-sm text-ink-secondary">{$t('Includes a forecast for this month.')}</p>{/if}
+						<p class="mt-1 text-sm text-ink-secondary">{monthlySummary()}</p>
+					</div>
+				{:else}
+					<div id="monthly-consumption-heading" class="min-w-0 flex-1"><EmptyState title={readings.length < 2 ? 'Two readings are needed to show monthly consumption.' : 'No monthly consumption is available for the last 12 months.'} variant="compact" /></div>
+				{/if}
 				{#if alertCount > 0}<p class="text-sm font-medium text-warning">{$t('{count} usage alerts', { count: formatNumber(alertCount) })}</p>{/if}
 			</div>
-			<Chart
-				class="mt-6"
-				title={$t('Consumption history')}
-				area={chartArea(meter.meter_type)}
-				kind="bar"
-				unit={meter.unit}
-				seriesLabel={$t('Consumption')}
-				summary={$t('Values recorded by date.')}
-				formatValue={(value) => formatMeasurement(value, undefined, $numberLocale)}
-				points={chartData.map((reading) => ({
-					label: formatDate(reading.reading_date, { month: 'short', day: 'numeric' }),
-					value: reading.consumption_since_previous === null ? null : Number(reading.consumption_since_previous)
-				}))}
-			/>
+			{#if monthly?.months.length}
+				<div class="mt-5 grid grid-cols-1 gap-4 border-t border-line pt-4 sm:grid-cols-2">
+					<div><p class="text-sm text-ink-muted">{$t('Average per month')}</p><p class="mt-1 text-lg font-medium tabular-nums text-ink">{monthly.average_monthly === null ? $t('No value') : `${formatMeasurement(monthly.average_monthly, undefined, $numberLocale)} ${meter.unit}`}</p></div>
+					<div><p class="text-sm text-ink-muted">{$t('Next month forecast')}</p><p class="mt-1 text-lg font-medium tabular-nums text-ink">{monthlyOverview.nextMonthForecast?.projected === null || monthlyOverview.nextMonthForecast?.projected === undefined ? $t('No forecast available.') : `${formatMeasurement(monthlyOverview.nextMonthForecast.projected, undefined, $numberLocale)} ${meter.unit}`}</p></div>
+				</div>
+				<p class="mt-4 text-sm text-ink-muted">{$t('Consumption between readings is spread evenly across the days.')}</p>
+				<Chart
+					class="mt-5"
+					title={$t('Monthly consumption history')}
+					area={chartArea(meter.meter_type)}
+					kind="bar"
+					unit={meter.unit}
+					seriesLabel={$t('Measured')}
+					secondary={{ label: $t('Forecast'), values: monthly.months.map((month) => month.projected === null ? null : Number(month.projected)) }}
+					summary={$t('Consumption by calendar month.')}
+					formatValue={(value) => formatMeasurement(value, undefined, $numberLocale)}
+					points={monthly.months.map((month) => ({
+						label: monthLabel(month.month),
+						axisLabel: monthLabel(month.month, { month: 'short' }),
+						value: month.consumption === null ? null : Number(month.consumption)
+					}))}
+				/>
+			{/if}
 		</Card>
 		<Card as="section" variant="surface" class=" p-5 sm:p-7" aria-labelledby="tariffs-heading">
 			<div class="flex flex-wrap items-start justify-between gap-3"><div><p class="text-sm font-medium text-accent-ink">{$t('Tariffs')}</p><h2 id="tariffs-heading" class="mt-1 text-xl font-semibold text-ink">{$t('Costs and advance payments')}</h2></div>
