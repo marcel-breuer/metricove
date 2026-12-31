@@ -232,6 +232,133 @@ class UtilitiesModuleTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('meter_type');
     }
 
+    public function test_meter_detail_spreads_interval_consumption_across_months_and_projects_forward(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2027-01-15 12:00:00'));
+        $admin = $this->admin();
+        $this->grant($admin, ['view' => true, 'create' => true, 'edit' => true, 'manage' => true]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'utilities', true);
+        $meterId = (int) $this->actingAs($admin, 'web')->postJson('/api/utilities/meters', [
+            'name' => 'Monthly meter', 'meter_type' => 'electricity', 'visibility' => 'private',
+        ])->assertCreated()->json('meter.id');
+        $this->read($admin, $meterId, '2026-08-01', '100');
+        $this->read($admin, $meterId, '2026-12-31', '252');
+
+        $monthly = $this->actingAs($admin, 'web')->getJson("/api/utilities/meters/{$meterId}")
+            ->assertOk()->json('monthly');
+        $measured = collect($monthly['months'])->whereNotNull('consumption')->keyBy('month');
+        $this->assertSame('31.000000', $measured['2026-08']['consumption']);
+        $this->assertSame('30.000000', $measured['2026-09']['consumption']);
+        $this->assertSame('31.000000', $measured['2026-10']['consumption']);
+        $this->assertSame('30.000000', $measured['2026-11']['consumption']);
+        $this->assertSame('30.000000', $measured['2026-12']['consumption']);
+        $this->assertSame('152.000000', number_format(collect($measured)->sum(fn (array $month): float => (float) $month['consumption']), 6, '.', ''));
+        $this->assertSame(9, count($monthly['months']));
+        $this->assertSame('1.000000', $monthly['average_daily']);
+        $this->assertSame('30.416667', $monthly['average_monthly']);
+        $this->assertSame('31.000000', $monthly['months'][4]['projected']);
+        $this->assertSame('31.000000', $monthly['months'][5]['projected']);
+        $this->assertSame('30.000000', $monthly['months'][8]['projected']);
+    }
+
+    public function test_meter_detail_month_first_readings_cover_exactly_the_previous_month(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-15 12:00:00'));
+        $admin = $this->admin();
+        $this->grant($admin, ['view' => true, 'create' => true, 'manage' => true]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'utilities', true);
+        $meterId = (int) $this->actingAs($admin, 'web')->postJson('/api/utilities/meters', [
+            'name' => 'Month boundary meter', 'meter_type' => 'water', 'visibility' => 'private',
+        ])->assertCreated()->json('meter.id');
+        $this->read($admin, $meterId, '2026-11-01', '10');
+        $this->read($admin, $meterId, '2026-12-01', '40');
+
+        $monthly = $this->actingAs($admin, 'web')->getJson("/api/utilities/meters/{$meterId}")->assertOk()->json('monthly');
+        $this->assertSame('30.000000', $monthly['months'][0]['consumption']);
+        $this->assertSame(30, $monthly['months'][0]['measured_days']);
+        $this->assertSame('2026-11', $monthly['months'][0]['month']);
+        $this->assertNull($monthly['months'][1]['consumption']);
+    }
+
+    public function test_hidden_readings_break_monthly_intervals_for_other_members(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-31 12:00:00'));
+        $admin = $this->admin();
+        $owner = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $viewer = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $this->grant($admin, ['view' => true]);
+        $this->grant($owner, ['view' => true, 'create' => true]);
+        $this->grant($viewer, ['view' => true]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'utilities', true);
+        $meterId = (int) $this->actingAs($admin, 'web')->postJson('/api/utilities/meters', [
+            'name' => 'Shared meter', 'meter_type' => 'electricity', 'visibility' => 'household',
+        ])->assertCreated()->json('meter.id');
+        $this->read($admin, $meterId, '2026-11-01', '100');
+        UtilityReading::query()->create([
+            'utility_meter_id' => $meterId, 'owner_user_id' => $owner->id, 'created_by_user_id' => $owner->id,
+            'is_private' => true, 'reading_date' => '2026-11-15', 'value' => '150',
+        ]);
+        $this->read($admin, $meterId, '2026-12-01', '200');
+
+        $response = $this->actingAs($viewer, 'web')->getJson("/api/utilities/meters/{$meterId}")->assertOk();
+        $this->assertSame([], $response->json('monthly.months'));
+        $this->assertStringNotContainsString('150.000000', $response->getContent());
+    }
+
+    public function test_single_and_stale_readings_have_no_monthly_forecast(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-31 12:00:00'));
+        $admin = $this->admin();
+        $this->grant($admin, ['view' => true, 'create' => true, 'manage' => true]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'utilities', true);
+        $meterId = (int) $this->actingAs($admin, 'web')->postJson('/api/utilities/meters', [
+            'name' => 'Stale meter', 'meter_type' => 'gas', 'visibility' => 'private',
+        ])->assertCreated()->json('meter.id');
+        $this->read($admin, $meterId, '2024-02-01', '10');
+        $this->read($admin, $meterId, '2025-12-30', '20');
+
+        $monthly = $this->actingAs($admin, 'web')->getJson("/api/utilities/meters/{$meterId}")->assertOk()->json('monthly');
+        $this->assertSame([], $monthly['months']);
+        $this->assertNull($monthly['average_daily']);
+        $this->assertNull($monthly['average_monthly']);
+        $singleMeterId = (int) $this->actingAs($admin, 'web')->postJson('/api/utilities/meters', [
+            'name' => 'Single meter', 'meter_type' => 'gas', 'visibility' => 'private',
+        ])->assertCreated()->json('meter.id');
+        $this->read($admin, $singleMeterId, '2026-12-30', '2');
+        $single = $this->actingAs($admin, 'web')->getJson("/api/utilities/meters/{$singleMeterId}")->assertOk()->json('monthly');
+        $this->assertSame([], $single['months']);
+        $this->assertNull($single['average_daily']);
+        $this->assertNull($single['average_monthly']);
+    }
+
+    public function test_meter_detail_uses_the_cutoff_context_reading_for_monthly_totals(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-31 12:00:00'));
+        $admin = $this->admin();
+        $this->grant($admin, ['view' => true, 'create' => true, 'manage' => true]);
+        app(ModuleManagementService::class)->setEnabled($admin, 'utilities', true);
+        $meterId = (int) $this->actingAs($admin, 'web')->postJson('/api/utilities/meters', [
+            'name' => 'Cutoff meter', 'meter_type' => 'water', 'visibility' => 'private',
+        ])->assertCreated()->json('meter.id');
+        $start = CarbonImmutable::today()->subDays(200);
+        foreach (range(0, 200) as $offset) {
+            UtilityReading::query()->create([
+                'utility_meter_id' => $meterId,
+                'owner_user_id' => $admin->id,
+                'created_by_user_id' => $admin->id,
+                'is_private' => true,
+                'reading_date' => $start->addDays($offset)->format('Y-m-d'),
+                'value' => (string) $offset,
+            ]);
+        }
+
+        $response = $this->actingAs($admin, 'web')->getJson("/api/utilities/meters/{$meterId}")->assertOk();
+        $this->assertCount(200, $response->json('readings'));
+        $this->assertSame('1.000000', $response->json('readings.0.consumption_since_previous'));
+        $measured = collect($response->json('monthly.months'))->sum(fn (array $month): float => (float) ($month['consumption'] ?? 0));
+        $this->assertSame('200.000000', number_format($measured, 6, '.', ''));
+    }
+
     public function test_meter_list_and_today_trends_follow_corrections_and_deleted_readings(): void
     {
         $admin = $this->admin();

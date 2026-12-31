@@ -31,7 +31,10 @@ class UtilityService
         'water' => ['label' => 'Water', 'unit' => 'm³'],
     ];
 
-    public function __construct(private readonly ModuleAccessService $access) {}
+    public function __construct(
+        private readonly ModuleAccessService $access,
+        private readonly CalendarConsumption $calendarConsumption,
+    ) {}
 
     /** @return list<array<string, mixed>> */
     public function index(User $actor): array
@@ -217,7 +220,7 @@ class UtilityService
         return $this->presentMeter($meter);
     }
 
-    /** @return array{meter: array<string, mixed>, readings: list<array<string, mixed>>} */
+    /** @return array{meter: array<string, mixed>, readings: list<array<string, mixed>>, monthly: array<string, mixed>} */
     public function show(User $actor, int $meterId): array
     {
         $meter = $this->findVisibleMeter($actor, $meterId, ModuleCapability::View);
@@ -235,6 +238,8 @@ class UtilityService
         $allows = $this->access->resourcePermissions($actor, self::MODULE, [ModuleCapability::View, ModuleCapability::Edit], [$meter, ...$candidates]);
         $previous = null;
         $readings = [];
+        $intervals = [];
+        $latestVisibleReadingDate = null;
 
         foreach ($candidates as $reading) {
             if (! $allows($reading, ModuleCapability::View)) {
@@ -243,17 +248,31 @@ class UtilityService
                 continue;
             }
 
+            $latestVisibleReadingDate = $reading->reading_date->format('Y-m-d');
+
             if ($reading === $context) {
                 $previous = $reading;
 
                 continue;
             }
 
-            $readings[] = $this->presentReading($actor, $reading, $meter, $previous, $allows);
+            $presented = $this->presentReading($actor, $reading, $meter, $previous, $allows);
+            $readings[] = $presented;
+            if ($previous instanceof UtilityReading && $presented['consumption_since_previous'] !== null) {
+                $intervals[] = [
+                    'start_date' => $previous->reading_date->format('Y-m-d'),
+                    'end_date' => $reading->reading_date->format('Y-m-d'),
+                    'consumption' => (string) $presented['consumption_since_previous'],
+                ];
+            }
             $previous = $reading;
         }
 
-        return ['meter' => $this->presentMeter($meter), 'readings' => $readings];
+        return [
+            'meter' => $this->presentMeter($meter),
+            'readings' => $readings,
+            'monthly' => $this->calendarConsumption->monthly($intervals, CarbonImmutable::today(), $latestVisibleReadingDate),
+        ];
     }
 
     /** @param array<string, mixed> $data
