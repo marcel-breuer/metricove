@@ -88,15 +88,23 @@ class NoteService
     public function create(User $actor, array $data): array
     {
         $this->access->authorize($actor, self::MODULE, ModuleCapability::Create);
+        $sharedWithHousehold = (bool) ($data['shared_with_household'] ?? false);
+        if ($sharedWithHousehold) {
+            $this->access->authorize($actor, self::MODULE, ModuleCapability::Manage);
+        }
 
-        $note = DB::transaction(function () use ($actor, $data): PersonalNote {
+        $note = DB::transaction(function () use ($actor, $data, $sharedWithHousehold): PersonalNote {
+            $this->access->authorize($actor, self::MODULE, ModuleCapability::Create);
+            if ($sharedWithHousehold) {
+                $this->access->authorize($actor, self::MODULE, ModuleCapability::Manage);
+            }
             $folder = $this->resolveFolder($actor, $data['folder_id'] ?? null);
             $note = PersonalNote::query()->create([
                 'owner_user_id' => $actor->id,
                 'folder_id' => $folder?->id,
                 'title' => trim($data['title']),
                 'body' => $data['body'],
-                'shared_with_household' => false,
+                'shared_with_household' => $sharedWithHousehold,
                 'version' => 1,
             ]);
             $this->syncTags($actor, $note, $data['tags'] ?? []);

@@ -208,5 +208,5 @@
 			</Disclosure>
 		{/if}
 	{/if}
-	{#if canCreate}<NoteEditor bind:open={editorOpen} {folders} onSaved={(note) => noteCreated(note)} />{/if}
+	{#if canCreate}<NoteEditor bind:open={editorOpen} {folders} canShare={access?.capabilities.manage === true} onSaved={(note) => noteCreated(note)} />{/if}
 </div>

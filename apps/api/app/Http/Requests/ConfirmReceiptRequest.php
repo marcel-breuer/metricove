@@ -61,6 +61,7 @@ class ConfirmReceiptRequest extends FormRequest
             'reviewed_fields' => ['sometimes', 'array', 'max:9'],
             'reviewed_fields.*' => ['string', 'distinct', 'in:merchant,invoice_number,invoice_date,amount,currency,tax_amount,fuel_liters,fuel_unit_price,fuel_odometer_value'],
             'duplicate_acknowledged' => ['sometimes', 'boolean'],
+            'shared_with_household' => ['sometimes', 'boolean'],
         ];
     }
 

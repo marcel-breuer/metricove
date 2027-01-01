@@ -30,6 +30,7 @@
 	import { createReceiptPdf, receiptFileSizeLimit, receiptPageLimit, receiptUploadKind } from '#lib/receipt-files';
 	import { vehicleCostCategories } from '#lib/vehicles';
 	import type { ReceiptDocument, ReceiptDuplicateMatch, ReceiptFieldStatus, ReceiptOptions, ReceiptPagination, ReceiptPreview, ReceiptResponse, ReceiptSuggestions } from '#lib/receipts';
+	import { defaultVisibility, type ContentVisibility } from '#lib/visibility-default';
 
 	type TargetType = 'archive' | 'vehicle';
 	type ReceiptField = keyof ReceiptSuggestions;
@@ -73,6 +74,7 @@
 	let duplicateMatches = $state<ReceiptDuplicateMatch[]>([]);
 	let duplicateAcknowledged = $state(false);
 	let targetType = $state<TargetType>('archive');
+	let visibility = $state<ContentVisibility>('private');
 	let vehicleId = $state('');
 	let vehicleCategory = $state('fuel');
 	let description = $state('');
@@ -494,6 +496,7 @@
 		const form = new FormData();
 		form.set('file', selectedFile);
 		previewing = true;
+		visibility = defaultVisibility(canManageSharing);
 		try {
 			const result = await request<ReceiptPreview & ReceiptResponse>('/api/receipts/preview', 'POST', form);
 			preview = result;
@@ -547,6 +550,7 @@
 		form.set('preview_token', preview.preview_token);
 		form.set('confirmed', '1');
 		form.set('target_type', targetType);
+		form.set('shared_with_household', canManageSharing && visibility === 'household' ? '1' : '0');
 		form.set('description', description);
 		form.set('merchant', merchant);
 		form.set('invoice_number', invoiceNumber);
@@ -600,7 +604,7 @@
 	}
 
 	async function deleteReceipt(receipt: ReceiptDocument): Promise<void> {
-		if (!canEdit || !receipt.is_owner || !window.confirm(get(t)('Delete this private receipt and its file?'))) return;
+		if (!canEdit || !receipt.is_owner || !window.confirm(get(t)('Delete this receipt and its file?'))) return;
 		clearMessages();
 		receiptError = '';
 		deletingId = receipt.id;
@@ -723,12 +727,12 @@
 
 			{#if preview && !reviewOpen}
 				<div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
-					<p class="text-sm text-ink-muted">{$t('Check every suggestion. The original file stays private and is stored only after confirmation.')}</p>
+					<p class="text-sm text-ink-muted">{$t('Check every suggestion. The original file is stored only after confirmation.')}</p>
 					<Button onclick={() => (reviewOpen = true)}>{$t('Review invoice details')}</Button>
 				</div>
 			{/if}
 			{#if preview}
-				<Modal bind:open={reviewOpen} size="fullscreen" title={$t('Review invoice details')} description={$t('Check every suggestion. The original file stays private and is stored only after confirmation.')}>
+				<Modal bind:open={reviewOpen} size="fullscreen" title={$t('Review invoice details')} description={$t('Check every suggestion. The original file is stored only after confirmation.')}>
 					{#if error}<Notice tone="error" message={error} class="mb-5" />{/if}
 					<div class="grid gap-x-8 gap-y-6 {filePreviewUrl ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : ''}">
 						{#if filePreviewUrl}
@@ -740,6 +744,12 @@
 							<section aria-labelledby="receipt-details-heading" class="space-y-4">
 								<h3 id="receipt-details-heading" class="flex items-center gap-3 text-base font-semibold text-ink"><span class="grid size-7 shrink-0 place-items-center rounded-full surface-inset text-sm tabular-nums text-ink-secondary">1</span>{$t('Check details')}</h3>
 							<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+				{#if canManageSharing}
+					<div class="min-w-0 font-[550]">
+						<Label variant="field" for="receipt-visibility" class="block text-sm font-medium text-ink-secondary">{$t('Visibility')}</Label>
+						<NativeSelect.Root variant="soft" id="receipt-visibility" bind:value={visibility} class="mt-2"><NativeSelect.Option value="household">{$t('Household')}</NativeSelect.Option><NativeSelect.Option value="private">{$t('Private')}</NativeSelect.Option></NativeSelect.Root>
+					</div>
+				{/if}
 								<Label variant="field" class="block text-sm font-medium text-ink-secondary">{$t('Description')}
 									<Input variant="soft" bind:value={description} required maxlength={200} class="mt-2" />
 								</Label>

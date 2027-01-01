@@ -109,6 +109,67 @@ class MealPlanningModuleTest extends TestCase
             ->assertOk()->assertJsonPath('slot.dish_label', 'Updated shared lunch');
     }
 
+    public function test_copy_previous_week_household_scope_requires_manage_and_never_copies_another_members_private_slot(): void
+    {
+        $admin = $this->member('Copy Admin', true);
+        $owner = $this->member('Copy Owner');
+        $other = $this->member('Copy Other');
+        $this->grant($admin, 'meal_planning', ['view' => true, 'create' => true, 'manage' => true]);
+        $this->grant($owner, 'meal_planning', ['view' => true, 'create' => true, 'edit' => true]);
+        $this->grant($other, 'meal_planning', ['view' => true, 'create' => true, 'edit' => true]);
+        $this->enable($admin, 'meal_planning');
+
+        $this->actingAs($owner, 'web')->postJson('/api/meal-planning/slots', [
+            'planned_for' => '2026-10-19', 'meal_type' => 'breakfast', 'dish_name' => 'Owner oats', 'servings' => 1,
+        ])->assertCreated();
+        $this->actingAs($owner, 'web')->postJson('/api/meal-planning/slots', [
+            'planned_for' => '2026-10-20', 'meal_type' => 'dinner', 'dish_name' => 'Owner stew', 'servings' => 2,
+        ])->assertCreated();
+        $this->actingAs($admin, 'web')->postJson('/api/meal-planning/slots', [
+            'planned_for' => '2026-10-20', 'meal_type' => 'dinner', 'dish_name' => 'Admin stew', 'servings' => 2,
+        ])->assertCreated();
+        $otherSlot = MealPlanSlot::query()->findOrFail((int) $this->actingAs($other, 'web')->postJson('/api/meal-planning/slots', [
+            'planned_for' => '2026-10-19', 'meal_type' => 'dinner', 'dish_name' => 'Private stew', 'servings' => 2,
+        ])->assertCreated()->json('slot.id'));
+        app(ModuleAccessService::class)->grantPrivateResourceAccess($other, $otherSlot, $admin, ModuleCapability::View);
+        $this->actingAs($admin, 'web')->postJson('/api/meal-planning/slots', [
+            'planned_for' => '2026-10-19', 'meal_type' => 'breakfast', 'dish_name' => 'House oats', 'servings' => 2,
+            'visibility' => 'household',
+        ])->assertCreated();
+        $this->actingAs($admin, 'web')->postJson('/api/meal-planning/slots', [
+            'planned_for' => '2026-10-19', 'meal_type' => 'lunch', 'dish_name' => 'House soup', 'servings' => 3,
+            'visibility' => 'household',
+        ])->assertCreated();
+
+        $this->actingAs($owner, 'web')->postJson('/api/meal-planning/copy-previous-week', [
+            'week_start' => '2026-10-26', 'visibility' => 'household',
+        ])->assertForbidden();
+        $this->actingAs($owner, 'web')->postJson('/api/meal-planning/copy-previous-week', [
+            'week_start' => '2026-10-26',
+        ])->assertOk()->assertJsonPath('copied_count', 3);
+        $this->assertDatabaseHas('meal_plan_slots', [
+            'planned_for' => '2026-10-26', 'meal_type' => 'breakfast', 'dish_name' => 'Owner oats',
+            'owner_user_id' => $owner->id, 'scope_key' => 'member:'.$owner->id, 'is_private' => true,
+        ]);
+        $this->actingAs($admin, 'web')->postJson('/api/meal-planning/copy-previous-week', [
+            'week_start' => '2026-10-26', 'visibility' => 'household',
+        ])->assertOk()->assertJsonPath('copied_count', 3);
+
+        $this->assertDatabaseHas('meal_plan_slots', [
+            'planned_for' => '2026-10-26', 'meal_type' => 'breakfast', 'dish_name' => 'House oats',
+            'owner_user_id' => null, 'scope_key' => 'household', 'is_private' => false,
+        ]);
+        $this->assertDatabaseHas('meal_plan_slots', [
+            'planned_for' => '2026-10-26', 'meal_type' => 'lunch', 'dish_name' => 'House soup',
+            'owner_user_id' => null, 'scope_key' => 'household', 'is_private' => false,
+        ]);
+        $this->assertDatabaseHas('meal_plan_slots', [
+            'planned_for' => '2026-10-27', 'meal_type' => 'dinner', 'dish_name' => 'Admin stew',
+            'owner_user_id' => null, 'scope_key' => 'household', 'is_private' => false,
+        ]);
+        $this->assertDatabaseMissing('meal_plan_slots', ['planned_for' => '2026-10-26', 'dish_name' => 'Private stew']);
+    }
+
     public function test_recipe_link_requires_recipe_access_and_never_exposes_a_private_title_through_a_meal_slot(): void
     {
         $admin = $this->member('Recipe Link Admin', true);

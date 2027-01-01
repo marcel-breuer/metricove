@@ -327,6 +327,15 @@ class ApiContractGenerator extends OpenApiGenerator
 
         $pathItem['tags'] = [self::TAGS[$segments[1] ?? ''] ?? 'Core'];
         $pathItem['summary'] = (self::VERBS[$method] ?? $method).' '.Str::of(implode(' ', $static))->replace(['-', '.'], ' ')->lower();
+        $description = match ([$endpoint->uri, $method]) {
+            ['api/notes', 'POST'] => 'Creates a private note by default. Optional shared_with_household=true makes the note household-visible and requires Notes manage capability.',
+            ['api/receipts/confirm', 'POST'] => 'Confirms the reviewed invoice and creates a private receipt document by default. Optional shared_with_household=true shares only the receipt document and requires Receipts manage; linked finance and vehicle records retain their own visibility.',
+            ['api/meal-planning/copy-previous-week', 'POST'] => 'Copies visible meals into empty slots for the requested week. visibility defaults to private. Household copies require the same authorization as creating a household slot and use only household slots and the actor’s own private slots as sources.',
+            default => null,
+        };
+        if ($description !== null) {
+            $pathItem['description'] = $description;
+        }
         if ($endpoint->uri === 'api/search') {
             $pathItem['summary'] = 'Search visible household records';
         }

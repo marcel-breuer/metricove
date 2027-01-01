@@ -90,6 +90,25 @@ class NotesModuleTest extends TestCase
             ->assertJsonPath('note.title', 'House notes');
     }
 
+    public function test_note_creation_sharing_requires_manage_and_defaults_to_private(): void
+    {
+        $admin = $this->member(true);
+        $creator = $this->member();
+        $manager = $this->member();
+        $this->enable($admin, true);
+        $this->grant($creator, ['view' => true, 'create' => true, 'edit' => true]);
+        $this->grant($manager, ['view' => true, 'create' => true, 'edit' => true, 'manage' => true]);
+
+        $this->actingAs($creator, 'web')->postJson('/api/notes', ['title' => 'Private', 'body' => 'Only me.'])
+            ->assertCreated()->assertJsonPath('note.shared_with_household', false);
+        $this->actingAs($creator, 'web')->postJson('/api/notes', [
+            'title' => 'Rejected share', 'body' => 'No manage.', 'shared_with_household' => true,
+        ])->assertForbidden();
+        $this->actingAs($manager, 'web')->postJson('/api/notes', [
+            'title' => 'Household', 'body' => 'Shared.', 'shared_with_household' => true,
+        ])->assertCreated()->assertJsonPath('note.shared_with_household', true);
+    }
+
     public function test_note_folders_are_owner_scoped_and_stale_updates_conflict(): void
     {
         $admin = $this->member(true);
