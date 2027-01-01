@@ -58,6 +58,7 @@
 	let draggedIngredientIndex = $state<number | null>(null);
 	let dragOverIngredientIndex = $state<number | null>(null);
 	let ingredientOrderAnnouncement = $state('');
+	let ingredientNotesVisible = $state(new Set<RecipeDraft['ingredients'][number]>());
 	let ingredientList: HTMLOListElement;
 	let fileInput: HTMLInputElement;
 	const editing = $derived(recipe !== null);
@@ -68,6 +69,7 @@
 		untrack(() => {
 			const next = recipe ? recipeDraftFrom(recipe) : draft ? $state.snapshot(draft) : emptyRecipeDraft(visibilityOptions[0] ?? 'private');
 			form = { ...next, ingredients: next.ingredients.map((item) => ({ ...item, quantity: formatQuantityInput(item.quantity, $numberLocale) })) };
+			ingredientNotesVisible = new Set(form.ingredients.filter((item) => item.note.trim().length > 0));
 			photoFile = null;
 			removePhoto = false;
 			error = '';
@@ -91,7 +93,7 @@
 	function addIngredient(): void {
 		if (form.ingredients.length >= 100) return;
 		form.ingredients = [...form.ingredients, emptyRecipeIngredient()];
-		requestAnimationFrame(() => ingredientList.lastElementChild?.querySelector<HTMLInputElement>('input')?.focus());
+		requestAnimationFrame(() => ingredientList.lastElementChild?.querySelector<HTMLInputElement>('[data-ingredient-quantity]')?.focus());
 	}
 
 	function onIngredientFieldKeydown(event: KeyboardEvent): void {
@@ -103,6 +105,10 @@
 	function removeIngredient(index: number): void {
 		form.ingredients = form.ingredients.filter((_, current) => current !== index);
 		ingredientOrderAnnouncement = '';
+	}
+
+	function showIngredientNote(ingredient: RecipeDraft['ingredients'][number]): void {
+		ingredientNotesVisible = new Set(ingredientNotesVisible).add(ingredient);
 	}
 
 	function moveIngredient(fromIndex: number, toIndex: number): void {
@@ -237,10 +243,17 @@
 				</div>
 			</Card>
 
-			<Card variant="surface" class="min-w-0 p-4 sm:p-5">
+			<Card variant="surface" class="min-w-0 p-4 max-sm:p-3 sm:p-5">
 				<fieldset class="min-w-0 border-0 p-0">
 					<legend class="mb-4 text-sm font-semibold text-ink">{$t('Ingredients')}</legend>
-					<ol bind:this={ingredientList} aria-label={$t('Reorder ingredients')} class="space-y-3">
+					<div aria-hidden="true" class="mb-1 grid grid-cols-[3.75rem_4.5rem_minmax(0,1fr)_1.5rem] gap-1 text-xs font-medium text-ink-muted sm:grid-cols-[2rem_5.5rem_6.5rem_minmax(0,1fr)_2rem] sm:gap-2">
+						<span class="hidden sm:block"></span>
+						<span>{$t('Quantity')}</span>
+						<span>{$t('Unit')}</span>
+						<span>{$t('Ingredient')}</span>
+						<span></span>
+					</div>
+					<ol bind:this={ingredientList} aria-label={$t('Reorder ingredients')} class="divide-y divide-line">
 						{#each form.ingredients as ingredient, index (ingredient)}
 							<li
 								ondragover={(event) => {
@@ -258,57 +271,59 @@
 									if (draggedIngredientIndex !== null) moveIngredient(draggedIngredientIndex, index);
 									finishIngredientDrag();
 								}}
-								class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-xl border border-line p-3 {dragOverIngredientIndex === index ? 'bg-accent/5 outline outline-2 outline-accent-ink/45' : ''}"
+								class="grid min-w-0 grid-cols-[3.75rem_4.5rem_minmax(0,1fr)_1.5rem] items-center gap-x-1 gap-y-2 py-2 sm:gap-x-2 sm:grid-cols-[2rem_5.5rem_6.5rem_minmax(0,1fr)_2rem] {dragOverIngredientIndex === index ? 'bg-accent/5 outline outline-2 outline-accent-ink/45' : ''}"
 							>
-								<div class="col-span-2 flex min-w-0 items-end gap-2">
-									<Button type="button" draggable="true" aria-label={$t('Drag ingredient {number} to reorder', { number: index + 1 })} ondragstart={(event) => startIngredientDrag(event, index)} ondragend={finishIngredientDrag} variant="ghost" class="{iconButton} shrink-0 cursor-grab p-0 active:cursor-grabbing">
-										<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4">
-											<path d="M8 5h.01M16 5h.01M8 12h.01M16 12h.01M8 19h.01M16 19h.01" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
-										</svg>
-									</Button>
-									<Label variant="field" class="min-w-0 flex-1 text-xs text-ink-muted">
-										<span class="{index > 0 ? 'sr-only' : ''}">{$t('Ingredient')}</span>
-										<IngredientCombobox bind:value={ingredient.name} bind:ingredientId={ingredient.ingredientId} label={$t('Ingredient')} required maxlength={120} placeholder={$t('Pasta')} />
-									</Label>
-									<DropdownMenu.Root>
-										<DropdownMenu.Trigger class="{iconButton} shrink-0" aria-label={$t('Ingredient actions')}>
-											<MoreHorizontal class="size-4" />
-										</DropdownMenu.Trigger>
-										<DropdownMenu.Content align="end">
-											<DropdownMenu.Item disabled={index === 0} onclick={() => moveIngredient(index, index - 1)}>{$t('Move up')}</DropdownMenu.Item>
-											<DropdownMenu.Item disabled={index === form.ingredients.length - 1} onclick={() => moveIngredient(index, index + 1)}>{$t('Move down')}</DropdownMenu.Item>
+								<Button type="button" draggable="true" aria-label={$t('Drag ingredient {number} to reorder', { number: index + 1 })} ondragstart={(event) => startIngredientDrag(event, index)} ondragend={finishIngredientDrag} variant="ghost" class="{iconButton} hidden shrink-0 cursor-grab p-0 active:cursor-grabbing sm:flex sm:col-start-1 sm:row-start-1">
+									<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" class="size-4">
+										<path d="M8 5h.01M16 5h.01M8 12h.01M16 12h.01M8 19h.01M16 19h.01" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+									</svg>
+								</Button>
+								<Label variant="field" class="col-start-1 row-start-1 min-w-0 text-xs text-ink-muted sm:col-start-2">
+									<span class="sr-only">{$t('Quantity')}</span>
+									<Input data-ingredient-quantity variant="soft" class="max-sm:px-2" bind:value={ingredient.quantity} type="text" inputmode="decimal" onkeydown={onIngredientFieldKeydown} />
+								</Label>
+								<div class="col-start-2 row-start-1 grid min-w-0 gap-1 font-[550] sm:col-start-3">
+									<Label variant="field" for="{formId}-ingredient-unit-{index}" class="sr-only">{$t('Unit')}</Label>
+									<NativeSelect.Root variant="soft" class="max-sm:pl-2" id="{formId}-ingredient-unit-{index}" bind:value={ingredient.unit}>
+										<NativeSelect.Option value="">—</NativeSelect.Option>
+										{@const unitGroups = groupedMeasurementUnitOptions(ingredient.unit, unitOptions, $uiLanguage)}
+										{#each unitGroups.common as unit (unit)}
+											<NativeSelect.Option value={unit}>{unitLabel(unit, $uiLanguage)}</NativeSelect.Option>
+										{/each}
+										{#if unitGroups.other.length}
+											<NativeSelect.OptGroup label={$t('Other units')}>
+												{#each unitGroups.other as unit (unit)}
+													<NativeSelect.Option value={unit}>{unitLabel(unit, $uiLanguage)}</NativeSelect.Option>
+												{/each}
+											</NativeSelect.OptGroup>
+										{/if}
+									</NativeSelect.Root>
+								</div>
+								<Label variant="field" class="col-start-3 row-start-1 min-w-0 text-xs text-ink-muted sm:col-start-4 max-sm:[&_input]:px-2">
+									<span class="sr-only">{$t('Ingredient')}</span>
+									<IngredientCombobox bind:value={ingredient.name} bind:ingredientId={ingredient.ingredientId} label={$t('Ingredient')} required maxlength={120} placeholder={$t('Pasta')} />
+								</Label>
+								<DropdownMenu.Root>
+									<DropdownMenu.Trigger class="{iconButton} col-start-4 row-start-1 max-sm:w-6 sm:col-start-5" aria-label={$t('Ingredient actions')}>
+										<MoreHorizontal class="size-4" />
+									</DropdownMenu.Trigger>
+									<DropdownMenu.Content align="end">
+										<DropdownMenu.Item disabled={index === 0} onclick={() => moveIngredient(index, index - 1)}>{$t('Move up')}</DropdownMenu.Item>
+										<DropdownMenu.Item disabled={index === form.ingredients.length - 1} onclick={() => moveIngredient(index, index + 1)}>{$t('Move down')}</DropdownMenu.Item>
+										{#if !ingredientNotesVisible.has(ingredient)}
 											<DropdownMenu.Separator />
-											<DropdownMenu.Item variant="destructive" onclick={() => removeIngredient(index)}>{$t(ACTION_LABELS.remove)}</DropdownMenu.Item>
-										</DropdownMenu.Content>
-									</DropdownMenu.Root>
-								</div>
-								<div class="grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 sm:grid-cols-[minmax(4rem,0.65fr)_minmax(5rem,0.8fr)_minmax(0,1.4fr)]">
-									<Label variant="field" class="min-w-0 text-xs text-ink-muted">
-										<span class="{index > 0 ? 'sm:sr-only' : ''}">{$t('Quantity')}</span>
-										<Input variant="soft" bind:value={ingredient.quantity} type="text" inputmode="decimal" placeholder={$t('Optional')} onkeydown={onIngredientFieldKeydown} />
+											<DropdownMenu.Item onclick={() => showIngredientNote(ingredient)}>{$t('Add note')}</DropdownMenu.Item>
+										{/if}
+										<DropdownMenu.Separator />
+										<DropdownMenu.Item variant="destructive" onclick={() => removeIngredient(index)}>{$t(ACTION_LABELS.remove)}</DropdownMenu.Item>
+									</DropdownMenu.Content>
+								</DropdownMenu.Root>
+								{#if ingredientNotesVisible.has(ingredient)}
+									<Label variant="field" class="col-start-3 row-start-2 min-w-0 text-xs text-ink-muted sm:col-start-4">
+										<span class="sr-only">{$t('Note')}</span>
+										<Input variant="soft" bind:value={ingredient.note} maxlength={255} placeholder={$t('Note')} onkeydown={onIngredientFieldKeydown} />
 									</Label>
-									<div class="grid min-w-0 gap-1 font-[550]">
-										<Label variant="field" for="{formId}-ingredient-unit-{index}" class="{fieldLabel} text-xs {index > 0 ? 'sm:sr-only' : ''}">{$t('Unit')}</Label>
-										<NativeSelect.Root variant="soft" id="{formId}-ingredient-unit-{index}" bind:value={ingredient.unit}>
-											<NativeSelect.Option value="">{$t('Optional')}</NativeSelect.Option>
-											{@const unitGroups = groupedMeasurementUnitOptions(ingredient.unit, unitOptions, $uiLanguage)}
-											{#each unitGroups.common as unit (unit)}
-												<NativeSelect.Option value={unit}>{unitLabel(unit, $uiLanguage)}</NativeSelect.Option>
-											{/each}
-											{#if unitGroups.other.length}
-												<NativeSelect.OptGroup label={$t('Other units')}>
-													{#each unitGroups.other as unit (unit)}
-														<NativeSelect.Option value={unit}>{unitLabel(unit, $uiLanguage)}</NativeSelect.Option>
-													{/each}
-												</NativeSelect.OptGroup>
-											{/if}
-										</NativeSelect.Root>
-									</div>
-									<Label variant="field" class="col-span-2 min-w-0 text-xs text-ink-muted sm:col-span-1">
-										<span class="{index > 0 ? 'sm:sr-only' : ''}">{$t('Note')} <span class="text-ink-subtle">{$t('optional')}</span></span>
-										<Input variant="soft" bind:value={ingredient.note} maxlength={255} placeholder={$t('finely grated')} onkeydown={onIngredientFieldKeydown} />
-									</Label>
-								</div>
+								{/if}
 							</li>
 						{/each}
 					</ol>
