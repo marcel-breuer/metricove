@@ -8,6 +8,21 @@ Metricove follows Semantic Versioning. Before 1.0.0, releases use `0.MINOR.PATCH
 
 * **import:** remove the Notion food import (the Notion section on `/modules/import`, `POST /api/import/notion/food/preview`, `POST /api/import/notion/food/import`, the `preview_import_notion_recipes` MCP tool and the `import:create` MCP token scope). Recipes and meal plans that were already imported from Notion are kept unchanged, including their `source_system`/`source_id` references and review flags, and stay editable in Recipes and Meal Planning. CSV, CAMT.053 and meter photo imports are unaffected.
 
+## [0.58.0](https://github.com/marcel-breuer/metricove/compare/metricove-v0.57.0...metricove-v0.58.0) (2027-01-01)
+
+
+### Features
+
+* **recipes:** redesign the recipe create and edit form ([9a16d9e](https://github.com/marcel-breuer/metricove/commit/9a16d9e34e5e1e03290a38ea2a2994f16d681918))
+* **recipes:** redesign the recipe create and edit form ([b4a7086](https://github.com/marcel-breuer/metricove/commit/b4a708666e26a6ed2a923d68837bea25bf36e417)), refs [#642](https://github.com/marcel-breuer/metricove/issues/642)
+* share new notes, receipts and copied meal weeks with the household by default ([950c2d4](https://github.com/marcel-breuer/metricove/commit/950c2d4c5ecf46de39dd8ece21d22817f9c3fd25))
+* share new notes, receipts and copied meal weeks with the household by default ([c706a99](https://github.com/marcel-breuer/metricove/commit/c706a99811f92f636b189bed404edb9b258697e2)), refs [#643](https://github.com/marcel-breuer/metricove/issues/643)
+
+
+### Bug Fixes
+
+* **web:** drop private wording from receipt delete prompt ([6f4a944](https://github.com/marcel-breuer/metricove/commit/6f4a9449fee97e5c526f00d2b2a69b3bd73e919f))
+
 ## [0.57.0](https://github.com/marcel-breuer/metricove/compare/metricove-v0.56.0...metricove-v0.57.0) (2027-01-01)
 
 
