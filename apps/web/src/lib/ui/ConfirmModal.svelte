@@ -20,11 +20,24 @@
 		busy?: boolean;
 		onConfirm: () => void | Promise<void>;
 	} = $props();
+	let confirming = $state(false);
+
+	async function confirm() {
+		if (busy || confirming) return;
+		confirming = true;
+		try {
+			await onConfirm();
+		} catch {
+			// Keep the dialog available for a retry; callers own error presentation.
+		} finally {
+			confirming = false;
+		}
+	}
 </script>
 
 <Modal bind:open {title} confirmation={message}>
 	{#snippet footer()}
 		<AlertDialogCancel variant="ghost" type="button" disabled={busy}>{$t(ACTION_LABELS.cancel)}</AlertDialogCancel>
-		<Button variant="destructive" size="small" type="button" disabled={busy} onclick={() => void onConfirm()}>{busy ? $t('Working…') : $t(confirmLabel)}</Button>
+		<Button variant="destructive" size="small" type="button" data-primary disabled={busy || confirming} onclick={confirm}>{busy || confirming ? $t('Working…') : $t(confirmLabel)}</Button>
 	{/snippet}
 </Modal>

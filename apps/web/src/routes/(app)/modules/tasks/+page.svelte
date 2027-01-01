@@ -671,6 +671,6 @@
 			{/if}
 		</Panel>
 	{/if}
-	{#if deleteTarget}<ConfirmModal bind:open={deleteOpen} title={$t('Delete task?')} message={$t('Delete this task and its completion history?')} onConfirm={() => void deleteTask(deleteTarget!)} />{/if}
-	{#if checklistDeleteTarget}<ConfirmModal bind:open={checklistDeleteOpen} title={$t('Delete checklist item?')} message={$t('Delete this checklist item from the task and future occurrences?')} onConfirm={() => void deleteChecklistItem()} />{/if}
+	{#if deleteTarget}<ConfirmModal bind:open={deleteOpen} title={$t('Delete task?')} message={$t('Delete this task and its completion history?')} onConfirm={() => deleteTask(deleteTarget!)} />{/if}
+	{#if checklistDeleteTarget}<ConfirmModal bind:open={checklistDeleteOpen} title={$t('Delete checklist item?')} message={$t('Delete this checklist item from the task and future occurrences?')} onConfirm={() => deleteChecklistItem()} />{/if}
 </div>

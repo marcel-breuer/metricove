@@ -546,8 +546,8 @@
 			</Card>
 		</Tabs.Content>
 		</RecordTabs>
-		{#if readingToDelete}<ConfirmModal bind:open={readingDeleteOpen} title={$t('Delete reading?')} message={$t('Delete this meter reading and its correction history? The neighboring consumption intervals will be recalculated.')} busy={deletingReading} onConfirm={() => void deleteReading()} />{/if}
-		{#if tariffToDelete}<ConfirmModal bind:open={tariffDeleteOpen} title={$t('Delete tariff?')} message={$t('Deleting this tariff changes historical cost calculations for the meter.')} busy={deletingTariff} onConfirm={() => void deleteTariff()} />{/if}
+		{#if readingToDelete}<ConfirmModal bind:open={readingDeleteOpen} title={$t('Delete reading?')} message={$t('Delete this meter reading and its correction history? The neighboring consumption intervals will be recalculated.')} busy={deletingReading} onConfirm={() => deleteReading()} />{/if}
+		{#if tariffToDelete}<ConfirmModal bind:open={tariffDeleteOpen} title={$t('Delete tariff?')} message={$t('Deleting this tariff changes historical cost calculations for the meter.')} busy={deletingTariff} onConfirm={() => deleteTariff()} />{/if}
 	</section>
 {:else}
 	<Card as="section" variant="danger" class="mx-auto max-w-2xl p-6 sm:p-8">

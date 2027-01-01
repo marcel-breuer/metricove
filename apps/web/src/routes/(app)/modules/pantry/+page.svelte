@@ -582,4 +582,4 @@
 		</section>
 	{/if}
 </div>
-{#if itemToDelete}<ConfirmModal bind:open={deleteOpen} title={$t('Delete pantry item?')} message={$t('Delete this pantry item and its stock history?')} confirmLabel={$t(ACTION_LABELS.delete)} busy={saving} onConfirm={() => void deleteItem(itemToDelete!)} />{/if}
+{#if itemToDelete}<ConfirmModal bind:open={deleteOpen} title={$t('Delete pantry item?')} message={$t('Delete this pantry item and its stock history?')} confirmLabel={$t(ACTION_LABELS.delete)} busy={saving} onConfirm={() => deleteItem(itemToDelete!)} />{/if}

@@ -866,7 +866,7 @@ import { recordTabUrl } from '#lib/ui/record-tabs';
 		</Tabs.Content>
 		</RecordTabs>
 	</section>
-	{#if deleteTarget}<ConfirmModal bind:open={deleteOpen} title={$t("Delete vehicle record?")} message={$t(deleteTarget.type === 'odometer' ? 'Delete this odometer reading and its correction history? The timeline will be recalculated.' : 'Delete this vehicle record?')} busy={deleting} onConfirm={() => void deleteRecord()} />{/if}
+	{#if deleteTarget}<ConfirmModal bind:open={deleteOpen} title={$t("Delete vehicle record?")} message={$t(deleteTarget.type === 'odometer' ? 'Delete this odometer reading and its correction history? The timeline will be recalculated.' : 'Delete this vehicle record?')} busy={deleting} onConfirm={() => deleteRecord()} />{/if}
 {:else}
 	<Card as="section" variant="danger" class="mx-auto max-w-2xl p-6 sm:p-8">
 		<p class="text-sm font-medium text-danger">{$t("Vehicle unavailable")}</p>

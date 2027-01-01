@@ -39,6 +39,52 @@
 	};
 	const fullscreen = $derived(size === 'fullscreen');
 	const classes = $derived(cn('flex min-h-0 flex-col overflow-hidden', sizes[size], className));
+
+	function primaryAction(dialog: HTMLElement): HTMLButtonElement | undefined {
+		return dialog.querySelector<HTMLButtonElement>('[data-primary]:not(:disabled)')
+			?? dialog.querySelector<HTMLButtonElement>('button[type="submit"]:not(:disabled)')
+			?? undefined;
+	}
+
+	let content = $state<HTMLElement | null>(null);
+
+	function focusDialog(event: Event) {
+		event.preventDefault();
+		// The event is not dispatched on the element and the footer may not be mounted yet.
+		requestAnimationFrame(() => {
+			if (!content) return;
+			if (content !== document.activeElement && content.contains(document.activeElement)) return;
+
+			const field = content.querySelector<HTMLElement>(
+				':scope > div.overflow-y-auto :is(input:not([type="hidden"]):not([type="file"]), select, textarea):not(:disabled)'
+			);
+			const target = confirmation !== undefined
+				? primaryAction(content)
+				: window.matchMedia('(pointer: fine)').matches ? field ?? primaryAction(content) : undefined;
+			(target ?? content).focus();
+		});
+	}
+
+	function handleKeydown(event: KeyboardEvent) {
+		if (event.key !== 'Enter') return;
+		if (event.repeat) {
+			event.preventDefault();
+			return;
+		}
+		if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+		const target = event.target;
+		if (!(target instanceof HTMLElement)) return;
+		if (target.closest('textarea, [contenteditable=""], [contenteditable="true"], button, a, select, [role="combobox"], [role="listbox"], [role="option"], [role="menu"], [role="menuitem"], [aria-expanded="true"]')) return;
+		if (target instanceof HTMLInputElement && target.form) return;
+		if (target.closest('form')) return;
+
+		const action = primaryAction(event.currentTarget as HTMLElement);
+		if (action) {
+			event.preventDefault();
+			action.click();
+		}
+	}
 </script>
 
 {#snippet frame(header: Snippet, content?: Snippet)}
@@ -85,17 +131,21 @@
 
 {#if confirmation !== undefined}
 	<AlertDialog.Root bind:open>
-		<AlertDialog.Content variant="surface" class={classes} interactOutsideBehavior="close">
+		<AlertDialog.Content bind:ref={content} variant="surface" class={classes} tabindex={-1} interactOutsideBehavior="close" onOpenAutoFocus={focusDialog}>
 			{@render frame(alertHeading, alertMessage)}
 		</AlertDialog.Content>
 	</AlertDialog.Root>
 {:else}
 	<Dialog.Root bind:open>
 		<Dialog.Content
+			bind:ref={content}
 			variant="surface"
 			showCloseButton={false}
 			data-size={size}
 			class={classes}
+			tabindex={-1}
+			onOpenAutoFocus={focusDialog}
+			onkeydown={handleKeydown}
 			onInteractOutside={(event) => { if (fullscreen) event.preventDefault(); }}
 		>
 			{@render frame(dialogHeading, children)}
