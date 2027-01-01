@@ -180,6 +180,6 @@
 		</Panel>
 
 		{#if note.can_edit}<NoteEditor bind:open={editorOpen} {note} {folders} onSaved={(saved) => noteSaved(saved)} />{/if}
-		{#if note.is_owner && note.can_edit}<ConfirmModal bind:open={deleteOpen} title={$t('Delete note?')} message={$t('Delete this note permanently?')} onConfirm={() => void deleteNote(note!)} />{/if}
+		{#if note.is_owner && note.can_edit}<ConfirmModal bind:open={deleteOpen} title={$t('Delete note?')} message={$t('Delete this note permanently?')} onConfirm={() => deleteNote(note!)} />{/if}
 	{/if}
 </div>

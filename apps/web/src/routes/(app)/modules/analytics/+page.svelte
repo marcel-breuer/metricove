@@ -425,7 +425,7 @@
 			{/each}
 		</div>
 	{/if}
-	{#if widgetToRemove}<ConfirmModal bind:open={removeOpen} title={$t('Remove widget?')} message={$t('Remove this chart from your dashboard?')} confirmLabel={$t(ACTION_LABELS.remove)} onConfirm={() => void removeWidget(widgetToRemove!)} />{/if}
+	{#if widgetToRemove}<ConfirmModal bind:open={removeOpen} title={$t('Remove widget?')} message={$t('Remove this chart from your dashboard?')} confirmLabel={$t(ACTION_LABELS.remove)} onConfirm={() => removeWidget(widgetToRemove!)} />{/if}
 </section>
 
 <style>

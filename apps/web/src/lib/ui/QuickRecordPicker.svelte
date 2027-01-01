@@ -53,7 +53,7 @@
 		</NativeSelect.Root>
 		{#snippet footer()}
 			<Button variant="secondary" type="button" onclick={() => (open = false)}>{$t('Cancel')}</Button>
-			<Button type="button" disabled={!selectedId} onclick={() => { const id = Number(selectedId); open = false; onSelect(id); }}>{$t('Continue')}</Button>
+			<Button type="button" data-primary disabled={!selectedId} onclick={() => { const id = Number(selectedId); open = false; onSelect(id); }}>{$t('Continue')}</Button>
 		{/snippet}
 	{/if}
 </Modal>

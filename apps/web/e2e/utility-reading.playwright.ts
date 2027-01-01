@@ -14,11 +14,13 @@ test('a meter reading is submitted and server errors stay visible in the dialog'
 	await page.goto('/modules/utilities/1?tab=readings');
 	await page.getByRole('button', { name: 'Record', exact: true }).click();
 	const dialog = page.getByRole('dialog', { name: 'Add reading' });
-	await dialog.getByLabel('Cumulative value').fill('15972');
-	await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+	const value = dialog.getByLabel('Cumulative value');
+	await expect(dialog.getByLabel('Reading date')).toBeFocused();
+	await value.fill('15972');
+	await value.press('Enter');
 	await expect(dialog.getByRole('alert')).toHaveText('Rejected by the server.');
 	expect(bodies[0]).toMatch(/name="value"\r\n\r\n15972\r\n/);
-	await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+	await value.press('Enter');
 	await expect(dialog).toBeHidden();
 	expect(bodies).toHaveLength(2);
 });
@@ -39,17 +41,20 @@ test('a meter reading is deleted only after confirmation, and failures are shown
 	const dialog = page.getByRole('alertdialog', { name: 'Delete reading?' });
 
 	await remove.click();
+	await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toBeFocused();
 	await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
 	await expect(dialog).toBeHidden();
 	expect(requests).toBe(0);
 
 	await remove.click();
-	await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+	await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toBeFocused();
+	await page.keyboard.press('Enter');
 	await expect(dialog).toBeHidden();
 	await expect(page.getByRole('alert')).toHaveText('Rejected by the server.');
 
 	await remove.click();
-	await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+	await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toBeFocused();
+	await page.keyboard.press('Enter');
 	await expect(page.getByText('Reading deleted. Adjacent consumption has been recalculated.')).toBeVisible();
 	expect(requests).toBe(2);
 });

@@ -376,7 +376,7 @@
 			{#if contextMessage}<Alert variant="plain" role="status" class="text-sm text-positive">{$t(contextMessage)}</Alert>{/if}
 			{#if contextError}<Alert variant="plain" role="alert" class="text-sm text-danger">{$t(contextError)}</Alert>{/if}
 			{#if contextToEdit}<Modal bind:open={contextEditOpen} title={$t('Edit saved context')}><form onsubmit={(event) => { event.preventDefault(); void updateContext(); }} class="space-y-4">{#if contextError}<Alert variant="plain" role="alert" class="text-sm text-danger">{$t(contextError)}</Alert>{/if}<div><Label variant="field" for="markdown-field-1" class="block text-sm font-medium text-ink-secondary">{$t('Context')}</Label><MarkdownEditor id="markdown-field-1" bind:value={editedContextContent} required maxlength={4000} rows={5} class="mt-2 w-full rounded-xl border border-line-strong bg-page px-3 py-3 text-sm leading-6 text-ink max-sm:text-base" /></div><Button size="medium" variant="primary" type="submit" disabled={contextBusy || !editedContextContent.trim()}>{$t(contextBusy ? 'Saving…' : ACTION_LABELS.save)}</Button></form></Modal>{/if}
-			{#if contextToDelete}<ConfirmModal bind:open={contextDeleteOpen} title={$t('Delete saved context?')} message={$t('Delete this saved context entry?')} confirmLabel={$t(ACTION_LABELS.delete)} onConfirm={() => void deleteContext()} />{/if}
+			{#if contextToDelete}<ConfirmModal bind:open={contextDeleteOpen} title={$t('Delete saved context?')} message={$t('Delete this saved context entry?')} confirmLabel={$t(ACTION_LABELS.delete)} onConfirm={() => deleteContext()} />{/if}
 		</div>
 	</Disclosure>
 {/snippet}

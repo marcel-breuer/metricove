@@ -266,7 +266,7 @@
 				{/each}
 			{/if}
 		</SettingsGroup>
-		{#if memberToRemove}<ConfirmModal bind:open={removeModalOpen} title={$t('Remove household member?')} message={$t('Remove {name} from this household? This cannot be undone.', { name: memberToRemove.name })} confirmLabel={$t(ACTION_LABELS.remove)} busy={busy} onConfirm={() => void removeMember(memberToRemove!)} />{/if}
+		{#if memberToRemove}<ConfirmModal bind:open={removeModalOpen} title={$t('Remove household member?')} message={$t('Remove {name} from this household? This cannot be undone.', { name: memberToRemove.name })} confirmLabel={$t(ACTION_LABELS.remove)} busy={busy} onConfirm={() => removeMember(memberToRemove!)} />{/if}
 
 		<SettingsGroup id="member-access-history" title={$t('Recent access history')} description={$t('The latest 100 role and account status changes.')} class="mt-8">
 			{#if loading}
