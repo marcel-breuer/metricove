@@ -21,9 +21,12 @@ class MealPlanningController extends Controller
 
     public function copyPreviousWeek(Request $request, MealPlanningService $plans): JsonResponse
     {
-        $validated = $request->validate(['week_start' => ['required', 'date_format:Y-m-d']]);
+        $validated = $request->validate([
+            'week_start' => ['required', 'date_format:Y-m-d'],
+            'visibility' => ['sometimes', 'in:private,household'],
+        ]);
 
-        return response()->json($plans->copyPreviousWeek($this->actor($request), $validated['week_start']));
+        return response()->json($plans->copyPreviousWeek($this->actor($request), $validated['week_start'], $validated['visibility'] ?? 'private'));
     }
 
     public function store(StoreMealPlanSlotRequest $request, MealPlanningService $plans): JsonResponse

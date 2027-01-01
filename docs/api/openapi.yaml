@@ -1762,7 +1762,7 @@ paths:
     post:
       summary: 'Create notes'
       operationId: postApiNotes
-      description: ''
+      description: 'Creates a private note by default. Optional shared_with_household=true makes the note household-visible and requires Notes manage capability.'
       parameters: {}
       responses:
         200:
@@ -1802,6 +1802,9 @@ paths:
                   description: 'Must not be greater than 48 characters.'
                   items:
                     type: string
+                shared_with_household:
+                  type: boolean
+                  description: ''
               required:
                 - title
                 - tags
@@ -6007,7 +6010,7 @@ paths:
     post:
       summary: 'Create receipts confirm'
       operationId: postApiReceiptsConfirm
-      description: ''
+      description: 'Confirms the reviewed invoice and creates a private receipt document by default. Optional shared_with_household=true shares only the receipt document and requires Receipts manage; linked finance and vehicle records retain their own visibility.'
       parameters: {}
       responses:
         200:
@@ -6171,6 +6174,9 @@ paths:
                       - fuel_unit_price
                       - fuel_odometer_value
                 duplicate_acknowledged:
+                  type: boolean
+                  description: ''
+                shared_with_household:
                   type: boolean
                   description: ''
               required:
@@ -7056,7 +7062,7 @@ paths:
     post:
       summary: 'Create meal planning copy previous week'
       operationId: postApiMealPlanningCopyPreviousWeek
-      description: ''
+      description: 'Copies visible meals into empty slots for the requested week. visibility defaults to private. Household copies require the same authorization as creating a household slot and use only household slots and the actor’s own private slots as sources.'
       parameters: {}
       responses:
         200:
@@ -7083,6 +7089,12 @@ paths:
                 week_start:
                   type: string
                   description: 'Must be a valid date in the format <code>Y-m-d</code>.'
+                visibility:
+                  type: string
+                  description: ''
+                  enum:
+                    - private
+                    - household
               required:
                 - week_start
       security:

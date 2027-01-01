@@ -29,6 +29,7 @@ class StorePersonalNoteRequest extends FormRequest
             'folder_id' => ['nullable', 'integer', 'min:1'],
             'tags' => ['sometimes', 'array', 'max:20'],
             'tags.*' => ['required', 'string', 'max:48'],
+            'shared_with_household' => ['sometimes', 'boolean'],
         ];
     }
 }

@@ -145,6 +145,41 @@ class ReceiptScannerTest extends TestCase
         $this->assertDatabaseCount('receipt_documents', 1);
     }
 
+    public function test_receipt_confirmation_shares_only_the_document_when_manage_is_granted(): void
+    {
+        Storage::fake('local');
+        $admin = $this->admin();
+        $this->enable($admin, ['receipts']);
+        $this->mockOcr();
+        $file = $this->imageFile('shareable-invoice.png');
+        $preview = $this->actingAs($admin, 'web')->post('/api/receipts/preview', ['file' => $file], ['Accept' => 'application/json'])
+            ->assertOk();
+        $base = [
+            'file' => $file, 'preview_token' => $preview->json('preview_token'), 'confirmed' => '1',
+            'target_type' => 'archive', 'description' => 'Archive invoice', 'invoice_date' => '2026-10-29',
+            'amount' => '12.00', 'currency' => 'EUR',
+            'duplicate_acknowledged' => '1',
+            'reviewed_fields' => ['merchant', 'invoice_number', 'tax_amount', 'fuel_liters', 'fuel_unit_price', 'fuel_odometer_value'],
+        ];
+        $this->actingAs($admin, 'web')->post('/api/receipts/confirm', $base, [
+            'Accept' => 'application/json', 'Idempotency-Key' => '61ed06d7-364f-4e8d-a736-71e15a3877a1',
+        ])->assertCreated()->assertJsonPath('receipt.shared_with_household', false);
+
+        ModuleUserPermission::query()->where('user_id', $admin->id)->where('module_key', 'receipts')->update(['can_manage' => false]);
+        $this->actingAs($admin, 'web')->post('/api/receipts/confirm', [...$base, 'shared_with_household' => '1'], [
+            'Accept' => 'application/json', 'Idempotency-Key' => '568ab8cd-43d8-4828-aa29-f812afad2a8e',
+        ])->assertForbidden();
+
+        ModuleUserPermission::query()->where('user_id', $admin->id)->where('module_key', 'receipts')->update(['can_manage' => true]);
+        $sharedFile = $this->imageFile('shareable-invoice-again.png');
+        $sharedPreview = $this->actingAs($admin, 'web')->post('/api/receipts/preview', ['file' => $sharedFile], ['Accept' => 'application/json'])
+            ->assertOk();
+        $shared = $this->actingAs($admin, 'web')->post('/api/receipts/confirm', [...$base, 'file' => $sharedFile, 'preview_token' => $sharedPreview->json('preview_token'), 'shared_with_household' => '1'], [
+            'Accept' => 'application/json', 'Idempotency-Key' => 'ae2ad508-9d79-4459-adbc-e898331f0240',
+        ])->assertCreated()->assertJsonPath('receipt.shared_with_household', true);
+        $this->assertDatabaseHas('receipt_documents', ['id' => $shared->json('receipt.id'), 'is_private' => false]);
+    }
+
     public function test_owner_can_share_and_revoke_a_receipt(): void
     {
         Storage::fake('local');

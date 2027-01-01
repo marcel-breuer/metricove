@@ -48,24 +48,39 @@ class MealPlanningService
     }
 
     /** @return array{copied_count: int, skipped_count: int} */
-    public function copyPreviousWeek(User $actor, string $weekStart): array
+    public function copyPreviousWeek(User $actor, string $weekStart, string $visibility = 'private'): array
     {
         $this->access->authorize($actor, self::MODULE, ModuleCapability::Create);
         $this->access->authorize($actor, self::MODULE, ModuleCapability::View);
+        $household = $visibility === 'household';
         $start = $this->monday($weekStart);
         $previousStart = $start->subDays(7);
         $previousEnd = $start->subDay();
 
-        return DB::transaction(function () use ($actor, $start, $previousStart, $previousEnd): array {
+        return DB::transaction(function () use ($actor, $start, $previousStart, $previousEnd, $household): array {
             $this->lockHousehold();
             $this->access->authorize($actor, self::MODULE, ModuleCapability::Create);
             $this->access->authorize($actor, self::MODULE, ModuleCapability::View);
+            if ($household) {
+                $this->authorizeSharedManagement($actor);
+            }
 
-            $sourceSlots = $this->visibleSlots($actor, [ModuleCapability::View], MealPlanSlot::query())
+            $sourceQuery = MealPlanSlot::query();
+            if ($household) {
+                $sourceQuery->where(fn (Builder $sources) => $sources
+                    ->where(fn (Builder $shared) => $shared->where('is_private', false)->where('scope_key', 'household'))
+                    ->orWhere(fn (Builder $private) => $private->where('is_private', true)->where('owner_user_id', $actor->id)));
+            } else {
+                $sourceQuery = $this->visibleSlots($actor, [ModuleCapability::View], $sourceQuery);
+            }
+            if ($household) {
+                $sourceQuery->orderBy('is_private');
+            }
+            $sourceSlots = $sourceQuery
                 ->whereBetween('planned_for', [$previousStart->toDateString(), $previousEnd->toDateString()])
                 ->orderBy('planned_for')->orderByRaw("CASE meal_type WHEN 'breakfast' THEN 1 WHEN 'lunch' THEN 2 ELSE 3 END")
                 ->orderBy('id')->get();
-            $scopeKey = 'member:'.$actor->id;
+            $scopeKey = $household ? 'household' : 'member:'.$actor->id;
             $targetSlots = MealPlanSlot::query()->where('scope_key', $scopeKey)
                 ->whereBetween('planned_for', [$start->toDateString(), $start->addDays(6)->toDateString()])
                 ->lockForUpdate()->get();
@@ -86,10 +101,10 @@ class MealPlanningService
                 }
 
                 MealPlanSlot::query()->create([
-                    'owner_user_id' => $actor->id,
+                    'owner_user_id' => $household ? null : $actor->id,
                     'created_by_user_id' => $actor->id,
                     'recipe_id' => $source->recipe_id,
-                    'is_private' => true,
+                    'is_private' => ! $household,
                     'scope_key' => $scopeKey,
                     'planned_for' => $targetDate,
                     'meal_type' => $source->meal_type,

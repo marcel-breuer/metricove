@@ -266,6 +266,9 @@ class ReceiptService
             return DB::transaction(function () use ($actor, $file, $digest, $fingerprint, $normalized, &$storedPath): array {
                 User::query()->whereKey($actor->id)->lockForUpdate()->firstOrFail();
                 $this->access->authorize($actor, self::MODULE, ModuleCapability::Create);
+                if ($normalized['shared_with_household']) {
+                    $this->access->authorize($actor, self::MODULE, ModuleCapability::Manage);
+                }
                 $prior = ReceiptDocument::query()
                     ->where('owner_user_id', $actor->id)
                     ->where('idempotency_key', $normalized['idempotency_key'])
@@ -371,6 +374,7 @@ class ReceiptService
                     'idempotency_key' => $normalized['idempotency_key'],
                     'file_digest' => $digest,
                     'request_fingerprint' => $fingerprint,
+                    'is_private' => ! $normalized['shared_with_household'],
                 ]);
                 $this->access->authorize($actor, self::MODULE, ModuleCapability::Create, $receipt);
 
@@ -657,7 +661,7 @@ class ReceiptService
     }
 
     /** @param array<string, mixed> $data
-     * @return array{target_type: string, finance_category_id: ?int, vehicle_id: ?int, vehicle_category: ?string, description: string, merchant: ?string, invoice_number: ?string, invoice_date: string, amount: string, currency: string, tax_amount: ?string, fuel_liters: ?string, fuel_unit_price: ?string, fuel_odometer_value: ?string, fuel_full_tank: bool, charging_kwh: ?string, charging_unit_price: ?string, charging_odometer_value: ?string, charging_charger_type: ?string, charging_start_soc: ?int, charging_end_soc: ?int, charging_full_charge: bool, reviewed_fields: list<string>, duplicate_acknowledged: bool, idempotency_key: string}
+     * @return array{target_type: string, finance_category_id: ?int, vehicle_id: ?int, vehicle_category: ?string, description: string, merchant: ?string, invoice_number: ?string, invoice_date: string, amount: string, currency: string, tax_amount: ?string, fuel_liters: ?string, fuel_unit_price: ?string, fuel_odometer_value: ?string, fuel_full_tank: bool, charging_kwh: ?string, charging_unit_price: ?string, charging_odometer_value: ?string, charging_charger_type: ?string, charging_start_soc: ?int, charging_end_soc: ?int, charging_full_charge: bool, reviewed_fields: list<string>, duplicate_acknowledged: bool, shared_with_household: bool, idempotency_key: string}
      */
     private function normalizeConfirmation(array $data): array
     {
@@ -746,6 +750,7 @@ class ReceiptService
             'charging_full_charge' => $chargingFullCharge,
             'reviewed_fields' => $reviewedFields,
             'duplicate_acknowledged' => filter_var($data['duplicate_acknowledged'] ?? false, FILTER_VALIDATE_BOOL),
+            'shared_with_household' => filter_var($data['shared_with_household'] ?? false, FILTER_VALIDATE_BOOL),
             'idempotency_key' => (string) $data['idempotency_key'],
         ];
     }
@@ -772,6 +777,7 @@ class ReceiptService
             'fuel_full_tank' => $normalized['fuel_full_tank'],
             'reviewed_fields' => $normalized['reviewed_fields'],
             'duplicate_acknowledged' => $normalized['duplicate_acknowledged'],
+            ...($normalized['shared_with_household'] ? ['shared_with_household' => true] : []), // keeps older idempotency fingerprints valid
         ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
     }
 

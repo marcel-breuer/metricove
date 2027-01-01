@@ -12,17 +12,20 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
+	import { defaultVisibility, type ContentVisibility } from '#lib/visibility-default';
 
 	let {
 		open = $bindable(false),
 		note = null,
 		folders,
+		canShare = false,
 		onSaved
 	}: {
 		open?: boolean;
 		/** Note being edited; `null` creates a new note. */
 		note?: PersonalNote | null;
 		folders: NoteFolder[];
+		canShare?: boolean;
 		onSaved: (note: PersonalNote | null, created: boolean) => void | Promise<void>;
 	} = $props();
 
@@ -31,6 +34,7 @@
 	let body = $state('');
 	let tagsText = $state('');
 	let folderId = $state('');
+	let visibility = $state<ContentVisibility>('private');
 	let draftHtml = $state('');
 	let saving = $state(false);
 	let error = $state('');
@@ -43,6 +47,7 @@
 			body = note?.body ?? '';
 			tagsText = note?.tags.map((tag) => tag.name).join(', ') ?? '';
 			folderId = note?.folder ? String(note.folder.id) : '';
+			visibility = defaultVisibility(canShare);
 			draftHtml = note?.markdown_html ?? '';
 			error = '';
 		});
@@ -74,6 +79,7 @@
 			body,
 			folder_id: folderId ? Number(folderId) : null,
 			tags: parseNoteTags(tagsText),
+			...(!note && canShare ? { shared_with_household: visibility === 'household' } : {}),
 			...(note ? { expected_version: note.version } : {})
 		};
 		try {
@@ -104,6 +110,12 @@
 				<span class="{fieldLabel}">{$t('Tags')}</span>
 				<Input variant="soft" id="note-tags" bind:value={tagsText} placeholder={$t('Separate tags with commas')} />
 			</Label>
+			{#if !note && canShare}
+				<div class={field}>
+					<Label for="note-visibility" class={fieldLabel}>{$t('Visibility')}</Label>
+					<NativeSelect.Root variant="soft" id="note-visibility" bind:value={visibility}><NativeSelect.Option value="household">{$t('Household')}</NativeSelect.Option><NativeSelect.Option value="private">{$t('Private')}</NativeSelect.Option></NativeSelect.Root>
+				</div>
+			{/if}
 		</div>
 		<div class="{field} min-h-0 lg:grid-rows-[auto_minmax(0,1fr)]"><Label for="markdown-extra-63163" class={fieldLabel}>{$t('Markdown')}</Label><MarkdownEditor id="markdown-extra-63163" bind:value={body} oninput={schedulePreview} rows={16} maxlength={100000} placeholder={$t('Write your note in Markdown…')} class="min-h-64 resize-y font-mono text-sm leading-6 lg:h-full lg:resize-none" /></div>
 		<section class="flex min-h-0 flex-col gap-2" aria-labelledby="{formId}-preview">
@@ -115,7 +127,7 @@
 	</form>
 
 	{#snippet footer()}
-		<p class="mr-auto hidden text-xs text-ink-muted md:block">{$t('Notes are private by default. You can share an individual note after saving it.')}</p>
+		{#if !note && !canShare}<p class="mr-auto hidden text-xs text-ink-muted md:block">{$t('Notes you create are private because your account cannot share them.')}</p>{/if}
 		<Button size="medium" variant="ghost" type="button" disabled={saving} onclick={() => (open = false)}>{$t(ACTION_LABELS.cancel)}</Button>
 		<Button size="medium" variant="primary" type="submit" form={formId} disabled={saving || (note !== null && !note.can_edit)}>{saving ? $t('Saving…') : $t(note ? ACTION_LABELS.save : ACTION_LABELS.create)}</Button>
 	{/snippet}
