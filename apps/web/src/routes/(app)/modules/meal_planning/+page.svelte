@@ -22,9 +22,11 @@
 	import { csrfToken, firstError, type ApiResponse } from '#lib/auth';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import Modal from '#lib/ui/Modal.svelte';
+	import RecipePicker from './RecipePicker.svelte';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import { parseMealPlanDate, type MealDishType, type MealPlanSlot, type MealPlanVisibility, type MealPlanWeek, type MealType } from '#lib/meal-planning';
 	import type { Recipe, RecipeResponse } from '#lib/recipes';
+	import { defaultVisibility } from '#lib/visibility-default';
 import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/cook-recipe';
 
 	const shell = getContext<AppShellContext>(APP_SHELL_CONTEXT);
@@ -48,6 +50,7 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 	let weekStart = $state(mondayOf(new Date()));
 	let week = $state<MealPlanWeek | null>(null);
 	let recipes = $state<Recipe[]>([]);
+	let recipesLoading = $state(false);
 	let loading = $state(true);
 	let saving = $state(false);
 	let copyingWeek = $state(false);
@@ -66,6 +69,7 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 	let plannedFor = $state('');
 	let mealType = $state<MealType>('dinner');
 	let dishType = $state<MealDishType>('free_text');
+	let dishSourceChosen = $state(false);
 	let originalDishType = $state<MealDishType>('free_text');
 	let dishName = $state('');
 	let originalDishName = $state('');
@@ -74,6 +78,11 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 	let servings = $state('2');
 	let notes = $state('');
 	let visibility = $state<MealPlanVisibility>('private');
+	let visibilityChosen = $state(false);
+	$effect(() => {
+		if (editorOpen && editingSlotId === null && !dishSourceChosen) dishType = canViewRecipes ? 'recipe' : 'free_text';
+		if (editorOpen && editingSlotId === null && !visibilityChosen) visibility = defaultVisibility(canManageShared);
+	});
 	let cookingSlot = $state<MealPlanSlot | null>(null);
 	let cookOpen = $state(false);
 	let cookBusy = $state(false);
@@ -102,6 +111,7 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 		if (!requested || shell.loading || loading || !canCreate || !canViewRecipes || !recipes.some((recipe) => recipe.id === requested.id)) return;
 		openNewSlot(mondayOf(new Date()), 'dinner');
 		dishType = 'recipe';
+		dishSourceChosen = true;
 		recipeId = String(requested.id);
 		servings = String(requested.servings ?? 2);
 		void goto(page.url.pathname + page.url.search, { replaceState: true, state: {} });
@@ -143,12 +153,15 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 	}
 
 	async function loadRecipes(): Promise<void> {
+		recipesLoading = true;
 		try {
 			const result = await api<RecipeResponse>('/api/recipes');
 			recipes = result.recipes ?? [];
 		} catch {
 			// Recipe details remain optional; the API will still hide inaccessible linked titles.
 			recipes = [];
+		} finally {
+			recipesLoading = false;
 		}
 	}
 
@@ -181,7 +194,8 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 		resetEditor();
 		plannedFor = day;
 		mealType = type;
-		visibility = canCreate ? 'private' : 'household';
+		visibility = defaultVisibility(canManageShared);
+		visibilityChosen = false;
 		editorOpen = true;
 		message = '';
 	}
@@ -206,7 +220,8 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 
 	function resetEditor(): void {
 		editingSlotId = null;
-		dishType = 'free_text';
+		dishType = canViewRecipes ? 'recipe' : 'free_text';
+		dishSourceChosen = false;
 		originalDishType = 'free_text';
 		dishName = '';
 		originalDishName = '';
@@ -226,6 +241,10 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 		event.preventDefault();
 		error = '';
 		message = '';
+		if (dishType === 'recipe' && !recipeId) {
+			error = 'Choose a recipe before saving this meal.';
+			return;
+		}
 		const payload: Record<string, string | number> = {
 			planned_for: plannedFor,
 			meal_type: mealType,
@@ -513,21 +532,18 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 					<Button variant="ghost" type="button" onclick={() => { dishType = 'free_text'; dishName = ''; }} class="mt-2 block min-h-9 text-xs font-semibold text-accent-ink hover:text-accent-ink">{$t("Convert to a dish name")}</Button>
 				</Alert>
 			{:else}<label class="text-xs font-medium text-ink-muted">{$t("Dish source")}
-				<NativeSelect.Root variant="soft" bind:value={dishType} class="mt-1.5 w-full [&>select]:text-sm max-sm:[&>select]:text-base">
+				<NativeSelect.Root variant="soft" bind:value={dishType} onchange={() => (dishSourceChosen = true)} class="mt-1.5 w-full [&>select]:text-sm max-sm:[&>select]:text-base">
 					<NativeSelect.Option value="free_text">{$t("Write a dish name")}</NativeSelect.Option>
-					{#if canViewRecipes}<NativeSelect.Option value="recipe">{$t("Link a recipe")}</NativeSelect.Option>{/if}
+					{#if canViewRecipes}<NativeSelect.Option value="recipe">{$t("Choose a recipe")}</NativeSelect.Option>{/if}
 				</NativeSelect.Root>
 			</label>{/if}
 			<label class="text-xs font-medium text-ink-muted">{$t("People")}
 				<Input variant="soft" bind:value={servings} type="number" min="1" max="1000" required class="mt-1.5 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
 			</label>
 			{#if dishType === 'recipe' && (canViewRecipes || editingSlotId === null)}
-				<label class="text-xs font-medium text-ink-muted sm:col-span-2">{$t("Recipe you can view")}
-					<NativeSelect.Root variant="soft" bind:value={recipeId} required class="mt-1.5 w-full [&>select]:text-sm max-sm:[&>select]:text-base">
-						<NativeSelect.Option value="">{$t("Choose a recipe")}</NativeSelect.Option>
-						{#each recipeChoices as recipe}<NativeSelect.Option value={recipe.id}>{recipe.title}</NativeSelect.Option>{/each}
-					</NativeSelect.Root>
-				</label>
+				<div role="group" aria-label={$t("Recipe")} class="min-w-0 text-xs font-medium text-ink-muted sm:col-span-2">{$t("Recipe")}
+					<RecipePicker bind:selectedId={recipeId} recipes={recipeChoices} loading={recipesLoading} />
+				</div>
 			{:else if dishType === 'free_text'}
 				<label class="text-xs font-medium text-ink-muted sm:col-span-2">{$t("Dish name")}
 					<Input variant="soft" bind:value={dishName} maxlength={180} required placeholder={$t("For example, tomato soup")} class="mt-1.5 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink placeholder:text-ink-subtle focus:border-accent-ink focus:outline-none focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" />
@@ -538,7 +554,7 @@ import { cookQuantityLabel, newCookIdempotencyKey, type CookResult } from '#lib/
 			</label>
 			{#if editingSlotId === null && canManageShared && canCreate}
 				<label class="text-xs font-medium text-ink-muted">{$t("Who can see it?")}
-					<NativeSelect.Root variant="soft" bind:value={visibility} class="mt-1.5 w-full [&>select]:text-sm max-sm:[&>select]:text-base">
+					<NativeSelect.Root variant="soft" bind:value={visibility} onchange={() => (visibilityChosen = true)} class="mt-1.5 w-full [&>select]:text-sm max-sm:[&>select]:text-base">
 						<NativeSelect.Option value="private">{$t("Only me")}</NativeSelect.Option>
 						<NativeSelect.Option value="household">{$t("Household plan")}</NativeSelect.Option>
 					</NativeSelect.Root>

@@ -25,6 +25,7 @@
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import { clearQuickCreateFromUrl } from '#lib/navigation';
 	import Modal from '#lib/ui/Modal.svelte';
+	import { defaultVisibility } from '#lib/visibility-default';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import { canonicalizeDecimalInput, formatMeasurement, formatNumber, formatQuantityInput } from '#lib/number-format';
 	import { groupedMeasurementUnitOptions, unitLabel } from '#lib/measurement-units';
@@ -69,6 +70,10 @@
 	let location = $state('');
 	let bestBefore = $state('');
 	let visibility = $state<'private' | 'household'>('private');
+	let visibilityChosen = $state(false);
+	$effect(() => {
+		if (editorOpen && !editingItem && !visibilityChosen) visibility = defaultVisibility(canManageShared);
+	});
 	let adjustmentItem = $state<PantryItem | null>(null);
 	let adjustmentOpen = $state(false);
 	let adjustment = $state('');
@@ -150,7 +155,8 @@
 		unit = 'g';
 		location = '';
 		bestBefore = '';
-		visibility = canCreate ? 'private' : 'household';
+		visibility = defaultVisibility(canManageShared);
+		visibilityChosen = false;
 		error = '';
 		message = '';
 		editorOpen = true;
@@ -440,7 +446,7 @@
 				{#if !editingItem && canManageShared}
 					<label class="{field}">
 						<span class="{fieldLabel}">{$t("Visibility")}</span>
-						<NativeSelect.Root variant="soft" bind:value={visibility}>
+				<NativeSelect.Root variant="soft" bind:value={visibility} onchange={() => (visibilityChosen = true)}>
 							<NativeSelect.Option value="private">{$t("Private to me")}</NativeSelect.Option>
 							<NativeSelect.Option value="household">{$t("Shared with household")}</NativeSelect.Option>
 						</NativeSelect.Root>

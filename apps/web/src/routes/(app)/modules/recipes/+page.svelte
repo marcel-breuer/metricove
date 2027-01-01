@@ -61,8 +61,8 @@ import { formatNumber } from '#lib/number-format';
 			.toLowerCase().includes(search.trim().toLowerCase());
 		return matchesSearch && (categoryFilter === 'all' || recipe.category === categoryFilter) && (!favoriteOnly || recipe.is_favorite);
 	}));
-	const formVisibilityOptions = $derived<RecipeVisibility[]>(canCreate && canManageShared ? ['private', 'household'] : canManageShared ? ['household'] : ['private']);
-	const visibilityHint = $derived(canManageShared && !canCreate ? 'Shared recipes are managed by household admins.' : 'New recipes are private to you.');
+	const formVisibilityOptions = $derived<RecipeVisibility[]>(canCreate && canManageShared ? ['household', 'private'] : canManageShared ? ['household'] : ['private']);
+	const visibilityHint = $derived(canManageShared ? 'New recipes are shared with your household.' : 'New recipes are private to you.');
 
 	$effect(() => {
 		if (!createRequested || !canAddRecipe) return;
@@ -134,7 +134,7 @@ import { formatNumber } from '#lib/number-format';
 
 	function openImport(): void {
 		importError = '';
-		if (!formVisibilityOptions.includes(importVisibility)) importVisibility = formVisibilityOptions[0];
+		importVisibility = formVisibilityOptions[0];
 		importOpen = true;
 	}
 

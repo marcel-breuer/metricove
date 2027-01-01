@@ -24,6 +24,7 @@
 	import { clearQuickCreateFromUrl } from '#lib/navigation';
 	import Button from '#lib/ui/Button.svelte';
 	import { canonicalizeDecimalInput, formatMeasurement } from '#lib/number-format';
+	import { defaultVisibility } from '#lib/visibility-default';
 	import { numberLocale } from '#lib/i18n';
 	import { utilityMeterTypes, type UtilityMeter, type UtilityMeterType, type UtilitiesResponse, type UtilityVisibility } from '#lib/utilities';
 
@@ -61,8 +62,9 @@
 		}
 	});
 
+	let visibilityChosen = $state(false);
 	$effect(() => {
-		if (!canCreatePrivate && canCreateShared) visibility = 'household';
+		if (createOpen && !visibilityChosen) visibility = defaultVisibility(canCreateShared);
 	});
 
 	onMount(() => { void loadMeters(); });
@@ -158,7 +160,7 @@
 				<Button size="medium" variant="primary" type="button" onclick={() => (readingPickerOpen = true)}>{$t('Record reading')}</Button>
 			{/if}
 			{#if canCreatePrivate || canCreateShared}
-				<Button size="medium" variant={canCreatePrivate && meters.length > 0 ? 'secondary' : 'primary'} type="button" onclick={() => (createOpen = true)}>{$t('Add a meter')}</Button>
+				<Button size="medium" variant={canCreatePrivate && meters.length > 0 ? 'secondary' : 'primary'} type="button" onclick={() => { visibilityChosen = false; visibility = defaultVisibility(canCreateShared); createOpen = true; }}>{$t('Add a meter')}</Button>
 			{/if}
 		{/snippet}
 	</PageHeading>
@@ -214,7 +216,7 @@
 			<form id="meter-create-form" class="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-4" onsubmit={createMeter}>
 				<label class="block text-sm font-medium text-ink-secondary">{$t("Meter name")}<Input variant="soft" bind:value={name} required maxlength={120} class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("Main electricity")} /></label>
 				<label class="block text-sm font-medium text-ink-secondary">{$t("Meter type")}<NativeSelect.Root variant="soft" bind:value={meterType} class="mt-2 w-full">{#each utilityMeterTypes as type}<NativeSelect.Option value={type.value}>{$t(type.label)} · {type.unit}</NativeSelect.Option>{/each}</NativeSelect.Root></label>
-				<label class="block text-sm font-medium text-ink-secondary">{$t("Visibility")}<NativeSelect.Root variant="soft" bind:value={visibility} class="mt-2 w-full">{#if canCreatePrivate}<NativeSelect.Option value="private">{$t("Private to me")}</NativeSelect.Option>{/if}{#if canCreateShared}<NativeSelect.Option value="household">{$t("Shared household meter")}</NativeSelect.Option>{/if}</NativeSelect.Root></label>
+				<label class="block text-sm font-medium text-ink-secondary">{$t("Visibility")}<NativeSelect.Root variant="soft" bind:value={visibility} onchange={() => (visibilityChosen = true)} class="mt-2 w-full">{#if canCreatePrivate}<NativeSelect.Option value="private">{$t("Private to me")}</NativeSelect.Option>{/if}{#if canCreateShared}<NativeSelect.Option value="household">{$t("Shared household meter")}</NativeSelect.Option>{/if}</NativeSelect.Root></label>
 				<label class="block text-sm font-medium text-ink-secondary">{$t("Alert threshold")} <span class="font-normal text-ink-subtle">{$t("(optional,")} {utilityMeterTypes.find((type) => type.value === meterType)?.unit ?? ''} {$t("per interval)")}</span><Input variant="soft" bind:value={alertThreshold} inputmode="decimal" class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("No alert")} /></label>
 				<div class="block text-sm font-medium text-ink-secondary sm:col-span-2"><label for="markdown-field-2">{$t("Description")} <span class="font-normal text-ink-subtle">{$t("(optional)")}</span></label><MarkdownEditor id="markdown-field-2" bind:value={description} maxlength={2000} rows={2} class="mt-2 w-full rounded-xl border border-line-strong bg-page px-3 py-2.5 text-sm leading-6 text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("Location or meter details")} /></div>
 				<div class="sm:col-span-2 lg:col-span-4"><p class="text-xs leading-5 text-ink-subtle">{$t("Private readings and meter photos remain hidden from administrators unless their owner grants access.")}</p></div>

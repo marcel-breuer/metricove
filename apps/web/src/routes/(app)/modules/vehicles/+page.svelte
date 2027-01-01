@@ -26,6 +26,7 @@
 	import { RotateCw } from '@lucide/svelte';
 	import { vehicleFuelTypes, type Vehicle, type VehicleResponse, type VehicleVisibility } from '#lib/vehicles';
 	import { formatCurrency, formatMeasurement } from '#lib/number-format';
+	import { defaultVisibility } from '#lib/visibility-default';
 	import { numberLocale } from '#lib/i18n';
 	import { type VehicleCostComparison, type VehicleCostSummary } from '#lib/vehicle-cost-summary';
 
@@ -63,8 +64,9 @@
 		}
 	});
 
+	let visibilityChosen = $state(false);
 	$effect(() => {
-		if (!canCreatePrivate && canCreateShared) visibility = 'household';
+		if (createOpen && !visibilityChosen) visibility = defaultVisibility(canCreateShared);
 	});
 
 	$effect(() => {
@@ -167,7 +169,7 @@
 				<Button size="medium" variant="primary" type="button" onclick={() => (odometerPickerOpen = true)}>{$t('Record odometer')}</Button>
 			{/if}
 			{#if canCreatePrivate || canCreateShared}
-				<Button size="medium" variant={canCreatePrivate && vehicles.length > 0 ? 'secondary' : 'primary'} type="button" onclick={() => (createOpen = true)}>{$t('Add a vehicle')}</Button>
+				<Button size="medium" variant={canCreatePrivate && vehicles.length > 0 ? 'secondary' : 'primary'} type="button" onclick={() => { visibilityChosen = false; visibility = defaultVisibility(canCreateShared); createOpen = true; }}>{$t('Add a vehicle')}</Button>
 			{/if}
 		{/snippet}
 	</PageHeading>
@@ -230,7 +232,7 @@
 				<Label variant="field" class="block text-sm font-medium text-ink-secondary">{$t("Model year")} <span class="font-normal text-ink-subtle">{$t("(optional)")}</span><Input variant="soft" bind:value={() => modelYear, (value) => (modelYear = value == null ? '' : String(value))} type="number" min="1886" max="2200" class="mt-2" placeholder="2022" /></Label>
 				<div class="block text-sm font-[550] text-ink-secondary"><Label variant="field" for="vehicle-create-fuel-type" class="block">{$t("Fuel type")}</Label><NativeSelect.Root variant="soft" id="vehicle-create-fuel-type" bind:value={fuelType} class="mt-2">{#each vehicleFuelTypes as fuel}<NativeSelect.Option value={fuel.value}>{$t(fuel.label)}</NativeSelect.Option>{/each}</NativeSelect.Root></div>
 				<div class="block text-sm font-[550] text-ink-secondary"><Label variant="field" for="vehicle-create-odometer-unit" class="block">{$t("Odometer unit")}</Label><NativeSelect.Root variant="soft" id="vehicle-create-odometer-unit" bind:value={odometerUnit} class="mt-2"><NativeSelect.Option value="km">{$t("Kilometres · km")}</NativeSelect.Option><NativeSelect.Option value="mi">{$t("Miles · mi")}</NativeSelect.Option></NativeSelect.Root></div>
-				<div class="block text-sm font-[550] text-ink-secondary"><Label variant="field" for="vehicle-create-visibility" class="block">{$t("Visibility")}</Label><NativeSelect.Root variant="soft" id="vehicle-create-visibility" bind:value={visibility} class="mt-2">{#if canCreatePrivate}<NativeSelect.Option value="private">{$t("Private to me")}</NativeSelect.Option>{/if}{#if canCreateShared}<NativeSelect.Option value="household">{$t("Shared household vehicle")}</NativeSelect.Option>{/if}</NativeSelect.Root></div>
+				<div class="block text-sm font-[550] text-ink-secondary"><Label variant="field" for="vehicle-create-visibility" class="block">{$t("Visibility")}</Label><NativeSelect.Root variant="soft" id="vehicle-create-visibility" bind:value={visibility} onchange={() => (visibilityChosen = true)} class="mt-2">{#if canCreatePrivate}<NativeSelect.Option value="private">{$t("Private to me")}</NativeSelect.Option>{/if}{#if canCreateShared}<NativeSelect.Option value="household">{$t("Shared household vehicle")}</NativeSelect.Option>{/if}</NativeSelect.Root></div>
 				<div class="block text-sm font-medium text-ink-secondary sm:col-span-2"><Label variant="field" for="markdown-field-6">{$t("Description")} <span class="font-normal text-ink-subtle">{$t("(optional)")}</span></Label><MarkdownEditor id="markdown-field-6" bind:value={description} maxlength={2000} rows={2} class="mt-2 w-full rounded-xl border border-line-strong bg-page px-3 py-2.5 text-sm leading-6 text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("Context for this vehicle")} /></div>
 				<div class="sm:col-span-2 lg:col-span-4"><p class="text-xs leading-5 text-ink-subtle">{$t("Private vehicle, insurance, mileage and cost details are hidden from administrators unless the owner grants access.")}</p></div>
 			</form>

@@ -36,6 +36,7 @@
 	import { recipeShoppingUnitOptions, scaleRecipeShoppingQuantity } from '#lib/recipe-shopping-quantity';
 	import { parseShoppingQuickEntry } from './quick-entry';
 	import { selectShoppingList } from './list-selection';
+	import { defaultVisibility } from '#lib/visibility-default';
 	import type {
 		MealSuggestionPreview,
 		MealSuggestionsResponse,
@@ -72,6 +73,10 @@
 	let message = $state('');
 	let listName = $state('');
 	let visibility = $state<'private' | 'household'>('private');
+	let visibilityChosen = $state(false);
+	$effect(() => {
+		if (listModalOpen && !visibilityChosen) visibility = defaultVisibility(canManageShared);
+	});
 	let quickName = $state('');
 	let quickEntry = $state('');
 	let quickIngredientId = $state<number | null>(null);
@@ -136,6 +141,8 @@
 		}
 		else if (canCreateList) {
 			pendingQuickAddItem = true;
+			visibilityChosen = false;
+			visibility = defaultVisibility(canManageShared);
 			listModalOpen = true;
 		}
 	});
@@ -330,7 +337,8 @@
 				visibility: canManageShared ? visibility : 'private'
 			});
 			listName = '';
-			visibility = 'private';
+			visibility = defaultVisibility(canManageShared);
+			visibilityChosen = false;
 			message = 'Shopping list created.';
 			const addItemAfterCreate = pendingQuickAddItem;
 			pendingQuickAddItem = false;
@@ -1086,7 +1094,7 @@
 					</label>
 					{#if canManageShared}
 						<label class="block text-xs font-medium text-ink-muted">{$t("Who can see it?")}
-							<NativeSelect.Root variant="soft" bind:value={visibility} class="mt-1.5 w-full [&>select]:text-sm max-sm:[&>select]:text-base">
+							<NativeSelect.Root variant="soft" bind:value={visibility} onchange={() => (visibilityChosen = true)} class="mt-1.5 w-full [&>select]:text-sm max-sm:[&>select]:text-base">
 								<NativeSelect.Option value="private">{$t("Only me")}</NativeSelect.Option>
 								<NativeSelect.Option value="household">{$t("Household")}</NativeSelect.Option>
 							</NativeSelect.Root>
