@@ -26,6 +26,7 @@
 	import Modal from '#lib/ui/Modal.svelte';
 	import QuickRecordPicker from '#lib/ui/QuickRecordPicker.svelte';
 	import { clearQuickCreateFromUrl } from '#lib/navigation';
+	import { defaultVisibility } from '#lib/visibility-default';
 	import ConfirmModal from '#lib/ui/ConfirmModal.svelte';
 	import { canonicalizeDecimalInput, formatNumber } from '#lib/number-format';
 	import { newTrackerField, type Tracker, type TrackerFieldDraft, type TrackerResponse, type TrackerValue } from '#lib/tracking';
@@ -55,6 +56,10 @@
 	let error = $state('');
 	let message = $state('');
 	let visibility = $state<'private' | 'household'>('private');
+	let visibilityChosen = $state(false);
+	$effect(() => {
+		if (createOpen && !visibilityChosen) visibility = defaultVisibility(canCreateShared);
+	});
 	let name = $state('');
 	let description = $state('');
 	let nextLocalKey = 2;
@@ -74,6 +79,8 @@
 	$effect(() => {
 		if (!createRequested || (!canCreatePrivate && !canCreateShared)) return;
 		createOpen = true;
+		visibilityChosen = false;
+		visibility = defaultVisibility(canCreateShared);
 		void goto('/modules/tracking', { replaceState: true });
 	});
 
@@ -175,7 +182,8 @@
 				: 'Private tracker created. Get read-only access to open its fields and history.';
 			name = '';
 			description = '';
-			visibility = canCreatePrivate ? 'private' : 'household';
+			visibility = defaultVisibility(canCreateShared);
+			visibilityChosen = false;
 			fields = [newTrackerField(nextLocalKey++)];
 			if (canView) {
 				await goto('/modules/tracking/' + result.tracker.id);
@@ -296,7 +304,7 @@
 						<Input variant="soft" bind:value={name} required maxlength={120} class="mt-2 min-h-11 w-full rounded-xl border border-line-strong bg-page px-3 text-sm text-ink outline-none placeholder:text-ink-subtle focus:border-accent-ink focus:ring-2 focus:ring-accent-ink/20 max-sm:text-base" placeholder={$t("Daily steps")} />
 					</label>
 					<label class="block text-sm font-medium text-ink-secondary">{$t("Visibility")}
-						<NativeSelect.Root variant="soft" bind:value={visibility} class="mt-2 w-full">
+						<NativeSelect.Root variant="soft" bind:value={visibility} onchange={() => (visibilityChosen = true)} class="mt-2 w-full">
 							{#if canCreatePrivate}<NativeSelect.Option value="private">{$t("Private to me")}</NativeSelect.Option>{/if}
 							{#if canCreateShared}<NativeSelect.Option value="household">{$t("Household template")}</NativeSelect.Option>{/if}
 						</NativeSelect.Root>

@@ -24,6 +24,7 @@
 	import { formatNumber } from '#lib/number-format';
 	import { APP_SHELL_CONTEXT, type AppShellContext } from '#lib/app-shell';
 	import { clearQuickCreateFromUrl } from '#lib/navigation';
+	import { defaultVisibility } from '#lib/visibility-default';
 	import { OFFLINE_SYNCED_EVENT, isNetworkFailure, pendingChanges, queueChange, readSnapshot, saveSnapshot } from '#lib/offline';
 	import Button from '#lib/ui/Button.svelte';
 	import { swipeActions } from '#lib/list-interactions';
@@ -76,6 +77,10 @@
 	let assigneeId = $state('');
 	let taskTimezone = $state(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
 	let visibility = $state<'private' | 'household'>('private');
+	let visibilityChosen = $state(false);
+	$effect(() => {
+		if (formOpen && !editing && !visibilityChosen) visibility = defaultVisibility(canCreateShared);
+	});
 	let frequency = $state<'none' | 'daily' | 'weekly' | 'monthly' | 'yearly'>('none');
 	let interval = $state('1');
 	let historyOpen = $state<number | null>(null);
@@ -191,7 +196,8 @@
 		priority = 'medium';
 		assigneeId = '';
 		taskTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-		visibility = 'private';
+		visibility = defaultVisibility(canCreateShared);
+		visibilityChosen = false;
 		frequency = 'none';
 		interval = '1';
 	}
@@ -526,7 +532,7 @@
 				{#if canCreateShared && !editing}
 						<Label variant="field" class="block gap-0">
 						<span class="mb-1.5 block text-sm font-medium text-ink-secondary">{$t('Visibility')}</span>
-						<NativeSelect.Root variant="soft" bind:value={visibility}><option value="private">{$t('Private')}</option><option value="household">{$t('Shared with household')}</option></NativeSelect.Root>
+						<NativeSelect.Root variant="soft" bind:value={visibility} onchange={() => (visibilityChosen = true)}><option value="private">{$t('Private')}</option><option value="household">{$t('Shared with household')}</option></NativeSelect.Root>
 					</Label>
 				{/if}
 				</form>

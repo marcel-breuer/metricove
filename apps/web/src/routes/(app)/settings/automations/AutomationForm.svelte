@@ -24,6 +24,7 @@
 	}
 
 	let form = $state(untrack(() => initialForm(rule)));
+	let visibilityChosen = $state(false);
 	let subjects = $state<Awaited<ReturnType<typeof fetchSubjects>>>([]);
 	let destinations = $state<Awaited<ReturnType<typeof fetchDestinations>>>([]);
 	let loadingSubjects = $state(true);
@@ -42,6 +43,11 @@
 	const pantryRefill = $derived(shopping && form.trigger === 'pantry_low');
 	const meter = $derived(form.trigger === 'meter_overdue');
 	const vehicle = $derived(form.trigger === 'vehicle_service');
+
+	$effect(() => {
+		if (rule || visibilityChosen) return;
+		form.visibility = source?.visibility === 'private' || (shopping && list?.is_private) ? 'private' : 'household';
+	});
 
 	$effect(() => {
 		const trigger = form.trigger;
@@ -100,7 +106,7 @@
 	<TextField id="automation-name" label={$t('Rule name')} bind:value={form.name} required maxlength={120} />
 	<label class="grid gap-1.5 text-sm text-ink-secondary">
 		{$t('Visibility')}
-		<NativeSelect.Root variant="soft" bind:value={form.visibility}>
+		<NativeSelect.Root variant="soft" bind:value={form.visibility} onchange={() => (visibilityChosen = true)}>
 			<NativeSelect.Option value="private">{$t('Private')}</NativeSelect.Option>
 			<NativeSelect.Option value="household">{$t('Shared')}</NativeSelect.Option>
 		</NativeSelect.Root>
