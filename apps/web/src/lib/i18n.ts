@@ -1322,7 +1322,7 @@ Object.assign(routeGerman, {
 	'Download original': 'Original herunterladen',
 	'Preview document': 'Dokument ansehen',
 	'Delete receipt': 'Beleg löschen',
-	'Delete this receipt and its file?': 'Diesen privaten Beleg und die zugehörige Datei löschen?',
+	'Delete this receipt and its file?': 'Diesen Beleg und die zugehörige Datei löschen?',
 	'Private': 'Privat',
 	'Shared with household': 'Mit dem Haushalt geteilt',
 	'Share with household': 'Mit dem Haushalt teilen',
