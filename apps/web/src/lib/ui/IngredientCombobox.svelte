@@ -113,7 +113,10 @@
 			event.preventDefault();
 			if (activeIndex < results.length) selectResult(results[activeIndex]);
 			else selectTypedValue();
-		} else if (event.key === 'Escape') {
+		} else if (event.key === 'Escape' && open) {
+			// Close only the suggestions, not the surrounding dialog.
+			event.preventDefault();
+			event.stopPropagation();
 			open = false;
 		}
 	}
